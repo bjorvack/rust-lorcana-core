@@ -1,0 +1,8 @@
+[package]
+name = "lorcana-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lorcana-core = { path = "../lorcana-core" }

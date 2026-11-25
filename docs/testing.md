@@ -1,0 +1,234 @@
+# Testing, linting, and quality
+
+This document defines the required quality gates and test strategy.
+
+## Local gate
+
+Run:
+
+```bash
+./scripts/check.sh
+```
+
+The gate must pass:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+- `cargo test --workspace --all-features`
+- rustdoc build with warnings denied
+
+CI should run the same commands. Rust documentation links and public APIs are part of the contract, so broken docs are build failures.
+
+## Rust quality rules
+
+- Use stable Rust.
+- Deny missing public documentation.
+- Enable Clippy pedantic warnings.
+- Treat all warnings as errors in CI.
+- Keep dependencies minimal.
+- Prefer explicit typed errors over panics in library code.
+- Do not use `unwrap()` or `expect()` in production paths except for provably safe internal invariants with a documented comment.
+
+## Test categories
+
+### 1. Schema validation tests
+
+Cover:
+
+- valid minimal card,
+- unknown field rejection,
+- duplicate ID rejection,
+- invalid ink sets,
+- invalid card kind statistics,
+- song-only classification,
+- missing bindings,
+- dangling effect references,
+- unsupported kind or effect variants,
+- invalid cost composition,
+- invalid name matching,
+- malformed RON.
+
+### 2. Registry tests
+
+Cover:
+
+- loading all configured cards,
+- deterministic registry order,
+- stable lookup by definition ID,
+- collection diagnostics,
+- duplicate collector-number handling where required,
+- printings versus gameplay definitions.
+
+### 3. Engine unit tests
+
+Cover state primitives without full game setup:
+
+- zones,
+- visibility,
+- identifiers,
+- modifiers,
+- damage,
+- counters,
+- stacks,
+- turn order,
+- duration expiry,
+- event records.
+
+### 4. Rules tests
+
+Cover official sections with targeted scenarios:
+
+- game-state checks,
+- bag ordering,
+- trigger guards versus resolution conditions,
+- once-per-resolution behavior,
+- nested action timing,
+- quest timing,
+- challenge phases,
+- simultaneous damage,
+- leave-play batches,
+- last-known information,
+- replacement ordering,
+- duration expiry.
+
+Each important test should reference the relevant CR section or official card interaction in its name or documentation.
+
+### 5. Cost and payment tests
+
+Cover:
+
+- `All`,
+- `OneOf`,
+- nested composition,
+- duplicate obligations,
+- payment-order independence,
+- rollback on failure,
+- cost reductions,
+- alternate costs,
+- Shift,
+- singing,
+- free play,
+- `PayThen`,
+- cost-produced bindings,
+- payment-purpose history.
+
+### 6. Expression tests
+
+Cover:
+
+- selection quantities,
+- distinct selections,
+- separate choices,
+- set operations,
+- dynamic values,
+- resolved-once values,
+- continuous values,
+- historical values,
+- reference after zone change,
+- last-known characteristics,
+- optional outcomes,
+- modal outcomes.
+
+### 7. Card behavior tests
+
+Every non-vanilla card should have at least one behavior test. Vanilla cards need validation and basic playability coverage, not a bespoke test each.
+
+For complex cards, tests should assert:
+
+- final state,
+- event trace,
+- chosen values,
+- duration expiry,
+- trigger order,
+- payment context,
+- player decisions.
+
+### 8. Golden expression matrix
+
+Before expanding runtime behavior, validate the AST against high-risk official interactions.
+
+Each golden case should include:
+
+```text
+Official card text
+Rules meaning
+AST sketch
+Resolution/event trace
+Expected result
+Official reference
+Regression-test scenario
+```
+
+Required early cases include:
+
+1. Support-derived target eligibility.
+2. Rapunzel – Gifted with Healing’s actual damage removed.
+3. Ursula – Power Hungry’s actual lore lost.
+4. Ariel – Spectacular Singer’s “the rest”.
+5. I2I’s singers reused from payment.
+6. Merlin’s Wand’s name bound from a cost.
+7. Thomas O’Malley – Savvy Vagabond’s highest-cost ties and player ordering.
+8. The Black Cauldron + Belle changing zones during payment.
+9. Intense Research’s payment history and partial replacement.
+10. Port Authority – Center Hub’s once-on-resolution behavior.
+11. Minnie Mouse – Urban Visionary’s independent optional choices.
+12. Moana – Of Motunui’s printing/version interpretation.
+
+If a case requires card-specific Rust logic, the expression model is not ready.
+
+### 9. Determinism and replay tests
+
+Cover:
+
+- same seed produces same state,
+- same seed produces same event log,
+- different seed changes only intended random choices,
+- replay from event log reproduces state,
+- private-state views do not leak hidden information,
+- rollback does not leave partial events.
+
+### 10. Property and invariant tests
+
+After the core engine exists, add property tests for:
+
+- game-state-check fixpoint termination,
+- no duplicate object instances,
+- no card instance in two zones,
+- no modifier outliving its duration,
+- no stack card counted as in play unless top,
+- bag exhaustion,
+- legal command rollback.
+
+These are not required for the first scaffold but are required before claiming a complete Set 1 kernel.
+
+## Fixtures
+
+Use small, explicit test fixtures. Do not build monolithic fixtures shared by unrelated tests.
+
+Recommended layout:
+
+```text
+crates/lorcana-cards/tests/fixtures/
+crates/lorcana-core/tests/
+crates/lorcana-cards/tests/
+```
+
+Scenario fixtures may be synthetic. They should not be mistaken for official card definitions. Official later-set cards should not be configured merely to test future mechanics; use synthetic fixtures to prove model constraints.
+
+## Documentation tests
+
+- Keep public rustdoc examples compilable.
+- Treat broken rustdoc links as errors.
+- Update design docs when behavior or schema changes.
+
+## Coverage expectations
+
+Line coverage alone is not a goal. Required coverage is behavior-based:
+
+- every supported effect primitive has a unit or integration test;
+- every keyword has interaction tests;
+- every Set 1 non-vanilla card has at least one behavior test;
+- every timing rule with a known failure mode has a regression test;
+- every unsupported capability has a clear failure test.
+
+The full Set 1 kernel is not complete if any non-vanilla card lacks a behavior test or any known timing edge case is untested.

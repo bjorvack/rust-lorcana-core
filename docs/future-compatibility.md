@@ -1,0 +1,202 @@
+# Future compatibility
+
+The project implements Set 1 first, but foundational assumptions must not block later official mechanics. This document records those constraints without asking for premature implementation.
+
+## General rule
+
+Adding a later mechanic should extend the vocabulary or runtime capabilities. It should not require rewriting identity, zone, stack, effect, payment, or trigger fundamentals.
+
+## Multiple inks
+
+Use an ink collection:
+
+```ron
+inks: [Steel]
+inks: [Amber, Ruby]
+```
+
+Requirements:
+
+- at least one ink;
+- no duplicate inks;
+- set-based comparisons;
+- distinct counting where effects ask for “different ink types”;
+- deck legality requires every card ink to be included in the deck’s selected inks.
+
+The official dual-ink rules are described in the [Dual-Ink Cards announcement](https://disneylorcana.com/en/news/2025/02/2025-2-10_dual-ink/).
+
+Deck construction should be a separate policy, not scattered checks:
+
+```text
+FormatRules
+├── minimum deck size
+├── maximum copies per full name
+├── maximum distinct inks
+└── card-specific deck-building modifiers
+```
+
+## Dual-named characters
+
+A dual-named character is one card, one target, and one stack.
+
+Use:
+
+```ron
+name: "Sulley & Boo",
+also_named: ["Sulley", "Boo"],
+```
+
+Requirements:
+
+- match by `name` plus `also_named`;
+- do not parse `&`;
+- preserve special cases such as Chip ’n’ Dale;
+- distinguish printed-name matching from any-name matching;
+- derive full name from printed name plus version;
+- keep deck-copy limits based on full name.
+
+The official [Attack of the Vine set notes](https://disneylorcana.com/en/news/2026/07/disney-lorcana-tcg-set-release-notes-attack-of-the-vine/) confirm that dual-named characters still count as one character.
+
+## Generalized Shift
+
+Do not encode Shift as `Shift(u8)`.
+
+Conceptual model:
+
+```text
+ShiftAbility
+├── cost: CostExpr
+├── target_requirement: ShiftTargetRequirement
+└── additional_behavior
+```
+
+Later requirements include:
+
+- ink costs,
+- discard costs,
+- classification shift,
+- universal shift,
+- duo shift,
+- combo shift,
+- temporary shift,
+- shift onto non-characters,
+- effects that override valid shift targets.
+
+See [`costs-and-payments.md`](costs-and-payments.md#shift).
+
+## General card stacks
+
+A Shift stack must become a general stack model.
+
+Requirements:
+
+- ordered entries;
+- top card supplies current characteristics;
+- cards underneath retain identity but not rules text;
+- entries may be faceup or facedown;
+- Duo Shift can start with two underlying characters;
+- a dual-named character counts as only one character for Duo Shift;
+- stack movement is atomic by default;
+- effects may later extract a specific card;
+- Temporary Shift can remove one card from the middle;
+- cards underneath become visible and gain destination state when the stack moves.
+
+See [`engine-model.md`](engine-model.md#stacks).
+
+## Effects
+
+The effect vocabulary should be extensible enough for later mechanics:
+
+| Future behavior | Architectural consequence |
+| --- | --- |
+| Modal “choose one” or “choose both” | Explicit modal effects |
+| Once-per-turn abilities | Usage limits attach to ability instances and check successful resolution |
+| Delayed/floating triggers | Triggers exist independent of a card remaining in play |
+| General replacement effects | Event-rewrite pipeline with partial scope |
+| Damage that ignores Resist | Damage-event context and modifier eligibility |
+| Playing from discard/deck | Play commands cannot assume hand origin |
+| Sing Together | Multi-character alternate payments and teammates |
+| Mandatory quest/challenge | General end-turn requirements, not Reckless-only flags |
+| Cards beneath cards | Queries need stack-position and visibility constraints |
+| Deck-building abilities | Some abilities function outside the game entirely |
+
+## Locations
+
+The first runtime does not implement locations, but the schema should have a clear extension point.
+
+A future `Location` kind needs:
+
+- move cost,
+- willpower,
+- lore,
+- damage tracking,
+- characters located there,
+- movement,
+- location-only static and triggered abilities.
+
+It must not be shoehorned into a character model.
+
+## Multiplayer
+
+The initial runtime supports two players, but state should use:
+
+- ordered `PlayerId`s,
+- active-player cursor,
+- turn-order-based bag passing,
+- teammates only when multiplayer is implemented.
+
+Do not assume “the other player is the only opponent.”
+
+## Counters
+
+Official counters include damage and ink drops. The model should distinguish:
+
+- counter type,
+- placement zone,
+- visibility,
+- removal or movement,
+- whether removal counts as paying ink.
+
+For example, removing an ink drop to pay an ink cost is not the same as removing two ink drops as a Shift cost.
+
+## Printings and errata
+
+Separate gameplay definitions from physical printings:
+
+```text
+CardDefinitionId
+Printing
+├── set
+├── collector number
+├── language
+├── rarity
+└── source text revision
+```
+
+A reprint usually shares a gameplay definition, but errata can create a new definition. Full name, not definition ID, controls deck-copy limits.
+
+When older Set 1 text and later reprint wording differ, record the authoritative interpretation explicitly instead of silently merging them.
+
+## Rules versions
+
+The baseline is current Comprehensive Rules 2.3.0 and current official card text. Older set notes can be useful research evidence, but they are not automatically current truth.
+
+For example, free-play and Shift behavior changed with Comprehensive Rules 2.0. Older release-note answers must be checked against the current rules before becoming regression expectations.
+
+## Later-set keyword extensibility
+
+Keywords should be typed instances, not strings parsed from text. New keywords can be added without changing the fundamental ability model.
+
+Keyword effects may need hooks into:
+
+- selection,
+- challenge legality,
+- damage calculation,
+- end-turn requirements,
+- readying,
+- singing,
+- target choice,
+- play permission,
+- deck construction.
+
+These hooks should be explicit rule modifiers, not card-specific branches.

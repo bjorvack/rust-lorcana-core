@@ -1,0 +1,56 @@
+# rust-lorcana-core design documentation
+
+This is the canonical design record for a configuration-driven Disney Lorcana engine. The implementation starts with The First Chapter, but the data model is deliberately kept compatible with later official mechanics.
+
+## Baseline
+
+The engine follows:
+
+- [Comprehensive Rules 2.3.0](https://files.disneylorcana.com/CRUpdate_EN_Oct-2026.pdf)
+- Current official English card text and errata
+- The First Chapter as the initial implementation set
+
+The First Chapter set notes remain useful for original timing clarifications, but later rules revisions and card reprints can supersede them. Every implementation decision should be checked against current rules before being encoded.
+
+## Reading order
+
+| Document | Purpose |
+| --- | --- |
+| [`design-overview.md`](design-overview.md) | Goals, architecture, invariants, and high-level flow |
+| [`rules-map.md`](rules-map.md) | Official rules sections mapped to engine concepts |
+| [`card-schema.md`](card-schema.md) | RON card configuration, identity, and validation |
+| [`expression-semantics.md`](expression-semantics.md) | Choices, references, values, triggers, durations, and outcomes |
+| [`costs-and-payments.md`](costs-and-payments.md) | Cost algebra, alternate costs, free play, and payment planning |
+| [`engine-model.md`](engine-model.md) | Runtime state, resolution, events, zones, stacks, and state checks |
+| [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
+| [`future-compatibility.md`](future-compatibility.md) | Later-set constraints without premature implementation |
+| [`testing.md`](testing.md) | Required tests, fixtures, linters, and CI |
+| [`references.md`](references.md) | Official and research sources |
+
+## Core architectural commitments
+
+1. Cards are configured data; Rust implements general rules and effect primitives.
+2. The engine never branches on a specific card ID to create card-specific behavior.
+3. Card rules text is display/reference data, not a runtime parser input.
+4. Behavior is deterministic and headless.
+5. Unsupported mechanics fail loudly rather than silently becoming no-ops.
+6. Selections, references, values, triggers, durations, events, and costs have explicit typed semantics.
+
+## Immediate next design deliverable
+
+Before expanding runtime behavior, complete a golden expression matrix that proves the proposed AST and runtime model can express the highest-risk card interactions without card-specific Rust code. That matrix should include AST sketches, event traces, expected outcomes, and official references for cases such as Support-derived target eligibility, actual damage removed, “the rest”, cost-produced references, nested play, partial replacement, and once-per-resolution behavior.
+
+## Project layout
+
+```text
+docs/                 Canonical design documentation
+crates/lorcana-core   Deterministic rules engine and schema types
+crates/lorcana-cards  Card loading, registry, and validation
+crates/lorcana-cli    Development CLI
+cards/                RON card definitions, grouped by set
+scripts/              Local quality gates
+```
+
+## Legal note
+
+This is an unofficial fan/engineering project and is not affiliated with or endorsed by Disney, Ravensburger, or any official Lorcana organization.

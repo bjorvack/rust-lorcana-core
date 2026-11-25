@@ -1,0 +1,20 @@
+//! Card loading, registry construction, validation, and diagnostics.
+//!
+//! This crate owns filesystem access. The core engine consumes an already
+//! validated registry.
+
+#![deny(missing_docs)]
+#![warn(clippy::pedantic)]
+
+/// Semantic version exposed by the card-catalog crate.
+pub const CATALOG_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cfg(test)]
+mod tests {
+    use super::CATALOG_VERSION;
+
+    #[test]
+    fn catalog_version_is_exposed() {
+        assert_ne!(CATALOG_VERSION, "");
+    }
+}

@@ -1,0 +1,407 @@
+# Engine model
+
+This document defines runtime state, resolution, zones, stacks, events, and official checkpoint ordering. It implements the semantics described in [`expression-semantics.md`](expression-semantics.md).
+
+## Identifiers and object lifetimes
+
+Use distinct identifiers for distinct lifetimes:
+
+| Identifier | Meaning |
+| --- | --- |
+| `CardDefinitionId` | Configured card mechanics |
+| `CardInstanceId` | A physical card in a deck; persists across zones |
+| `ObjectInstanceId` | One lifetime in play; reset after leaving play |
+| `AbilityInstanceId` | A specific ability on an object or generated effect |
+| `EffectInstanceId` | A generated modifier, floating trigger, or delayed trigger |
+| `EventId` | One recorded game occurrence |
+
+This distinction is required by official zone-change rules. See [CR 7.1.6](https://lorcana.gg/rules/comprehensive-rules/#r-7-1-6).
+
+A card that leaves play loses gained effects, damage, and other gained characteristics. It may still be referenced as a card, but it becomes a new in-play object if it returns.
+
+Also distinguish:
+
+- `zone == Play`
+- `is_in_play`
+
+A facedown card or a card underneath a stack can be in the Play zone without being considered in play.
+
+## Game state
+
+Core state includes:
+
+```text
+GameState
+├── players
+├── turn order
+├── active player
+├── phase and step
+├── turn number
+├── zones
+├── in-play objects
+├── stacks
+├── active modifiers
+├── generated effects
+├── bag
+├── resolution continuations
+├── event log
+├── RNG state
+└── counters
+```
+
+The engine is headless and deterministic. Player choices are explicit commands. All randomness comes from a seeded RNG.
+
+## Players
+
+The initial constructor supports two players, but core state should store an ordered collection of players and an active-player cursor. Do not hard-code “the opponent is always the other player.”
+
+Player selectors should support:
+
+- you/controller,
+- source controller,
+- active player,
+- all opponents,
+- chosen player,
+- all players,
+- teammates, when multiplayer is implemented later.
+
+## Zones
+
+Zones are distinct:
+
+- Deck
+- Hand
+- Play
+- Inkwell
+- Discard
+- Bag
+
+Official rules [CR 7.1](https://lorcana.gg/rules/comprehensive-rules/#r-7-1) define public and private zones. Deck, hand, and inkwell are private; play, discard, and bag are public.
+
+Visibility is separate from zone:
+
+```text
+FaceUp
+FaceDown
+Revealed
+PrivatelyKnown
+```
+
+No player can look at a card in an inkwell, even its owner. See [CR 7.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-7-5-4).
+
+A card in the Play zone is not necessarily in play if it is facedown or underneath another card.
+
+## Stacks
+
+A Shift stack is a runtime object:
+
+```text
+CardStack
+├── ordered entries
+│   ├── card instance
+│   ├── visibility
+│   └── original definition
+├── top card
+├── ready/exerted state
+├── drying state
+├── damage
+└── active modifiers
+```
+
+Rules from [CR 5.1.1.5](https://lorcana.gg/rules/comprehensive-rules/#r-5-1-1-5) through [CR 5.1.1.8](https://lorcana.gg/rules/comprehensive-rules/#r-5-1-1-8) and [CR 8.10](https://lorcana.gg/rules/comprehensive-rules/#r-8-10) require:
+
+- only the top card supplies current characteristics;
+- cards underneath do not contribute rules text;
+- the stack keeps damage, ready/exerted state, drying state, and available actions;
+- shifting onto an exerted card makes the shifted card exerted;
+- shifting onto a drying card makes the shifted card drying;
+- moving the top card out of play normally moves the whole stack;
+- cards in the stack dissolve and gain the top card’s new-zone state.
+
+Stack movement should be represented as an atomic `ZoneTransitionBatch`:
+
+```text
+ZoneTransitionBatch
+├── cards
+├── previous stack positions
+├── previous states
+├── origin zone
+├── destination zone
+├── destination visibility/state
+└── source event
+```
+
+Card text can later extract one card from a stack instead of moving the whole stack, but that must be an explicit operation. Never partially move a stack by default.
+
+## Modifiers
+
+Characteristics are calculated from printed values plus active modifiers. The engine must not overwrite a card’s printed value.
+
+A modifier should include:
+
+```text
+Modifier
+├── target
+├── characteristic
+├── amount
+├── operation
+├── source
+├── duration
+├── application mode
+└── generation event
+```
+
+Amount timing is critical:
+
+| Amount | Meaning |
+| --- | --- |
+| Resolved | Calculated once when an effect resolves |
+| Continuous | Recalculated while the modifier applies |
+| Historical | Queried from event history |
+
+Support stores a resolved amount. “+1 Strength for each card in your hand” remains continuous.
+
+Modifier application also needs modes:
+
+```text
+AppliedAtResolution
+Continuous
+```
+
+An applied static effect affects cards present when it resolves. A continuous static effect can also affect cards entering play later. See [CR 6.4.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-4-2).
+
+## Events
+
+Every game occurrence should become an event record:
+
+```text
+EventRecord
+├── EventId
+├── kind
+├── source
+├── cause
+├── controller
+├── affected cards and players
+├── origin and destination
+├── challenge or action reference
+├── ability or effect reference
+├── payment reference
+├── turn and sequence number
+└── previous characteristics where needed
+```
+
+Event provenance is required for:
+
+- banished in a challenge,
+- banished by an ability,
+- discarded versus moved to discard,
+- damage dealt versus damage taken,
+- ink paid versus counters removed for another purpose,
+- cards played from hand, discard, or another zone,
+- simultaneous leave-play events.
+
+Historical queries use these records. See [`expression-semantics.md`](expression-semantics.md#event-queries).
+
+## Game-state checks
+
+Game-state checks are checkpointed fixpoints, not immediate reactions.
+
+At each official checkpoint:
+
+1. Find all conditions.
+2. Apply all results found in that check.
+3. Queue resulting triggered abilities without resolving them.
+4. Repeat until no new conditions are found.
+5. Resolve pending bag abilities if the checkpoint requires it.
+
+Official checkpoints are defined by [CR 1.8.1](https://lorcana.gg/rules/comprehensive-rules/#r-1-8-1).
+
+This prevents transient lethal damage from incorrectly banishing a character and preserves causation when several cards leave play simultaneously.
+
+## Resolution machine
+
+The engine should use explicit continuations rather than unrestricted recursion:
+
+```text
+ResolutionStep
+├── effect continuation
+├── nested action continuation
+├── payment continuation
+├── choice continuation
+├── bag barrier
+├── game-state checkpoint
+└── duration checkpoint
+```
+
+Triggers wait until the enclosing turn action or effect is complete. A nested action’s effect resolves after its parent effect but before older bag triggers. See [CR 6.7.8](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-8).
+
+## Bag
+
+The bag is not a conventional stack.
+
+Official rules [CR 7.7](https://lorcana.gg/rules/comprehensive-rules/#r-7-7) define this process:
+
+1. Check which players have abilities in the bag.
+2. The active player chooses one of their own abilities and fully resolves it.
+3. After each resolution and game-state check, the same player continues while they still have abilities.
+4. When they have none, the bag passes in turn order.
+5. New triggers may join later bag checks.
+6. Continue until the bag is empty.
+
+The bag should be per-player and unordered from the engine’s perspective. The current resolver chooses which of their own abilities to resolve.
+
+## Turn and checkpoint model
+
+A turn has three phases:
+
+```text
+Start-of-Turn
+    Ready
+    Set
+    Draw
+Main
+End-of-Turn
+```
+
+Official rules are in [CR 3](https://lorcana.gg/rules/comprehensive-rules/#r-3-1).
+
+The end-of-turn order is important:
+
+1. End-of-turn triggered abilities resolve.
+2. Effects that end at end of turn expire.
+3. Triggers caused by expiration resolve.
+4. A final game-state check occurs.
+
+See [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4).
+
+## Turn actions
+
+Core turn actions are explicit processes:
+
+| Action | Required process |
+| --- | --- |
+| Ink a card | Verify inkable, once-per-turn limit, move face down to inkwell |
+| Play a card | Announce, choose cost option, calculate total, pay, enter play or resolve action |
+| Use activated ability | Announce, choose cost option, calculate total, pay, resolve effect |
+| Quest | Declare, check limits and costs, exert, gain lore, resolve triggers |
+| Challenge | Declaration step, bag, damage step, game-state check, bag, end challenge |
+| Move a character | Declare, choose location, calculate and pay cost, move |
+
+Official rules are in [CR 4](https://lorcana.gg/rules/comprehensive-rules/#r-4-1).
+
+Actions remain in the Play zone while their effects resolve. They do not yet count themselves in the discard for effects checking the discard during their own resolution.
+
+## Quest state machine
+
+```text
+Quest:
+Declare
+→ Check limits and costs
+→ Exert
+→ Gain lore
+→ Bag
+→ Complete
+```
+
+Official rules are in [CR 4.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-5).
+
+Lore is gained before quest triggers resolve.
+
+## Challenge state machine
+
+```text
+Challenge:
+Declaration
+→ Check limits and costs
+→ Exert challenger
+→ Bag
+→ Damage calculation
+→ Simultaneous damage
+→ Game-state check
+→ Bag
+→ End challenge
+→ After-challenge effects
+```
+
+Official rules are in [CR 4.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-6).
+
+Important consequences:
+
+- Triggers from declaration resolve before damage.
+- A participant removed before damage prevents that damage.
+- Readying a challenger does not remove it from the challenge.
+- Damage is simultaneous.
+- “While challenging” effects end after the challenge completes.
+
+## Enter-play pipeline
+
+“Enters play” modifiers are static effects applied as the card is being played but before it is put into play. They are not ordinary on-play triggers or generic replacement effects.
+
+Official rules are in [CR 4.3.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-3) and [CR 6.7.9](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-9).
+
+The pipeline applies:
+
+1. Effects from the card entering play.
+2. Effects from other sources.
+
+There is no unmodified intermediate in-play state.
+
+## Choice handling
+
+Every player-facing choice becomes a typed decision:
+
+```text
+SelectCards
+SelectPlayers
+SelectName
+SelectEffectMode
+SelectCostBranch
+SelectBagAbility
+OrderCards
+ChooseMulligan
+```
+
+The engine validates legality and returns only legal options where applicable. If no legal choice exists, the effect resolves according to official rules and the choice is not treated as an illegal action.
+
+For example, an “up to” selection may choose zero. A mandatory choice with no legal candidates may cause that portion of the effect to resolve with no effect while other clauses continue.
+
+## Replacements
+
+Replacement effects rewrite proposed events before they occur. They must not be implemented as post-event undo.
+
+Official rules are in [CR 6.5](https://lorcana.gg/rules/comprehensive-rules/#r-6-5).
+
+Required behavior:
+
+- Self-replacement applies first.
+- The affected player chooses among applicable replacements.
+- A replacement applies once per event.
+- Duplicate instances of the same replacement cannot stack.
+- The modified event can trigger other abilities.
+- Partial replacement can rewrite one node without discarding the rest of the effect.
+
+See [Intense Research](https://disneylorcana.com/en/news/2026/10/disney-lorcana-tcg-set-release-notes-hyperia-city/) for a partial replacement example.
+
+## Multiplayer
+
+The initial runtime supports two players, but the model should not prevent multiplayer:
+
+- turn order is a list;
+- bag passing follows player order;
+- effects affecting multiple players resolve per clause in active-player order;
+- optional decisions are made independently per player;
+- effects generated before a player leaves can outlast that player.
+
+Official multiplayer rules are in [CR 9](https://lorcana.gg/rules/comprehensive-rules/#r-9-1).
+
+## Determinism and replay
+
+The engine should expose:
+
+- a seeded RNG interface,
+- a full event log,
+- replayable choices,
+- deterministic game-state snapshots,
+- clear public/private views for future UIs.
+
+Tests should be able to replay a seed and assert both final state and event trace.

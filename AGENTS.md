@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Start with [`docs/index.md`](docs/index.md). It is the canonical design record and links every design decision.
+
+## Required reading by task
+
+- Any schema, effect, cost, timing, or engine work: read [`docs/design-overview.md`](docs/design-overview.md), [`docs/card-schema.md`](docs/card-schema.md), [`docs/expression-semantics.md`](docs/expression-semantics.md), [`docs/costs-and-payments.md`](docs/costs-and-payments.md), and [`docs/engine-model.md`](docs/engine-model.md).
+- Rules questions: read [`docs/rules-map.md`](docs/rules-map.md) and the linked official sections before coding a workaround.
+- Adding card content: read [`docs/set-01-scope.md`](docs/set-01-scope.md) and [`docs/card-schema.md`](docs/card-schema.md).
+- Changing test or quality tooling: read [`docs/testing.md`](docs/testing.md).
+
+## Design invariants
+
+1. **Current rules win.** The baseline is Comprehensive Rules 2.3.0 and current official card text/errata. Older set notes are evidence, not automatic truth.
+2. **Set 1 first.** Do not implement later-set runtime mechanics just because the model can describe them.
+3. **Cards are data.** The engine must never branch on a card ID to implement one card’s behavior. Add a general effect primitive instead.
+4. **No runtime text parsing.** Card `text` is display/reference data; behavior comes from typed AST fields.
+5. **Use typed identities and references.** Stable card identity, in-play object lifetime, ability/effect lifetime, and event provenance must remain distinct.
+6. **Keep the engine deterministic and headless.** UI, networking, and AI must layer on top of the core API.
+7. **Fail loudly on unsupported behavior.** Do not silently reduce an ability to a no-op.
+
+## Documentation discipline
+
+- Update the relevant design document whenever schema, timing, cost, state, or test behavior changes.
+- Do not copy large rules text into the repo. Summarize the meaning and link the official source.
+- Prefer links to official rules and set notes over third-party wikis.
+
+## Quality gates
+
+Before finishing work, run:
+
+```bash
+./scripts/check.sh
+```
+
+That must pass:
+
+- `rustfmt`
+- Clippy with warnings denied
+- all workspace tests
+- rustdoc build with warnings denied
+
+Add or update tests for changed behavior and bug fixes. A bug fix without a regression test is incomplete.
