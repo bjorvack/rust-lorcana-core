@@ -12,6 +12,7 @@ Run:
 
 The gate must pass:
 
+- `openspec validate --all --strict --no-interactive`
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - `cargo test --workspace --all-features`
@@ -145,7 +146,7 @@ For complex cards, tests should assert:
 
 ### 8. Golden expression matrix
 
-Before expanding runtime behavior, validate the AST against high-risk official interactions.
+Before expanding runtime behavior, validate the AST against high-risk official interactions. The completed matrix lives in [`golden-expression-matrix.md`](golden-expression-matrix.md).
 
 Each golden case should include:
 

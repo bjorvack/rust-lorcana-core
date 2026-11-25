@@ -20,6 +20,12 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Install OpenSpec
+        run: npm install --global @fission-ai/openspec@2
+
+      - name: Validate OpenSpec changes
+        run: openspec validate --all --strict --no-interactive
+
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
 

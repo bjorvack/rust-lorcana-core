@@ -20,6 +20,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`rules-map.md`](rules-map.md) | Official rules sections mapped to engine concepts |
 | [`card-schema.md`](card-schema.md) | RON card configuration, identity, and validation |
 | [`expression-semantics.md`](expression-semantics.md) | Choices, references, values, triggers, durations, and outcomes |
+| [`golden-expression-matrix.md`](golden-expression-matrix.md) | Twelve-case proof of the expression vocabulary against high-risk official interactions |
 | [`costs-and-payments.md`](costs-and-payments.md) | Cost algebra, alternate costs, free play, and payment planning |
 | [`engine-model.md`](engine-model.md) | Runtime state, resolution, events, zones, stacks, and state checks |
 | [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
@@ -38,7 +39,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 
 ## Immediate next design deliverable
 
-Before expanding runtime behavior, complete a golden expression matrix that proves the proposed AST and runtime model can express the highest-risk card interactions without card-specific Rust code. That matrix should include AST sketches, event traces, expected outcomes, and official references for cases such as Support-derived target eligibility, actual damage removed, “the rest”, cost-produced references, nested play, partial replacement, and once-per-resolution behavior.
+The [golden expression matrix](golden-expression-matrix.md) completes this deliverable: it proves the proposed AST and runtime model can express the highest-risk card interactions without card-specific Rust code, with expression sketches, event traces, expected outcomes, and official references for cases such as Support-derived target eligibility, actual damage removed, “the rest”, cost-produced references, nested play, partial replacement, and once-per-resolution behavior. Dependent runtime changes must implement against it and extend it when new high-risk interactions appear.
 
 ## Project layout
 

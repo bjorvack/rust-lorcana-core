@@ -385,7 +385,7 @@ An event record must include provenance. See [`engine-model.md`](engine-model.md
 
 ## Golden expression matrix
 
-Before expanding the runtime, validate the AST against high-risk official interactions. Each golden case should include official text, AST sketch, event trace, expected result, and rules reference.
+Before expanding the runtime, validate the AST against high-risk official interactions. Each golden case should include official text, AST sketch, event trace, expected result, and rules reference. The completed proof lives in [`golden-expression-matrix.md`](golden-expression-matrix.md).
 
 Priority cases include:
 
@@ -405,3 +405,7 @@ Priority cases include:
 | Moana – Of Motunui | Printing and wording-version interpretation must be explicit |
 
 If a case requires card-specific Rust logic, the expression model is not ready.
+
+## Proven vocabulary extensions
+
+Writing the golden cases surfaced eight general primitive extensions that the vocabulary needs before implementation: phased per-player resolution, reference-derived name matching, conditional value sources, node-scoped partial replacement, observable usage exhaustion, per-player binding groups, private-zone look events, and announced-card zone re-derivation. Each is specified in [Vocabulary gaps and required primitive extensions](golden-expression-matrix.md#vocabulary-gaps-and-required-primitive-extensions) and carried as a normative requirement of its owning capability spec — `expression-language` for G1, G2, G4, G5, and G8, `effect-resolution` for G1 execution and G3, `runtime-state` for G6, and `turn-actions` for G7.

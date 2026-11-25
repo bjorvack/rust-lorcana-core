@@ -35,6 +35,7 @@ Before finishing work, run:
 
 That must pass:
 
+- `openspec validate --all --strict --no-interactive`
 - `rustfmt`
 - Clippy with warnings denied
 - all workspace tests

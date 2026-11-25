@@ -1,0 +1,44 @@
+# Tasks
+
+## 1. Coverage infrastructure
+
+- [ ] 1.1 Create the Set 1 card-coverage matrix with columns for gameplay ID, behavior family, official reference, interpretation notes, and test locations, and verify all 204 base gameplay cards are represented.
+- [ ] 1.2 Add a mechanical completeness check for the matrix and configured card IDs, and verify missing cards or tests are reported as gaps.
+- [ ] 1.3 Add small representative fixtures for vanilla playability, validation failures, and replay scenarios, and verify they load or fail as intended.
+
+## 2. Vanilla and simple effects
+
+- [ ] 2.1 Encode vanilla characters, actions, songs, and items, and verify validation and representative playability tests pass.
+- [ ] 2.2 Encode simple stat modifier cards and verify effective characteristics, duration expiry, and printed-value preservation.
+- [ ] 2.3 Encode basic damage, healing, draw, discard, banish, ready, and exert cards, and verify each behavior family has representative event-trace tests.
+
+## 3. Abilities and card interactions
+
+- [ ] 3.1 Encode triggered and activated ability cards, and verify trigger guards, resolution conditions, usage limits, bag order, and payment context.
+- [ ] 3.2 Encode static and conditional ability cards, and verify continuous values, conditions, and modifier application modes.
+- [ ] 3.3 Encode deck inspection, reveal, ordering, and zone-movement cards, and verify visibility, ordering choices, and zone-transition provenance.
+- [ ] 3.4 Encode free play, floating triggers, dynamic amounts, and replacement cards, and verify partial replacement, payment history, actual outcomes, and duration behavior.
+- [ ] 3.5 Encode all remaining non-vanilla cards in behavior-family batches, and verify each completed batch has tests before the next batch starts.
+
+## 4. Keywords and golden scenarios
+
+- [ ] 4.1 Link every Set 1 card using a keyword to its relevant keyword interaction tests, and verify all nine keywords have card-level or representative interaction coverage.
+- [ ] 4.2 Add regression scenarios for the documented Set 1 golden cards, including Rapunzel, Ursula, Ariel, Hades, Stitch, Cheshire Cat, Steal from the Rich, Be Prepared, Moana, and A Whole New World.
+- [ ] 4.3 Add representative scenarios for Dr. Facilier with Friends on the Other Side, Stitch with Lantern, Cheshire Cat and Marshmallow timing, Shift state preservation, and Belle’s additional ink action.
+
+## 5. Printings and official review
+
+- [ ] 5.1 Configure the twelve Enchanted alternate-art printings as links to existing gameplay definitions, and verify they add no separate gameplay behavior.
+- [ ] 5.2 Review all definitions against current official English card text, record divergent Set 1 versus reprint interpretations, and verify unresolved interpretations block completion.
+- [ ] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts.
+
+## 6. Hardening and completion gate
+
+- [ ] 6.1 Add deterministic replay, rollback, visibility, and invariant integration tests for representative full scenarios.
+- [ ] 6.2 Review the supported-rules and coverage matrices for unexplained gaps or untested non-vanilla abilities, and resolve every finding.
+- [ ] 6.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+
+## Workflow follow-up
+
+- Archive the change after Set 1 completion criteria are reviewed and satisfied.
+- Plan later-set work only as additive vocabulary and runtime capabilities.

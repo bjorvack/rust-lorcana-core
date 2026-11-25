@@ -1,0 +1,40 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+context: |
+  docs/index.md is the canonical design record; keep design rationale there and
+  keep OpenSpec specs as testable behavior contracts that trace back to it.
+  The rules baseline is Comprehensive Rules 2.3.0 plus current official English
+  card text and errata. The first implementation set is The First Chapter.
+  Cards are data, behavior comes from typed definitions, card text is display
+  and audit data only, execution is deterministic and headless, and unsupported
+  mechanics must fail loudly instead of becoming no-ops. Changes are planned
+  only; apply only after its planning artifacts are reviewed and complete.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+rules:
+  specs:
+    - State one observable behavior per requirement and keep implementation
+      details in design.md.
+    - Give every requirement at least one WHEN/THEN scenario and tie unsupported
+      behavior to a clear failure rather than a silent no-op.
+  tasks:
+    - Land the tests and design-document updates each task group calls for, not
+      only in a final group.
+    - Run ./scripts/check.sh before claiming a task group or the change complete.
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
