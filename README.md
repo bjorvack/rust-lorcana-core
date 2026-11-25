@@ -1,5 +1,8 @@
 # rust-lorcana-core
 
+[![CI](https://github.com/bjorvack/rust-lorcana-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bjorvack/rust-lorcana-core/actions/workflows/ci.yml)
+[![Code coverage](https://codecov.io/gh/bjorvack/rust-lorcana-core/graph/badge.svg)](https://codecov.io/gh/bjorvack/rust-lorcana-core)
+
 An unofficial, configuration-driven Disney Lorcana rules engine written in Rust. The project uses a typed RON card schema so game cards can be expressed as composable data instead of card-specific Rust branches.
 
 - **Rules baseline:** current [Comprehensive Rules 2.3.0](https://files.disneylorcana.com/CRUpdate_EN_Oct-2026.pdf)
@@ -20,7 +23,9 @@ Run the full local gate with:
 ./scripts/check.sh
 ```
 
-The gate runs formatting, Clippy, tests, and documentation builds with warnings denied.
+The gate runs formatting, OpenSpec validation, Clippy, tests, and documentation builds with warnings denied.
+
+CI also runs a coverage job (`cargo llvm-cov`) and uploads the result to Codecov. Coverage is informational only — no thresholds are enforced.
 
 ## Legal note
 

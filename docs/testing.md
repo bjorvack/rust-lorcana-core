@@ -202,6 +202,22 @@ After the core engine exists, add property tests for:
 
 These are not required for the first scaffold but are required before claiming a complete Set 1 kernel.
 
+## Coverage
+
+CI runs a coverage job alongside the quality gate. It generates an LCOV report with [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) and uploads it to Codecov, which renders the coverage badge in `README.md`.
+
+Coverage is informational only. There are no enforced thresholds; the project still measures coverage by behavior (see [Coverage expectations](#coverage-expectations)), not line percentage.
+
+Reproduce the CI report locally:
+
+```bash
+cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info
+# Or an interactive HTML report:
+cargo llvm-cov --workspace --all-features --open
+```
+
+`cargo-llvm-cov` requires the `llvm-tools-preview` component. The Codecov upload for this private repository uses the `CODECOV_TOKEN` secret; the README badge renders once the repository is connected on Codecov and the badge URL carries its badge token.
+
 ## Fixtures
 
 Use small, explicit test fixtures. Do not build monolithic fixtures shared by unrelated tests.
