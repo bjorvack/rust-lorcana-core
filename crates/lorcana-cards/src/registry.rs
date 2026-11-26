@@ -54,7 +54,7 @@ impl CardRegistry {
             }
         }
 
-        let mut printings: BTreeMap<(u16, String), &Path> = BTreeMap::new();
+        let mut printings: BTreeMap<(u16, &str), &Path> = BTreeMap::new();
         for (path, file) in files {
             for printing in &file.printings {
                 let set = printing.set.get();
@@ -65,7 +65,7 @@ impl CardRegistry {
                         format!("printing references set {set}, which has no manifest"),
                     ));
                 }
-                let key = (set, printing.collector_number.clone());
+                let key = (set, printing.collector_number.as_str());
                 if let Some(first_path) = printings.get(&key) {
                     diagnostics.push(Diagnostic::at_file(
                         DiagnosticCode::DuplicatePrinting,
@@ -314,5 +314,17 @@ mod tests {
         let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
             .expect_err("same set and collector number across files");
         assert!(error.iter().any(|d| d.code == DiagnosticCode::DuplicatePrinting));
+    }
+
+    #[test]
+    fn duplicate_printings_within_one_file_are_reported_once() {
+        let mut card = minimal_card("alpha-card", "Alpha Card", "001");
+        card.printings.push(card.printings[0].clone());
+        let files = vec![(PathBuf::from("cards/alpha-card.ron"), card)];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("identical printings in one file");
+        let duplicates =
+            error.iter().filter(|d| d.code == DiagnosticCode::DuplicatePrinting).count();
+        assert_eq!(duplicates, 1);
     }
 }

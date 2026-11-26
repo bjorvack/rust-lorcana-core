@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::Keyword;
-use lorcana_core::schema::{CardDefinition, CardFile, CardKind, Printing, SchemaVersion, SetDef};
+use lorcana_core::schema::{CardDefinition, CardFile, CardKind, SchemaVersion, SetDef};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
 
@@ -332,7 +332,6 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
 }
 
 fn validate_printings(path: &Path, card: &CardFile, diagnostics: &mut Vec<Diagnostic>) {
-    let mut seen: BTreeMap<(u16, &str), &Printing> = BTreeMap::new();
     for printing in &card.printings {
         if printing.collector_number.trim().is_empty() {
             diagnostics.push(Diagnostic::at_file(
@@ -346,18 +345,6 @@ fn validate_printings(path: &Path, card: &CardFile, diagnostics: &mut Vec<Diagno
                 DiagnosticCode::EmptyName,
                 path,
                 "language must not be empty",
-            ));
-        }
-        let key = (printing.set.get(), printing.collector_number.as_str());
-        if seen.insert(key, printing).is_some() {
-            diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::DuplicatePrinting,
-                path,
-                format!(
-                    "set {} already lists collector number {:?}",
-                    printing.set.get(),
-                    printing.collector_number
-                ),
             ));
         }
     }
@@ -498,15 +485,6 @@ mod tests {
             codes(&diagnostics),
             vec![DiagnosticCode::InvalidKeywordParameter, DiagnosticCode::InvalidKeywordParameter,]
         );
-    }
-
-    #[test]
-    fn duplicate_printings_are_rejected() {
-        let path = Path::new("cards/parse-proof-healer.ron");
-        let mut card = card_file(character_definition());
-        card.printings.push(card.printings[0].clone());
-        let diagnostics = validate_card_file(path, &card);
-        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DuplicatePrinting]);
     }
 
     #[test]
