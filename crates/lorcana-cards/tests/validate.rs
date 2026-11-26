@@ -77,3 +77,59 @@ fn classifications_outside_the_allowed_registry_are_rejected() {
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code.as_str(), "invalid-classification");
 }
+
+#[test]
+fn kind_statistics_outside_bounds_are_rejected() {
+    let path = fixture_path("cards/invalid-kind-statistics.ron");
+    let card: CardFile = loader::load_card_file(&path).unwrap();
+    let diagnostics = validation::validate_card_file(&path, &card);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "numeric-bound");
+}
+
+#[test]
+fn empty_additional_names_are_rejected() {
+    let path = fixture_path("cards/invalid-name-matching.ron");
+    let card: CardFile = loader::load_card_file(&path).unwrap();
+    let diagnostics = validation::validate_card_file(&path, &card);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "empty-name");
+}
+
+#[test]
+fn cost_composition_rejects_a_free_shift() {
+    let path = fixture_path("cards/invalid-cost-composition.ron");
+    let card: CardFile = loader::load_card_file(&path).unwrap();
+    let diagnostics = validation::validate_card_file(&path, &card);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "invalid-keyword-parameter");
+}
+
+#[test]
+fn duplicate_gameplay_ids_are_rejected_across_fixture_files() {
+    let first = fixture_path("cards/parse-bolt.ron");
+    let second = fixture_path("cards/parse-bolt.ron");
+    let first_card: CardFile = loader::load_card_file(&first).unwrap();
+    let second_card: CardFile = loader::load_card_file(&second).unwrap();
+    let files = vec![(first, first_card), (second, second_card)];
+    let diagnostics = validation::validate_corpus(&files);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "duplicate-definition-id");
+}
+
+#[test]
+fn semantic_pass_reports_missing_bindings_and_dangling_references() {
+    use lorcana_cards::semantic;
+
+    let missing = fixture_path("cards/invalid-missing-binding.ron");
+    let card: CardFile = loader::load_card_file(&missing).unwrap();
+    let diagnostics = semantic::validate_binding_references(&missing, &card.definition);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "unresolved-binding");
+
+    let dangling = fixture_path("cards/invalid-dangling-reference.ron");
+    let card: CardFile = loader::load_card_file(&dangling).unwrap();
+    let diagnostics = semantic::validate_binding_references(&dangling, &card.definition);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "unresolved-binding");
+}

@@ -287,8 +287,13 @@ fn read_object_target(
     scope: &Scope,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    if let ObjectTarget::Referenced(reference) = target {
-        read_object_ref(path, reference, scope, diagnostics);
+    match target {
+        ObjectTarget::Referenced(reference) => {
+            read_object_ref(path, reference, scope, diagnostics);
+        }
+        ObjectTarget::Select(selection) => {
+            read_selection(path, selection, scope, diagnostics);
+        }
     }
 }
 

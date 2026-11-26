@@ -214,6 +214,7 @@ fn validate_definition(
 
     validate_kind(path, &definition.kind, diagnostics);
     validate_keywords(path, &definition.keywords, diagnostics);
+    validate_play_options(path, definition, diagnostics);
     for classification in &definition.classifications {
         if !classification.is_known() {
             diagnostics.push(Diagnostic::at_file(
@@ -275,6 +276,26 @@ fn check_stats(path: &Path, stats: &[(&str, i32)], diagnostics: &mut Vec<Diagnos
     }
 }
 
+/// Rejects a Shift play option declared with no cost: free play is its own
+/// play option, not an empty cost expression.
+fn validate_play_options(
+    path: &Path,
+    definition: &CardDefinition,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for option in &definition.play_options {
+        if matches!(option.kind, lorcana_core::expression::PlayOptionKind::Shift { .. })
+            && matches!(option.cost, lorcana_core::expression::cost::CostExpr::None)
+        {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                "Shift cost must not be free; free play is a play option, not a cost",
+            ));
+        }
+    }
+}
+
 fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Diagnostic>) {
     for keyword in keywords {
         match keyword {
@@ -288,6 +309,15 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
                 path,
                 "Singer parameter must be at least one",
             )),
+            Keyword::Shift { cost, .. }
+                if matches!(&**cost, lorcana_core::expression::cost::CostExpr::None) =>
+            {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidKeywordParameter,
+                    path,
+                    "Shift cost must not be free; free play is a play option, not a cost",
+                ));
+            }
             Keyword::Bodyguard
             | Keyword::Challenger(_)
             | Keyword::Evasive

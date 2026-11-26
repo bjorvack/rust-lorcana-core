@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-missing-binding",
+        name: CardName(name: "Invalid Missing Binding", also_named: []),
+        inks: [Sapphire],
+        cost: 2,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Draw cards equal to a value nobody bound.",
+        effects: [
+            Draw(
+                player: You,
+                count: BoundValue("never_bound"),
+            ),
+        ],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "093", rarity: Uncommon, language: "en"),
+    ],
+)

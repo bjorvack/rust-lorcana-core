@@ -12,7 +12,7 @@
 
 - [x] 2.1 Implement structural checks for malformed RON, unknown fields, required fields, duplicate IDs, collector-number combinations, inks, classifications, kind/statistic combinations, and numeric bounds; verify each rejection has a stable code and location.
 - [x] 2.2 Implement semantic checks for binding references, kind-specific operations, keyword parameters, costs, triggers, durations, and unsupported variants; verify each semantic failure is reported without treating the variant as a no-op.
-- [ ] 2.3 Add regression fixtures for every documented validation category in `docs/testing.md`, and verify invalid fixtures fail while representative valid fixtures load.
+- [x] 2.3 Add regression fixtures for every documented validation category in `docs/testing.md`, and verify invalid fixtures fail while representative valid fixtures load.
 
 ## 3. Registry and diagnostics
 
