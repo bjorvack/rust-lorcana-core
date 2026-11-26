@@ -52,6 +52,8 @@ pub enum PlayerOrderError {
     Empty,
     /// The referenced player is not part of this order.
     UnknownPlayer,
+    /// The same player appears more than once in the order.
+    DuplicatePlayer,
 }
 
 impl fmt::Display for PlayerOrderError {
@@ -59,6 +61,7 @@ impl fmt::Display for PlayerOrderError {
         match self {
             Self::Empty => f.write_str("player order requires at least one player"),
             Self::UnknownPlayer => f.write_str("player is not in the turn order"),
+            Self::DuplicatePlayer => f.write_str("player appears more than once in the turn order"),
         }
     }
 }
@@ -77,10 +80,15 @@ impl PlayerOrder {
     ///
     /// # Errors
     ///
-    /// Returns [`PlayerOrderError::Empty`] when `players` is empty.
+    /// Returns [`PlayerOrderError::Empty`] when `players` is empty, or
+    /// [`PlayerOrderError::DuplicatePlayer`] when a player appears twice.
     pub fn new(players: Vec<PlayerId>) -> Result<Self, PlayerOrderError> {
         if players.is_empty() {
             return Err(PlayerOrderError::Empty);
+        }
+        let unique: BTreeSet<PlayerId> = players.iter().copied().collect();
+        if unique.len() != players.len() {
+            return Err(PlayerOrderError::DuplicatePlayer);
         }
         Ok(Self { players, active: 0 })
     }
@@ -176,6 +184,16 @@ mod tests {
     #[test]
     fn empty_order_is_rejected() {
         assert_eq!(PlayerOrder::new(vec![]).expect_err("empty"), PlayerOrderError::Empty);
+    }
+
+    #[test]
+    fn duplicate_players_are_rejected() {
+        let a = PlayerId::new(1);
+        let b = PlayerId::new(2);
+        assert_eq!(
+            PlayerOrder::new(vec![a, b, a]).expect_err("duplicate"),
+            PlayerOrderError::DuplicatePlayer
+        );
     }
 
     #[test]

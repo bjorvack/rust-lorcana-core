@@ -8,11 +8,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::expression::ability::AbilityId;
-use crate::expression::values::{
-    CardQuery, Characteristic, ConditionExpr, CountSource, Duration, EventKind, EventQuery,
-    KindFilter, PlayerRef, Predicate, ReferenceExpr, ValueExpr, Zone,
-};
-use crate::schema::{CardDefinition, CardDefinitionId, CardKind};
+use crate::expression::values::{Characteristic, Duration, EventKind, ValueExpr, Zone};
+use crate::schema::{CardDefinition, CardDefinitionId};
 
 use super::events::{
     CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
@@ -152,6 +149,8 @@ pub enum GameStateError {
     UnknownDefinition(CardDefinitionId),
     /// The value expression cannot be evaluated in the current engine state.
     UnsupportedValue(&'static str),
+    /// The referenced event does not exist in the event log.
+    UnknownEvent(EventId),
 }
 
 impl fmt::Display for GameStateError {
@@ -168,6 +167,7 @@ impl fmt::Display for GameStateError {
             Self::IntegerOverflow => f.write_str("integer overflow"),
             Self::UnknownDefinition(id) => write!(f, "unknown definition {id}"),
             Self::UnsupportedValue(msg) => write!(f, "unsupported value: {msg}"),
+            Self::UnknownEvent(id) => write!(f, "unknown event {id}"),
         }
     }
 }
@@ -313,12 +313,19 @@ impl GameState {
         visibility: Visibility,
         controller: Option<PlayerId>,
     ) -> Result<(), GameStateError> {
-        let instance =
-            self.instances.get(&instance_id).ok_or(GameStateError::UnknownCard(instance_id))?;
-        if instance.location.is_some() {
-            return Err(GameStateError::InvalidMove("card is already in a zone; use move_card"));
+        {
+            let instance =
+                self.instances.get(&instance_id).ok_or(GameStateError::UnknownCard(instance_id))?;
+            if instance.location.is_some() {
+                return Err(GameStateError::InvalidMove(
+                    "card is already in a zone; use move_card",
+                ));
+            }
         }
-        self.place_instance(instance_id, zone, zone_owner, visibility, controller)
+        let mut candidate = self.clone();
+        candidate.place_instance(instance_id, zone, zone_owner, visibility, controller)?;
+        *self = candidate;
+        Ok(())
     }
 
     /// Moves a card instance to `destination`.
@@ -332,6 +339,28 @@ impl GameState {
     /// Returns [`GameStateError`] for unknown cards, illegal moves, or stack
     /// extraction.
     pub fn move_card(
+        &mut self,
+        instance_id: CardInstanceId,
+        destination: Zone,
+        destination_owner: PlayerId,
+        visibility: Visibility,
+        controller: Option<PlayerId>,
+    ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.move_card_in_place(
+            instance_id,
+            destination,
+            destination_owner,
+            visibility,
+            controller,
+        )?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::move_card`] used inside atomic
+    /// batches; callers must guarantee atomicity.
+    fn move_card_in_place(
         &mut self,
         instance_id: CardInstanceId,
         destination: Zone,
@@ -353,11 +382,17 @@ impl GameState {
                 self.objects.get(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
 
             if object.stack.depth() > 1 {
-                return self.move_object(object_id, destination, destination_owner, visibility);
+                return self.move_object_in_place(
+                    object_id,
+                    destination,
+                    destination_owner,
+                    visibility,
+                );
             }
 
             let object = self.take_object_for_instance(instance_id)?;
             self.cleanup_object_abilities(&object);
+            self.cleanup_object_modifiers(object.id);
         } else {
             self.zones.remove_card_from_zone(instance_id, current.zone, current.owner)?;
         }
@@ -460,6 +495,12 @@ impl GameState {
         }
     }
 
+    /// Removes all modifiers targeting an object that left play. Gained
+    /// effects do not survive the end of an in-play lifetime.
+    fn cleanup_object_modifiers(&mut self, object_id: ObjectInstanceId) {
+        self.modifiers.retain(|_, modifier| modifier.target != object_id);
+    }
+
     /// Creates an ability instance on an in-play object.
     ///
     /// # Errors
@@ -523,10 +564,16 @@ impl GameState {
 
     /// Adds a characteristic modifier to `target`.
     ///
+    /// `generation_event` is the recorded event whose resolution created the
+    /// modifier; pass `None` for direct setup outside effect resolution.
+    ///
     /// # Errors
     ///
     /// Returns [`GameStateError::UnknownObject`] when `target` is not in play,
-    /// or [`GameStateError::Id`] when identifiers are exhausted.
+    /// [`GameStateError::UnsupportedValue`] when `duration` needs turn
+    /// sequencing or consumption tracking, [`GameStateError::UnknownEvent`]
+    /// when `generation_event` is not in the event log, or
+    /// [`GameStateError::Id`] when identifiers are exhausted.
     #[allow(clippy::too_many_arguments)]
     pub fn add_modifier(
         &mut self,
@@ -538,12 +585,28 @@ impl GameState {
         source: Option<EffectInstanceId>,
         duration: Duration,
         application_mode: ApplicationMode,
+        generation_event: Option<EventId>,
     ) -> Result<ModifierId, GameStateError> {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
         }
+        if matches!(
+            duration,
+            Duration::UntilStartOfNextTurn(_)
+                | Duration::DuringNextTurn(_)
+                | Duration::UntilConsumed
+                | Duration::UntilEvent(_)
+        ) {
+            return Err(GameStateError::UnsupportedValue(
+                "duration requires turn sequencing or consumption tracking",
+            ));
+        }
+        if let Some(event_id) = generation_event {
+            if !self.event_log.iter().any(|event| event.id == event_id) {
+                return Err(GameStateError::UnknownEvent(event_id));
+            }
+        }
         let id = self.modifier_id_gen.next_id()?;
-        let generation_event = self.next_event_id()?;
         let source_object =
             source.and_then(|s| self.generated_effects.get(&s)).and_then(|e| e.source);
         let controller = source
@@ -574,7 +637,7 @@ impl GameState {
             source,
             duration,
             application_mode,
-            Some(generation_event),
+            generation_event,
             self.turn.number,
         );
         self.modifiers.insert(id, modifier);
@@ -582,41 +645,20 @@ impl GameState {
     }
 
     /// Removes modifiers whose durations have expired.
-    pub fn expire_modifiers(&mut self) {
-        let active: std::collections::BTreeSet<ModifierId> =
-            self.modifiers.values().filter(|m| self.is_modifier_active(m)).map(|m| m.id).collect();
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// modifier set is left unchanged.
+    pub fn expire_modifiers(&mut self) -> Result<(), GameStateError> {
+        let mut active = std::collections::BTreeSet::new();
+        for modifier in self.modifiers.values() {
+            if self.is_modifier_active(modifier)? {
+                active.insert(modifier.id);
+            }
+        }
         self.modifiers.retain(|id, _| active.contains(id));
-    }
-
-    /// The effective value of `characteristic` for `object_id`, clamped to
-    /// non-negative gameplay values.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError::UnknownObject`] when `object_id` is not in play,
-    /// or other errors from value evaluation.
-    pub fn effective_characteristic(
-        &self,
-        object_id: ObjectInstanceId,
-        characteristic: Characteristic,
-    ) -> Result<i32, GameStateError> {
-        let raw = self.raw_characteristic_with(object_id, characteristic, &[])?;
-        let clamped = raw.clamp(0, i64::from(i32::MAX));
-        i32::try_from(clamped).map_err(|_| GameStateError::IntegerOverflow)
-    }
-
-    /// The raw signed value of `characteristic` for `object_id`, before
-    /// clamping.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError::UnknownObject`] when `object_id` is not in play.
-    pub fn raw_characteristic(
-        &self,
-        object_id: ObjectInstanceId,
-        characteristic: Characteristic,
-    ) -> Result<i64, GameStateError> {
-        self.raw_characteristic_with(object_id, characteristic, &[])
+        Ok(())
     }
 
     /// Applies `command` atomically and returns the event identifiers produced.
@@ -639,15 +681,25 @@ impl GameState {
     ///
     /// # Errors
     ///
-    /// Returns [`GameStateError::Id`] when event identifiers are exhausted.
+    /// Returns [`GameStateError::Id`] when event identifiers are exhausted, or
+    /// when a modifier duration cannot be evaluated during expiry. A failed
+    /// advance leaves the state unchanged.
     pub fn advance_turn(&mut self) -> Result<EventId, GameStateError> {
+        let mut candidate = self.clone();
+        let event_id = candidate.advance_turn_in_place()?;
+        *self = candidate;
+        Ok(event_id)
+    }
+
+    fn advance_turn_in_place(&mut self) -> Result<EventId, GameStateError> {
         let previous = self.players.active();
         self.players.advance();
         let new_active = self.players.active();
         self.turn.active_player = new_active;
         self.turn.number += 1;
         self.turn.phase = TurnPhase::StartOfTurn;
-        self.expire_modifiers();
+        self.expire_modifiers()?;
+        self.event_sequence = 0;
         self.record_event(
             EventKind::TurnAdvanced,
             None,
@@ -749,7 +801,6 @@ impl GameState {
         Ok(GameView {
             players: self.players.clone(),
             turn: self.turn.clone(),
-            seed: self.seed,
             instances,
             objects,
             modifiers,
@@ -780,11 +831,17 @@ impl GameState {
                     .ok_or(GameStateError::UnknownCard(*instance_id))?
                     .location;
                 let mut affected = vec![*instance_id];
+                let mut event_controller = self
+                    .instances
+                    .get(instance_id)
+                    .ok_or(GameStateError::UnknownCard(*instance_id))?
+                    .controller;
                 if let Some(ZoneLocation { zone: Zone::Play, .. }) = origin {
                     if let Some(object_id) = self.object_for_instance(*instance_id) {
                         if let Some(object) = self.objects.get(&object_id) {
                             affected =
                                 object.stack.entries().iter().map(|e| e.instance_id).collect();
+                            event_controller = object.controller;
                         }
                     }
                 }
@@ -797,18 +854,26 @@ impl GameState {
                     controller: *controller,
                 });
                 batch.apply(self)?;
+                // Kinds follow the destination for now; distinguishing game
+                // actions such as banishing from plain moves is deferred to
+                // the turn-action layer, which knows why the move happened.
                 let kind = match destination {
                     Zone::Play => EventKind::PlayedCard,
                     Zone::Inkwell => EventKind::InkedCard,
-                    Zone::Bag => EventKind::Banished,
                     _ => EventKind::CardLeftPlay,
                 };
-                let controller = controller.unwrap_or(self.players.active());
+                // A card entering play is controlled by its new controller at
+                // event time; departures keep the pre-move controller for
+                // last-known information.
+                let event_controller = match destination {
+                    Zone::Play => controller.unwrap_or(event_controller),
+                    _ => event_controller,
+                };
                 let event_id = self.record_event(
                     kind,
                     None,
                     EventCause::Command,
-                    controller,
+                    event_controller,
                     affected,
                     Vec::new(),
                     origin,
@@ -878,15 +943,17 @@ impl GameState {
                 let kind = match destination {
                     Zone::Play => EventKind::PlayedCard,
                     Zone::Inkwell => EventKind::InkedCard,
-                    Zone::Bag => EventKind::Banished,
                     _ => EventKind::CardLeftPlay,
                 };
-                let controller = controller.unwrap_or(self.players.active());
+                let event_controller = match destination {
+                    Zone::Play => controller.unwrap_or(object.controller),
+                    _ => object.controller,
+                };
                 let event_id = self.record_event(
                     kind,
                     Some(*object_id),
                     EventCause::Command,
-                    controller,
+                    event_controller,
                     affected,
                     Vec::new(),
                     origin,
@@ -939,383 +1006,6 @@ impl GameState {
         Ok(id)
     }
 
-    fn raw_characteristic_with(
-        &self,
-        object_id: ObjectInstanceId,
-        characteristic: Characteristic,
-        excluded: &[ModifierId],
-    ) -> Result<i64, GameStateError> {
-        let object =
-            self.objects.get(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
-        let top = object.stack.top().ok_or(GameStateError::InvalidMove("empty stack"))?;
-        let instance = self
-            .instances
-            .get(&top.instance_id)
-            .ok_or(GameStateError::UnknownCard(top.instance_id))?;
-        let printed = self.printed_characteristic(&instance.definition_id, characteristic)?;
-        let mut current = printed;
-        for modifier in self.modifiers.values() {
-            if modifier.target != object_id || modifier.characteristic != characteristic {
-                continue;
-            }
-            if !self.is_modifier_active(modifier) {
-                continue;
-            }
-            if excluded.contains(&modifier.id) {
-                continue;
-            }
-            let amount = self.modifier_amount(modifier, excluded)?;
-            current = match modifier.operation {
-                ModifierOperation::Add => {
-                    current.checked_add(amount).ok_or(GameStateError::IntegerOverflow)?
-                }
-                ModifierOperation::Set => amount,
-                ModifierOperation::Min => current.min(amount),
-                ModifierOperation::Max => current.max(amount),
-            };
-        }
-        Ok(current)
-    }
-
-    fn printed_characteristic(
-        &self,
-        definition_id: &CardDefinitionId,
-        characteristic: Characteristic,
-    ) -> Result<i64, GameStateError> {
-        let definition = self
-            .definitions
-            .get(definition_id)
-            .ok_or_else(|| GameStateError::UnknownDefinition(definition_id.clone()))?;
-        match &definition.kind {
-            CardKind::Character { strength, willpower, lore, .. } => match characteristic {
-                Characteristic::Strength => Ok(i64::from(*strength)),
-                Characteristic::Willpower => Ok(i64::from(*willpower)),
-                Characteristic::Lore => Ok(i64::from(*lore)),
-            },
-            _ => Ok(0),
-        }
-    }
-
-    fn modifier_amount(
-        &self,
-        modifier: &Modifier,
-        excluded: &[ModifierId],
-    ) -> Result<i64, GameStateError> {
-        match modifier.timing {
-            AmountTiming::ResolvedOnce => modifier
-                .resolved_amount
-                .map(i64::from)
-                .ok_or(GameStateError::UnsupportedValue("resolved amount missing")),
-            AmountTiming::Continuous | AmountTiming::Historical => {
-                // Continuous and historical amounts are re-evaluated on each query;
-                // historical expressions read from the event log.
-                let source_object = modifier
-                    .source
-                    .and_then(|s| self.generated_effects.get(&s))
-                    .and_then(|e| e.source);
-                let controller = modifier
-                    .source
-                    .and_then(|s| self.generated_effects.get(&s))
-                    .map_or(self.players.active(), |e| e.controller);
-                let mut next_excluded = excluded.to_vec();
-                next_excluded.push(modifier.id);
-                self.evaluate_value_with(
-                    &modifier.amount,
-                    source_object,
-                    modifier.target,
-                    controller,
-                    &next_excluded,
-                )
-            }
-        }
-    }
-
-    /// Evaluates a value expression for `target` without excluding any modifiers.
-    ///
-    /// `source` is the object that produced the expression, if any.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError`] for unsupported sub-expressions or evaluation failures.
-    pub fn evaluate_value(
-        &self,
-        expr: &ValueExpr,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        controller: PlayerId,
-    ) -> Result<i64, GameStateError> {
-        self.evaluate_value_with(expr, source, target, controller, &[])
-    }
-
-    fn evaluate_value_with(
-        &self,
-        expr: &ValueExpr,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        controller: PlayerId,
-        excluded: &[ModifierId],
-    ) -> Result<i64, GameStateError> {
-        match expr {
-            ValueExpr::Fixed(n) => Ok(i64::from(*n)),
-            ValueExpr::Stat { characteristic, of } => {
-                let object_id = Self::resolve_reference(of, source, target, controller)?;
-                self.raw_characteristic_with(object_id, *characteristic, excluded)
-            }
-            ValueExpr::Add(left, right) => {
-                let l = self.evaluate_value_with(left, source, target, controller, excluded)?;
-                let r = self.evaluate_value_with(right, source, target, controller, excluded)?;
-                l.checked_add(r).ok_or(GameStateError::IntegerOverflow)
-            }
-            ValueExpr::Subtract(left, right) => {
-                let l = self.evaluate_value_with(left, source, target, controller, excluded)?;
-                let r = self.evaluate_value_with(right, source, target, controller, excluded)?;
-                l.checked_sub(r).ok_or(GameStateError::IntegerOverflow)
-            }
-            ValueExpr::Max(left, right) => {
-                let l = self.evaluate_value_with(left, source, target, controller, excluded)?;
-                let r = self.evaluate_value_with(right, source, target, controller, excluded)?;
-                Ok(l.max(r))
-            }
-            ValueExpr::Min(left, right) => {
-                let l = self.evaluate_value_with(left, source, target, controller, excluded)?;
-                let r = self.evaluate_value_with(right, source, target, controller, excluded)?;
-                Ok(l.min(r))
-            }
-            ValueExpr::Conditional { condition, then_value, else_value } => {
-                if self.evaluate_condition_with(condition, source, target, controller, excluded)? {
-                    self.evaluate_value_with(then_value, source, target, controller, excluded)
-                } else {
-                    self.evaluate_value_with(else_value, source, target, controller, excluded)
-                }
-            }
-            ValueExpr::Count(source) => self.count_source(source, controller, excluded),
-            ValueExpr::EventCount(query) => self.count_events(query, controller),
-            ValueExpr::EventExists(query) => {
-                self.count_events(query, controller).map(|count| i64::from(count > 0))
-            }
-            _ => Err(GameStateError::UnsupportedValue(
-                "value expression not supported by the state engine",
-            )),
-        }
-    }
-
-    /// Evaluates a condition expression for `target` without excluding any modifiers.
-    ///
-    /// `source` is the object that produced the expression, if any.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError`] for unsupported sub-expressions or evaluation failures.
-    pub fn evaluate_condition(
-        &self,
-        condition: &ConditionExpr,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        controller: PlayerId,
-    ) -> Result<bool, GameStateError> {
-        self.evaluate_condition_with(condition, source, target, controller, &[])
-    }
-
-    fn evaluate_condition_with(
-        &self,
-        condition: &ConditionExpr,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        controller: PlayerId,
-        excluded: &[ModifierId],
-    ) -> Result<bool, GameStateError> {
-        match condition {
-            ConditionExpr::All(conditions) => {
-                for condition in conditions {
-                    if !self
-                        .evaluate_condition_with(condition, source, target, controller, excluded)?
-                    {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            ConditionExpr::Any(conditions) => {
-                for condition in conditions {
-                    if self
-                        .evaluate_condition_with(condition, source, target, controller, excluded)?
-                    {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
-            ConditionExpr::Not(condition) => {
-                let result =
-                    self.evaluate_condition_with(condition, source, target, controller, excluded)?;
-                Ok(!result)
-            }
-            ConditionExpr::Predicate(predicate) => {
-                self.evaluate_predicate(predicate, source, target, controller, excluded)
-            }
-        }
-    }
-
-    fn evaluate_predicate(
-        &self,
-        predicate: &Predicate,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        controller: PlayerId,
-        excluded: &[ModifierId],
-    ) -> Result<bool, GameStateError> {
-        match predicate {
-            Predicate::ValueComparison { left, op, right } => {
-                let l = self.evaluate_value_with(left, source, target, controller, excluded)?;
-                let r = self.evaluate_value_with(right, source, target, controller, excluded)?;
-                Ok(op.holds(l, r))
-            }
-            Predicate::CardExists(query) => Ok(self.count_query(query, controller, excluded)? > 0),
-            Predicate::EventMatches(query) => self.event_matches(query, controller),
-        }
-    }
-
-    fn count_source(
-        &self,
-        source: &CountSource,
-        controller: PlayerId,
-        excluded: &[ModifierId],
-    ) -> Result<i64, GameStateError> {
-        match source {
-            CountSource::Query(query) => self.count_query(query, controller, excluded),
-            CountSource::Group(_) => Err(GameStateError::UnsupportedValue(
-                "group counts are not supported by the state engine",
-            )),
-        }
-    }
-
-    fn count_query(
-        &self,
-        query: &CardQuery,
-        controller: PlayerId,
-        _excluded: &[ModifierId],
-    ) -> Result<i64, GameStateError> {
-        if query.classifications.is_some()
-            || query.name.is_some()
-            || query.inks.is_some()
-            || query.state.is_some()
-            || query.stat.is_some()
-            || query.group.is_some()
-            || query.filter_group.is_some()
-            || query.stack_position.is_some()
-            || query.exclude.is_some()
-        {
-            return Err(GameStateError::UnsupportedValue(
-                "card query filter not supported by the state engine",
-            ));
-        }
-        let owners: Vec<PlayerId> = match query.owner {
-            PlayerRef::You => vec![controller],
-            PlayerRef::Opponent => self.players.opponents_of(controller)?,
-            PlayerRef::Any => self.players.all().to_vec(),
-            PlayerRef::Iterated => {
-                return Err(GameStateError::UnsupportedValue(
-                    "player reference not supported in card query",
-                ))
-            }
-        };
-        let mut count: i64 = 0;
-        if query.zone == Zone::Play || query.zone == Zone::Bag || query.zone == Zone::Discard {
-            for instance in self.instances.values() {
-                if instance.location.map(|l| l.zone) != Some(query.zone) {
-                    continue;
-                }
-                if self.kind_matches(&instance.definition_id, query.card_type) {
-                    count += 1;
-                }
-            }
-        } else {
-            for owner in owners {
-                for instance in self.instances.values() {
-                    if instance.location.map(|l| l.zone) != Some(query.zone) {
-                        continue;
-                    }
-                    if let Some(location) = instance.location {
-                        if location.owner != owner {
-                            continue;
-                        }
-                    }
-                    if self.kind_matches(&instance.definition_id, query.card_type) {
-                        count += 1;
-                    }
-                }
-            }
-        }
-        Ok(count)
-    }
-
-    fn kind_matches(&self, definition_id: &CardDefinitionId, filter: KindFilter) -> bool {
-        let Some(definition) = self.definitions.get(definition_id) else {
-            return false;
-        };
-        match filter {
-            KindFilter::Any => true,
-            KindFilter::Character => matches!(definition.kind, CardKind::Character { .. }),
-            KindFilter::Action => matches!(definition.kind, CardKind::Action { .. }),
-            KindFilter::Song => matches!(definition.kind, CardKind::Action { song: true }),
-            KindFilter::Item => matches!(definition.kind, CardKind::Item),
-        }
-    }
-
-    fn resolve_reference(
-        reference: &ReferenceExpr,
-        source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
-        _controller: PlayerId,
-    ) -> Result<ObjectInstanceId, GameStateError> {
-        match reference {
-            ReferenceExpr::Source => source
-                .ok_or(GameStateError::UnsupportedValue("source reference with no source object")),
-            ReferenceExpr::ThisCard => Ok(target),
-            _ => {
-                Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
-            }
-        }
-    }
-
-    fn is_modifier_active(&self, modifier: &Modifier) -> bool {
-        match &modifier.duration {
-            Duration::ThisTurn => {
-                modifier.generation_turn == self.turn.number
-                    && self.turn.phase != TurnPhase::EndOfTurn
-            }
-            Duration::IndefiniteWhileSourceInPlay => match modifier.source {
-                Some(effect_id) => match self.generated_effects.get(&effect_id) {
-                    Some(effect) => match effect.source {
-                        Some(object_id) => self.objects.contains_key(&object_id),
-                        None => true,
-                    },
-                    None => false,
-                },
-                None => true,
-            },
-            Duration::While(condition) => {
-                let source_object = modifier
-                    .source
-                    .and_then(|s| self.generated_effects.get(&s))
-                    .and_then(|e| e.source);
-                let controller = modifier
-                    .source
-                    .and_then(|s| self.generated_effects.get(&s))
-                    .map_or(self.players.active(), |e| e.controller);
-                self.evaluate_condition_with(
-                    condition,
-                    source_object,
-                    modifier.target,
-                    controller,
-                    &[modifier.id],
-                )
-                .unwrap_or(false)
-            }
-            _ => true,
-        }
-    }
-
     fn can_see_face(viewer: PlayerId, instance: &CardInstance) -> bool {
         match instance.visibility {
             Visibility::FaceUp | Visibility::Revealed => true,
@@ -1325,81 +1015,6 @@ impl GameState {
                 _ => false,
             },
         }
-    }
-
-    fn count_events(
-        &self,
-        query: &EventQuery,
-        controller: PlayerId,
-    ) -> Result<i64, GameStateError> {
-        match query {
-            EventQuery::CountEvents { kind, owner, this_turn } => {
-                let opponents = self.players.opponents_of(controller)?;
-                let mut count: i64 = 0;
-                for event in &self.event_log {
-                    if event.kind != *kind {
-                        continue;
-                    }
-                    if *this_turn && event.turn_number != self.turn.number {
-                        continue;
-                    }
-                    match owner {
-                        PlayerRef::You => {
-                            if event.controller != controller {
-                                continue;
-                            }
-                        }
-                        PlayerRef::Opponent => {
-                            if !opponents.contains(&event.controller) {
-                                continue;
-                            }
-                        }
-                        PlayerRef::Any => {}
-                        PlayerRef::Iterated => {
-                            return Err(GameStateError::UnsupportedValue(
-                                "player reference not supported in event query",
-                            ))
-                        }
-                    }
-                    count += 1;
-                }
-                Ok(count)
-            }
-            EventQuery::DidControllerPlayKindThisTurn { kind } => {
-                let mut count: i64 = 0;
-                for event in &self.event_log {
-                    if event.kind != EventKind::PlayedCard {
-                        continue;
-                    }
-                    if event.turn_number != self.turn.number {
-                        continue;
-                    }
-                    if event.controller != controller {
-                        continue;
-                    }
-                    for card_id in &event.affected_cards {
-                        if let Some(instance) = self.instances.get(card_id) {
-                            if self.kind_matches(&instance.definition_id, *kind) {
-                                count += 1;
-                                break;
-                            }
-                        }
-                    }
-                }
-                Ok(count)
-            }
-            EventQuery::WasPaymentUsed { .. } => Err(GameStateError::UnsupportedValue(
-                "payment queries are not supported by the state engine",
-            )),
-        }
-    }
-
-    fn event_matches(
-        &self,
-        query: &EventQuery,
-        controller: PlayerId,
-    ) -> Result<bool, GameStateError> {
-        self.count_events(query, controller).map(|count| count > 0)
     }
 
     /// Moves an entire in-play stack out of play.
@@ -1419,6 +1034,21 @@ impl GameState {
         destination_owner: PlayerId,
         visibility: Visibility,
     ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.move_object_in_place(object_id, destination, destination_owner, visibility)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::move_object`] used inside atomic
+    /// batches; callers must guarantee atomicity.
+    fn move_object_in_place(
+        &mut self,
+        object_id: ObjectInstanceId,
+        destination: Zone,
+        destination_owner: PlayerId,
+        visibility: Visibility,
+    ) -> Result<(), GameStateError> {
         if destination == Zone::Play {
             return Err(GameStateError::InvalidMove(
                 "move_object cannot target Play; use shift or extract",
@@ -1429,6 +1059,7 @@ impl GameState {
             self.objects.remove(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
         self.zones.remove_from_play(object_id)?;
         self.cleanup_object_abilities(&object);
+        self.cleanup_object_modifiers(object_id);
 
         for entry in object.stack.entries() {
             let instance_id = entry.instance_id;
@@ -1462,6 +1093,28 @@ impl GameState {
         visibility: Visibility,
         controller: Option<PlayerId>,
     ) -> Result<CardInstanceId, GameStateError> {
+        let mut candidate = self.clone();
+        let extracted = candidate.extract_top_card_in_place(
+            object_id,
+            destination,
+            destination_owner,
+            visibility,
+            controller,
+        )?;
+        *self = candidate;
+        Ok(extracted)
+    }
+
+    /// In-place version of [`GameState::extract_top_card`] used inside atomic
+    /// batches; callers must guarantee atomicity.
+    fn extract_top_card_in_place(
+        &mut self,
+        object_id: ObjectInstanceId,
+        destination: Zone,
+        destination_owner: PlayerId,
+        visibility: Visibility,
+        controller: Option<PlayerId>,
+    ) -> Result<CardInstanceId, GameStateError> {
         let (instance_id, became_empty) = {
             let object =
                 self.objects.get_mut(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
@@ -1474,6 +1127,7 @@ impl GameState {
                 self.objects.remove(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
             self.zones.remove_from_play(object_id)?;
             self.cleanup_object_abilities(&removed);
+            self.cleanup_object_modifiers(object_id);
         }
 
         let instance =
@@ -1500,11 +1154,37 @@ impl GameState {
         visibility: Visibility,
         controller: PlayerId,
     ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.shift_card_onto_object_in_place(
+            object_id,
+            instance_id,
+            visibility,
+            controller,
+        )?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::shift_card_onto_object`]; validates
+    /// everything before the first mutation.
+    fn shift_card_onto_object_in_place(
+        &mut self,
+        object_id: ObjectInstanceId,
+        instance_id: CardInstanceId,
+        visibility: Visibility,
+        controller: PlayerId,
+    ) -> Result<(), GameStateError> {
         let instance =
             self.instances.get(&instance_id).ok_or(GameStateError::UnknownCard(instance_id))?;
         let location = instance.location.ok_or(GameStateError::NotInZone(instance_id))?;
         if location.zone == Zone::Play {
             return Err(GameStateError::InvalidMove("cannot shift a card that is already in play"));
+        }
+        if !self.players.contains(controller) {
+            return Err(GameStateError::UnknownPlayer(controller));
+        }
+        if !self.objects.contains_key(&object_id) {
+            return Err(GameStateError::UnknownObject(object_id));
         }
         let definition_id = instance.definition_id.clone();
         self.zones.remove_card_from_zone(instance_id, location.zone, location.owner)?;
@@ -1530,14 +1210,16 @@ impl GameState {
                 destination,
                 destination_owner,
                 visibility,
-            } => self.move_object(*object_id, *destination, *destination_owner, *visibility),
+            } => {
+                self.move_object_in_place(*object_id, *destination, *destination_owner, *visibility)
+            }
             ZoneTransition::MoveCard {
                 instance_id,
                 destination,
                 destination_owner,
                 visibility,
                 controller,
-            } => self.move_card(
+            } => self.move_card_in_place(
                 *instance_id,
                 *destination,
                 *destination_owner,
@@ -1551,7 +1233,7 @@ impl GameState {
                 visibility,
                 controller,
             } => {
-                self.extract_top_card(
+                self.extract_top_card_in_place(
                     *object_id,
                     *destination,
                     *destination_owner,
@@ -1653,6 +1335,11 @@ impl Default for ZoneTransitionBatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::expression::values::{
+        CardQuery, ConditionExpr, CountSource, EventQuery, KindFilter, PlayerRef, Predicate,
+        ReferenceExpr,
+    };
+    use crate::schema::CardKind;
 
     #[test]
     fn returning_card_gets_fresh_object_lifetime() {
@@ -1906,7 +1593,8 @@ mod tests {
     #[test]
     fn shift_onto_exerted_object_inherits_state() {
         let player = Player::new(PlayerId::new(1));
-        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
         let def = "ariel-spectacular-singer".parse::<CardDefinitionId>().expect("valid id");
 
         let bottom = state.create_instance(def.clone(), PlayerId::new(1)).expect("create bottom");
@@ -2011,6 +1699,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add");
 
@@ -2080,6 +1769,7 @@ mod tests {
                 Some(effect),
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add resolved");
 
@@ -2098,6 +1788,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("buff source");
 
@@ -2151,6 +1842,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add historical modifier");
 
@@ -2206,6 +1898,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add");
 
@@ -2274,6 +1967,7 @@ mod tests {
                 Some(effect),
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add");
 
@@ -2294,6 +1988,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("buff");
 
@@ -2662,11 +2357,608 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
+                None,
             )
             .expect("add");
 
         let view = state.view_for(PlayerId::new(1)).expect("view");
         assert_eq!(view.modifiers.len(), 1);
         assert_eq!(view.modifiers[0].amount, Some(3));
+    }
+
+    fn card_query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
+        CardQuery {
+            zone,
+            owner,
+            card_type,
+            classifications: None,
+            name: None,
+            inks: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        }
+    }
+
+    fn count_for(
+        state: &GameState,
+        query: CardQuery,
+        controller: PlayerId,
+        target: ObjectInstanceId,
+    ) -> Result<i64, GameStateError> {
+        state.evaluate_value(
+            &ValueExpr::Count(Box::new(CountSource::Query(Box::new(query)))),
+            None,
+            target,
+            controller,
+        )
+    }
+
+    /// Sets up a two-player game with one face-up character per player, each
+    /// controlling their own object. Returns the state and both objects.
+    fn two_player_play_state() -> (GameState, ObjectInstanceId, ObjectInstanceId) {
+        let a = Player::new(PlayerId::new(1));
+        let b = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[a, b]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        for player in [PlayerId::new(1), PlayerId::new(2)] {
+            let card = state.create_instance(def.id.clone(), player).expect("create");
+            state
+                .place_card(card, Zone::Play, player, Visibility::FaceUp, Some(player))
+                .expect("play");
+        }
+        let first = state.objects.keys().next().copied().expect("one object");
+        let second = state.objects.keys().nth(1).copied().expect("two objects");
+        (state, first, second)
+    }
+
+    #[test]
+    fn in_play_count_counts_stack_once_and_skips_facedown() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let bottom = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        let top = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        let facedown = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bottom");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal top");
+        state
+            .place_card(
+                facedown,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceDown,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play facedown");
+
+        let object = state.object_for_instance(bottom).expect("object");
+        state
+            .shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(1))
+            .expect("shift");
+
+        // Two face-up cards in one stack count as a single in-play character;
+        // the facedown object is not in play at all.
+        let count = count_for(
+            &state,
+            card_query(Zone::Play, PlayerRef::Any, KindFilter::Character),
+            PlayerId::new(1),
+            object,
+        )
+        .expect("count");
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn in_play_count_filters_by_controller() {
+        let (state, first, _) = two_player_play_state();
+
+        let yours = count_for(
+            &state,
+            card_query(Zone::Play, PlayerRef::You, KindFilter::Character),
+            PlayerId::new(1),
+            first,
+        )
+        .expect("count you");
+        let opponents = count_for(
+            &state,
+            card_query(Zone::Play, PlayerRef::Opponent, KindFilter::Character),
+            PlayerId::new(1),
+            first,
+        )
+        .expect("count opponent");
+        let any = count_for(
+            &state,
+            card_query(Zone::Play, PlayerRef::Any, KindFilter::Character),
+            PlayerId::new(1),
+            first,
+        )
+        .expect("count any");
+
+        assert_eq!(yours, 1);
+        assert_eq!(opponents, 1);
+        assert_eq!(any, 2);
+    }
+
+    #[test]
+    fn discard_count_filters_by_zone_owner() {
+        let (mut state, first, _) = two_player_play_state();
+        let def = character_definition("test-extra", 1, 1, 1);
+        state.add_definition(def.clone());
+
+        for player in [PlayerId::new(1), PlayerId::new(2)] {
+            let card = state.create_instance(def.id.clone(), player).expect("create");
+            state
+                .place_card(card, Zone::Discard, player, Visibility::FaceUp, None)
+                .expect("discard");
+        }
+
+        let yours = count_for(
+            &state,
+            card_query(Zone::Discard, PlayerRef::You, KindFilter::Character),
+            PlayerId::new(1),
+            first,
+        )
+        .expect("count you");
+        let any = count_for(
+            &state,
+            card_query(Zone::Discard, PlayerRef::Any, KindFilter::Character),
+            PlayerId::new(1),
+            first,
+        )
+        .expect("count any");
+
+        assert_eq!(yours, 1);
+        assert_eq!(any, 2);
+    }
+
+    #[test]
+    fn counting_cards_in_the_bag_is_rejected() {
+        let (state, first, _) = two_player_play_state();
+        let result = count_for(
+            &state,
+            card_query(Zone::Bag, PlayerRef::Any, KindFilter::Any),
+            PlayerId::new(1),
+            first,
+        );
+        assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
+    }
+
+    #[test]
+    fn unsupported_durations_are_rejected_at_creation() {
+        let (mut state, first, _) = two_player_play_state();
+        let durations = vec![
+            Duration::UntilStartOfNextTurn(PlayerRef::You),
+            Duration::DuringNextTurn(PlayerRef::You),
+            Duration::UntilConsumed,
+            Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
+                kind: KindFilter::Character,
+            })),
+        ];
+        for duration in durations {
+            let result = state.add_modifier(
+                first,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                duration,
+                ApplicationMode::AppliedAtResolution,
+                None,
+            );
+            assert!(
+                matches!(result, Err(GameStateError::UnsupportedValue(_))),
+                "duration should be rejected"
+            );
+        }
+        assert!(state.modifiers.is_empty());
+    }
+
+    #[test]
+    fn unsupported_while_condition_fails_loudly() {
+        let (mut state, first, _) = two_player_play_state();
+        let condition = ConditionExpr::Predicate(Predicate::CardExists(Box::new(card_query(
+            Zone::Bag,
+            PlayerRef::Any,
+            KindFilter::Any,
+        ))));
+        state
+            .add_modifier(
+                first,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::While(Box::new(condition)),
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("while durations are creatable");
+
+        assert!(state.effective_characteristic(first, Characteristic::Strength).is_err());
+        assert!(state.expire_modifiers().is_err());
+        // The failed expiry leaves the modifier set unchanged.
+        assert_eq!(state.modifiers.len(), 1);
+    }
+
+    #[test]
+    fn this_turn_modifier_stays_active_through_end_of_turn() {
+        let (mut state, first, _) = two_player_play_state();
+        state
+            .add_modifier(
+                first,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add");
+
+        state.turn.phase = TurnPhase::EndOfTurn;
+        // End-of-turn triggers may still read the modified value per CR 3.4.
+        assert_eq!(
+            state.effective_characteristic(first, Characteristic::Strength).expect("eff"),
+            5
+        );
+
+        state.advance_turn().expect("advance");
+        assert!(state.modifiers.is_empty());
+        assert_eq!(
+            state.effective_characteristic(first, Characteristic::Strength).expect("eff after"),
+            3
+        );
+    }
+
+    #[test]
+    fn failed_move_object_leaves_state_unchanged() {
+        let (mut state, first, _) = two_player_play_state();
+        let before = state.clone();
+
+        let result = state.move_object(first, Zone::Discard, PlayerId::new(99), Visibility::FaceUp);
+
+        assert!(result.is_err());
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn failed_shift_leaves_state_unchanged() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let bottom = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        let top = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let before = state.clone();
+
+        let unknown_object = ObjectInstanceId::new(999);
+        let result =
+            state.shift_card_onto_object(unknown_object, top, Visibility::FaceUp, PlayerId::new(1));
+
+        assert!(result.is_err());
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn shift_rejects_unknown_controller() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let bottom = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        let top = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let object = state.object_for_instance(bottom).expect("object");
+
+        let result =
+            state.shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(99));
+        assert!(matches!(result, Err(GameStateError::UnknownPlayer(_))));
+    }
+
+    #[test]
+    fn failed_extract_leaves_state_unchanged() {
+        let (mut state, first, _) = two_player_play_state();
+        let before = state.clone();
+
+        let result = state.extract_top_card(
+            first,
+            Zone::Discard,
+            PlayerId::new(99),
+            Visibility::FaceUp,
+            None,
+        );
+
+        assert!(result.is_err());
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn modifiers_do_not_outlive_their_target() {
+        let (mut state, first, _) = two_player_play_state();
+        state
+            .add_modifier(
+                first,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                AmountTiming::Continuous,
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add");
+        assert_eq!(state.modifiers.len(), 1);
+
+        state
+            .move_object(first, Zone::Discard, PlayerId::new(1), Visibility::FaceUp)
+            .expect("move");
+
+        assert!(state.modifiers.is_empty());
+    }
+
+    #[test]
+    fn generation_event_must_be_a_recorded_event() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+        let recorded = state.event_log.last().expect("event").id;
+
+        let bogus = state.add_modifier(
+            object,
+            Characteristic::Strength,
+            ModifierOperation::Add,
+            ValueExpr::Fixed(1),
+            AmountTiming::Continuous,
+            None,
+            Duration::ThisTurn,
+            ApplicationMode::AppliedAtResolution,
+            Some(EventId::new(999)),
+        );
+        assert!(matches!(bogus, Err(GameStateError::UnknownEvent(_))));
+
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                Some(recorded),
+            )
+            .expect("recorded event is valid provenance");
+
+        let modifier = state.modifiers.values().next().expect("modifier");
+        assert_eq!(modifier.generation_event, Some(recorded));
+    }
+
+    #[test]
+    fn add_modifier_does_not_consume_event_ids() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+        let first_event = state.event_log.last().expect("event").id;
+
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add");
+
+        state.advance_turn().expect("advance");
+        let second_event = state.event_log.last().expect("event").id;
+        assert_eq!(second_event.get(), first_event.get() + 1);
+    }
+
+    #[test]
+    fn event_sequence_restarts_each_turn() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("play");
+
+        let first = state.event_log.last().expect("event");
+        assert_eq!(first.turn_number, 1);
+        assert_eq!(first.sequence, 1);
+
+        state.advance_turn().expect("advance");
+        let advanced = state.event_log.last().expect("event");
+        assert_eq!(advanced.turn_number, 2);
+        assert_eq!(advanced.sequence, 1);
+    }
+
+    #[test]
+    fn failed_advance_turn_leaves_state_unchanged() {
+        let (mut state, first, _) = two_player_play_state();
+        let condition = ConditionExpr::Predicate(Predicate::CardExists(Box::new(card_query(
+            Zone::Bag,
+            PlayerRef::Any,
+            KindFilter::Any,
+        ))));
+        state
+            .add_modifier(
+                first,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::While(Box::new(condition)),
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add");
+        let before = state.clone();
+
+        assert!(state.advance_turn().is_err());
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn move_event_controller_is_the_cards_controller() {
+        let a = Player::new(PlayerId::new(1));
+        let b = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[a, b]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        // Player 2 controls the object even though player 1 is active.
+        let card = state.create_instance(def.id.clone(), PlayerId::new(2)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(2),
+                Visibility::FaceUp,
+                Some(PlayerId::new(2)),
+            )
+            .expect("play");
+        assert_eq!(state.players.active(), PlayerId::new(1));
+
+        state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Discard,
+                destination_owner: PlayerId::new(2),
+                visibility: Visibility::FaceUp,
+                controller: None,
+            })
+            .expect("move");
+
+        let event = state.event_log.last().expect("event");
+        assert_eq!(event.controller, PlayerId::new(2));
+    }
+
+    #[test]
+    fn play_event_controller_is_the_new_controller() {
+        let a = Player::new(PlayerId::new(1));
+        let b = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[a, b]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        // Player 1 owns the card but it enters play under player 2's control.
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(2),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(2)),
+            })
+            .expect("play");
+
+        let event = state.event_log.last().expect("event");
+        assert_eq!(event.controller, PlayerId::new(2));
     }
 }

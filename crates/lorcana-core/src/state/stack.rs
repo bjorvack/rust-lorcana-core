@@ -113,12 +113,6 @@ impl CardStack {
     pub fn entries(&self) -> &[StackEntry] {
         &self.entries
     }
-
-    /// Mutable access to all entries.
-    #[must_use]
-    pub fn entries_mut(&mut self) -> &mut Vec<StackEntry> {
-        &mut self.entries
-    }
 }
 
 /// An error manipulating a stack.

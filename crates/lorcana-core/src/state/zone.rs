@@ -188,12 +188,6 @@ impl ZoneState {
         &self.play
     }
 
-    /// Mutable access to the play zone.
-    #[must_use]
-    pub fn play_mut(&mut self) -> &mut Vec<ObjectInstanceId> {
-        &mut self.play
-    }
-
     /// The per-player zones for `player`.
     ///
     /// # Errors

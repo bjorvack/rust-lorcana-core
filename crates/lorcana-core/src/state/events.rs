@@ -178,8 +178,6 @@ pub struct GameView {
     pub players: PlayerOrder,
     /// Current turn and phase.
     pub turn: TurnState,
-    /// The seed used to initialize the RNG.
-    pub seed: u64,
     /// Visible or redacted card instances.
     pub instances: BTreeMap<CardInstanceId, CardInstanceView>,
     /// In-play objects; face-down or private cards are redacted.

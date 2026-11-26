@@ -3,6 +3,7 @@
 //! This module owns identity generation, players, zones, stacks, modifiers,
 //! events, and the [`GameState`](crate::state::GameState) container.
 
+mod eval;
 pub mod events;
 pub mod game;
 pub mod id;
