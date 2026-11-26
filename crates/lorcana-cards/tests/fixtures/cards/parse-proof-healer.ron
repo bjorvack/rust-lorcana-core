@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "parse-proof-healer",
+        name: CardName(name: "Parse Proof", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Healer", strength: 2, willpower: 3, lore: 1),
+        classifications: ["Dreamborn"],
+        text: "Gleam and Glow - When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way.",
+        keywords: [Rush],
+        abilities: [
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: Sequence([
+                    RemoveDamage(
+                        target: Select(CardSelection(
+                            query: CardQuery(zone: Play, owner: You, card_type: Character),
+                            quantity: Exactly(1),
+                        )),
+                        amount: UpTo(Fixed(3)),
+                        bind: Some("damage_removed"),
+                    ),
+                    Draw(
+                        player: You,
+                        count: ActualOutcome(effect: 0, metric: AmountRemoved),
+                    ),
+                ]),
+            )),
+        ],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "001", rarity: Rare, language: "en"),
+    ],
+)

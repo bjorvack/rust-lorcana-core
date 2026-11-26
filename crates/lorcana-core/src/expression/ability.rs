@@ -18,6 +18,7 @@ use crate::expression::values::{
 
 /// A stable local ability ID used by grants and ability references.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct AbilityId(String);
 
 impl AbilityId {

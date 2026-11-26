@@ -26,6 +26,7 @@ pub enum Placement {
 
 /// Identifies a counter kind, such as damage or a named counter.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct CounterId(String);
 
 impl CounterId {

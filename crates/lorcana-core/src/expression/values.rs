@@ -127,6 +127,7 @@ pub enum NameMatchMode {
 
 /// A stable, author-chosen identifier for a bound value or group.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct BindingId(String);
 
 /// The reason a binding identifier is invalid.
@@ -191,6 +192,7 @@ impl From<BindingId> for String {
 /// Identifies an earlier effect step inside the current effect sequence, so
 /// later clauses can reference what an earlier step actually did.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct EffectStepId(u32);
 
 impl EffectStepId {

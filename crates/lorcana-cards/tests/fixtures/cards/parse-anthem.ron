@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "parse-anthem",
+        name: CardName(name: "Parse Anthem", also_named: []),
+        inks: [Sapphire],
+        cost: 2,
+        inkable: true,
+        kind: Action(song: true),
+        classifications: [],
+        text: "Each player draws a card.",
+        effects: [
+            ForEachPlayer(
+                players: All,
+                effect: Draw(player: Iterated, count: Fixed(1)),
+            ),
+        ],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "148", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -19,6 +19,7 @@ use crate::expression::{AbilityExpr, EffectExpr, Keyword, PlayOption};
 
 /// Version of the RON card-file and manifest schema.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct SchemaVersion(u32);
 
 impl SchemaVersion {
@@ -50,6 +51,7 @@ impl Default for SchemaVersion {
 /// printings. Mechanical errata create a new revision-suffixed ID instead of
 /// reusing this one.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct CardDefinitionId(String);
 
 /// The reason a definition ID string is invalid.
@@ -221,6 +223,7 @@ pub enum Ink {
 /// Set 1 cards carry exactly one ink; the collection shape future-proofs
 /// dual-ink cards.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct InkSet(Vec<Ink>);
 
 /// The reason an ink collection is invalid.
@@ -343,6 +346,7 @@ impl CardKind {
 /// Official classifications grow over time, so values are checked against an
 /// allowed-value registry during validation instead of a closed Rust enum.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct Classification(String);
 
 impl Classification {
@@ -362,6 +366,7 @@ impl Classification {
 
 /// Official set number, one-based.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct SetNumber(NonZeroU16);
 
 /// The reason a set number is invalid.
@@ -395,6 +400,7 @@ impl SetNumber {
 
 /// Optional short display code for a set, such as `tfc`.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct SetCode(String);
 
 /// The reason a set code is invalid.
