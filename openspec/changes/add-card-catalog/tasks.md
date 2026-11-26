@@ -16,10 +16,10 @@
 
 ## 3. Registry and diagnostics
 
-- [ ] 3.1 Implement deterministic registry construction and stable lookup by gameplay ID, and verify repeated loading produces the same order and lookups.
-- [ ] 3.2 Implement collected diagnostics with file paths and stable error codes, and verify a multi-file corpus reports every independent failure.
-- [ ] 3.3 Model gameplay definitions separately from printing metadata and verify an alternate-art printing reuses mechanics while collector and language metadata remain distinct.
-- [ ] 3.4 Implement per-set registry views derived from printings, reject unknown set references with a stable diagnostic, and verify repeated loading produces the same per-set order.
+- [x] 3.1 Implement deterministic registry construction and stable lookup by gameplay ID, and verify repeated loading produces the same order and lookups.
+- [x] 3.2 Implement collected diagnostics with file paths and stable error codes, and verify a multi-file corpus reports every independent failure.
+- [x] 3.3 Model gameplay definitions separately from printing metadata and verify an alternate-art printing reuses mechanics while collector and language metadata remain distinct.
+- [x] 3.4 Implement per-set registry views derived from printings, reject unknown set references with a stable diagnostic, and verify repeated loading produces the same per-set order.
 
 ## 4. Schema evolution
 

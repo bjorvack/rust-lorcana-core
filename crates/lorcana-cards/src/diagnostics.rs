@@ -45,6 +45,10 @@ pub enum DiagnosticCode {
     SongOnlyPlayOption,
     /// A reference names a binding that no earlier effect step established.
     UnresolvedBinding,
+    /// A printing references a set that has no manifest.
+    UnknownSetReference,
+    /// Two set manifests declare the same set number.
+    DuplicateSetNumber,
 }
 
 impl DiagnosticCode {
@@ -69,6 +73,8 @@ impl DiagnosticCode {
             Self::CharacterOnlyOperation => "character-only-operation",
             Self::SongOnlyPlayOption => "song-only-play-option",
             Self::UnresolvedBinding => "unresolved-binding",
+            Self::UnknownSetReference => "unknown-set-reference",
+            Self::DuplicateSetNumber => "duplicate-set-number",
         }
     }
 }
