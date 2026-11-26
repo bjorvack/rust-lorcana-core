@@ -1,8 +1,8 @@
 //! Typed expression vocabulary: selections, references, values, conditions,
 //! quantities, durations, triggers, and event queries.
 //!
-//! This is the data model of [`docs/expression-semantics.md`](https://example.invalid):
-//! card definitions describe behavior with these types, and the runtime
+//! This is the data model of `docs/expression-semantics.md`: card
+//! definitions describe behavior with these types, and the runtime
 //! evaluates them without branching on card identity. The families are not
 //! interchangeable; in particular a cost's unordered `All` is not an effect's
 //! ordered `Sequence`.

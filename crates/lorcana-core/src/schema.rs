@@ -157,9 +157,8 @@ pub fn slug_from_full_name(full_name: &str) -> String {
             None => {}
         }
     }
-    while slug.starts_with('-') {
-        slug.remove(0);
-    }
+    let start = slug.find(|c| c != '-').unwrap_or(slug.len());
+    slug.drain(..start);
     while slug.ends_with('-') {
         slug.pop();
     }

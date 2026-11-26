@@ -12,4 +12,3 @@ workspace = true
 lorcana-core = { path = "../lorcana-core" }
 ron = { workspace = true }
 serde = { workspace = true }
-

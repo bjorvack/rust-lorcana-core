@@ -363,6 +363,8 @@ fn is_calendar_shaped_date(value: &str) -> bool {
     }
     let month: u32 = value[5..7].parse().unwrap_or(0);
     let day: u32 = value[8..10].parse().unwrap_or(0);
+    // Digits are verified above, so these parses cannot fail; the fallbacks
+    // only satisfy the type checker and fall outside the valid ranges.
     (1..=12).contains(&month) && (1..=31).contains(&day)
 }
 

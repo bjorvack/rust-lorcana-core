@@ -6,8 +6,8 @@
 //! `Sequence`, and a trigger's independent conditions are not one compound
 //! predicate.
 //!
-//! Field shapes follow [`docs/expression-semantics.md`](https://example.invalid)
-//! and the golden expression matrix sketches; unknown future variants fail
+//! Field shapes follow `docs/expression-semantics.md` and the golden
+//! expression matrix sketches; unknown future variants fail
 //! validation loudly until their runtime exists.
 
 pub mod ability;
