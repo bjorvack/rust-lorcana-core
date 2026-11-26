@@ -2,11 +2,12 @@
 //! derived per-set views.
 //!
 //! The registry is built from already-loaded files and manifests. Building
-//! runs structural validation over the whole corpus, rejects duplicate
-//! gameplay IDs and duplicate printings, and requires every printing's set
-//! to have a manifest. Iteration order is defined by the data — definitions
-//! ordered by ID, printings by set and collector number — so repeated
-//! loading produces identical registries regardless of file order.
+//! runs structural and semantic validation over the whole corpus, rejects
+//! duplicate gameplay IDs and duplicate printings, and requires every
+//! printing's set to have a manifest. Iteration order is defined by the
+//! data — definitions ordered by ID, printings by set and collector number
+//! — so repeated loading produces identical registries regardless of file
+//! order.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardFile, Printing, SetDef};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
+use crate::semantic;
 use crate::validation;
 
 /// The validated, deterministically ordered card catalog.
@@ -29,10 +31,11 @@ impl CardRegistry {
     ///
     /// # Errors
     ///
-    /// Returns every collected diagnostic when any file fails structural
-    /// validation, two definitions share a gameplay ID, two printings share
-    /// a set and collector number, two manifests declare the same set
-    /// number, or a printing references a set without a manifest.
+    /// Returns every collected diagnostic when any file fails structural or
+    /// semantic validation, two definitions share a gameplay ID, two
+    /// printings share a set and collector number, two manifests declare
+    /// the same set number, or a printing references a set without a
+    /// manifest.
     pub fn build(
         files: &[(PathBuf, CardFile)],
         manifests: &[(PathBuf, SetDef)],
@@ -40,6 +43,10 @@ impl CardRegistry {
         let mut diagnostics = validation::validate_corpus(files);
         for (path, manifest) in manifests {
             diagnostics.extend(validation::validate_set_manifest(path, manifest));
+        }
+        for (path, file) in files {
+            diagnostics.extend(semantic::validate_kind_semantics(path, &file.definition));
+            diagnostics.extend(semantic::validate_references(path, &file.definition));
         }
 
         let mut sets: BTreeMap<u16, SetDef> = BTreeMap::new();
@@ -156,6 +163,8 @@ mod tests {
     use std::str::FromStr;
 
     use super::*;
+    use lorcana_core::expression::values::{BindingId, PlayerRef, ValueExpr};
+    use lorcana_core::expression::EffectExpr;
     use lorcana_core::schema::{CardKind, CardName, Ink, InkSet, Rarity, SchemaVersion, SetNumber};
 
     fn minimal_card(id: &str, name: &str, collector: &str) -> CardFile {
@@ -299,6 +308,20 @@ mod tests {
         ];
         let error = CardRegistry::build(&files, &manifests).expect_err("duplicate manifests");
         assert!(error.iter().any(|d| d.code == DiagnosticCode::DuplicateSetNumber));
+    }
+
+    #[test]
+    fn semantic_diagnostics_block_registry_construction() {
+        let mut dangling = minimal_card("alpha-card", "Alpha Card", "001");
+        dangling.definition.effects = vec![EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::BoundValue(BindingId::new("never_bound").expect("valid"))),
+            bind: None,
+        }];
+        let files = vec![(PathBuf::from("cards/alpha-card.ron"), dangling)];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("unresolved binding must block construction");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::UnresolvedBinding));
     }
 
     #[test]

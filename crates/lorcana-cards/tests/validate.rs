@@ -133,3 +133,20 @@ fn semantic_pass_reports_missing_bindings_and_dangling_references() {
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code.as_str(), "unresolved-binding");
 }
+
+#[test]
+fn registry_construction_runs_the_semantic_pass() {
+    use lorcana_cards::registry::CardRegistry;
+    use lorcana_core::schema::SetDef;
+
+    let missing = fixture_path("cards/invalid-missing-binding.ron");
+    let card: CardFile = loader::load_card_file(&missing).unwrap();
+    let manifest: SetDef =
+        loader::load_set_manifest(&fixture_path("sets/parse-proof-set.ron")).unwrap();
+    let error = CardRegistry::build(
+        &[(missing.clone(), card)],
+        &[(fixture_path("sets/parse-proof-set.ron"), manifest)],
+    )
+    .expect_err("semantic failures must block registry construction");
+    assert!(error.iter().any(|d| d.code.as_str() == "unresolved-binding"));
+}
