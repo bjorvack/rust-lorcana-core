@@ -1,0 +1,189 @@
+//! Commands, provenance-bearing events, and player-facing views.
+//!
+//! Commands validate before they commit; committed commands become event
+//! records. Views redact hidden information so a UI cannot leak private-zone
+//! card faces.
+
+use std::collections::BTreeMap;
+
+use crate::expression::ability::AbilityId;
+use crate::expression::values::{Characteristic, EventKind, Zone};
+use crate::schema::CardDefinitionId;
+
+use super::game::{TurnState, ZoneLocation};
+use super::id::{CardInstanceId, EffectInstanceId, EventId, ObjectInstanceId, PlayerId};
+use super::modifier::ModifierOperation;
+use super::player::PlayerOrder;
+use super::zone::Visibility;
+
+/// Why an event happened.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EventCause {
+    /// A player command.
+    Command,
+    /// An ability or effect.
+    Ability,
+    /// A replacement effect.
+    Replacement,
+    /// A game rule.
+    Rule,
+}
+
+/// One committed game occurrence.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventRecord {
+    /// The event identifier.
+    pub id: EventId,
+    /// What happened.
+    pub kind: EventKind,
+    /// The object that caused the event, if any.
+    pub source: Option<ObjectInstanceId>,
+    /// Why the event happened.
+    pub cause: EventCause,
+    /// The controller of the source at the time.
+    pub controller: PlayerId,
+    /// Card instances affected by the event.
+    pub affected_cards: Vec<CardInstanceId>,
+    /// Players affected by the event.
+    pub affected_players: Vec<PlayerId>,
+    /// Where the affected cards came from, if any.
+    pub origin: Option<ZoneLocation>,
+    /// Where the affected cards went, if any.
+    pub destination: Option<ZoneLocation>,
+    /// The ability responsible, if any.
+    pub ability: Option<AbilityId>,
+    /// The generated effect responsible, if any.
+    pub effect: Option<EffectInstanceId>,
+    /// An optional payment identifier for events caused by costs.
+    pub payment_id: Option<u64>,
+    /// The turn number when the event happened.
+    pub turn_number: u32,
+    /// The sequence number within the turn.
+    pub sequence: u32,
+}
+
+/// A high-level command issued by a player or the engine.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Command {
+    /// Create a card instance from a loaded definition.
+    CreateInstance {
+        /// The card definition to instantiate.
+        definition_id: CardDefinitionId,
+        /// The owner of the new instance.
+        owner: PlayerId,
+    },
+    /// Place an instance that is not currently in any zone.
+    PlaceCard {
+        /// The instance to place.
+        instance_id: CardInstanceId,
+        /// The destination zone.
+        zone: Zone,
+        /// The owner of the destination zone.
+        zone_owner: PlayerId,
+        /// How the card's face should be visible.
+        visibility: Visibility,
+        /// The controller when `zone` is [`Zone::Play`].
+        controller: Option<PlayerId>,
+    },
+    /// Move a single card instance.
+    MoveCard {
+        /// The card to move.
+        instance_id: CardInstanceId,
+        /// Where to move it.
+        destination: Zone,
+        /// The owner of the destination zone.
+        destination_owner: PlayerId,
+        /// How the face should be visible.
+        visibility: Visibility,
+        /// The controller when `destination` is [`Zone::Play`].
+        controller: Option<PlayerId>,
+    },
+    /// Move an entire in-play stack.
+    MoveObject {
+        /// The object to move.
+        object_id: ObjectInstanceId,
+        /// Where to move it.
+        destination: Zone,
+        /// The owner of the destination zone.
+        destination_owner: PlayerId,
+        /// How the faces should be visible.
+        visibility: Visibility,
+    },
+    /// Extract the top card of a stack and move it elsewhere.
+    ExtractTop {
+        /// The stack to extract from.
+        object_id: ObjectInstanceId,
+        /// Where the extracted card goes.
+        destination: Zone,
+        /// The owner of the destination zone.
+        destination_owner: PlayerId,
+        /// How the face should be visible.
+        visibility: Visibility,
+        /// The controller when `destination` is [`Zone::Play`].
+        controller: Option<PlayerId>,
+    },
+    /// Pass priority or end the current phase/turn.
+    AdvanceTurn,
+}
+
+/// A player-facing view of a card instance.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CardInstanceView {
+    /// The card's owner.
+    pub owner: PlayerId,
+    /// The card's current controller.
+    pub controller: PlayerId,
+    /// Where the card is, if placed.
+    pub location: Option<ZoneLocation>,
+    /// The card's definition, redacted when hidden from the viewer.
+    pub definition_id: Option<CardDefinitionId>,
+    /// How the card's face is visible.
+    pub visibility: Visibility,
+}
+
+/// A player-facing view of an in-play object.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObjectView {
+    /// The object's controller.
+    pub controller: PlayerId,
+    /// Whether the object is ready.
+    pub ready: bool,
+    /// Whether the object has dried this turn.
+    pub drying: bool,
+    /// Damage currently on the object.
+    pub damage: u32,
+    /// The top card instance, if any.
+    pub top_instance: Option<CardInstanceId>,
+    /// The number of cards in the stack.
+    pub depth: usize,
+}
+
+/// A redacted view of an active modifier.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ModifierView {
+    /// The target object.
+    pub target: ObjectInstanceId,
+    /// The affected characteristic.
+    pub characteristic: Characteristic,
+    /// The modifier operation.
+    pub operation: ModifierOperation,
+    /// The resolved or continuous amount, if visible.
+    pub amount: Option<i32>,
+}
+
+/// A redacted view of the game state for one player.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GameView {
+    /// Ordered players with the active-player cursor.
+    pub players: PlayerOrder,
+    /// Current turn and phase.
+    pub turn: TurnState,
+    /// The seed used to initialize the RNG.
+    pub seed: u64,
+    /// Visible or redacted card instances.
+    pub instances: BTreeMap<CardInstanceId, CardInstanceView>,
+    /// In-play objects; face-down or private cards are redacted.
+    pub objects: BTreeMap<ObjectInstanceId, ObjectView>,
+    /// Active modifiers whose target is visible.
+    pub modifiers: Vec<ModifierView>,
+}

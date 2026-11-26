@@ -332,8 +332,12 @@ pub enum EventKind {
     InkedCard,
     /// A character was banished in a challenge.
     CharacterBanishedInChallenge,
+    /// A character was banished by an effect other than a challenge.
+    Banished,
     /// A card left play.
     CardLeftPlay,
+    /// The active player or turn advanced.
+    TurnAdvanced,
 }
 
 /// The kind of resource used for a payment.

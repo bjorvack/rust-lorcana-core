@@ -9,6 +9,9 @@ pub mod schema;
 /// Typed expression vocabulary evaluated by the runtime.
 pub mod expression;
 
+/// Deterministic runtime state, zones, and object lifetimes.
+pub mod state;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
