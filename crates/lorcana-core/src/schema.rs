@@ -357,9 +357,11 @@ impl CardKind {
 #[serde(transparent)]
 pub struct Classification(String);
 
-/// The classification values known to the catalog, sorted. This is the
-/// official Set 1 classification list.
-pub const KNOWN_CLASSIFICATIONS: &[&str] = &[
+/// The classification values known to the catalog, sorted. Derived from
+/// the official First Chapter card corpus (verified against the Lorcast
+/// Set 1 data and the official card gallery); later sets extend it
+/// additively.
+const KNOWN_CLASSIFICATIONS: &[&str] = &[
     "Alien",
     "Ally",
     "Broom",

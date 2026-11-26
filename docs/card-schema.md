@@ -177,7 +177,7 @@ enum CardKind {
 
 The first runtime only supports `Character`, `Action`, and `Item`. The `Location` variant is a future-compatibility placeholder and must fail validation until location behavior is implemented.
 
-Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change.
+Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change. Values are checked against an allowed-value registry derived from the implemented sets; unknown values fail validation, and the registry grows additively as later sets are implemented.
 
 The `Choose` operation in the example above happens during effect resolution, not when the action is announced.
 
@@ -243,7 +243,9 @@ Keyword and story ability names should be represented as metadata or stable loca
 
 The concrete numeric bounds are: ink cost `0..=10`, printed character
 statistics `0..=99`, keyword parameters positive, and release dates
-`YYYY-MM-DD`-shaped with month `01..=12` and day `01..=31`.
+`YYYY-MM-DD`-shaped with month `01..=12` and day `01..=31`. Classification
+values must be in the allowed-value registry, and a Shift cost must not be
+free — free play is its own play option, not an empty cost expression.
 
 ### Semantic validation
 

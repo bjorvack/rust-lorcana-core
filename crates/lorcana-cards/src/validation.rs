@@ -214,7 +214,7 @@ fn validate_definition(
 
     validate_kind(path, &definition.kind, diagnostics);
     validate_keywords(path, &definition.keywords, diagnostics);
-    validate_play_options(path, definition, diagnostics);
+    validate_play_option_costs(path, definition, diagnostics);
     for classification in &definition.classifications {
         if !classification.is_known() {
             diagnostics.push(Diagnostic::at_file(
@@ -276,9 +276,14 @@ fn check_stats(path: &Path, stats: &[(&str, i32)], diagnostics: &mut Vec<Diagnos
     }
 }
 
+/// The shared message for a Shift declared with no cost, used by both the
+/// keyword-instance check and the play-option check.
+const FREE_SHIFT_COST_MESSAGE: &str =
+    "Shift cost must not be free; free play is a play option, not a cost";
+
 /// Rejects a Shift play option declared with no cost: free play is its own
 /// play option, not an empty cost expression.
-fn validate_play_options(
+fn validate_play_option_costs(
     path: &Path,
     definition: &CardDefinition,
     diagnostics: &mut Vec<Diagnostic>,
@@ -288,9 +293,9 @@ fn validate_play_options(
             && matches!(option.cost, lorcana_core::expression::cost::CostExpr::None)
         {
             diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::InvalidKeywordParameter,
+                DiagnosticCode::InvalidPlayOption,
                 path,
-                "Shift cost must not be free; free play is a play option, not a cost",
+                FREE_SHIFT_COST_MESSAGE,
             ));
         }
     }
@@ -315,7 +320,7 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
                 diagnostics.push(Diagnostic::at_file(
                     DiagnosticCode::InvalidKeywordParameter,
                     path,
-                    "Shift cost must not be free; free play is a play option, not a cost",
+                    FREE_SHIFT_COST_MESSAGE,
                 ));
             }
             Keyword::Bodyguard

@@ -445,6 +445,20 @@ fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut V
     if let Some(stat) = &query.stat {
         read_value(path, &stat.value, scope, diagnostics);
     }
+    if let Some(classifications) = &query.classifications {
+        for classification in classifications {
+            if !classification.is_known() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidClassification,
+                    path,
+                    format!(
+                        "query classification {:?} is not in the allowed-value registry",
+                        classification.as_str()
+                    ),
+                ));
+            }
+        }
+    }
 }
 
 fn read_selection(

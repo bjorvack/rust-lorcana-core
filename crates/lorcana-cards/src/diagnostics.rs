@@ -55,6 +55,8 @@ pub enum DiagnosticCode {
     InvalidClassification,
     /// A grant references an ability the definition does not carry.
     UnresolvedAbilityReference,
+    /// A play option is not valid for the card kind or its cost shape.
+    InvalidPlayOption,
 }
 
 impl DiagnosticCode {
@@ -84,6 +86,7 @@ impl DiagnosticCode {
             Self::UnsupportedSchemaVersion => "unsupported-schema-version",
             Self::InvalidClassification => "invalid-classification",
             Self::UnresolvedAbilityReference => "unresolved-ability-reference",
+            Self::InvalidPlayOption => "invalid-play-option",
         }
     }
 }

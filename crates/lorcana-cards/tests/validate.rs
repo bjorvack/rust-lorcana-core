@@ -102,11 +102,11 @@ fn cost_composition_rejects_a_free_shift() {
     let card: CardFile = loader::load_card_file(&path).unwrap();
     let diagnostics = validation::validate_card_file(&path, &card);
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(diagnostics[0].code.as_str(), "invalid-keyword-parameter");
+    assert_eq!(diagnostics[0].code.as_str(), "invalid-play-option");
 }
 
 #[test]
-fn duplicate_gameplay_ids_are_rejected_across_fixture_files() {
+fn duplicate_gameplay_ids_are_rejected_when_a_definition_loads_twice() {
     let first = fixture_path("cards/parse-bolt.ron");
     let second = fixture_path("cards/parse-bolt.ron");
     let first_card: CardFile = loader::load_card_file(&first).unwrap();
