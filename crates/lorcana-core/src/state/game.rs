@@ -651,7 +651,7 @@ impl GameState {
                 i32::try_from(self.evaluate_value_with(
                     &amount,
                     source_object,
-                    target,
+                    Some(target),
                     controller,
                     &[id],
                 )?)
@@ -2818,7 +2818,7 @@ mod tests {
         state.evaluate_value(
             &ValueExpr::Count(Box::new(CountSource::Query(Box::new(query)))),
             None,
-            target,
+            Some(target),
             controller,
         )
     }
@@ -3734,7 +3734,7 @@ mod tests {
                 .evaluate_value_with(
                     &ink_paid,
                     None,
-                    ObjectInstanceId::new(1),
+                    Some(ObjectInstanceId::new(1)),
                     PlayerId::new(1),
                     &[]
                 )
@@ -3746,7 +3746,7 @@ mod tests {
                 .evaluate_value_with(
                     &counters_for_play,
                     None,
-                    ObjectInstanceId::new(1),
+                    Some(ObjectInstanceId::new(1)),
                     PlayerId::new(1),
                     &[]
                 )
@@ -3758,7 +3758,7 @@ mod tests {
                 .evaluate_value_with(
                     &counters_for_shift,
                     None,
-                    ObjectInstanceId::new(1),
+                    Some(ObjectInstanceId::new(1)),
                     PlayerId::new(1),
                     &[]
                 )

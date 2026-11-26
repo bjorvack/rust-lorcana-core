@@ -10,9 +10,9 @@
 
 ## 1. Cost algebra
 
-- [ ] 1.1 Implement no-cost, unordered complete obligation sets, exclusive branches, and atomic payment leaves, and verify representative costs parse and validate.
-- [ ] 1.2 Validate nested composition, invalid selections, and kind/zone requirements statically, detect overlapping obligations at plan time, and verify malformed costs fail with stable diagnostics before runtime use.
-- [ ] 1.3 Add unit tests proving one payment cannot satisfy two obligations and exactly one exclusive branch is selected.
+- [x] 1.1 Implement no-cost, unordered complete obligation sets, exclusive branches, and atomic payment leaves, and verify representative costs parse and validate.
+- [x] 1.2 Validate nested composition, invalid selections, and kind/zone requirements statically, detect overlapping obligations at plan time, and verify malformed costs fail with stable diagnostics before runtime use.
+- [x] 1.3 Add unit tests proving one payment cannot satisfy two obligations and exactly one exclusive branch is selected.
 
 ## 2. Quote and payment planning
 

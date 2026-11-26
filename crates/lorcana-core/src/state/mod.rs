@@ -27,7 +27,7 @@ pub use id::{
     ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
 pub use modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
-pub use payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
+pub use payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance, QuotedCost};
 pub use player::{Player, PlayerOrder, PlayerOrderError};
 pub use rng::DeterministicRng;
 pub use stack::{CardStack, Object, StackEntry, StackError};

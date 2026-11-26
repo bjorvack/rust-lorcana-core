@@ -144,35 +144,180 @@ pub struct PlayOption {
     pub cost: CostExpr,
 }
 
+/// Why a declared cost is structurally invalid.
+///
+/// Static, declaration-level checks only: dynamic amounts, selection
+/// candidates, and resource availability are runtime concerns.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CostShapeError {
+    /// An `All` or `OneOf` set has no branches.
+    EmptySet,
+    /// A fixed ink or lore amount is negative.
+    NegativeAmount,
+    /// A selection draws from a zone its payment action cannot pay from.
+    InvalidSelectionZone,
+    /// Two obligations in one unordered set claim the same payment action.
+    DuplicateObligation,
+    /// A counter cost does not use an exact quantity.
+    NonExactCounterQuantity,
+}
+
+impl CostShapeError {
+    /// A stable message describing the shape violation.
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::EmptySet => "cost set has no branches",
+            Self::NegativeAmount => "cost amount is negative",
+            Self::InvalidSelectionZone => {
+                "cost selection draws from a zone the payment cannot act on"
+            }
+            Self::DuplicateObligation => "one unordered set claims the same payment action twice",
+            Self::NonExactCounterQuantity => "counter cost requires an exact quantity",
+        }
+    }
+}
+
+impl CostExpr {
+    /// Validates the declared cost's structure before runtime use.
+    ///
+    /// Dynamic amounts are not evaluated here; only fixed literals and the
+    /// tree shape are checked. Nested `All` nodes are flattened before the
+    /// duplicate check, matching the planner's flattening step, while
+    /// `OneOf` branches are validated as independent alternatives.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`CostShapeError`] found, in depth-first order.
+    pub fn validate_shape(&self) -> Result<(), CostShapeError> {
+        match self {
+            CostExpr::None | CostExpr::Banish(_) | CostExpr::MoveCards { .. } => Ok(()),
+            CostExpr::All(children) | CostExpr::OneOf(children) => {
+                if children.is_empty() {
+                    return Err(CostShapeError::EmptySet);
+                }
+                for child in children {
+                    child.validate_shape()?;
+                }
+                if matches!(self, CostExpr::All(_)) {
+                    check_duplicate_leaves(children)?;
+                }
+                Ok(())
+            }
+            CostExpr::Ink(value) => {
+                check_non_negative(value)?;
+                // Exerting ink happens to the inkwell, not to cards in play;
+                // ink amounts carry no selection to validate.
+                Ok(())
+            }
+            CostExpr::Exert(selection) => check_exert_selection(selection),
+            CostExpr::Discard(selection) => {
+                if selection.query.zone != Zone::Hand {
+                    return Err(CostShapeError::InvalidSelectionZone);
+                }
+                Ok(())
+            }
+            CostExpr::RemoveCounters(counters) => {
+                if !matches!(counters.quantity, Quantity::Exactly(_)) {
+                    return Err(CostShapeError::NonExactCounterQuantity);
+                }
+                Ok(())
+            }
+            CostExpr::LoseLore { amount, .. } => check_non_negative(amount),
+        }
+    }
+}
+
+/// Two obligations claim the same payment action when they are the same
+/// identity-claiming leaf. Ink and lore losses are additive quantities, so
+/// repeating them is a larger total, not a double-claim.
+fn is_identity_claiming(leaf: &CostExpr) -> bool {
+    matches!(
+        leaf,
+        CostExpr::Exert(_)
+            | CostExpr::Discard(_)
+            | CostExpr::Banish(_)
+            | CostExpr::MoveCards { .. }
+            | CostExpr::RemoveCounters(_)
+    )
+}
+
+/// Depth-first flattening of nested `All` nodes into `flat`.
+fn flatten_all_leaves<'a>(child: &'a CostExpr, flat: &mut Vec<&'a CostExpr>) {
+    if let CostExpr::All(nested) = child {
+        for inner in nested {
+            flatten_all_leaves(inner, flat);
+        }
+    } else {
+        flat.push(child);
+    }
+}
+
+/// Flattens nested `All` nodes and reports when two flattened leaves claim
+/// the same payment action.
+fn check_duplicate_leaves(children: &[CostExpr]) -> Result<(), CostShapeError> {
+    let mut flat: Vec<&CostExpr> = Vec::new();
+    for child in children {
+        flatten_all_leaves(child, &mut flat);
+    }
+    for (index, leaf) in flat.iter().enumerate() {
+        if is_identity_claiming(leaf) && flat[..index].contains(leaf) {
+            return Err(CostShapeError::DuplicateObligation);
+        }
+    }
+    Ok(())
+}
+
+fn check_non_negative(value: &ValueExpr) -> Result<(), CostShapeError> {
+    if matches!(value, ValueExpr::Fixed(negative) if *negative < 0) {
+        return Err(CostShapeError::NegativeAmount);
+    }
+    Ok(())
+}
+
+fn check_exert_selection(selection: &CardSelection) -> Result<(), CostShapeError> {
+    // Exerting as a payment acts on cards in play (CR 1.7.5).
+    if selection.query.zone != Zone::Play {
+        return Err(CostShapeError::InvalidSelectionZone);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::expression::values::{Distinctness, PlayerRef, SelectionVisibility};
+    use crate::expression::values::{
+        CardSelection, Chooser, Distinctness, KindFilter, PlayerRef, Quantity, SelectionVisibility,
+    };
+
+    fn selection(zone: Zone) -> CardSelection {
+        CardSelection {
+            query: crate::expression::values::CardQuery {
+                zone,
+                owner: PlayerRef::You,
+                card_type: KindFilter::Any,
+                classifications: None,
+                name: None,
+                inks: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }
+    }
 
     #[test]
     fn cost_algebra_composes_all_and_one_of() {
         let ink_then_exert = CostExpr::All(vec![
             CostExpr::Ink(ValueExpr::Fixed(1)),
-            CostExpr::Exert(Box::new(CardSelection {
-                query: crate::expression::values::CardQuery {
-                    zone: Zone::Play,
-                    owner: PlayerRef::You,
-                    card_type: crate::expression::values::KindFilter::Character,
-                    classifications: None,
-                    name: None,
-                    inks: None,
-                    state: None,
-                    stack_position: None,
-                    stat: None,
-                    group: None,
-                    filter_group: None,
-                    exclude: None,
-                },
-                quantity: Quantity::Exactly(1),
-                chooser: Chooser::default(),
-                visibility: SelectionVisibility::default(),
-                distinct_by: Distinctness::default(),
-            })),
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
         ]);
         let alternatives = CostExpr::OneOf(vec![ink_then_exert.clone(), CostExpr::None]);
         assert_eq!(alternatives, CostExpr::OneOf(vec![ink_then_exert, CostExpr::None]));
@@ -192,5 +337,124 @@ mod tests {
         assert!(CounterId::new("damage").is_ok());
         assert!(CounterId::new("Not Valid").is_err());
         assert_eq!(CounterId::new("damage").expect("valid").as_str(), "damage");
+    }
+
+    #[test]
+    fn documented_combined_cost_validates() {
+        // docs example: ink plus exert plus banish on the same card is legal.
+        let cost = CostExpr::All(vec![
+            CostExpr::Ink(ValueExpr::Fixed(1)),
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+            CostExpr::Banish(Box::new(selection(Zone::Play))),
+        ]);
+        assert_eq!(cost.validate_shape(), Ok(()));
+    }
+
+    #[test]
+    fn repeated_exert_of_the_same_selection_is_a_duplicate() {
+        let cost = CostExpr::All(vec![
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+        ]);
+        assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
+    }
+
+    #[test]
+    fn nested_all_flattens_before_the_duplicate_check() {
+        let cost = CostExpr::All(vec![
+            CostExpr::All(vec![CostExpr::Exert(Box::new(selection(Zone::Play)))]),
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+        ]);
+        assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
+    }
+
+    #[test]
+    fn additive_quantities_and_distinct_actions_are_not_duplicates() {
+        let twice_ink = CostExpr::All(vec![
+            CostExpr::Ink(ValueExpr::Fixed(1)),
+            CostExpr::Ink(ValueExpr::Fixed(1)),
+        ]);
+        assert_eq!(twice_ink.validate_shape(), Ok(()));
+
+        // Exert then banish the same card: two actions, one payment each
+        // (CR 4.3.2.4).
+        let exert_then_banish = CostExpr::All(vec![
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+            CostExpr::Banish(Box::new(selection(Zone::Play))),
+        ]);
+        assert_eq!(exert_then_banish.validate_shape(), Ok(()));
+    }
+
+    #[test]
+    fn one_of_branches_are_independent_alternatives() {
+        let cost = CostExpr::OneOf(vec![
+            CostExpr::All(vec![
+                CostExpr::Exert(Box::new(selection(Zone::Play))),
+                CostExpr::Exert(Box::new(selection(Zone::Play))),
+            ]),
+            CostExpr::Discard(Box::new(selection(Zone::Hand))),
+        ]);
+        // The duplicate lives inside one branch; the other branch is a
+        // separate alternative and stays legal.
+        assert_eq!(
+            cost.validate_shape(),
+            Err(CostShapeError::DuplicateObligation),
+            "duplicates within a branch still fail"
+        );
+
+        let same_selection_across_branches = CostExpr::OneOf(vec![
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+            CostExpr::Exert(Box::new(selection(Zone::Play))),
+        ]);
+        assert_eq!(same_selection_across_branches.validate_shape(), Ok(()));
+    }
+
+    #[test]
+    fn empty_sets_are_rejected() {
+        assert_eq!(CostExpr::All(vec![]).validate_shape(), Err(CostShapeError::EmptySet));
+        assert_eq!(CostExpr::OneOf(vec![]).validate_shape(), Err(CostShapeError::EmptySet));
+    }
+
+    #[test]
+    fn negative_fixed_amounts_are_rejected() {
+        assert_eq!(
+            CostExpr::Ink(ValueExpr::Fixed(-1)).validate_shape(),
+            Err(CostShapeError::NegativeAmount)
+        );
+        assert_eq!(
+            CostExpr::LoseLore { player: Chooser::default(), amount: ValueExpr::Fixed(-2) }
+                .validate_shape(),
+            Err(CostShapeError::NegativeAmount)
+        );
+    }
+
+    #[test]
+    fn exert_and_discard_selections_validate_their_source_zone() {
+        assert_eq!(
+            CostExpr::Exert(Box::new(selection(Zone::Hand))).validate_shape(),
+            Err(CostShapeError::InvalidSelectionZone)
+        );
+        assert_eq!(
+            CostExpr::Discard(Box::new(selection(Zone::Play))).validate_shape(),
+            Err(CostShapeError::InvalidSelectionZone)
+        );
+        assert_eq!(CostExpr::Discard(Box::new(selection(Zone::Hand))).validate_shape(), Ok(()));
+    }
+
+    #[test]
+    fn counter_costs_require_exact_quantities() {
+        let up_to = CounterSelection {
+            counter: CounterId::new("damage").expect("valid"),
+            quantity: Quantity::UpTo(1),
+        };
+        assert_eq!(
+            CostExpr::RemoveCounters(up_to).validate_shape(),
+            Err(CostShapeError::NonExactCounterQuantity)
+        );
+        let exactly = CounterSelection {
+            counter: CounterId::new("damage").expect("valid"),
+            quantity: Quantity::Exactly(2),
+        };
+        assert_eq!(CostExpr::RemoveCounters(exactly).validate_shape(), Ok(()));
     }
 }

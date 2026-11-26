@@ -129,7 +129,7 @@ impl GameState {
                 self.evaluate_value_with(
                     &modifier.amount,
                     source_object,
-                    modifier.target,
+                    Some(modifier.target),
                     controller,
                     &next_excluded,
                 )
@@ -148,7 +148,7 @@ impl GameState {
         &self,
         expr: &ValueExpr,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         controller: PlayerId,
     ) -> Result<i64, GameStateError> {
         self.evaluate_value_with(expr, source, target, controller, &[])
@@ -158,7 +158,7 @@ impl GameState {
         &self,
         expr: &ValueExpr,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         controller: PlayerId,
         excluded: &[ModifierId],
     ) -> Result<i64, GameStateError> {
@@ -217,7 +217,7 @@ impl GameState {
         &self,
         condition: &ConditionExpr,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         controller: PlayerId,
     ) -> Result<bool, GameStateError> {
         self.evaluate_condition_with(condition, source, target, controller, &[])
@@ -227,7 +227,7 @@ impl GameState {
         &self,
         condition: &ConditionExpr,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         controller: PlayerId,
         excluded: &[ModifierId],
     ) -> Result<bool, GameStateError> {
@@ -267,7 +267,7 @@ impl GameState {
         &self,
         predicate: &Predicate,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         controller: PlayerId,
         excluded: &[ModifierId],
     ) -> Result<bool, GameStateError> {
@@ -384,13 +384,15 @@ impl GameState {
     fn resolve_reference(
         reference: &ReferenceExpr,
         source: Option<ObjectInstanceId>,
-        target: ObjectInstanceId,
+        target: Option<ObjectInstanceId>,
         _controller: PlayerId,
     ) -> Result<ObjectInstanceId, GameStateError> {
         match reference {
             ReferenceExpr::Source => source
                 .ok_or(GameStateError::UnsupportedValue("source reference with no source object")),
-            ReferenceExpr::ThisCard => Ok(target),
+            ReferenceExpr::ThisCard => target.ok_or(GameStateError::UnsupportedValue(
+                "this-card reference without an in-play target",
+            )),
             _ => {
                 Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
             }
@@ -424,7 +426,7 @@ impl GameState {
                 self.evaluate_condition_with(
                     condition,
                     source_object,
-                    modifier.target,
+                    Some(modifier.target),
                     controller,
                     &[modifier.id],
                 )
