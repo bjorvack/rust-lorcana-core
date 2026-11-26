@@ -15,6 +15,8 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::expression::{AbilityExpr, EffectExpr, Keyword, PlayOption};
+
 /// Version of the RON card-file and manifest schema.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct SchemaVersion(u32);
@@ -507,6 +509,18 @@ pub struct CardDefinition {
     pub classifications: Vec<Classification>,
     /// Printed rules text; display and audit data only, never parsed.
     pub text: String,
+    /// Keyword instances configured on the card.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<Keyword>,
+    /// Triggered, activated, static, and replacement abilities.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub abilities: Vec<AbilityExpr>,
+    /// Effects resolved when the card's action resolves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<EffectExpr>,
+    /// Alternate ways to play the card, such as Shift or singing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub play_options: Vec<PlayOption>,
 }
 
 impl CardDefinition {
@@ -688,6 +702,10 @@ mod tests {
             },
             classifications: vec![Classification::from_unchecked("Dreamborn".to_owned())],
             text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
         };
         assert_eq!(definition.full_name(), "Ariel \u{2013} Spectacular Singer");
         assert_eq!(
@@ -707,6 +725,10 @@ mod tests {
             kind: CardKind::Action { song: false },
             classifications: vec![],
             text: "Deal 3 damage to chosen character.".to_owned(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
         };
         assert_eq!(definition.full_name(), "Smash");
         assert_eq!(definition.expected_id(), Ok(definition.id.clone()));

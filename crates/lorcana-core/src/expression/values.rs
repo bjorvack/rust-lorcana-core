@@ -54,6 +54,30 @@ pub enum PlayerRef {
     Opponent,
     /// Any player.
     Any,
+    /// The player a per-player effect is currently iterating; valid only
+    /// inside per-player effect iteration.
+    Iterated,
+}
+
+/// A reference to a group of objects: a bound group or an implicit
+/// per-player group.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum GroupRef {
+    /// A group bound by an earlier effect step or payment.
+    Binding(BindingId),
+    /// Every opponent of the effect controller.
+    AllOpponents,
+    /// Every player in turn order.
+    AllPlayers,
+}
+
+/// Where a count or group operation reads its objects from.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum CountSource {
+    /// Cards matching a query right now.
+    Query(Box<CardQuery>),
+    /// A referenced group of objects, such as a payment binding.
+    Group(Box<GroupRef>),
 }
 
 /// A quantity constraint shared by selections, modal counts, and values.
@@ -155,6 +179,12 @@ impl FromStr for BindingId {
 impl fmt::Display for BindingId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+impl From<BindingId> for String {
+    fn from(binding: BindingId) -> Self {
+        binding.0
     }
 }
 
@@ -354,25 +384,27 @@ pub enum EventQuery {
 ///
 /// Timing (current, resolved-once, continuous, historical) is decided by the
 /// evaluating context; the schema does not make authors pick it per value.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ValueExpr {
     /// A constant; signed so intermediate arithmetic is representable.
     Fixed(i32),
-    /// The number of cards matching a query right now.
-    Count(Box<CardQuery>),
-    /// The number of distinct projected values in a bound group.
+    /// The number of cards matching a query right now, or the size of a
+    /// referenced group such as a payment binding.
+    Count(Box<CountSource>),
+    /// The number of distinct projected values in a referenced group.
     CountDistinct {
         /// What to project from each object.
         projection: Projection,
-        /// The bound group.
-        group: Box<ReferenceExpr>,
+        /// The referenced group.
+        group: Box<GroupRef>,
     },
-    /// The sum of projected values over a bound group.
+    /// The sum of projected values over a referenced group; per-player
+    /// binding groups aggregate by player.
     Sum {
         /// What to project from each object.
         projection: Projection,
-        /// The bound group.
-        group: Box<ReferenceExpr>,
+        /// The referenced group.
+        group: Box<GroupRef>,
     },
     /// A characteristic of the referenced object, raw and signed.
     Stat {
@@ -415,7 +447,7 @@ pub enum ValueExpr {
 }
 
 /// A predicate over current state, event history, or bound values.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Predicate {
     /// At least one card matches the query.
     CardExists(Box<CardQuery>),
@@ -434,7 +466,7 @@ pub enum Predicate {
 
 /// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
 /// vacuously true; an empty [`ConditionExpr::Any`] is vacuously false.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ConditionExpr {
     /// True when every subcondition holds.
     All(Vec<ConditionExpr>),
@@ -447,7 +479,7 @@ pub enum ConditionExpr {
 }
 
 /// A query over cards in zones.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardQuery {
     /// Which zone to look in.
@@ -477,6 +509,14 @@ pub struct CardQuery {
     /// Bound-group membership requirement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<GroupFilter>,
+    /// When set, the query filters an already-bound group instead of
+    /// scanning a zone; zone and owner are then ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_group: Option<BindingId>,
+    /// Objects matching this reference are excluded, encoding words such as
+    /// "another" in queries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude: Option<Box<ReferenceExpr>>,
 }
 
 /// A name filter for queries.
@@ -512,7 +552,7 @@ pub enum StackPosition {
 }
 
 /// A characteristic comparison filter for queries.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StatFilter {
     /// Which characteristic to compare.
@@ -569,7 +609,7 @@ pub enum Distinctness {
 }
 
 /// A card selection: query, quantity, chooser, visibility, and distinctness.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardSelection {
     /// Which cards are eligible.
@@ -589,7 +629,7 @@ pub struct CardSelection {
 
 /// A selection over cards, players, names, modes, cost branches, stack
 /// entries, or random hidden-zone cards.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum SelectionExpr {
     /// A card selection.
     Card(Box<CardSelection>),
@@ -638,7 +678,7 @@ pub enum SelectionExpr {
 }
 
 /// When a generated effect or modifier ends.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Duration {
     /// Lasts while the source card remains in play.
     IndefiniteWhileSourceInPlay,
@@ -660,9 +700,10 @@ pub enum Duration {
 ///
 /// Once-per-turn and once-per-resolution receipts are consumed by successful
 /// full resolution, not by queueing.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum UsagePolicy {
     /// No occurrence limit.
+    #[default]
     Unlimited,
     /// At most once per turn, checked at resolution.
     OncePerTurn,
@@ -670,14 +711,18 @@ pub enum UsagePolicy {
     OncePerResolution,
 }
 
-/// When an ability triggers.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// When an ability triggers. Independent trigger conditions are separate
+/// `TriggerExpr` values, not one compound predicate.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum TriggerExpr {
     /// The card carrying the ability was played.
     ThisCardPlayed,
-    /// The queried event occurred; independent trigger conditions are
-    /// separate `TriggerExpr` values, not one compound predicate.
-    OnEvent(Box<EventQuery>),
+    /// A character quested; the card reference filters which quest counts,
+    /// such as the source itself.
+    CharacterQuested {
+        /// The questing card, or any character when omitted.
+        card: Option<Box<ReferenceExpr>>,
+    },
 }
 
 #[cfg(test)]
@@ -761,6 +806,8 @@ mod tests {
                 stack_position: None,
                 stat: None,
                 group: None,
+                filter_group: None,
+                exclude: None,
             },
             quantity: Quantity::UpTo(2),
             chooser: Chooser::default(),
