@@ -4,7 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use lorcana_cards::loader::{self, DiagnosticCode};
+use lorcana_cards::diagnostics::{self, DiagnosticCode};
+use lorcana_cards::loader::{self};
 use lorcana_core::expression::{AbilityExpr, EffectExpr, Keyword};
 use lorcana_core::schema::{CardFile, CardKind, SetDef};
 
@@ -12,7 +13,7 @@ fn fixture_path(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(rel)
 }
 
-fn load_card(rel: &str) -> Result<CardFile, loader::Diagnostic> {
+fn load_card(rel: &str) -> Result<CardFile, diagnostics::Diagnostic> {
     loader::load_card_file(&fixture_path(rel))
 }
 

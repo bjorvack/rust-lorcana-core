@@ -249,6 +249,10 @@ Keyword and story ability names should be represented as metadata or stable loca
 - Valid card kind combinations.
 - `song: true` only on actions.
 
+The concrete numeric bounds are: ink cost `0..=10`, printed character
+statistics `0..=99`, keyword parameters positive, and release dates
+`YYYY-MM-DD`-shaped with month `01..=12` and day `01..=31`.
+
 ### Semantic validation
 
 - Selector references resolve to known bindings.

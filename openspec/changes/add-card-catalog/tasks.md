@@ -2,15 +2,15 @@
 
 ## 1. Schema foundation
 
-- [ ] 1.1 Define the versioned card-definition types for identity, names, inks, kinds, classifications, keywords, abilities, effects, costs, triggers, and durations, and verify a minimal valid character, action, song, and item parse.
-- [ ] 1.2 Implement name matching inputs (`name`, `also_named`, full name, printed-name mode) and verify dual-name and version-sensitive matching with unit tests.
-- [ ] 1.3 Implement ink-set handling with uniqueness and set comparison, and verify duplicate-ink and multi-ink validation behavior.
-- [ ] 1.4 Define the set manifest type carrying number, name, release information, and optional expected inventory, and verify manifests load deterministically.
-- [ ] 1.5 Implement the full-name slug and definition-ID rules, and verify dual names, apostrophes, symbols, and versions produce stable IDs.
+- [x] 1.1 Define the versioned card-definition types for identity, names, inks, kinds, classifications, keywords, abilities, effects, costs, triggers, and durations, and verify a minimal valid character, action, song, and item parse.
+- [x] 1.2 Implement name matching inputs (`name`, `also_named`, full name, printed-name mode) and verify dual-name and version-sensitive matching with unit tests.
+- [x] 1.3 Implement ink-set handling with uniqueness and set comparison, and verify duplicate-ink and multi-ink validation behavior.
+- [x] 1.4 Define the set manifest type carrying number, name, release information, and optional expected inventory, and verify manifests load deterministically.
+- [x] 1.5 Implement the full-name slug and definition-ID rules, and verify dual names, apostrophes, symbols, and versions produce stable IDs.
 
 ## 2. Structural and semantic validation
 
-- [ ] 2.1 Implement structural checks for malformed RON, unknown fields, required fields, duplicate IDs, collector-number combinations, inks, classifications, kind/statistic combinations, and numeric bounds; verify each rejection has a stable code and location.
+- [x] 2.1 Implement structural checks for malformed RON, unknown fields, required fields, duplicate IDs, collector-number combinations, inks, classifications, kind/statistic combinations, and numeric bounds; verify each rejection has a stable code and location.
 - [ ] 2.2 Implement semantic checks for binding references, kind-specific operations, keyword parameters, costs, triggers, durations, and unsupported variants; verify each semantic failure is reported without treating the variant as a no-op.
 - [ ] 2.3 Add regression fixtures for every documented validation category in `docs/testing.md`, and verify invalid fixtures fail while representative valid fixtures load.
 

@@ -1,0 +1,465 @@
+//! Structural validation of loaded card files and set manifests.
+//!
+//! Structural checks prove the loaded data is coherent per the schema:
+//! identity (filename and ID versus full-name slug), ink collections, kind
+//! statistics and bounds, keyword parameters, printing uniqueness, and set
+//! manifest shape. Every rejection is a collected diagnostic with a stable
+//! code, so authors can fix a whole file in one pass instead of failing on
+//! the first unrelated error.
+//!
+//! `serde(transparent)` newtypes deserialize as their inner values, which
+//! bypasses the checked constructors in `lorcana-core`; these checks
+//! restore those invariants on the loading side.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use lorcana_core::expression::Keyword;
+use lorcana_core::schema::{CardDefinition, CardFile, CardKind, Printing, SetDef};
+
+use crate::diagnostics::{Diagnostic, DiagnosticCode};
+
+/// The highest sensible ink cost for a card.
+pub const MAX_COST: u8 = 10;
+/// The highest sensible printed value for a character statistic.
+pub const MAX_STAT: i32 = 99;
+
+/// Validates one card file against all structural rules.
+#[must_use]
+pub fn validate_card_file(path: &Path, card: &CardFile) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    validate_filename(path, card, &mut diagnostics);
+    validate_definition(path, &card.definition, &mut diagnostics);
+    validate_printings(path, card, &mut diagnostics);
+    diagnostics
+}
+
+/// Validates a set manifest.
+#[must_use]
+pub fn validate_set_manifest(path: &Path, manifest: &SetDef) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    if let Some(code) = &manifest.code {
+        let valid = !code.as_str().is_empty()
+            && code.as_str().bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        if !valid {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidSetCode,
+                path,
+                format!("set code {:?} must be non-empty lowercase alphanumeric", code.as_str()),
+            ));
+        }
+    }
+    if manifest.name.trim().is_empty() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::EmptySetName,
+            path,
+            "set name must not be empty",
+        ));
+    }
+    if !is_calendar_shaped_date(&manifest.release_date) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidReleaseDate,
+            path,
+            format!(
+                "release date {:?} must be a YYYY-MM-DD calendar-shaped date",
+                manifest.release_date
+            ),
+        ));
+    }
+    if manifest.expected_gameplay_cards == Some(0) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::NumericBound,
+            path,
+            "expected gameplay cards must be at least one when present",
+        ));
+    }
+    diagnostics
+}
+
+/// Validates every file in a corpus and rejects duplicate gameplay IDs,
+/// identifying both sources of each duplicate.
+#[must_use]
+pub fn validate_corpus(files: &[(PathBuf, CardFile)]) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    let mut seen_ids: BTreeMap<&str, &Path> = BTreeMap::new();
+    for (path, card) in files {
+        diagnostics.extend(validate_card_file(path, card));
+        let id = card.definition.id.as_str();
+        if let Some(first_path) = seen_ids.get(id) {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::DuplicateDefinitionId,
+                path,
+                format!("gameplay ID {id:?} is already defined in {}", first_path.display()),
+            ));
+        } else {
+            seen_ids.insert(id, path);
+        }
+    }
+    diagnostics
+}
+
+fn validate_filename(path: &Path, card: &CardFile, diagnostics: &mut Vec<Diagnostic>) {
+    let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::FilenameMismatch,
+            path,
+            "file path has no usable stem to compare with the definition ID",
+        ));
+        return;
+    };
+    if stem != card.definition.id.as_str() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::FilenameMismatch,
+            path,
+            format!(
+                "filename stem {stem:?} must equal the definition ID {:?}",
+                card.definition.id.as_str()
+            ),
+        ));
+    }
+}
+
+fn validate_definition(
+    path: &Path,
+    definition: &CardDefinition,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match definition.expected_id() {
+        Ok(expected) if expected == definition.id => {}
+        Ok(expected) => diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::DefinitionIdMismatch,
+            path,
+            format!(
+                "definition ID {:?} must equal the full-name slug {:?}",
+                definition.id.as_str(),
+                expected.as_str()
+            ),
+        )),
+        Err(_) => diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::DefinitionIdMismatch,
+            path,
+            "full name produces an empty slug, so no valid definition ID exists",
+        )),
+    }
+
+    if definition.name.name.trim().is_empty() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::EmptyName,
+            path,
+            "main name must not be empty",
+        ));
+    }
+    for name in &definition.name.also_named {
+        if name.trim().is_empty() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::EmptyName,
+                path,
+                "additional matching names must not be empty",
+            ));
+        }
+    }
+
+    let inks = definition.inks.as_slice();
+    if inks.is_empty() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidInkSet,
+            path,
+            "ink collection must not be empty",
+        ));
+    } else {
+        for (index, ink) in inks.iter().enumerate() {
+            if inks[..index].contains(ink) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidInkSet,
+                    path,
+                    format!("ink collection lists {ink:?} more than once"),
+                ));
+            }
+        }
+    }
+
+    if definition.cost > MAX_COST {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::NumericBound,
+            path,
+            format!("cost {} exceeds the maximum of {MAX_COST}", definition.cost),
+        ));
+    }
+
+    validate_kind(path, &definition.kind, diagnostics);
+    validate_keywords(path, &definition.keywords, diagnostics);
+}
+
+fn validate_kind(path: &Path, kind: &CardKind, diagnostics: &mut Vec<Diagnostic>) {
+    match kind {
+        CardKind::Character { version, strength, willpower, lore } => {
+            if version.trim().is_empty() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::EmptyName,
+                    path,
+                    "character version must not be empty",
+                ));
+            }
+            for (name, value) in
+                [("strength", *strength), ("willpower", *willpower), ("lore", *lore)]
+            {
+                if !(0..=MAX_STAT).contains(&value) {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::NumericBound,
+                        path,
+                        format!("{name} {value} is outside 0..={MAX_STAT}"),
+                    ));
+                }
+            }
+        }
+        CardKind::Action { .. } | CardKind::Item => {}
+        CardKind::Location { .. } => diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::UnsupportedCardKind,
+            path,
+            "location cards have no implemented runtime and must not be loaded yet",
+        )),
+    }
+}
+
+fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Diagnostic>) {
+    for keyword in keywords {
+        match keyword {
+            Keyword::Challenger(amount) if *amount <= 0 => diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                format!("Challenger parameter {amount} must be positive"),
+            )),
+            Keyword::Singer(amount) if *amount == 0 => diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                "Singer parameter must be at least one",
+            )),
+            Keyword::Bodyguard
+            | Keyword::Challenger(_)
+            | Keyword::Evasive
+            | Keyword::Reckless
+            | Keyword::Rush
+            | Keyword::Shift { .. }
+            | Keyword::Singer(_)
+            | Keyword::Support
+            | Keyword::Ward => {}
+        }
+    }
+}
+
+fn validate_printings(path: &Path, card: &CardFile, diagnostics: &mut Vec<Diagnostic>) {
+    let mut seen: BTreeMap<(u16, &str), &Printing> = BTreeMap::new();
+    for printing in &card.printings {
+        if printing.collector_number.trim().is_empty() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::EmptyName,
+                path,
+                "collector number must not be empty",
+            ));
+        }
+        if printing.language.trim().is_empty() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::EmptyName,
+                path,
+                "language must not be empty",
+            ));
+        }
+        let key = (printing.set.get(), printing.collector_number.as_str());
+        if seen.insert(key, printing).is_some() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::DuplicatePrinting,
+                path,
+                format!(
+                    "set {} already lists collector number {:?}",
+                    printing.set.get(),
+                    printing.collector_number
+                ),
+            ));
+        }
+    }
+}
+
+/// Whether the string is a `YYYY-MM-DD` calendar-shaped date. This is a
+/// shape and range check, not a full calendar validation.
+fn is_calendar_shaped_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return false;
+    }
+    let digits = |slice: &[u8]| slice.iter().all(u8::is_ascii_digit);
+    if !(digits(&bytes[..4]) && digits(&bytes[5..7]) && digits(&bytes[8..10])) {
+        return false;
+    }
+    let month: u32 = value[5..7].parse().unwrap_or(0);
+    let day: u32 = value[8..10].parse().unwrap_or(0);
+    (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use lorcana_core::expression::Keyword;
+    use lorcana_core::schema::{
+        CardDefinition, CardDefinitionId, CardName, Classification, Ink, InkSet, Printing, Rarity,
+        SchemaVersion, SetCode, SetNumber,
+    };
+
+    /// A valid character definition whose ID matches its full-name slug.
+    fn character_definition() -> CardDefinition {
+        CardDefinition {
+            id: CardDefinitionId::from_full_name("Parse Proof \u{2013} Healer").expect("valid id"),
+            name: CardName { name: "Parse Proof".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amethyst]).expect("inks"),
+            cost: 3,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "Healer".to_owned(),
+                strength: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            classifications: vec![Classification::from_unchecked("Dreamborn".to_owned())],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn card_file(definition: CardDefinition) -> CardFile {
+        CardFile {
+            schema_version: SchemaVersion::CURRENT,
+            printings: vec![Printing {
+                set: SetNumber::new(1).expect("set"),
+                collector_number: "001".to_owned(),
+                rarity: Rarity::Rare,
+                language: "en".to_owned(),
+            }],
+            definition,
+        }
+    }
+
+    fn codes(diagnostics: &[Diagnostic]) -> Vec<DiagnosticCode> {
+        diagnostics.iter().map(|d| d.code).collect()
+    }
+
+    #[test]
+    fn valid_card_file_produces_no_diagnostics() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let diagnostics = validate_card_file(path, &card_file(character_definition()));
+        assert_eq!(diagnostics, Vec::new());
+    }
+
+    #[test]
+    fn filename_must_equal_the_definition_id() {
+        let path = Path::new("cards/wrong-name.ron");
+        let diagnostics = validate_card_file(path, &card_file(character_definition()));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::FilenameMismatch]);
+    }
+
+    #[test]
+    fn definition_id_must_equal_the_full_name_slug() {
+        let path = Path::new("cards/mismatched-id.ron");
+        let mut definition = character_definition();
+        definition.id = CardDefinitionId::from_str("mismatched-id").expect("valid id");
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DefinitionIdMismatch]);
+    }
+
+    #[test]
+    fn location_kind_is_rejected_as_unsupported() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        // A location has no version, so the name must already contain the
+        // full slug for the ID to stay coherent without one.
+        definition.name.name = "Parse Proof Healer".to_owned();
+        definition.kind = CardKind::Location { move_cost: 2, willpower: 4, lore: 1 };
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnsupportedCardKind]);
+    }
+
+    #[test]
+    fn costs_and_statistics_respect_bounds() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        definition.cost = MAX_COST + 1;
+        let diagnostics = validate_card_file(path, &card_file(definition.clone()));
+        assert!(codes(&diagnostics).contains(&DiagnosticCode::NumericBound));
+
+        let CardKind::Character { strength, .. } = &mut definition.kind else {
+            panic!("expected character");
+        };
+        *strength = MAX_STAT + 1;
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert!(codes(&diagnostics).contains(&DiagnosticCode::NumericBound));
+    }
+
+    #[test]
+    fn keyword_parameters_must_be_positive() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        definition.keywords = vec![Keyword::Challenger(0), Keyword::Singer(0)];
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert_eq!(
+            codes(&diagnostics),
+            vec![DiagnosticCode::InvalidKeywordParameter, DiagnosticCode::InvalidKeywordParameter,]
+        );
+    }
+
+    #[test]
+    fn duplicate_printings_are_rejected() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut card = card_file(character_definition());
+        card.printings.push(card.printings[0].clone());
+        let diagnostics = validate_card_file(path, &card);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DuplicatePrinting]);
+    }
+
+    #[test]
+    fn corpus_rejects_duplicate_gameplay_ids_and_identifies_both_sources() {
+        let first = PathBuf::from("cards-a/parse-proof-healer.ron");
+        let second = PathBuf::from("cards-b/parse-proof-healer.ron");
+        let files = vec![
+            (first.clone(), card_file(character_definition())),
+            (second.clone(), card_file(character_definition())),
+        ];
+        let diagnostics = validate_corpus(&files);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DuplicateDefinitionId]);
+        let message = diagnostics[0].message.clone();
+        assert!(message.contains("cards-a"));
+    }
+
+    #[test]
+    fn set_manifests_validate_name_release_date_and_bounds() {
+        let path = Path::new("sets/invalid-set.ron");
+        let manifest = SetDef {
+            schema_version: SchemaVersion::CURRENT,
+            number: SetNumber::new(1).expect("set"),
+            code: Some(SetCode::new("tfc").expect("valid code")),
+            name: "  ".to_owned(),
+            release_date: "August 18, 2023".to_owned(),
+            expected_gameplay_cards: Some(0),
+        };
+        let diagnostics = validate_set_manifest(path, &manifest);
+        assert_eq!(
+            codes(&diagnostics),
+            vec![
+                DiagnosticCode::EmptySetName,
+                DiagnosticCode::InvalidReleaseDate,
+                DiagnosticCode::NumericBound,
+            ]
+        );
+    }
+
+    #[test]
+    fn calendar_shaped_dates_are_checked_by_shape_and_range() {
+        assert!(is_calendar_shaped_date("2023-08-18"));
+        assert!(!is_calendar_shaped_date("2023-13-18"));
+        assert!(!is_calendar_shaped_date("2023-08-32"));
+        assert!(!is_calendar_shaped_date("August 18, 2023"));
+        assert!(!is_calendar_shaped_date("2023-8-8"));
+    }
+}

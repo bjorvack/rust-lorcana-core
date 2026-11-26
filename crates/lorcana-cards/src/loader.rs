@@ -6,62 +6,13 @@
 //! parsing; this module only proves the text is well-formed per the
 //! schema, including unknown-field rejection via `deny_unknown_fields`.
 
-use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::de::DeserializeOwned;
 
 use lorcana_core::schema::{CardFile, SetDef};
 
-/// A stable machine-readable failure class.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum DiagnosticCode {
-    /// The text could not be parsed per the schema, including unknown
-    /// fields and unknown variants.
-    Parse,
-    /// The file could not be read.
-    Io,
-}
-
-impl fmt::Display for DiagnosticCode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Parse => f.write_str("parse"),
-            Self::Io => f.write_str("io"),
-        }
-    }
-}
-
-/// A load failure with a stable code, source location, and human-readable
-/// message.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diagnostic {
-    /// The stable failure class.
-    pub code: DiagnosticCode,
-    /// The source file the failure came from.
-    pub file: PathBuf,
-    /// The one-based line, when known.
-    pub line: Option<usize>,
-    /// The one-based column, when known.
-    pub column: Option<usize>,
-    /// The human-readable detail.
-    pub message: String,
-}
-
-impl fmt::Display for Diagnostic {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "[{}] {}", self.code, self.message)?;
-        if let Some(line) = self.line {
-            write!(f, " at line {line}")?;
-            if let Some(column) = self.column {
-                write!(f, ", column {column}")?;
-            }
-        }
-        write!(f, " in {}", self.file.display())
-    }
-}
-
-impl std::error::Error for Diagnostic {}
+use crate::diagnostics::{Diagnostic, DiagnosticCode};
 
 fn parse_ron<T: DeserializeOwned>(file: &Path, input: &str) -> Result<T, Diagnostic> {
     ron::from_str(input).map_err(|error| Diagnostic {
