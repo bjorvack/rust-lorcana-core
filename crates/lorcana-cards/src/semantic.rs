@@ -7,12 +7,13 @@
 //! sees them. Targets behind bindings are resolved by the binding-reference
 //! pass; their kinds are only known at runtime.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
-use lorcana_core::expression::values::KindFilter;
+use lorcana_core::expression::values::{BindingId, CardQuery, CardSelection, KindFilter};
 use lorcana_core::expression::{
-    AbilityExpr, EffectExpr, ModifierCharacteristic, ObjectRef, ObjectTarget, PlayOptionKind,
-    ReferenceExpr, TriggerExpr,
+    AbilityExpr, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
+    ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, ValueExpr,
 };
 use lorcana_core::schema::{CardDefinition, CardKind};
 
@@ -47,6 +48,425 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
         walk_effect(path, context, effect, &mut diagnostics);
     }
     diagnostics
+}
+
+/// Bindings and effect steps that earlier clauses have established and
+/// later clauses may read.
+#[derive(Clone, Default)]
+struct Scope {
+    bindings: BTreeSet<String>,
+    /// Effect steps `0..steps_available` are established in the enclosing
+    /// sequence.
+    steps_available: u32,
+}
+
+impl Scope {
+    fn resolve(&self, binding: &BindingId) -> Option<&String> {
+        self.bindings.get(binding.as_str())
+    }
+
+    fn insert(&mut self, binding: &BindingId) {
+        self.bindings.insert(binding.as_str().to_owned());
+    }
+}
+
+/// Walks one clause: reads are checked against the current scope, child
+/// branches run on scope copies so their writes stay local, and bindings
+/// this clause establishes become visible only to later clauses.
+fn walk_clause(
+    path: &Path,
+    effect: &EffectExpr,
+    scope: &mut Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    read_effect(path, effect, scope, diagnostics);
+    match effect {
+        EffectExpr::Sequence(clauses) => {
+            let saved_steps = scope.steps_available;
+            for (index, clause) in clauses.iter().enumerate() {
+                scope.steps_available = u32::try_from(index).unwrap_or(u32::MAX);
+                walk_clause(path, clause, scope, diagnostics);
+            }
+            scope.steps_available = saved_steps;
+        }
+        EffectExpr::Optional { effect, bind_outcome } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = bind_outcome {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::If { then_effect, else_effect, .. } => {
+            let mut then_scope = scope.clone();
+            walk_clause(path, then_effect, &mut then_scope, diagnostics);
+            if let Some(else_effect) = else_effect {
+                let mut else_scope = scope.clone();
+                walk_clause(path, else_effect, &mut else_scope, diagnostics);
+            }
+        }
+        EffectExpr::ChooseOne { modes, .. } | EffectExpr::ChooseModes { modes, .. } => {
+            for mode in modes {
+                let mut mode_scope = scope.clone();
+                walk_clause(path, mode, &mut mode_scope, diagnostics);
+            }
+        }
+        EffectExpr::PhasedForEachPlayer { phases, .. } => {
+            for phase in phases {
+                let mut phase_scope = scope.clone();
+                walk_clause(path, phase, &mut phase_scope, diagnostics);
+            }
+        }
+        EffectExpr::PayThen { effect, bind_payment, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = bind_payment {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::ForEachPlayer { effect, per_player_bind, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = per_player_bind {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::CreateTrigger { effect, .. } | EffectExpr::CreateReplacement { effect, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+        }
+        EffectExpr::Bind { name, .. }
+        | EffectExpr::Select { bind: name, .. }
+        | EffectExpr::MoveCards { bind: Some(name), .. }
+        | EffectExpr::Draw { bind: Some(name), .. }
+        | EffectExpr::GainLore { bind: Some(name), .. }
+        | EffectExpr::LoseLore { bind: Some(name), .. }
+        | EffectExpr::Exert { bind: Some(name), .. }
+        | EffectExpr::DealDamage { bind: Some(name), .. }
+        | EffectExpr::PutDamage { bind: Some(name), .. }
+        | EffectExpr::RemoveDamage { bind: Some(name), .. }
+        | EffectExpr::MoveDamage { bind: Some(name), .. }
+        | EffectExpr::Discard { bind: Some(name), .. }
+        | EffectExpr::Banish { bind: Some(name), .. }
+        | EffectExpr::LookAt { bind: name, .. }
+        | EffectExpr::Search { bind: Some(name), .. } => {
+            scope.insert(name);
+        }
+        EffectExpr::Reveal { bind, per_player_bind, .. } => {
+            if let Some(binding) = bind {
+                scope.insert(binding);
+            }
+            if let Some(binding) = per_player_bind {
+                scope.insert(binding);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Validates every effect and ability of one definition for unresolved
+/// binding references. Action effects resolve as one ordered sequence of
+/// clauses; each ability starts from an empty scope because trigger guards
+/// and costs have no effect bindings in scope.
+#[must_use]
+pub fn validate_binding_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for ability in &definition.abilities {
+        match ability {
+            AbilityExpr::Triggered(triggered) => {
+                walk_clause_in_sequence(path, &triggered.effect, &mut diagnostics);
+            }
+            AbilityExpr::Activated(activated) => {
+                walk_clause_in_sequence(path, &activated.effect, &mut diagnostics);
+            }
+            AbilityExpr::Replacement(replacement) => {
+                walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
+            }
+            AbilityExpr::Static(_) => {}
+        }
+    }
+    // Action effects resolve as one ordered sequence of clauses, so each
+    // root clause may read the bindings and steps of earlier roots.
+    let mut scope = Scope::default();
+    for (index, effect) in definition.effects.iter().enumerate() {
+        scope.steps_available = u32::try_from(index).unwrap_or(u32::MAX);
+        walk_clause(path, effect, &mut scope, &mut diagnostics);
+    }
+    diagnostics
+}
+
+/// Walks a single-clause root (an ability effect) with an empty starting
+/// scope.
+fn walk_clause_in_sequence(path: &Path, effect: &EffectExpr, diagnostics: &mut Vec<Diagnostic>) {
+    let mut scope = Scope::default();
+    walk_clause(path, effect, &mut scope, diagnostics);
+}
+
+/// Checks the direct reads of one effect clause against the scope. Child
+/// clauses are checked by [`walk_clause`] as it recurses.
+fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    match effect {
+        EffectExpr::ApplyModifier { target, amount, .. } => {
+            read_object_ref(path, target, scope, diagnostics);
+            read_value(
+                path,
+                match amount {
+                    lorcana_core::expression::effects::ValueTiming::Resolved(value)
+                    | lorcana_core::expression::effects::ValueTiming::Current(value) => value,
+                },
+                scope,
+                diagnostics,
+            );
+        }
+        EffectExpr::GrantAbility { target, .. }
+        | EffectExpr::Exert { target, .. }
+        | EffectExpr::Ready { target, .. } => {
+            read_object_ref(path, target, scope, diagnostics);
+        }
+        EffectExpr::Banish { target, .. }
+        | EffectExpr::PutDamage { target, .. }
+        | EffectExpr::RemoveDamage { target, .. } => {
+            read_object_target(path, target, scope, diagnostics);
+        }
+        EffectExpr::DealDamage { target, source, .. } => {
+            read_object_target(path, target, scope, diagnostics);
+            if let Some(source) = source {
+                read_reference(path, source, scope, diagnostics);
+            }
+        }
+        EffectExpr::MoveDamage { from, to, .. } => {
+            read_object_target(path, from, scope, diagnostics);
+            read_object_target(path, to, scope, diagnostics);
+        }
+        EffectExpr::GainLore { amount, .. } | EffectExpr::LoseLore { amount, .. } => {
+            read_value(path, amount, scope, diagnostics);
+        }
+        EffectExpr::Draw { count, .. } => {
+            read_value(path, count, scope, diagnostics);
+        }
+        EffectExpr::Bind { value, .. } => {
+            read_value(path, value, scope, diagnostics);
+        }
+        EffectExpr::Select { selection, .. }
+        | EffectExpr::MoveCards { selection, .. }
+        | EffectExpr::Discard { selection, .. } => {
+            read_selection(path, selection, scope, diagnostics);
+        }
+        EffectExpr::Search { query, .. } => {
+            read_query(path, query, scope, diagnostics);
+        }
+        EffectExpr::Reveal { from, .. } | EffectExpr::LookAt { from, .. } => {
+            read_reveal_source(path, from, scope, diagnostics);
+        }
+        EffectExpr::If { condition, .. } => {
+            read_condition(path, condition, scope, diagnostics);
+        }
+        EffectExpr::PayThen { cost, .. } => {
+            read_cost(path, cost, scope, diagnostics);
+        }
+        _ => {}
+    }
+}
+
+fn read_object_ref(
+    path: &Path,
+    target: &ObjectRef,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match target {
+        ObjectRef::Binding(binding) | ObjectRef::PerPlayer(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ObjectRef::Source | ObjectRef::ThisCard => {}
+    }
+}
+
+fn read_object_target(
+    path: &Path,
+    target: &ObjectTarget,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let ObjectTarget::Referenced(reference) = target {
+        read_object_ref(path, reference, scope, diagnostics);
+    }
+}
+
+fn read_reference(
+    path: &Path,
+    reference: &ReferenceExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match reference {
+        ReferenceExpr::Binding(binding)
+        | ReferenceExpr::RemainderOf(binding)
+        | ReferenceExpr::PaidWith(binding)
+        | ReferenceExpr::CardsUnder(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ReferenceExpr::LastKnown(inner) => {
+            read_reference(path, inner, scope, diagnostics);
+        }
+        ReferenceExpr::Source
+        | ReferenceExpr::Controller
+        | ReferenceExpr::TriggeringCard
+        | ReferenceExpr::TriggeringPlayer
+        | ReferenceExpr::ThisCard
+        | ReferenceExpr::AffectedBy(_) => {}
+    }
+}
+
+fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    match value {
+        ValueExpr::Count(source) => match &**source {
+            CountSource::Query(query) => read_query(path, query, scope, diagnostics),
+            CountSource::Group(group) => read_group(path, group, scope, diagnostics),
+        },
+        ValueExpr::Sum { group, .. } | ValueExpr::CountDistinct { group, .. } => {
+            read_group(path, group, scope, diagnostics);
+        }
+        ValueExpr::Stat { of, .. } => {
+            read_reference(path, of, scope, diagnostics);
+        }
+        ValueExpr::BoundValue(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ValueExpr::Add(left, right)
+        | ValueExpr::Subtract(left, right)
+        | ValueExpr::Max(left, right)
+        | ValueExpr::Min(left, right) => {
+            read_value(path, left, scope, diagnostics);
+            read_value(path, right, scope, diagnostics);
+        }
+        ValueExpr::Conditional { condition, then_value, else_value } => {
+            read_condition(path, condition, scope, diagnostics);
+            read_value(path, then_value, scope, diagnostics);
+            read_value(path, else_value, scope, diagnostics);
+        }
+        ValueExpr::Fixed(_) | ValueExpr::EventCount(_) | ValueExpr::EventExists(_) => {}
+        ValueExpr::ActualOutcome { effect, .. } => {
+            if effect.get() >= scope.steps_available {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::UnresolvedBinding,
+                    path,
+                    format!("effect step {} has not resolved yet in this sequence", effect.get()),
+                ));
+            }
+        }
+    }
+}
+
+fn read_group(path: &Path, group: &GroupRef, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    if let GroupRef::Binding(binding) = group {
+        check_resolved(path, binding, scope, diagnostics);
+    }
+}
+
+fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    if let Some(group) = &query.filter_group {
+        check_resolved(path, group, scope, diagnostics);
+    }
+    if let Some(filter) = &query.group {
+        check_resolved(path, &filter.group, scope, diagnostics);
+    }
+    if let Some(stat) = &query.stat {
+        read_value(path, &stat.value, scope, diagnostics);
+    }
+}
+
+fn read_selection(
+    path: &Path,
+    selection: &CardSelection,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    read_query(path, &selection.query, scope, diagnostics);
+}
+
+fn read_reveal_source(
+    path: &Path,
+    source: &RevealSource,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let RevealSource::Group(binding) = source {
+        check_resolved(path, binding, scope, diagnostics);
+    }
+}
+
+fn read_condition(
+    path: &Path,
+    condition: &lorcana_core::expression::values::ConditionExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    use lorcana_core::expression::values::ConditionExpr;
+    match condition {
+        ConditionExpr::All(conditions) | ConditionExpr::Any(conditions) => {
+            for inner in conditions {
+                read_condition(path, inner, scope, diagnostics);
+            }
+        }
+        ConditionExpr::Not(inner) => read_condition(path, inner, scope, diagnostics),
+        ConditionExpr::Predicate(predicate) => match predicate {
+            lorcana_core::expression::values::Predicate::CardExists(query) => {
+                read_query(path, query, scope, diagnostics);
+            }
+            lorcana_core::expression::values::Predicate::ValueComparison {
+                left, right, ..
+            } => {
+                read_value(path, left, scope, diagnostics);
+                read_value(path, right, scope, diagnostics);
+            }
+            lorcana_core::expression::values::Predicate::EventMatches(_) => {}
+        },
+    }
+}
+
+fn read_cost(
+    path: &Path,
+    cost: &lorcana_core::expression::cost::CostExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    use lorcana_core::expression::cost::CostExpr;
+    match cost {
+        CostExpr::All(costs) | CostExpr::OneOf(costs) => {
+            for inner in costs {
+                read_cost(path, inner, scope, diagnostics);
+            }
+        }
+        CostExpr::Ink(value) => read_value(path, value, scope, diagnostics),
+        CostExpr::Exert(selection) | CostExpr::Discard(selection) | CostExpr::Banish(selection) => {
+            read_selection(path, selection, scope, diagnostics);
+        }
+        CostExpr::MoveCards { cards, .. } => {
+            read_selection(path, cards, scope, diagnostics);
+        }
+        CostExpr::LoseLore { amount, .. } => {
+            read_value(path, amount, scope, diagnostics);
+        }
+        CostExpr::None | CostExpr::RemoveCounters(_) => {}
+    }
+}
+
+fn check_resolved(
+    path: &Path,
+    binding: &BindingId,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if scope.resolve(binding).is_none() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::UnresolvedBinding,
+            path,
+            format!(
+                "binding {:?} is never established by an earlier effect step",
+                binding.as_str()
+            ),
+        ));
+    }
 }
 
 /// What the resolving card can do, derived from its kind.
@@ -329,8 +749,9 @@ mod tests {
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
-        BindingId, CardQuery, CardSelection, Chooser, Distinctness, Duration, KindFilter,
-        PlayerRef, Quantity, SelectionVisibility, UsagePolicy, ValueExpr, Zone,
+        BindingId, CardQuery, CardSelection, Chooser, Distinctness, Duration, EffectStepId,
+        KindFilter, OutcomeMetric, PlayerRef, Quantity, SelectionVisibility, UsagePolicy,
+        ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
@@ -521,5 +942,94 @@ mod tests {
             effect: EffectExpr::Sequence(vec![]),
             usage_policy: UsagePolicy::default(),
         }))];
+    }
+
+    fn rapunzel_style_effects() -> Vec<EffectExpr> {
+        vec![
+            EffectExpr::RemoveDamage {
+                target: choose_character(),
+                amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(3))),
+                bind: Some(BindingId::new("damage_removed").expect("valid")),
+            },
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::ActualOutcome {
+                    effect: EffectStepId::new(0),
+                    metric: OutcomeMetric::AmountRemoved,
+                }),
+                bind: None,
+            },
+        ]
+    }
+
+    #[test]
+    fn golden_removal_binding_resolves_for_a_later_clause() {
+        let mut definition = character();
+        definition.effects = rapunzel_style_effects();
+        assert_eq!(validate_binding_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn bindings_established_by_later_clauses_are_unresolved_earlier() {
+        let mut definition = character();
+        definition.effects = vec![
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::BoundValue(
+                    BindingId::new("damage_removed").expect("valid"),
+                )),
+                bind: None,
+            },
+            EffectExpr::Bind {
+                name: BindingId::new("damage_removed").expect("valid"),
+                value: Box::new(ValueExpr::Fixed(1)),
+            },
+        ];
+        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn bindings_established_inside_a_branch_do_not_escape_it() {
+        let inner_bind = EffectExpr::Bind {
+            name: BindingId::new("inner").expect("valid"),
+            value: Box::new(ValueExpr::Fixed(1)),
+        };
+        let mut self_contained = character();
+        self_contained.effects =
+            vec![EffectExpr::Optional { effect: Box::new(inner_bind.clone()), bind_outcome: None }];
+        assert_eq!(
+            validate_binding_references(Path::new("cards/x.ron"), &self_contained),
+            Vec::new()
+        );
+
+        let mut leaked = character();
+        leaked.effects = vec![
+            EffectExpr::Optional { effect: Box::new(inner_bind), bind_outcome: None },
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::BoundValue(BindingId::new("inner").expect("valid"))),
+                bind: None,
+            },
+        ];
+        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &leaked);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn effect_steps_must_precede_their_actual_outcome_reads() {
+        let mut definition = character();
+        definition.effects = vec![EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::ActualOutcome {
+                effect: EffectStepId::new(3),
+                metric: OutcomeMetric::AmountRemoved,
+            }),
+            bind: None,
+        }];
+        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+        definition.effects = rapunzel_style_effects();
+        assert_eq!(validate_binding_references(Path::new("cards/x.ron"), &definition), Vec::new());
     }
 }

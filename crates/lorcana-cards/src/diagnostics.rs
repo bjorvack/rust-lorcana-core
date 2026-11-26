@@ -43,6 +43,8 @@ pub enum DiagnosticCode {
     CharacterOnlyOperation,
     /// The Sing play option is used on a card that is not a song.
     SongOnlyPlayOption,
+    /// A reference names a binding that no earlier effect step established.
+    UnresolvedBinding,
 }
 
 impl DiagnosticCode {
@@ -66,6 +68,7 @@ impl DiagnosticCode {
             Self::InvalidReleaseDate => "invalid-release-date",
             Self::CharacterOnlyOperation => "character-only-operation",
             Self::SongOnlyPlayOption => "song-only-play-option",
+            Self::UnresolvedBinding => "unresolved-binding",
         }
     }
 }
