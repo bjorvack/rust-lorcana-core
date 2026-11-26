@@ -1,7 +1,7 @@
 # rust-lorcana-core
 
 [![CI](https://github.com/bjorvack/rust-lorcana-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bjorvack/rust-lorcana-core/actions/workflows/ci.yml)
-[![Code coverage](https://codecov.io/gh/bjorvack/rust-lorcana-core/graph/badge.svg?token=ce421a44-e6f0-48ad-9d88-72be380e291f)](https://codecov.io/gh/bjorvack/rust-lorcana-core)
+[![Code coverage](https://codecov.io/gh/bjorvack/rust-lorcana-core/graph/badge.svg?token=PGZQIPU8T1)](https://codecov.io/gh/bjorvack/rust-lorcana-core)
 
 An unofficial, configuration-driven Disney Lorcana rules engine written in Rust. The project uses a typed RON card schema so game cards can be expressed as composable data instead of card-specific Rust branches.
 
