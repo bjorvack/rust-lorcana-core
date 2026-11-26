@@ -169,7 +169,9 @@ enum CardKind {
     },
     Item,
     // Reserved for future compatibility; rejected by the first runtime.
+    // Locations carry a version like characters: Atlantica - Concert Hall.
     Location {
+        version: String,
         move_cost: i32,
         willpower: i32,
         lore: i32,

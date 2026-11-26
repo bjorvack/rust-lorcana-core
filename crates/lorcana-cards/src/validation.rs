@@ -193,31 +193,47 @@ fn validate_definition(
 fn validate_kind(path: &Path, kind: &CardKind, diagnostics: &mut Vec<Diagnostic>) {
     match kind {
         CardKind::Character { version, strength, willpower, lore } => {
-            if version.trim().is_empty() {
-                diagnostics.push(Diagnostic::at_file(
-                    DiagnosticCode::EmptyName,
-                    path,
-                    "character version must not be empty",
-                ));
-            }
-            for (name, value) in
-                [("strength", *strength), ("willpower", *willpower), ("lore", *lore)]
-            {
-                if !(0..=MAX_STAT).contains(&value) {
-                    diagnostics.push(Diagnostic::at_file(
-                        DiagnosticCode::NumericBound,
-                        path,
-                        format!("{name} {value} is outside 0..={MAX_STAT}"),
-                    ));
-                }
-            }
+            check_version(path, version, diagnostics);
+            check_stats(
+                path,
+                &[("strength", *strength), ("willpower", *willpower), ("lore", *lore)],
+                diagnostics,
+            );
+        }
+        CardKind::Location { version, willpower, lore, .. } => {
+            check_version(path, version, diagnostics);
+            check_stats(path, &[("willpower", *willpower), ("lore", *lore)], diagnostics);
         }
         CardKind::Action { .. } | CardKind::Item => {}
-        CardKind::Location { .. } => diagnostics.push(Diagnostic::at_file(
+    }
+    if matches!(kind, CardKind::Location { .. }) {
+        diagnostics.push(Diagnostic::at_file(
             DiagnosticCode::UnsupportedCardKind,
             path,
             "location cards have no implemented runtime and must not be loaded yet",
-        )),
+        ));
+    }
+}
+
+fn check_version(path: &Path, version: &str, diagnostics: &mut Vec<Diagnostic>) {
+    if version.trim().is_empty() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::EmptyName,
+            path,
+            "version must not be empty",
+        ));
+    }
+}
+
+fn check_stats(path: &Path, stats: &[(&str, i32)], diagnostics: &mut Vec<Diagnostic>) {
+    for (name, value) in stats {
+        if !(0..=MAX_STAT).contains(value) {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::NumericBound,
+                path,
+                format!("{name} {value} is outside 0..={MAX_STAT}"),
+            ));
+        }
     }
 }
 
@@ -371,12 +387,19 @@ mod tests {
 
     #[test]
     fn location_kind_is_rejected_as_unsupported() {
-        let path = Path::new("cards/parse-proof-healer.ron");
+        let path = Path::new("cards/parse-proof-concert-hall.ron");
         let mut definition = character_definition();
-        // A location has no version, so the name must already contain the
-        // full slug for the ID to stay coherent without one.
-        definition.name.name = "Parse Proof Healer".to_owned();
-        definition.kind = CardKind::Location { move_cost: 2, willpower: 4, lore: 1 };
+        // Locations carry a version that participates in the full name just
+        // like characters do, per the real official data.
+        definition.name.name = "Parse Proof".to_owned();
+        definition.kind = CardKind::Location {
+            version: "Concert Hall".to_owned(),
+            move_cost: 2,
+            willpower: 4,
+            lore: 1,
+        };
+        definition.id =
+            CardDefinitionId::from_full_name("Parse Proof \u{2013} Concert Hall").expect("id");
         let diagnostics = validate_card_file(path, &card_file(definition));
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnsupportedCardKind]);
     }

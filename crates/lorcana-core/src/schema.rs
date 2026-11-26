@@ -321,6 +321,8 @@ pub enum CardKind {
     Item,
     /// Future-compatibility placeholder, rejected by validation for now.
     Location {
+        /// Version distinguishing same-name locations.
+        version: String,
         /// Ink cost to move a character here.
         move_cost: i32,
         /// Printed willpower of the location.
@@ -530,13 +532,15 @@ pub struct CardDefinition {
 }
 
 impl CardDefinition {
-    /// Full printed name: main name plus character version where the kind
-    /// has one, joined by an en dash.
+    /// Full printed name: main name plus the character or location version
+    /// where the kind has one, joined by an en dash.
     #[must_use]
     pub fn full_name(&self) -> String {
-        match self.kind.version() {
-            Some(version) => format!("{} \u{2013} {}", self.name.name, version),
-            None => self.name.name.clone(),
+        match &self.kind {
+            CardKind::Character { version, .. } | CardKind::Location { version, .. } => {
+                format!("{} \u{2013} {}", self.name.name, version)
+            }
+            CardKind::Action { .. } | CardKind::Item => self.name.name.clone(),
         }
     }
 
