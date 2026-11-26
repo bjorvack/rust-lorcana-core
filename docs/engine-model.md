@@ -274,6 +274,11 @@ The end-of-turn order is important:
 
 See [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4).
 
+The state substrate maps this onto the turn boundary: `ThisTurn` modifiers
+stay active through the whole end-of-turn phase so triggers can still read
+them, and they are removed when the turn actually advances. The ordering of
+steps 1–4 within the phase belongs to the turn machine, not the state layer.
+
 ## Turn actions
 
 Core turn actions are explicit processes:

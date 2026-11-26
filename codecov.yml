@@ -1,0 +1,11 @@
+# Coverage is informational during early development: report it on every PR
+# but never fail a check. Once the engine stabilizes, replace these with
+# enforced targets.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
