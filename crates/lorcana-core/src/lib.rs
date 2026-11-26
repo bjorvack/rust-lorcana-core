@@ -6,6 +6,9 @@
 /// Typed card schema shared by the card loader and the engine.
 pub mod schema;
 
+/// Typed expression vocabulary evaluated by the runtime.
+pub mod expression;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
