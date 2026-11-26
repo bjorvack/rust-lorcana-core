@@ -12,7 +12,7 @@ use std::path::Path;
 
 use lorcana_core::expression::values::{BindingId, CardQuery, CardSelection, KindFilter};
 use lorcana_core::expression::{
-    AbilityExpr, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
+    AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
     ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, ValueExpr,
 };
 use lorcana_core::schema::{CardDefinition, CardKind};
@@ -164,22 +164,39 @@ fn walk_clause(
 }
 
 /// Validates every effect and ability of one definition for unresolved
-/// binding references. Action effects resolve as one ordered sequence of
-/// clauses; each ability starts from an empty scope because trigger guards
-/// and costs have no effect bindings in scope.
+/// references: binding and effect-step references against the scoped
+/// clauses, and ability grants against the abilities the definition
+/// carries. Action effects resolve as one ordered sequence of clauses;
+/// each ability starts from an empty scope because trigger guards and
+/// costs have no effect bindings in scope.
 #[must_use]
-pub fn validate_binding_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
+pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
+    let defined_abilities: BTreeSet<&str> = definition
+        .abilities
+        .iter()
+        .filter_map(|ability| match ability {
+            AbilityExpr::Triggered(triggered) => triggered.id.as_ref().map(AbilityId::as_str),
+            AbilityExpr::Activated(activated) => Some(activated.id.as_str()),
+            AbilityExpr::Static(static_ability) => {
+                static_ability.id.as_ref().map(AbilityId::as_str)
+            }
+            AbilityExpr::Replacement(replacement) => replacement.id.as_ref().map(AbilityId::as_str),
+        })
+        .collect();
     for ability in &definition.abilities {
         match ability {
             AbilityExpr::Triggered(triggered) => {
                 walk_clause_in_sequence(path, &triggered.effect, &mut diagnostics);
+                check_grants(path, &triggered.effect, &defined_abilities, &mut diagnostics);
             }
             AbilityExpr::Activated(activated) => {
                 walk_clause_in_sequence(path, &activated.effect, &mut diagnostics);
+                check_grants(path, &activated.effect, &defined_abilities, &mut diagnostics);
             }
             AbilityExpr::Replacement(replacement) => {
                 walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
+                check_grants(path, &replacement.effect, &defined_abilities, &mut diagnostics);
             }
             AbilityExpr::Static(_) => {}
         }
@@ -190,8 +207,58 @@ pub fn validate_binding_references(path: &Path, definition: &CardDefinition) -> 
     for (index, effect) in definition.effects.iter().enumerate() {
         scope.steps_available = u32::try_from(index).unwrap_or(u32::MAX);
         walk_clause(path, effect, &mut scope, &mut diagnostics);
+        check_grants(path, effect, &defined_abilities, &mut diagnostics);
     }
     diagnostics
+}
+
+/// Whether every ability grant in the clause tree names an ability the
+/// definition carries.
+fn check_grants(
+    path: &Path,
+    effect: &EffectExpr,
+    defined: &BTreeSet<&str>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match effect {
+        EffectExpr::GrantAbility { ability, .. } => {
+            if !defined.contains(ability.as_str()) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::UnresolvedAbilityReference,
+                    path,
+                    format!(
+                        "grant references ability {:?}, which the definition does not carry",
+                        ability.as_str()
+                    ),
+                ));
+            }
+        }
+        EffectExpr::Sequence(clauses) | EffectExpr::ChooseOne { modes: clauses, .. } => {
+            for clause in clauses {
+                check_grants(path, clause, defined, diagnostics);
+            }
+        }
+        EffectExpr::ChooseModes { modes, .. }
+        | EffectExpr::PhasedForEachPlayer { phases: modes, .. } => {
+            for clause in modes {
+                check_grants(path, clause, defined, diagnostics);
+            }
+        }
+        EffectExpr::Optional { effect, .. }
+        | EffectExpr::PayThen { effect, .. }
+        | EffectExpr::ForEachPlayer { effect, .. }
+        | EffectExpr::CreateTrigger { effect, .. }
+        | EffectExpr::CreateReplacement { effect, .. } => {
+            check_grants(path, effect, defined, diagnostics);
+        }
+        EffectExpr::If { then_effect, else_effect, .. } => {
+            check_grants(path, then_effect, defined, diagnostics);
+            if let Some(else_effect) = else_effect {
+                check_grants(path, else_effect, defined, diagnostics);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Walks a single-clause root (an ability effect) with an empty starting
@@ -971,7 +1038,7 @@ mod tests {
     fn golden_removal_binding_resolves_for_a_later_clause() {
         let mut definition = character();
         definition.effects = rapunzel_style_effects();
-        assert_eq!(validate_binding_references(Path::new("cards/x.ron"), &definition), Vec::new());
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
     }
 
     #[test]
@@ -990,7 +1057,7 @@ mod tests {
                 value: Box::new(ValueExpr::Fixed(1)),
             },
         ];
-        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &definition);
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
     }
 
@@ -1003,10 +1070,7 @@ mod tests {
         let mut self_contained = character();
         self_contained.effects =
             vec![EffectExpr::Optional { effect: Box::new(inner_bind.clone()), bind_outcome: None }];
-        assert_eq!(
-            validate_binding_references(Path::new("cards/x.ron"), &self_contained),
-            Vec::new()
-        );
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &self_contained), Vec::new());
 
         let mut leaked = character();
         leaked.effects = vec![
@@ -1017,7 +1081,7 @@ mod tests {
                 bind: None,
             },
         ];
-        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &leaked);
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &leaked);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
     }
 
@@ -1032,9 +1096,36 @@ mod tests {
             }),
             bind: None,
         }];
-        let diagnostics = validate_binding_references(Path::new("cards/x.ron"), &definition);
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
         definition.effects = rapunzel_style_effects();
-        assert_eq!(validate_binding_references(Path::new("cards/x.ron"), &definition), Vec::new());
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn ability_grants_must_reference_carried_abilities() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(
+            lorcana_core::expression::ability::ActivatedAbility {
+                id: AbilityId::new("known_ability").expect("valid"),
+                cost: CostExpr::None,
+                usage_policy: UsagePolicy::default(),
+                effect: EffectExpr::Sequence(vec![]),
+            },
+        ))];
+        definition.effects = vec![
+            EffectExpr::GrantAbility {
+                target: ObjectRef::ThisCard,
+                ability: AbilityId::new("known_ability").expect("valid"),
+                duration: Duration::ThisTurn,
+            },
+            EffectExpr::GrantAbility {
+                target: ObjectRef::ThisCard,
+                ability: AbilityId::new("typoed_ability").expect("valid"),
+                duration: Duration::ThisTurn,
+            },
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedAbilityReference]);
     }
 }

@@ -53,6 +53,8 @@ pub enum DiagnosticCode {
     UnsupportedSchemaVersion,
     /// A classification value is not in the allowed-value registry.
     InvalidClassification,
+    /// A grant references an ability the definition does not carry.
+    UnresolvedAbilityReference,
 }
 
 impl DiagnosticCode {
@@ -81,6 +83,7 @@ impl DiagnosticCode {
             Self::DuplicateSetNumber => "duplicate-set-number",
             Self::UnsupportedSchemaVersion => "unsupported-schema-version",
             Self::InvalidClassification => "invalid-classification",
+            Self::UnresolvedAbilityReference => "unresolved-ability-reference",
         }
     }
 }

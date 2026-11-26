@@ -123,13 +123,13 @@ fn semantic_pass_reports_missing_bindings_and_dangling_references() {
 
     let missing = fixture_path("cards/invalid-missing-binding.ron");
     let card: CardFile = loader::load_card_file(&missing).unwrap();
-    let diagnostics = semantic::validate_binding_references(&missing, &card.definition);
+    let diagnostics = semantic::validate_references(&missing, &card.definition);
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code.as_str(), "unresolved-binding");
 
     let dangling = fixture_path("cards/invalid-dangling-reference.ron");
     let card: CardFile = loader::load_card_file(&dangling).unwrap();
-    let diagnostics = semantic::validate_binding_references(&dangling, &card.definition);
+    let diagnostics = semantic::validate_references(&dangling, &card.definition);
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code.as_str(), "unresolved-binding");
 }
