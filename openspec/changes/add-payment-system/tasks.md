@@ -2,11 +2,11 @@
 
 ## 0. Runtime state support
 
-- [ ] 0.1 Add ready and exerted state to inkwell card instances, place inked cards ready, and expose available-ink queries over ready ink cards.
-- [ ] 0.2 Represent ink drop counters in the Inkwell and support their removal as a payment resource distinct from ink cards.
-- [ ] 0.3 Add atomic exert and ready transitions for in-play objects and ink cards, usable inside payment transactions.
-- [ ] 0.4 Add payment modifier storage with source, scope, and duration, and verify quoted totals never rewrite declared costs.
-- [ ] 0.5 Record payment reference, purpose, and consumed resources on payment-caused events, and verify historical queries distinguish paid ink from removal for another purpose.
+- [x] 0.1 Add ready and exerted state to inkwell card instances, place inked cards ready, and expose available-ink queries over ready ink cards.
+- [x] 0.2 Represent ink drop counters in the Inkwell and support their removal as a payment resource distinct from ink cards.
+- [x] 0.3 Add atomic exert and ready transitions for in-play objects and ink cards, usable inside payment transactions.
+- [x] 0.4 Add payment modifier storage with source, scope, and duration, and verify quoted totals never rewrite declared costs.
+- [x] 0.5 Record payment reference, purpose, and consumed resources on payment-caused events, and verify historical queries distinguish paid ink from removal for another purpose.
 
 ## 1. Cost algebra
 

@@ -8,6 +8,7 @@ pub mod events;
 pub mod game;
 pub mod id;
 pub mod modifier;
+pub mod payment;
 pub mod player;
 pub mod rng;
 pub mod stack;
@@ -23,9 +24,10 @@ pub use game::{
 };
 pub use id::{
     AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdExhausted, IdGenerator,
-    ModifierId, ObjectInstanceId, PlayerId,
+    ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
 pub use modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
+pub use payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
 pub use player::{Player, PlayerOrder, PlayerOrderError};
 pub use rng::DeterministicRng;
 pub use stack::{CardStack, Object, StackEntry, StackError};

@@ -4,7 +4,7 @@
 //! effects. Mutations are deterministic and validate before committing; this
 //! module does not implement turn actions or the resolution machine.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::expression::ability::AbilityId;
@@ -16,9 +16,10 @@ use super::events::{
 };
 use super::id::{
     AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdGenerator, ModifierId,
-    ObjectInstanceId, PlayerId,
+    ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
 use super::modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
+use super::payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
 use super::player::{Player, PlayerOrder, PlayerOrderError};
 use super::rng::DeterministicRng;
 use super::stack::{Object, StackEntry};
@@ -151,6 +152,13 @@ pub enum GameStateError {
     UnsupportedValue(&'static str),
     /// The referenced event does not exist in the event log.
     UnknownEvent(EventId),
+    /// A payment requested more ink drop counters than the player holds.
+    InsufficientInkDropCounters {
+        /// The counters the player actually holds.
+        available: u32,
+        /// The counters the payment requested.
+        requested: u32,
+    },
 }
 
 impl fmt::Display for GameStateError {
@@ -168,6 +176,10 @@ impl fmt::Display for GameStateError {
             Self::UnknownDefinition(id) => write!(f, "unknown definition {id}"),
             Self::UnsupportedValue(msg) => write!(f, "unsupported value: {msg}"),
             Self::UnknownEvent(id) => write!(f, "unknown event {id}"),
+            Self::InsufficientInkDropCounters { available, requested } => write!(
+                f,
+                "insufficient ink drop counters: requested {requested}, available {available}"
+            ),
         }
     }
 }
@@ -224,6 +236,12 @@ pub struct GameState {
     pub generated_effects: BTreeMap<EffectInstanceId, GeneratedEffect>,
     /// Active characteristic modifiers.
     pub modifiers: BTreeMap<ModifierId, Modifier>,
+    /// Exerted ink cards; absent means the inkwell card is ready.
+    pub exerted_ink: BTreeSet<CardInstanceId>,
+    /// Ink drop counters held in each player's inkwell.
+    pub ink_drop_counters: BTreeMap<PlayerId, u32>,
+    /// Stored payment modifiers that adjust quoted costs.
+    pub payment_modifiers: BTreeMap<PaymentModifierId, PaymentModifier>,
     /// Committed event log.
     pub event_log: Vec<EventRecord>,
     /// Event sequence number within the turn.
@@ -237,6 +255,8 @@ pub struct GameState {
     effect_id_gen: IdGenerator<EffectInstanceId>,
     event_id_gen: IdGenerator<EventId>,
     modifier_id_gen: IdGenerator<ModifierId>,
+    payment_id_gen: IdGenerator<PaymentId>,
+    payment_modifier_id_gen: IdGenerator<PaymentModifierId>,
 }
 
 impl GameState {
@@ -262,6 +282,9 @@ impl GameState {
             ability_instances: BTreeMap::new(),
             generated_effects: BTreeMap::new(),
             modifiers: BTreeMap::new(),
+            exerted_ink: BTreeSet::new(),
+            ink_drop_counters: BTreeMap::new(),
+            payment_modifiers: BTreeMap::new(),
             event_log: Vec::new(),
             event_sequence: 0,
             rng: DeterministicRng::new(seed),
@@ -271,6 +294,8 @@ impl GameState {
             effect_id_gen: IdGenerator::new(),
             event_id_gen: IdGenerator::new(),
             modifier_id_gen: IdGenerator::new(),
+            payment_id_gen: IdGenerator::new(),
+            payment_modifier_id_gen: IdGenerator::new(),
         })
     }
 
@@ -395,6 +420,11 @@ impl GameState {
             self.cleanup_object_modifiers(object.id);
         } else {
             self.zones.remove_card_from_zone(instance_id, current.zone, current.owner)?;
+            if current.zone == Zone::Inkwell {
+                // Leaving the inkwell ends the card's role as ink; a card
+                // that returns later enters ready (CR 7.5.2).
+                self.exerted_ink.remove(&instance_id);
+            }
         }
 
         let instance =
@@ -442,6 +472,10 @@ impl GameState {
         }
 
         self.zones.add_card_to_zone(instance_id, destination, destination_owner)?;
+        if destination == Zone::Inkwell {
+            // Ink enters facedown and ready (CR 7.5.2).
+            self.exerted_ink.remove(&instance_id);
+        }
 
         let instance =
             self.instances.get_mut(&instance_id).ok_or(GameStateError::UnknownCard(instance_id))?;
@@ -651,7 +685,7 @@ impl GameState {
     /// Returns [`GameStateError`] when a duration cannot be evaluated; the
     /// modifier set is left unchanged.
     pub fn expire_modifiers(&mut self) -> Result<(), GameStateError> {
-        let mut active = std::collections::BTreeSet::new();
+        let mut active = BTreeSet::new();
         for modifier in self.modifiers.values() {
             if self.is_modifier_active(modifier)? {
                 active.insert(modifier.id);
@@ -699,6 +733,7 @@ impl GameState {
         self.turn.number += 1;
         self.turn.phase = TurnPhase::StartOfTurn;
         self.expire_modifiers()?;
+        self.expire_payment_modifiers()?;
         self.event_sequence = 0;
         self.record_event(
             EventKind::TurnAdvanced,
@@ -707,6 +742,7 @@ impl GameState {
             previous,
             Vec::new(),
             vec![previous, new_active],
+            None,
             None,
             None,
             None,
@@ -880,6 +916,7 @@ impl GameState {
                     Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
                     None,
                     None,
+                    None,
                 )?;
                 Ok(vec![event_id])
             }
@@ -909,6 +946,7 @@ impl GameState {
                     Vec::new(),
                     origin,
                     Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
+                    None,
                     None,
                     None,
                 )?;
@@ -960,6 +998,7 @@ impl GameState {
                     Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
                     None,
                     None,
+                    None,
                 )?;
                 Ok(vec![event_id])
             }
@@ -983,6 +1022,7 @@ impl GameState {
         destination: Option<ZoneLocation>,
         ability: Option<AbilityId>,
         effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.event_sequence += 1;
@@ -998,7 +1038,7 @@ impl GameState {
             destination,
             ability,
             effect,
-            payment_id: None,
+            payment,
             turn_number: self.turn.number,
             sequence: self.event_sequence,
         };
@@ -1188,6 +1228,9 @@ impl GameState {
         }
         let definition_id = instance.definition_id.clone();
         self.zones.remove_card_from_zone(instance_id, location.zone, location.owner)?;
+        if location.zone == Zone::Inkwell {
+            self.exerted_ink.remove(&instance_id);
+        }
 
         let object =
             self.objects.get_mut(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
@@ -1200,6 +1243,387 @@ impl GameState {
         instance.location = Some(ZoneLocation { zone: Zone::Play, owner: controller });
         instance.visibility = visibility;
         Ok(())
+    }
+
+    /// Returns the ready ink cards of `player`, in inkwell order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` has no zones.
+    pub fn ready_ink_cards(
+        &self,
+        player: PlayerId,
+    ) -> Result<impl Iterator<Item = CardInstanceId> + '_, GameStateError> {
+        let inkwell = self.zones.cards_in_zone(Zone::Inkwell, player)?;
+        Ok(inkwell.iter().copied().filter(move |id| !self.exerted_ink.contains(id)))
+    }
+
+    /// The number of ink drop counters in `player`'s inkwell.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game.
+    pub fn ink_drop_counter_count(&self, player: PlayerId) -> Result<u32, GameStateError> {
+        if !self.players.contains(player) {
+            return Err(GameStateError::UnknownPlayer(player));
+        }
+        Ok(self.ink_drop_counters.get(&player).copied().unwrap_or(0))
+    }
+
+    /// The ink `player` can currently pay with: ready ink cards plus
+    /// removable ink drop counters (CR 4.3.2.4).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game, or [`GameStateError::IntegerOverflow`] when the combined count
+    /// does not fit in `u32`.
+    pub fn available_ink(&self, player: PlayerId) -> Result<u32, GameStateError> {
+        let ready = u32::try_from(self.ready_ink_cards(player)?.count())
+            .map_err(|_| GameStateError::IntegerOverflow)?;
+        let counters = self.ink_drop_counter_count(player)?;
+        ready.checked_add(counters).ok_or(GameStateError::IntegerOverflow)
+    }
+
+    /// Adds `count` ink drop counters to `player`'s inkwell.
+    ///
+    /// Ink drop counters are a payment resource distinct from ink cards
+    /// (CR 1.13.1.2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game, or [`GameStateError::IntegerOverflow`] when the total would not
+    /// fit in `u32`. A failed call leaves the state unchanged.
+    pub fn add_ink_drop_counters(
+        &mut self,
+        player: PlayerId,
+        count: u32,
+    ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.add_ink_drop_counters_in_place(player, count)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    fn add_ink_drop_counters_in_place(
+        &mut self,
+        player: PlayerId,
+        count: u32,
+    ) -> Result<(), GameStateError> {
+        let current = self.ink_drop_counter_count(player)?;
+        let total = current.checked_add(count).ok_or(GameStateError::IntegerOverflow)?;
+        self.ink_drop_counters.insert(player, total);
+        Ok(())
+    }
+
+    /// Removes `count` ink drop counters from `player`'s inkwell as a payment.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game, or [`GameStateError::InsufficientInkDropCounters`] when `player`
+    /// holds fewer than `count` counters. A failed call leaves the state
+    /// unchanged.
+    pub fn remove_ink_drop_counters(
+        &mut self,
+        player: PlayerId,
+        count: u32,
+    ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.remove_ink_drop_counters_in_place(player, count)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::remove_ink_drop_counters`] used inside
+    /// payment transactions; callers must guarantee atomicity.
+    pub(crate) fn remove_ink_drop_counters_in_place(
+        &mut self,
+        player: PlayerId,
+        count: u32,
+    ) -> Result<(), GameStateError> {
+        let current = self.ink_drop_counter_count(player)?;
+        if current < count {
+            return Err(GameStateError::InsufficientInkDropCounters {
+                available: current,
+                requested: count,
+            });
+        }
+        self.ink_drop_counters.insert(player, current - count);
+        Ok(())
+    }
+
+    /// Exerts an in-play object, marking it not ready.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when the object does not
+    /// exist. A failed call leaves the state unchanged.
+    pub fn exert_object(&mut self, object_id: ObjectInstanceId) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.set_object_ready_in_place(object_id, false)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// Readies an exerted in-play object.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when the object does not
+    /// exist. A failed call leaves the state unchanged.
+    pub fn ready_object(&mut self, object_id: ObjectInstanceId) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.set_object_ready_in_place(object_id, true)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::exert_object`] and
+    /// [`GameState::ready_object`] used inside payment transactions; callers
+    /// must guarantee atomicity.
+    pub(crate) fn set_object_ready_in_place(
+        &mut self,
+        object_id: ObjectInstanceId,
+        ready: bool,
+    ) -> Result<(), GameStateError> {
+        let object =
+            self.objects.get_mut(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
+        object.ready = ready;
+        Ok(())
+    }
+
+    /// Exerts a ready ink card. The card stays in the inkwell and is simply
+    /// unavailable as payment until readied again (CR 4.3.2.4).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownCard`] when the card does not exist,
+    /// or [`GameStateError::InvalidMove`] when the card is not in an inkwell.
+    /// A failed call leaves the state unchanged.
+    pub fn exert_ink(&mut self, instance_id: CardInstanceId) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.set_ink_ready_in_place(instance_id, false)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// Readies an exerted ink card.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownCard`] when the card does not exist,
+    /// or [`GameStateError::InvalidMove`] when the card is not in an inkwell.
+    /// A failed call leaves the state unchanged.
+    pub fn ready_ink(&mut self, instance_id: CardInstanceId) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        candidate.set_ink_ready_in_place(instance_id, true)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// In-place version of [`GameState::exert_ink`] and
+    /// [`GameState::ready_ink`] used inside payment transactions; callers
+    /// must guarantee atomicity.
+    pub(crate) fn set_ink_ready_in_place(
+        &mut self,
+        instance_id: CardInstanceId,
+        ready: bool,
+    ) -> Result<(), GameStateError> {
+        let in_inkwell = self
+            .instances
+            .get(&instance_id)
+            .ok_or(GameStateError::UnknownCard(instance_id))?
+            .location
+            .is_some_and(|location| location.zone == Zone::Inkwell);
+        if !in_inkwell {
+            return Err(GameStateError::InvalidMove(
+                "ink readiness applies only to cards in an inkwell",
+            ));
+        }
+        if ready {
+            self.exerted_ink.remove(&instance_id);
+        } else {
+            self.exerted_ink.insert(instance_id);
+        }
+        Ok(())
+    }
+
+    /// Adds a payment modifier that adjusts the amount paid for matching
+    /// costs.
+    ///
+    /// Negative adjustments reduce the quoted total. Payment modifiers never
+    /// rewrite a declared cost (CR 1.5.4).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `controller` is not in
+    /// the game, [`GameStateError::UnknownCard`] when a
+    /// [`PaymentModifierScope::SpecificCard`] scope references an unknown
+    /// instance, [`GameStateError::UnsupportedValue`] when `duration` needs
+    /// turn sequencing, condition evaluation, or event tracking not yet
+    /// modeled for payment modifiers, or [`GameStateError::Id`] when
+    /// identifiers are exhausted.
+    pub fn add_payment_modifier(
+        &mut self,
+        adjustment: i32,
+        scope: PaymentModifierScope,
+        controller: PlayerId,
+        source: Option<EffectInstanceId>,
+        duration: Duration,
+    ) -> Result<PaymentModifierId, GameStateError> {
+        if !self.players.contains(controller) {
+            return Err(GameStateError::UnknownPlayer(controller));
+        }
+        if let PaymentModifierScope::SpecificCard { instance } = &scope {
+            if !self.instances.contains_key(instance) {
+                return Err(GameStateError::UnknownCard(*instance));
+            }
+        }
+        if matches!(
+            duration,
+            Duration::UntilStartOfNextTurn(_)
+                | Duration::DuringNextTurn(_)
+                | Duration::While(_)
+                | Duration::UntilEvent(_)
+        ) {
+            return Err(GameStateError::UnsupportedValue(
+                "duration requires turn sequencing, condition evaluation, or event \
+                 tracking not yet modeled for payment modifiers",
+            ));
+        }
+        let id = self.payment_modifier_id_gen.next_id()?;
+        let modifier = PaymentModifier {
+            id,
+            adjustment,
+            scope,
+            controller,
+            source,
+            duration,
+            created_turn: self.turn.number,
+        };
+        self.payment_modifiers.insert(id, modifier);
+        Ok(id)
+    }
+
+    /// Whether `modifier` currently applies.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_payment_modifier_active(
+        &self,
+        modifier: &PaymentModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            // Active through the whole turn, including end-of-turn triggers;
+            // removal happens at the turn boundary per CR 3.4.
+            Duration::ThisTurn => Ok(modifier.created_turn == self.turn.number),
+            // Consumption is the payment layer's decision when a quoted cost
+            // is actually paid.
+            Duration::UntilConsumed => Ok(true),
+            Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
+                Some(effect_id) => match self.generated_effects.get(&effect_id) {
+                    Some(effect) => match effect.source {
+                        Some(object_id) => self.objects.contains_key(&object_id),
+                        None => true,
+                    },
+                    None => false,
+                },
+                None => true,
+            }),
+            Duration::UntilStartOfNextTurn(_)
+            | Duration::DuringNextTurn(_)
+            | Duration::While(_)
+            | Duration::UntilEvent(_) => Err(GameStateError::UnsupportedValue(
+                "duration not supported for payment modifiers",
+            )),
+        }
+    }
+
+    /// Removes payment modifiers whose durations have expired.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// modifier set is left unchanged.
+    fn expire_payment_modifiers(&mut self) -> Result<(), GameStateError> {
+        let mut active = BTreeSet::new();
+        for modifier in self.payment_modifiers.values() {
+            if self.is_payment_modifier_active(modifier)? {
+                active.insert(modifier.id);
+            }
+        }
+        self.payment_modifiers.retain(|id, _| active.contains(id));
+        Ok(())
+    }
+
+    /// Returns the payment modifiers that apply to `controller` playing
+    /// `instance`, whose definition is `definition`, in identifier order.
+    ///
+    /// Expired or non-matching modifiers are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a modifier duration cannot be
+    /// evaluated.
+    pub fn applicable_payment_modifiers(
+        &self,
+        controller: PlayerId,
+        instance: CardInstanceId,
+        definition: &CardDefinition,
+    ) -> Result<Vec<&PaymentModifier>, GameStateError> {
+        let mut matching = Vec::new();
+        for modifier in self.payment_modifiers.values() {
+            if modifier.controller != controller {
+                continue;
+            }
+            let scope_matches = match &modifier.scope {
+                PaymentModifierScope::SpecificCard { instance: scoped } => *scoped == instance,
+                PaymentModifierScope::NextCardPlayed { filter } => {
+                    filter.map_or(true, |f| self.kind_matches(&definition.id, f))
+                }
+            };
+            if scope_matches && self.is_payment_modifier_active(modifier)? {
+                matching.push(modifier);
+            }
+        }
+        Ok(matching)
+    }
+
+    /// The quoted total cost for `controller` playing `instance`: the
+    /// declared cost plus every applicable payment modifier, floored at
+    /// zero.
+    ///
+    /// The declared cost on `definition` is never rewritten (CR 1.5.4).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a modifier duration cannot be
+    /// evaluated.
+    pub fn quoted_cost(
+        &self,
+        controller: PlayerId,
+        instance: CardInstanceId,
+        definition: &CardDefinition,
+    ) -> Result<i32, GameStateError> {
+        let mut total = i32::from(definition.cost);
+        for modifier in self.applicable_payment_modifiers(controller, instance, definition)? {
+            total = total.saturating_add(modifier.adjustment);
+        }
+        Ok(total.max(0))
+    }
+
+    /// Issues the next payment identifier for the payment layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn next_payment_id(&mut self) -> Result<PaymentId, GameStateError> {
+        Ok(self.payment_id_gen.next_id()?)
     }
 
     /// Applies a single transition for [`ZoneTransitionBatch`].
@@ -1336,8 +1760,8 @@ impl Default for ZoneTransitionBatch {
 mod tests {
     use super::*;
     use crate::expression::values::{
-        CardQuery, ConditionExpr, CountSource, EventQuery, KindFilter, PlayerRef, Predicate,
-        ReferenceExpr,
+        CardQuery, ConditionExpr, CountSource, EventQuery, KindFilter, PaymentKind, PaymentPurpose,
+        PlayerRef, Predicate, ReferenceExpr,
     };
     use crate::schema::CardKind;
 
@@ -2273,6 +2697,7 @@ mod tests {
                 Some(ZoneLocation { zone: Zone::Bag, owner: PlayerId::new(1) }),
                 None,
                 None,
+                None,
             )
             .expect("command banish");
 
@@ -2297,6 +2722,7 @@ mod tests {
                 Vec::new(),
                 Some(ZoneLocation { zone: Zone::Play, owner: PlayerId::new(1) }),
                 Some(ZoneLocation { zone: Zone::Bag, owner: PlayerId::new(1) }),
+                None,
                 None,
                 None,
             )
@@ -2960,5 +3386,384 @@ mod tests {
 
         let event = state.event_log.last().expect("event");
         assert_eq!(event.controller, PlayerId::new(2));
+    }
+
+    fn inked_state() -> (GameState, CardInstanceId, CardInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let first = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        let second = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        for card in [first, second] {
+            state
+                .place_card(card, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("ink card");
+        }
+        (state, first, second)
+    }
+
+    #[test]
+    fn ink_enters_ready_and_exerted_ink_stays_in_the_inkwell() {
+        let (mut state, first, _second) = inked_state();
+
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 2);
+        state.exert_ink(first).expect("exert ink");
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 1);
+        assert_eq!(state.ready_ink_cards(PlayerId::new(1)).expect("ready").count(), 1);
+        // The exerted card is still physically in the inkwell (CR 4.3.2.4).
+        assert_eq!(
+            state.zones.cards_in_zone(Zone::Inkwell, PlayerId::new(1)).expect("inkwell").len(),
+            2
+        );
+
+        state.ready_ink(first).expect("ready ink");
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 2);
+        assert!(state.exerted_ink.is_empty());
+    }
+
+    #[test]
+    fn ink_leaving_the_inkwell_enters_ready_again_when_returned() {
+        let (mut state, first, _) = inked_state();
+        state.exert_ink(first).expect("exert ink");
+
+        state
+            .move_card(first, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("leave inkwell");
+        state
+            .move_card(first, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("return to inkwell");
+
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 2);
+        assert!(state.exerted_ink.is_empty());
+    }
+
+    #[test]
+    fn ink_readiness_requires_a_card_in_the_inkwell() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        assert!(matches!(
+            state.exert_ink(card),
+            Err(GameStateError::InvalidMove("ink readiness applies only to cards in an inkwell"))
+        ));
+    }
+
+    #[test]
+    fn object_exertion_round_trips() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        state.exert_object(object).expect("exert");
+        assert!(!state.objects.get(&object).expect("object").ready);
+        state.ready_object(object).expect("ready");
+        assert!(state.objects.get(&object).expect("object").ready);
+        assert!(matches!(
+            state.exert_object(ObjectInstanceId::new(999)),
+            Err(GameStateError::UnknownObject(_))
+        ));
+    }
+
+    #[test]
+    fn ink_drop_counters_reject_overdraw_without_losing_counters() {
+        let (mut state, _, _) = inked_state();
+        state.add_ink_drop_counters(PlayerId::new(1), 3).expect("add counters");
+
+        assert_eq!(state.ink_drop_counter_count(PlayerId::new(1)).expect("count"), 3);
+        state.remove_ink_drop_counters(PlayerId::new(1), 2).expect("remove");
+        assert_eq!(state.ink_drop_counter_count(PlayerId::new(1)).expect("count"), 1);
+
+        let error = state
+            .remove_ink_drop_counters(PlayerId::new(1), 2)
+            .expect_err("cannot overdraw counters");
+        assert_eq!(
+            error,
+            GameStateError::InsufficientInkDropCounters { available: 1, requested: 2 }
+        );
+        // A failed removal leaves the state unchanged.
+        assert_eq!(state.ink_drop_counter_count(PlayerId::new(1)).expect("count"), 1);
+        assert!(matches!(
+            state.ink_drop_counter_count(PlayerId::new(2)),
+            Err(GameStateError::UnknownPlayer(_))
+        ));
+    }
+
+    #[test]
+    fn available_ink_combines_ready_ink_cards_and_counters() {
+        let (mut state, first, _) = inked_state();
+        state.add_ink_drop_counters(PlayerId::new(1), 2).expect("add counters");
+        state.exert_ink(first).expect("exert one ink card");
+
+        // One ready ink card plus two ink drop counters.
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 3);
+    }
+
+    #[test]
+    fn payment_modifier_reduces_quote_without_rewriting_declared_cost() {
+        let (mut state, card, _) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: Some(KindFilter::Character) },
+                PlayerId::new(1),
+                None,
+                Duration::ThisTurn,
+            )
+            .expect("add modifier");
+
+        assert_eq!(definition.cost, 3);
+        let quoted = state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote");
+        assert_eq!(quoted, 2);
+        // The declared cost and the stored modifier are untouched by quoting.
+        assert_eq!(state.definition(&definition.id).expect("definition").cost, 3);
+        assert_eq!(state.payment_modifiers.len(), 1);
+    }
+
+    #[test]
+    fn quoted_cost_floors_at_zero() {
+        let (mut state, card, _) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        state
+            .add_payment_modifier(
+                -5,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::ThisTurn,
+            )
+            .expect("add modifier");
+
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 0);
+    }
+
+    #[test]
+    fn this_turn_payment_modifier_expires_at_the_turn_boundary() {
+        let (mut state, card, _) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::ThisTurn,
+            )
+            .expect("add modifier");
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 2);
+
+        state.advance_turn().expect("advance");
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 3);
+        assert!(state.payment_modifiers.is_empty());
+    }
+
+    #[test]
+    fn until_consumed_payment_modifier_survives_the_turn_boundary() {
+        let (mut state, card, _) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+            )
+            .expect("add modifier");
+
+        state.advance_turn().expect("advance");
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 2);
+        assert_eq!(state.payment_modifiers.len(), 1);
+    }
+
+    #[test]
+    fn payment_modifier_scope_filters_controller_and_card() {
+        let (mut state, card, other) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::SpecificCard { instance: card },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+            )
+            .expect("add modifier");
+
+        // Specific-card scope matches only that instance.
+        let modifiers =
+            state.applicable_payment_modifiers(PlayerId::new(1), card, &definition).expect("match");
+        assert_eq!(modifiers.len(), 1);
+        let modifiers = state
+            .applicable_payment_modifiers(PlayerId::new(1), other, &definition)
+            .expect("no match");
+        assert_eq!(modifiers, Vec::<&PaymentModifier>::new());
+        // Controller filtering: the modifier belongs to player 1 only.
+        let modifiers = state
+            .applicable_payment_modifiers(PlayerId::new(2), card, &definition)
+            .expect("other controller");
+        assert_eq!(modifiers, Vec::<&PaymentModifier>::new());
+    }
+
+    #[test]
+    fn payment_modifier_rejects_unsupported_durations_and_unknown_cards() {
+        let (mut state, _, _) = inked_state();
+        assert!(matches!(
+            state.add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.add_payment_modifier(
+                -1,
+                PaymentModifierScope::SpecificCard { instance: CardInstanceId::new(999) },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+            ),
+            Err(GameStateError::UnknownCard(_))
+        ));
+    }
+
+    #[test]
+    fn payment_queries_distinguish_paid_ink_from_other_removal() {
+        let (mut state, _, _) = inked_state();
+        let payment_id = state.next_payment_id().expect("payment id");
+        let first_event_id = state.next_event_id().expect("event id");
+        let second_event_id = state.next_event_id().expect("event id");
+
+        // Ink paid for playing an action.
+        state.event_log.push(EventRecord {
+            id: first_event_id,
+            kind: EventKind::PlayedCard,
+            source: None,
+            cause: EventCause::Command,
+            controller: PlayerId::new(1),
+            affected_cards: Vec::new(),
+            affected_players: Vec::new(),
+            origin: None,
+            destination: None,
+            ability: None,
+            effect: None,
+            payment: Some(PaymentProvenance {
+                id: payment_id,
+                purpose: PaymentPurpose::PlayAction,
+                used_ink_cards: true,
+                used_ink_drop_counters: false,
+            }),
+            turn_number: 1,
+            sequence: 1,
+        });
+        // Ink drop counters removed as part of an alternate cost.
+        state.event_log.push(EventRecord {
+            id: second_event_id,
+            kind: EventKind::CardLeftPlay,
+            source: None,
+            cause: EventCause::Ability,
+            controller: PlayerId::new(1),
+            affected_cards: Vec::new(),
+            affected_players: Vec::new(),
+            origin: None,
+            destination: None,
+            ability: None,
+            effect: None,
+            payment: Some(PaymentProvenance {
+                id: payment_id,
+                purpose: PaymentPurpose::AlternateCost,
+                used_ink_cards: false,
+                used_ink_drop_counters: true,
+            }),
+            turn_number: 1,
+            sequence: 2,
+        });
+
+        let ink_paid = ValueExpr::EventExists(EventQuery::WasPaymentUsed {
+            payment: PaymentKind::Ink,
+            purpose: PaymentPurpose::PlayAction,
+        });
+        let counters_for_play = ValueExpr::EventExists(EventQuery::WasPaymentUsed {
+            payment: PaymentKind::InkDrop,
+            purpose: PaymentPurpose::PlayAction,
+        });
+        let counters_for_shift = ValueExpr::EventExists(EventQuery::WasPaymentUsed {
+            payment: PaymentKind::InkDrop,
+            purpose: PaymentPurpose::AlternateCost,
+        });
+
+        assert_ne!(
+            state
+                .evaluate_value_with(
+                    &ink_paid,
+                    None,
+                    ObjectInstanceId::new(1),
+                    PlayerId::new(1),
+                    &[]
+                )
+                .expect("evaluate"),
+            0
+        );
+        assert_eq!(
+            state
+                .evaluate_value_with(
+                    &counters_for_play,
+                    None,
+                    ObjectInstanceId::new(1),
+                    PlayerId::new(1),
+                    &[]
+                )
+                .expect("evaluate"),
+            0
+        );
+        assert_ne!(
+            state
+                .evaluate_value_with(
+                    &counters_for_shift,
+                    None,
+                    ObjectInstanceId::new(1),
+                    PlayerId::new(1),
+                    &[]
+                )
+                .expect("evaluate"),
+            0
+        );
     }
 }

@@ -6,7 +6,7 @@
 
 use crate::expression::values::{
     CardQuery, Characteristic, ConditionExpr, CountSource, Duration, EventKind, EventQuery,
-    KindFilter, PlayerRef, Predicate, ReferenceExpr, ValueExpr, Zone,
+    KindFilter, PaymentKind, PlayerRef, Predicate, ReferenceExpr, ValueExpr, Zone,
 };
 use crate::schema::{CardDefinitionId, CardKind};
 
@@ -364,7 +364,11 @@ impl GameState {
         }
     }
 
-    fn kind_matches(&self, definition_id: &CardDefinitionId, filter: KindFilter) -> bool {
+    pub(crate) fn kind_matches(
+        &self,
+        definition_id: &CardDefinitionId,
+        filter: KindFilter,
+    ) -> bool {
         let Some(definition) = self.definitions.get(definition_id) else {
             return false;
         };
@@ -495,9 +499,25 @@ impl GameState {
                 }
                 Ok(count)
             }
-            EventQuery::WasPaymentUsed { .. } => Err(GameStateError::UnsupportedValue(
-                "payment queries are not supported by the state engine",
-            )),
+            EventQuery::WasPaymentUsed { payment, purpose } => {
+                let mut count: i64 = 0;
+                for event in &self.event_log {
+                    let Some(provenance) = &event.payment else {
+                        continue;
+                    };
+                    if provenance.purpose != *purpose {
+                        continue;
+                    }
+                    let used = match payment {
+                        PaymentKind::Ink => provenance.used_ink_cards,
+                        PaymentKind::InkDrop => provenance.used_ink_drop_counters,
+                    };
+                    if used {
+                        count += 1;
+                    }
+                }
+                Ok(count)
+            }
         }
     }
 

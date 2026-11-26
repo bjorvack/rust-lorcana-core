@@ -13,6 +13,7 @@ use crate::schema::CardDefinitionId;
 use super::game::{TurnState, ZoneLocation};
 use super::id::{CardInstanceId, EffectInstanceId, EventId, ObjectInstanceId, PlayerId};
 use super::modifier::ModifierOperation;
+use super::payment::PaymentProvenance;
 use super::player::PlayerOrder;
 use super::zone::Visibility;
 
@@ -54,8 +55,8 @@ pub struct EventRecord {
     pub ability: Option<AbilityId>,
     /// The generated effect responsible, if any.
     pub effect: Option<EffectInstanceId>,
-    /// An optional payment identifier for events caused by costs.
-    pub payment_id: Option<u64>,
+    /// Payment provenance when the event was caused by a cost.
+    pub payment: Option<PaymentProvenance>,
     /// The turn number when the event happened.
     pub turn_number: u32,
     /// The sequence number within the turn.
