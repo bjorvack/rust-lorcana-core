@@ -26,6 +26,12 @@ impl SchemaVersion {
     /// The schema version understood by this loader generation.
     pub const CURRENT: Self = Self(1);
 
+    /// Builds a schema version, for tests and future migration gates.
+    #[must_use]
+    pub const fn new(value: u32) -> Self {
+        Self(value)
+    }
+
     /// Whether this version is the one the loader fully understands.
     #[must_use]
     pub const fn is_current(self) -> bool {

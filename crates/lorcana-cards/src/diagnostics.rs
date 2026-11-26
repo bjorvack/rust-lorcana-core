@@ -49,6 +49,8 @@ pub enum DiagnosticCode {
     UnknownSetReference,
     /// Two set manifests declare the same set number.
     DuplicateSetNumber,
+    /// The file's schema version is not understood by this loader.
+    UnsupportedSchemaVersion,
 }
 
 impl DiagnosticCode {
@@ -75,6 +77,7 @@ impl DiagnosticCode {
             Self::UnresolvedBinding => "unresolved-binding",
             Self::UnknownSetReference => "unknown-set-reference",
             Self::DuplicateSetNumber => "duplicate-set-number",
+            Self::UnsupportedSchemaVersion => "unsupported-schema-version",
         }
     }
 }

@@ -109,15 +109,11 @@ CardFile(
         abilities: [],
         effects: [
             DealDamage(
-                amount: Fixed(3),
-                target: Choose(
-                    query: CardQuery(
-                        zone: Play,
-                        owner: Any,
-                        card_type: Character,
-                    ),
-                    count: Exactly(1),
-                ),
+                target: Select(CardSelection(
+                    query: CardQuery(zone: Play, owner: Any, card_type: Character),
+                    quantity: Exactly(1),
+                )),
+                amount: Exactly(Fixed(3)),
             ),
         ],
     ),
@@ -191,37 +187,31 @@ A triggered ability can compose selectors, values, optional effects, and result 
 
 ```ron
 abilities: [
-    Triggered(
-        name: Some("Gleam and Glow"),
-        on: ThisCardPlayed,
-        condition: None,
+    Triggered(TriggeredAbility(
+        trigger: ThisCardPlayed,
         effect: Sequence([
-            Optional(
-                RemoveDamage(
-                    target: Choose(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: You,
-                            card_type: Character,
-                        ),
-                        count: Exactly(1),
+            RemoveDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
                     ),
-                    amount: UpTo(Fixed(3)),
-                    bind_result: "damage_removed",
-                ),
+                    quantity: Exactly(1),
+                )),
+                amount: UpTo(Fixed(3)),
+                bind: Some("damage_removed"),
             ),
             Draw(
-                count: ActualOutcome(
-                    binding: "damage_removed",
-                    metric: AmountRemoved,
-                ),
+                player: You,
+                count: ActualOutcome(effect: 0, metric: AmountRemoved),
             ),
         ]),
-    ),
+    )),
 ]
 ```
 
-This example shows the target Rapunzel – Gifted with Healing pattern: the number drawn depends on the actual damage removed, not on the configured maximum.
+This example shows the target Rapunzel – Gifted with Healing pattern: the number drawn depends on the actual damage removed, not on the configured maximum. The removal clause binds its actual outcome, and the draw clause reads it through the earlier effect step.
 
 ## Abilities and effects
 

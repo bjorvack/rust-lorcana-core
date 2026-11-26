@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::Keyword;
-use lorcana_core::schema::{CardDefinition, CardFile, CardKind, Printing, SetDef};
+use lorcana_core::schema::{CardDefinition, CardFile, CardKind, Printing, SchemaVersion, SetDef};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
 
@@ -28,16 +28,42 @@ pub const MAX_STAT: i32 = 99;
 #[must_use]
 pub fn validate_card_file(path: &Path, card: &CardFile) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
+    if let Some(diagnostic) = validate_schema_version(path, card.schema_version) {
+        diagnostics.push(diagnostic);
+    }
     validate_filename(path, card, &mut diagnostics);
     validate_definition(path, &card.definition, &mut diagnostics);
     validate_printings(path, card, &mut diagnostics);
     diagnostics
 }
 
+/// Validates the schema version against the loader's supported version.
+///
+/// This is the migration hook: additive evolution keeps the version and
+/// loads, while semantic changes bump the version and must extend this
+/// check with an explicit migration before old files load again.
+#[must_use]
+pub fn validate_schema_version(path: &Path, version: SchemaVersion) -> Option<Diagnostic> {
+    (!version.is_current()).then(|| {
+        Diagnostic::at_file(
+            DiagnosticCode::UnsupportedSchemaVersion,
+            path,
+            format!(
+                "schema version {} is not understood; this loader understands version {}",
+                version.get(),
+                SchemaVersion::CURRENT.get()
+            ),
+        )
+    })
+}
+
 /// Validates a set manifest.
 #[must_use]
 pub fn validate_set_manifest(path: &Path, manifest: &SetDef) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
+    if let Some(diagnostic) = validate_schema_version(path, manifest.schema_version) {
+        diagnostics.push(diagnostic);
+    }
     if let Some(code) = &manifest.code {
         let valid = !code.as_str().is_empty()
             && code.as_str().bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
@@ -475,6 +501,28 @@ mod tests {
                 DiagnosticCode::NumericBound,
             ]
         );
+    }
+
+    #[test]
+    fn future_schema_versions_fail_with_a_stable_code() {
+        let path = Path::new("cards/future-version.ron");
+        let mut card = card_file(character_definition());
+        card.schema_version = SchemaVersion::new(2);
+        let diagnostics = validate_card_file(path, &card);
+        assert!(codes(&diagnostics).contains(&DiagnosticCode::UnsupportedSchemaVersion));
+
+        let manifest_path = Path::new("sets/future-version.ron");
+        let mut manifest = SetDef {
+            schema_version: SchemaVersion::CURRENT,
+            number: SetNumber::new(1).expect("set"),
+            code: None,
+            name: "Set".to_owned(),
+            release_date: "2023-08-18".to_owned(),
+            expected_gameplay_cards: None,
+        };
+        manifest.schema_version = SchemaVersion::new(99);
+        let diagnostics = validate_set_manifest(manifest_path, &manifest);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnsupportedSchemaVersion]);
     }
 
     #[test]

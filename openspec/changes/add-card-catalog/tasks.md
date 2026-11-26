@@ -23,13 +23,13 @@
 
 ## 4. Schema evolution
 
-- [ ] 4.1 Add schema-version checking and migration hooks for card files and set manifests, and verify additive optional fields load while semantic changes require an explicit migration.
-- [ ] 4.2 Verify unknown future variants fail with an unsupported-variant or unsupported-version diagnostic.
-- [ ] 4.3 Document the authoring and validation workflow in the design record and verify `docs/card-schema.md` matches the implemented loader behavior.
+- [x] 4.1 Add schema-version checking and migration hooks for card files and set manifests, and verify additive optional fields load while semantic changes require an explicit migration.
+- [x] 4.2 Verify unknown future variants fail with an unsupported-variant or unsupported-version diagnostic.
+- [x] 4.3 Document the authoring and validation workflow in the design record and verify `docs/card-schema.md` matches the implemented loader behavior.
 
 ## 5. Quality gate
 
-- [ ] 5.1 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+- [x] 5.1 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
 
 ## Workflow follow-up
 
