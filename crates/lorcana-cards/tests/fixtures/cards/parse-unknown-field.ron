@@ -1,0 +1,12 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "parse-unknown-field",
+        name: CardName(name: "Parse Unknown", also_named: []),
+        inks2: [Steel],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+    ),
+    printings: [],
+)

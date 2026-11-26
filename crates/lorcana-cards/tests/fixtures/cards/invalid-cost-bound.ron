@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-cost-bound",
+        name: CardName(name: "Invalid Cost Bound", also_named: []),
+        inks: [Steel],
+        cost: 11,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "097", rarity: Common, language: "en"),
+    ],
+)

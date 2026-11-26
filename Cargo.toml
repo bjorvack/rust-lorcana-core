@@ -12,6 +12,10 @@ edition = "2021"
 rust-version = "1.81"
 publish = false
 
+[workspace.dependencies]
+ron = "0.12.3"
+serde = { version = "1.0.229", features = ["derive"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

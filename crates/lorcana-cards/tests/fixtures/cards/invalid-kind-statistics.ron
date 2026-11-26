@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-kind-statistics",
+        name: CardName(name: "Invalid Kind", also_named: []),
+        inks: [Ruby],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Statistics", strength: 200, willpower: 3, lore: 1),
+        classifications: ["Hero"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "095", rarity: Rare, language: "en"),
+    ],
+)

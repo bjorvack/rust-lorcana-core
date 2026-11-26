@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-name-matching",
+        name: CardName(name: "Invalid Name Matching", also_named: ["   "]),
+        inks: [Emerald],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "094", rarity: Common, language: "en"),
+    ],
+)

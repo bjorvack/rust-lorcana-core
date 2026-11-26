@@ -1,0 +1,820 @@
+//! Typed expression vocabulary: selections, references, values, conditions,
+//! quantities, durations, triggers, and event queries.
+//!
+//! This is the data model of `docs/expression-semantics.md`: card
+//! definitions describe behavior with these types, and the runtime
+//! evaluates them without branching on card identity. The families are not
+//! interchangeable; in particular a cost's unordered `All` is not an effect's
+//! ordered `Sequence`.
+//!
+//! Effect primitives, abilities, costs, and keywords follow in a dedicated
+//! module once their field shapes are validated against the golden
+//! expression matrix sketches.
+
+use std::fmt;
+use std::str::FromStr;
+
+use serde::{Deserialize, Serialize};
+
+use crate::schema::{Classification, InkSet};
+
+/// A play zone. Official rules [CR 7.1](https://lorcana.gg/rules/comprehensive-rules/#r-7-1)
+/// define public and private zones; visibility is separate from zone.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub enum Zone {
+    /// The player's deck (private).
+    Deck,
+    /// The player's hand (private).
+    Hand,
+    /// The play zone; a facedown or stacked card here is not necessarily in play.
+    Play,
+    /// The player's inkwell (private).
+    Inkwell,
+    /// The discard pile (public).
+    Discard,
+    /// The bag where resolving effects wait (public).
+    Bag,
+}
+
+impl Zone {
+    /// Whether the zone is private per [CR 7.1](https://lorcana.gg/rules/comprehensive-rules/#r-7-1):
+    /// deck, hand, and inkwell are private; play, discard, and bag are public.
+    #[must_use]
+    pub const fn is_private(self) -> bool {
+        matches!(self, Self::Deck | Self::Hand | Self::Inkwell)
+    }
+}
+
+/// A relative player reference used by queries and event scopes.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PlayerRef {
+    /// The controller of the resolving effect.
+    You,
+    /// The opposing player(s).
+    Opponent,
+    /// Any player.
+    Any,
+    /// The player a per-player effect is currently iterating; valid only
+    /// inside per-player effect iteration.
+    Iterated,
+}
+
+/// A reference to a group of objects: a bound group or an implicit
+/// per-player group.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum GroupRef {
+    /// A group bound by an earlier effect step or payment.
+    Binding(BindingId),
+    /// Every opponent of the effect controller.
+    AllOpponents,
+    /// Every player in turn order.
+    AllPlayers,
+}
+
+/// Where a count or group operation reads its objects from.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum CountSource {
+    /// Cards matching a query right now.
+    Query(Box<CardQuery>),
+    /// A referenced group of objects, such as a payment binding.
+    Group(Box<GroupRef>),
+}
+
+/// A quantity constraint shared by selections, modal counts, and values.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum Quantity {
+    /// Exactly `n` objects; equality, not "at least".
+    Exactly(u32),
+    /// Up to `n` objects, zero allowed.
+    UpTo(u32),
+    /// At least `n` objects.
+    AtLeast(u32),
+    /// Between `min` and `max` inclusive.
+    Between {
+        /// Lower bound, inclusive.
+        min: u32,
+        /// Upper bound, inclusive.
+        max: u32,
+    },
+    /// Any number of objects, zero allowed.
+    AnyNumber,
+    /// All objects matching the query, however many that is.
+    AllMatching,
+}
+
+impl Quantity {
+    /// Whether selecting zero objects is a legal outcome.
+    ///
+    /// `AllMatching` allows zero when nothing matches the query.
+    #[must_use]
+    pub const fn allows_zero(self) -> bool {
+        match self {
+            Self::Exactly(n) | Self::AtLeast(n) => n == 0,
+            Self::UpTo(_) | Self::AnyNumber | Self::AllMatching => true,
+            Self::Between { min, .. } => min == 0,
+        }
+    }
+}
+
+/// How a name comparison is performed.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum NameMatchMode {
+    /// Compare the main printed name and ignore version.
+    PrintedName,
+    /// Match against the main name plus all additional matching names.
+    AnyName,
+}
+
+/// A stable, author-chosen identifier for a bound value or group.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct BindingId(String);
+
+/// The reason a binding identifier is invalid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidBindingId;
+
+impl fmt::Display for InvalidBindingId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("binding ID must be non-empty lowercase alphanumeric or underscore characters")
+    }
+}
+
+impl std::error::Error for InvalidBindingId {}
+
+impl BindingId {
+    /// Builds a binding ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidBindingId`] when the string is empty or contains
+    /// characters outside `a-z0-9_`.
+    pub fn new(id: &str) -> Result<Self, InvalidBindingId> {
+        if !id.is_empty()
+            && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        {
+            Ok(Self(id.to_owned()))
+        } else {
+            Err(InvalidBindingId)
+        }
+    }
+
+    /// The binding ID as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for BindingId {
+    type Err = InvalidBindingId;
+
+    /// # Errors
+    ///
+    /// Returns [`InvalidBindingId`] when the string is invalid.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
+    }
+}
+
+impl fmt::Display for BindingId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<BindingId> for String {
+    fn from(binding: BindingId) -> Self {
+        binding.0
+    }
+}
+
+/// Identifies an earlier effect step inside the current effect sequence, so
+/// later clauses can reference what an earlier step actually did.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct EffectStepId(u32);
+
+impl EffectStepId {
+    /// Builds a step ID from its zero-based written position.
+    #[must_use]
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    /// The zero-based written position.
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
+/// A character statistic. Raw values are signed and preserved; gameplay
+/// clamping applies only to effective values.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub enum Characteristic {
+    /// Strength.
+    Strength,
+    /// Willpower.
+    Willpower,
+    /// Lore.
+    Lore,
+}
+
+/// What a projection projects from a group of objects for counting or summing.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum Projection {
+    /// The card's ink cost.
+    Cost,
+    /// Current strength.
+    Strength,
+    /// Current willpower.
+    Willpower,
+    /// Current lore.
+    Lore,
+}
+
+/// Which aspect of an effect's actual result a metric reads.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum OutcomeMetric {
+    /// The amount actually removed (respecting zero floors), such as damage
+    /// removed or lore lost.
+    AmountRemoved,
+    /// The amount actually gained.
+    AmountGained,
+    /// How many objects were successfully affected.
+    ObjectsAffected,
+    /// How many objects were selected.
+    ObjectsSelected,
+}
+
+/// A lexical, typed reference to a game object, player, group, or payment.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ReferenceExpr {
+    /// The card the ability or effect is on.
+    Source,
+    /// The controller of the resolving effect.
+    Controller,
+    /// The card that caused the ability to trigger.
+    TriggeringCard,
+    /// The player whose action caused the ability to trigger.
+    TriggeringPlayer,
+    /// The card instance carrying the ability.
+    ThisCard,
+    /// A bound selection, value, or group.
+    Binding(BindingId),
+    /// Objects that a previous effect step successfully affected, which may
+    /// differ from the objects it selected.
+    AffectedBy(EffectStepId),
+    /// An earlier group minus objects subsequently removed from it.
+    RemainderOf(BindingId),
+    /// Resources that satisfied a named payment.
+    PaidWith(BindingId),
+    /// Cards underneath a referenced stack.
+    CardsUnder(BindingId),
+    /// The last-known characteristics of a reference that may have left view.
+    LastKnown(Box<ReferenceExpr>),
+}
+
+/// A binary comparison.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ComparisonOp {
+    /// Left equals right.
+    Equal,
+    /// Left differs from right.
+    NotEqual,
+    /// Left is greater than right.
+    Greater,
+    /// Left is greater than or equal to right.
+    GreaterOrEqual,
+    /// Left is less than right.
+    Less,
+    /// Left is less than or equal to right.
+    LessOrEqual,
+}
+
+impl ComparisonOp {
+    /// Whether the comparison holds for the two ordered values.
+    #[must_use]
+    pub const fn holds(self, left: i64, right: i64) -> bool {
+        match self {
+            Self::Equal => left == right,
+            Self::NotEqual => left != right,
+            Self::Greater => left > right,
+            Self::GreaterOrEqual => left >= right,
+            Self::Less => left < right,
+            Self::LessOrEqual => left <= right,
+        }
+    }
+}
+
+/// The kind of a card used by queries and event filters.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum KindFilter {
+    /// Any kind.
+    Any,
+    /// Characters.
+    Character,
+    /// Actions, including songs.
+    Action,
+    /// Actions where `song` is true.
+    Song,
+    /// Items.
+    Item,
+}
+
+/// The kind of a recorded event, from event provenance.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum EventKind {
+    /// A card was played.
+    PlayedCard,
+    /// A card was placed in an inkwell as ink.
+    InkedCard,
+    /// A character was banished in a challenge.
+    CharacterBanishedInChallenge,
+    /// A card left play.
+    CardLeftPlay,
+}
+
+/// The kind of resource used for a payment.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PaymentKind {
+    /// An ink drop removed from play.
+    InkDrop,
+}
+
+/// The purpose a payment was recorded for.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PaymentPurpose {
+    /// Paying a card's own play cost.
+    PlayCard,
+    /// Paying an action's play cost.
+    PlayAction,
+    /// Paying an activated ability's cost.
+    ActivateAbility,
+}
+
+/// A query over recorded game events with provenance, used by historical
+/// expressions.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum EventQuery {
+    /// Whether the controller played a card of the filtered kind this turn.
+    DidControllerPlayKindThisTurn {
+        /// The card-kind filter.
+        kind: KindFilter,
+    },
+    /// Counts matching events, optionally scoped to this turn and an owner.
+    CountEvents {
+        /// The event kind to count.
+        kind: EventKind,
+        /// Whose events to count.
+        owner: PlayerRef,
+        /// Whether to restrict to the current turn.
+        this_turn: bool,
+    },
+    /// Whether a payment of the given kind was used for the given purpose.
+    WasPaymentUsed {
+        /// The resource kind.
+        payment: PaymentKind,
+        /// The recorded purpose.
+        purpose: PaymentPurpose,
+    },
+}
+
+/// A computed value usable for costs, quantities, damage, healing, draw
+/// counts, lore changes, and stat modifiers.
+///
+/// Timing (current, resolved-once, continuous, historical) is decided by the
+/// evaluating context; the schema does not make authors pick it per value.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum ValueExpr {
+    /// A constant; signed so intermediate arithmetic is representable.
+    Fixed(i32),
+    /// The number of cards matching a query right now, or the size of a
+    /// referenced group such as a payment binding.
+    Count(Box<CountSource>),
+    /// The number of distinct projected values in a referenced group.
+    CountDistinct {
+        /// What to project from each object.
+        projection: Projection,
+        /// The referenced group.
+        group: Box<GroupRef>,
+    },
+    /// The sum of projected values over a referenced group; per-player
+    /// binding groups aggregate by player.
+    Sum {
+        /// What to project from each object.
+        projection: Projection,
+        /// The referenced group.
+        group: Box<GroupRef>,
+    },
+    /// A characteristic of the referenced object, raw and signed.
+    Stat {
+        /// Which characteristic.
+        characteristic: Characteristic,
+        /// Whose characteristic.
+        of: Box<ReferenceExpr>,
+    },
+    /// A previously bound value.
+    BoundValue(BindingId),
+    /// What an earlier effect step actually achieved, read through a metric.
+    ActualOutcome {
+        /// The earlier effect step.
+        effect: EffectStepId,
+        /// Which aspect of the outcome to read.
+        metric: OutcomeMetric,
+    },
+    /// A count over event history.
+    EventCount(EventQuery),
+    /// One when the event query matches, zero otherwise.
+    EventExists(EventQuery),
+    /// The sum of two values.
+    Add(Box<ValueExpr>, Box<ValueExpr>),
+    /// The difference of two values.
+    Subtract(Box<ValueExpr>, Box<ValueExpr>),
+    /// The larger of two values.
+    Max(Box<ValueExpr>, Box<ValueExpr>),
+    /// The smaller of two values.
+    Min(Box<ValueExpr>, Box<ValueExpr>),
+    /// Selects between two value branches when the condition is evaluated;
+    /// yields only a value and cannot execute effect clauses.
+    Conditional {
+        /// Which branch to take.
+        condition: ConditionExpr,
+        /// Value when the condition holds.
+        then_value: Box<ValueExpr>,
+        /// Value otherwise.
+        else_value: Box<ValueExpr>,
+    },
+}
+
+/// A predicate over current state, event history, or bound values.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Predicate {
+    /// At least one card matches the query.
+    CardExists(Box<CardQuery>),
+    /// A value comparison holds.
+    ValueComparison {
+        /// Left operand.
+        left: Box<ValueExpr>,
+        /// The comparison.
+        op: ComparisonOp,
+        /// Right operand.
+        right: Box<ValueExpr>,
+    },
+    /// The event query matches the recorded history.
+    EventMatches(Box<EventQuery>),
+}
+
+/// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
+/// vacuously true; an empty [`ConditionExpr::Any`] is vacuously false.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum ConditionExpr {
+    /// True when every subcondition holds.
+    All(Vec<ConditionExpr>),
+    /// True when at least one subcondition holds.
+    Any(Vec<ConditionExpr>),
+    /// Negation.
+    Not(Box<ConditionExpr>),
+    /// A single predicate.
+    Predicate(Predicate),
+}
+
+/// A query over cards in zones.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardQuery {
+    /// Which zone to look in.
+    pub zone: Zone,
+    /// Whose cards to consider.
+    pub owner: PlayerRef,
+    /// Which kinds to match.
+    pub card_type: KindFilter,
+    /// Required classifications, all of which must match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifications: Option<Vec<Classification>>,
+    /// A name filter with its matching mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<NameFilter>,
+    /// Inks the card's ink set must contain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inks: Option<InkSet>,
+    /// A required card state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<StateFilter>,
+    /// A required position underneath or on top of a stack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stack_position: Option<StackPosition>,
+    /// A characteristic comparison the card must satisfy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stat: Option<StatFilter>,
+    /// Bound-group membership requirement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<GroupFilter>,
+    /// When set, the query filters an already-bound group instead of
+    /// scanning a zone; zone and owner are then ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_group: Option<BindingId>,
+    /// Objects matching this reference are excluded, encoding words such as
+    /// "another" in queries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude: Option<Box<ReferenceExpr>>,
+}
+
+/// A name filter for queries.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NameFilter {
+    /// The name to match.
+    pub name: String,
+    /// How names are compared.
+    pub mode: NameMatchMode,
+}
+
+/// A card-state filter.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum StateFilter {
+    /// Ready and able to act.
+    Ready,
+    /// Currently exerted.
+    Exerted,
+    /// Has damage on it.
+    Damaged,
+    /// Has no damage on it.
+    Undamaged,
+}
+
+/// Position on a stack of cards.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum StackPosition {
+    /// The top card of the stack.
+    Top,
+    /// Any card underneath the top card.
+    Underneath,
+}
+
+/// A characteristic comparison filter for queries.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatFilter {
+    /// Which characteristic to compare.
+    pub characteristic: Characteristic,
+    /// The comparison.
+    pub op: ComparisonOp,
+    /// The value compared against.
+    pub value: Box<ValueExpr>,
+}
+
+/// A bound-group membership filter for queries.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupFilter {
+    /// The bound group to test membership in.
+    pub group: BindingId,
+    /// Whether membership is required (true) or forbidden (false).
+    pub require_member: bool,
+}
+
+/// Who makes a selection.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum Chooser {
+    /// The controller of the resolving effect.
+    #[default]
+    Controller,
+    /// The player whose action triggered the ability.
+    TriggeringPlayer,
+    /// A specific referenced player.
+    Specific(PlayerRef),
+    /// The engine's seeded RNG decides.
+    Random,
+}
+
+/// Who may see the options during a selection.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum SelectionVisibility {
+    /// All players see the options.
+    #[default]
+    Public,
+    /// Only the chooser sees the options; matters in private zones.
+    PrivateToChooser,
+}
+
+/// Whether a selection's choices must be distinct.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum Distinctness {
+    /// Choices may repeat unless a rule says otherwise.
+    NotRequired,
+    /// Choices are distinct card instances; one instance cannot be chosen
+    /// twice within the selection.
+    #[default]
+    CardInstance,
+}
+
+/// A card selection: query, quantity, chooser, visibility, and distinctness.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardSelection {
+    /// Which cards are eligible.
+    pub query: CardQuery,
+    /// How many to select.
+    pub quantity: Quantity,
+    /// Who selects.
+    #[serde(default)]
+    pub chooser: Chooser,
+    /// Who sees the options.
+    #[serde(default)]
+    pub visibility: SelectionVisibility,
+    /// Whether choices must be distinct instances.
+    #[serde(default)]
+    pub distinct_by: Distinctness,
+}
+
+/// A selection over cards, players, names, modes, cost branches, stack
+/// entries, or random hidden-zone cards.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum SelectionExpr {
+    /// A card selection.
+    Card(Box<CardSelection>),
+    /// A player selection.
+    Player {
+        /// How many players to select.
+        quantity: Quantity,
+        /// Who selects.
+        chooser: Chooser,
+    },
+    /// Naming a card from the card namespace; not a card selection.
+    Name {
+        /// Who names.
+        chooser: Chooser,
+        /// Who sees the naming.
+        visibility: SelectionVisibility,
+    },
+    /// Selecting effect modes for a modal effect.
+    Mode {
+        /// How many modes to select.
+        quantity: Quantity,
+        /// Who selects.
+        chooser: Chooser,
+    },
+    /// Selecting among alternative cost branches.
+    CostBranch {
+        /// How many branches to select.
+        quantity: Quantity,
+        /// Who selects.
+        chooser: Chooser,
+    },
+    /// Selecting an entry on a referenced stack.
+    StackEntry {
+        /// The bound stack.
+        stack: BindingId,
+        /// Which position to select from.
+        position: StackPosition,
+    },
+    /// A random card from a hidden zone, driven by the seeded RNG.
+    RandomHiddenCard {
+        /// Which hidden zone.
+        zone: Zone,
+        /// Whose zone.
+        owner: PlayerRef,
+    },
+}
+
+/// When a generated effect or modifier ends.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Duration {
+    /// Lasts while the source card remains in play.
+    IndefiniteWhileSourceInPlay,
+    /// Ends at the official end-of-turn checkpoint of the current turn.
+    ThisTurn,
+    /// Ends at the start of the referenced player's next turn.
+    UntilStartOfNextTurn(PlayerRef),
+    /// Lasts through the referenced player's next turn.
+    DuringNextTurn(PlayerRef),
+    /// Ends when the condition stops holding.
+    While(Box<ConditionExpr>),
+    /// Ends when its uses are consumed.
+    UntilConsumed,
+    /// Ends when the queried event occurs.
+    UntilEvent(Box<EventQuery>),
+}
+
+/// How often an ability may be used.
+///
+/// Once-per-turn and once-per-resolution receipts are consumed by successful
+/// full resolution, not by queueing.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum UsagePolicy {
+    /// No occurrence limit.
+    #[default]
+    Unlimited,
+    /// At most once per turn, checked at resolution.
+    OncePerTurn,
+    /// At most once per resolution, checked at resolution.
+    OncePerResolution,
+}
+
+/// When an ability triggers. Independent trigger conditions are separate
+/// `TriggerExpr` values, not one compound predicate.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum TriggerExpr {
+    /// The card carrying the ability was played.
+    ThisCardPlayed,
+    /// A character quested; the card reference filters which quest counts,
+    /// such as the source itself.
+    CharacterQuested {
+        /// The questing card, or any character when omitted.
+        card: Option<Box<ReferenceExpr>>,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quantity_allows_zero_matches_documented_semantics() {
+        assert!(Quantity::Exactly(0).allows_zero());
+        assert!(!Quantity::Exactly(1).allows_zero());
+        assert!(Quantity::UpTo(2).allows_zero());
+        assert!(!Quantity::AtLeast(1).allows_zero());
+        assert!(Quantity::AtLeast(0).allows_zero());
+        assert!(!Quantity::Between { min: 1, max: 2 }.allows_zero());
+        assert!(Quantity::Between { min: 0, max: 2 }.allows_zero());
+        assert!(Quantity::AnyNumber.allows_zero());
+        assert!(Quantity::AllMatching.allows_zero());
+    }
+
+    #[test]
+    fn comparison_ops_hold_for_ordered_values() {
+        let cases = [
+            (ComparisonOp::Equal, 2, 2, true),
+            (ComparisonOp::Equal, 2, 3, false),
+            (ComparisonOp::NotEqual, 2, 3, true),
+            (ComparisonOp::Greater, 3, 2, true),
+            (ComparisonOp::Greater, 2, 2, false),
+            (ComparisonOp::GreaterOrEqual, 2, 2, true),
+            (ComparisonOp::Less, -3, 0, true),
+            (ComparisonOp::LessOrEqual, 0, 0, true),
+        ];
+        for (op, left, right, expected) in cases {
+            assert_eq!(op.holds(left, right), expected, "for {op:?}({left}, {right})");
+        }
+    }
+
+    #[test]
+    fn zone_privacy_matches_cr_7_1() {
+        assert!(Zone::Deck.is_private());
+        assert!(Zone::Hand.is_private());
+        assert!(Zone::Inkwell.is_private());
+        assert!(!Zone::Play.is_private());
+        assert!(!Zone::Discard.is_private());
+        assert!(!Zone::Bag.is_private());
+    }
+
+    #[test]
+    fn binding_id_rejects_invalid_shapes() {
+        for invalid in ["", "Chosen", "cho-sen", "chosen 2"] {
+            assert_eq!(BindingId::from_str(invalid), Err(InvalidBindingId), "for {invalid:?}");
+        }
+        assert!(BindingId::from_str("damage_removed").is_ok());
+    }
+
+    #[test]
+    fn effect_step_ids_preserve_written_position() {
+        assert_eq!(EffectStepId::new(0).get(), 0);
+        assert_eq!(EffectStepId::new(7).get(), 7);
+    }
+
+    #[test]
+    fn card_selection_defaults_to_distinct_controller_chosen_public() {
+        let selection: CardSelection = serde_json_from_ron_shape_only();
+        assert_eq!(selection.chooser, Chooser::Controller);
+        assert_eq!(selection.visibility, SelectionVisibility::Public);
+        assert_eq!(selection.distinct_by, Distinctness::CardInstance);
+    }
+
+    // The loader owns RON parsing; this helper only proves the defaults are
+    // reachable through the type's construction path used by tests.
+    fn serde_json_from_ron_shape_only() -> CardSelection {
+        CardSelection {
+            query: CardQuery {
+                zone: Zone::Play,
+                owner: PlayerRef::Any,
+                card_type: KindFilter::Character,
+                classifications: None,
+                name: None,
+                inks: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::UpTo(2),
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }
+    }
+}

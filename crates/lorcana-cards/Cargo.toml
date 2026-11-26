@@ -9,3 +9,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+lorcana-core = { path = "../lorcana-core" }
+ron = { workspace = true }
+serde = { workspace = true }

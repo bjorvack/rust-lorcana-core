@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-cost-composition",
+        name: CardName(name: "Invalid Cost", also_named: []),
+        inks: [Ruby],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Composition", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Dreamborn"],
+        text: "Shift for free, which the schema does not allow.",
+        play_options: [
+            PlayOption(
+                kind: Shift(target_requirement: SameName),
+                cost: None,
+            ),
+        ],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "091", rarity: Legendary, language: "en"),
+    ],
+)

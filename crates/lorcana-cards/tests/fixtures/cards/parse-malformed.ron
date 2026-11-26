@@ -1,0 +1,9 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "parse-malformed",
+        name: CardName(name: "Parse Malformed", also_named: []),
+        inks: [Steel],
+        cost: 1,
+        inkable: true,
+        kind: Item,

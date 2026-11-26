@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-dangling-reference",
+        name: CardName(name: "Invalid Dangling Reference", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Banish a card from a group that was never looked at.",
+        effects: [
+            Banish(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        filter_group: Some("ghost_group"),
+                    ),
+                    quantity: Exactly(1),
+                )),
+            ),
+        ],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "092", rarity: Rare, language: "en"),
+    ],
+)

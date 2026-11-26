@@ -1,0 +1,1145 @@
+//! Semantic validation of kind-specific operations.
+//!
+//! The rules engine never silently no-ops an operation a card kind cannot
+//! perform. Where the target of an operation is statically known — the
+//! card's own `Source`/`ThisCard` references — validation rejects
+//! character-only operations on actions and items before the runtime ever
+//! sees them. Targets behind bindings are resolved by the binding-reference
+//! pass; their kinds are only known at runtime.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use lorcana_core::expression::values::{BindingId, CardQuery, CardSelection, KindFilter};
+use lorcana_core::expression::{
+    AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
+    ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, ValueExpr,
+};
+use lorcana_core::schema::{CardDefinition, CardKind};
+
+use crate::diagnostics::{Diagnostic, DiagnosticCode};
+
+/// Validates kind-specific semantics of one card definition.
+#[must_use]
+pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    let context = KindContext::of(definition);
+    validate_keywords(path, context, definition, &mut diagnostics);
+    validate_play_options(path, definition, &mut diagnostics);
+
+    for ability in &definition.abilities {
+        match ability {
+            AbilityExpr::Triggered(triggered) => {
+                validate_trigger(path, context, &triggered.trigger, &mut diagnostics);
+                walk_effect(path, context, &triggered.effect, &mut diagnostics);
+            }
+            AbilityExpr::Activated(activated) => {
+                walk_effect(path, context, &activated.effect, &mut diagnostics);
+            }
+            AbilityExpr::Static(static_ability) => {
+                check_static_modifier(path, &static_ability.modifier, &mut diagnostics);
+            }
+            AbilityExpr::Replacement(replacement) => {
+                walk_effect(path, context, &replacement.effect, &mut diagnostics);
+            }
+        }
+    }
+    for effect in &definition.effects {
+        walk_effect(path, context, effect, &mut diagnostics);
+    }
+    diagnostics
+}
+
+/// Bindings and effect steps that earlier clauses have established and
+/// later clauses may read.
+#[derive(Clone, Default)]
+struct Scope {
+    bindings: BTreeSet<String>,
+    /// Effect steps `0..steps_available` are established in the enclosing
+    /// sequence.
+    steps_available: u32,
+}
+
+impl Scope {
+    fn resolve(&self, binding: &BindingId) -> Option<&String> {
+        self.bindings.get(binding.as_str())
+    }
+
+    fn insert(&mut self, binding: &BindingId) {
+        self.bindings.insert(binding.as_str().to_owned());
+    }
+}
+
+/// Walks one clause: reads are checked against the current scope, child
+/// branches run on scope copies so their writes stay local, and bindings
+/// this clause establishes become visible only to later clauses.
+fn walk_clause(
+    path: &Path,
+    effect: &EffectExpr,
+    scope: &mut Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    read_effect(path, effect, scope, diagnostics);
+    match effect {
+        EffectExpr::Sequence(clauses) => {
+            let saved_steps = scope.steps_available;
+            for (index, clause) in clauses.iter().enumerate() {
+                scope.steps_available = u32::try_from(index).unwrap_or(u32::MAX);
+                walk_clause(path, clause, scope, diagnostics);
+            }
+            scope.steps_available = saved_steps;
+        }
+        EffectExpr::Optional { effect, bind_outcome } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = bind_outcome {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::If { then_effect, else_effect, .. } => {
+            let mut then_scope = scope.clone();
+            walk_clause(path, then_effect, &mut then_scope, diagnostics);
+            if let Some(else_effect) = else_effect {
+                let mut else_scope = scope.clone();
+                walk_clause(path, else_effect, &mut else_scope, diagnostics);
+            }
+        }
+        EffectExpr::ChooseOne { modes, .. } | EffectExpr::ChooseModes { modes, .. } => {
+            for mode in modes {
+                let mut mode_scope = scope.clone();
+                walk_clause(path, mode, &mut mode_scope, diagnostics);
+            }
+        }
+        EffectExpr::PhasedForEachPlayer { phases, .. } => {
+            for phase in phases {
+                let mut phase_scope = scope.clone();
+                walk_clause(path, phase, &mut phase_scope, diagnostics);
+            }
+        }
+        EffectExpr::PayThen { effect, bind_payment, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = bind_payment {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::ForEachPlayer { effect, per_player_bind, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+            if let Some(binding) = per_player_bind {
+                scope.insert(binding);
+            }
+        }
+        EffectExpr::CreateTrigger { effect, .. } | EffectExpr::CreateReplacement { effect, .. } => {
+            let mut inner = scope.clone();
+            walk_clause(path, effect, &mut inner, diagnostics);
+        }
+        EffectExpr::Bind { name, .. }
+        | EffectExpr::Select { bind: name, .. }
+        | EffectExpr::MoveCards { bind: Some(name), .. }
+        | EffectExpr::Draw { bind: Some(name), .. }
+        | EffectExpr::GainLore { bind: Some(name), .. }
+        | EffectExpr::LoseLore { bind: Some(name), .. }
+        | EffectExpr::Exert { bind: Some(name), .. }
+        | EffectExpr::DealDamage { bind: Some(name), .. }
+        | EffectExpr::PutDamage { bind: Some(name), .. }
+        | EffectExpr::RemoveDamage { bind: Some(name), .. }
+        | EffectExpr::MoveDamage { bind: Some(name), .. }
+        | EffectExpr::Discard { bind: Some(name), .. }
+        | EffectExpr::Banish { bind: Some(name), .. }
+        | EffectExpr::LookAt { bind: name, .. }
+        | EffectExpr::Search { bind: Some(name), .. } => {
+            scope.insert(name);
+        }
+        EffectExpr::Reveal { bind, per_player_bind, .. } => {
+            if let Some(binding) = bind {
+                scope.insert(binding);
+            }
+            if let Some(binding) = per_player_bind {
+                scope.insert(binding);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Validates every effect and ability of one definition for unresolved
+/// references: binding and effect-step references against the scoped
+/// clauses, and ability grants against the abilities the definition
+/// carries. Action effects resolve as one ordered sequence of clauses;
+/// each ability starts from an empty scope because trigger guards and
+/// costs have no effect bindings in scope.
+#[must_use]
+pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    let defined_abilities: BTreeSet<&str> = definition
+        .abilities
+        .iter()
+        .filter_map(|ability| match ability {
+            AbilityExpr::Triggered(triggered) => triggered.id.as_ref().map(AbilityId::as_str),
+            AbilityExpr::Activated(activated) => Some(activated.id.as_str()),
+            AbilityExpr::Static(static_ability) => {
+                static_ability.id.as_ref().map(AbilityId::as_str)
+            }
+            AbilityExpr::Replacement(replacement) => replacement.id.as_ref().map(AbilityId::as_str),
+        })
+        .collect();
+    for ability in &definition.abilities {
+        match ability {
+            AbilityExpr::Triggered(triggered) => {
+                walk_clause_in_sequence(path, &triggered.effect, &mut diagnostics);
+                check_grants(path, &triggered.effect, &defined_abilities, &mut diagnostics);
+            }
+            AbilityExpr::Activated(activated) => {
+                walk_clause_in_sequence(path, &activated.effect, &mut diagnostics);
+                check_grants(path, &activated.effect, &defined_abilities, &mut diagnostics);
+            }
+            AbilityExpr::Replacement(replacement) => {
+                walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
+                check_grants(path, &replacement.effect, &defined_abilities, &mut diagnostics);
+            }
+            AbilityExpr::Static(_) => {}
+        }
+    }
+    // Action effects resolve as one ordered sequence of clauses, so each
+    // root clause may read the bindings and steps of earlier roots.
+    let mut scope = Scope::default();
+    for (index, effect) in definition.effects.iter().enumerate() {
+        scope.steps_available = u32::try_from(index).unwrap_or(u32::MAX);
+        walk_clause(path, effect, &mut scope, &mut diagnostics);
+        check_grants(path, effect, &defined_abilities, &mut diagnostics);
+    }
+    diagnostics
+}
+
+/// Whether every ability grant in the clause tree names an ability the
+/// definition carries.
+fn check_grants(
+    path: &Path,
+    effect: &EffectExpr,
+    defined: &BTreeSet<&str>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match effect {
+        EffectExpr::GrantAbility { ability, .. } => {
+            if !defined.contains(ability.as_str()) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::UnresolvedAbilityReference,
+                    path,
+                    format!(
+                        "grant references ability {:?}, which the definition does not carry",
+                        ability.as_str()
+                    ),
+                ));
+            }
+        }
+        EffectExpr::Sequence(clauses) | EffectExpr::ChooseOne { modes: clauses, .. } => {
+            for clause in clauses {
+                check_grants(path, clause, defined, diagnostics);
+            }
+        }
+        EffectExpr::ChooseModes { modes, .. }
+        | EffectExpr::PhasedForEachPlayer { phases: modes, .. } => {
+            for clause in modes {
+                check_grants(path, clause, defined, diagnostics);
+            }
+        }
+        EffectExpr::Optional { effect, .. }
+        | EffectExpr::PayThen { effect, .. }
+        | EffectExpr::ForEachPlayer { effect, .. }
+        | EffectExpr::CreateTrigger { effect, .. }
+        | EffectExpr::CreateReplacement { effect, .. } => {
+            check_grants(path, effect, defined, diagnostics);
+        }
+        EffectExpr::If { then_effect, else_effect, .. } => {
+            check_grants(path, then_effect, defined, diagnostics);
+            if let Some(else_effect) = else_effect {
+                check_grants(path, else_effect, defined, diagnostics);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Walks a single-clause root (an ability effect) with an empty starting
+/// scope.
+fn walk_clause_in_sequence(path: &Path, effect: &EffectExpr, diagnostics: &mut Vec<Diagnostic>) {
+    let mut scope = Scope::default();
+    walk_clause(path, effect, &mut scope, diagnostics);
+}
+
+/// Checks the direct reads of one effect clause against the scope. Child
+/// clauses are checked by [`walk_clause`] as it recurses.
+fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    match effect {
+        EffectExpr::ApplyModifier { target, amount, .. } => {
+            read_object_ref(path, target, scope, diagnostics);
+            read_value(
+                path,
+                match amount {
+                    lorcana_core::expression::effects::ValueTiming::Resolved(value)
+                    | lorcana_core::expression::effects::ValueTiming::Current(value) => value,
+                },
+                scope,
+                diagnostics,
+            );
+        }
+        EffectExpr::GrantAbility { target, .. }
+        | EffectExpr::Exert { target, .. }
+        | EffectExpr::Ready { target, .. } => {
+            read_object_ref(path, target, scope, diagnostics);
+        }
+        EffectExpr::Banish { target, .. }
+        | EffectExpr::PutDamage { target, .. }
+        | EffectExpr::RemoveDamage { target, .. } => {
+            read_object_target(path, target, scope, diagnostics);
+        }
+        EffectExpr::DealDamage { target, source, .. } => {
+            read_object_target(path, target, scope, diagnostics);
+            if let Some(source) = source {
+                read_reference(path, source, scope, diagnostics);
+            }
+        }
+        EffectExpr::MoveDamage { from, to, .. } => {
+            read_object_target(path, from, scope, diagnostics);
+            read_object_target(path, to, scope, diagnostics);
+        }
+        EffectExpr::GainLore { amount, .. } | EffectExpr::LoseLore { amount, .. } => {
+            read_value(path, amount, scope, diagnostics);
+        }
+        EffectExpr::Draw { count, .. } => {
+            read_value(path, count, scope, diagnostics);
+        }
+        EffectExpr::Bind { value, .. } => {
+            read_value(path, value, scope, diagnostics);
+        }
+        EffectExpr::Select { selection, .. }
+        | EffectExpr::MoveCards { selection, .. }
+        | EffectExpr::Discard { selection, .. } => {
+            read_selection(path, selection, scope, diagnostics);
+        }
+        EffectExpr::Search { query, .. } => {
+            read_query(path, query, scope, diagnostics);
+        }
+        EffectExpr::Reveal { from, .. } | EffectExpr::LookAt { from, .. } => {
+            read_reveal_source(path, from, scope, diagnostics);
+        }
+        EffectExpr::If { condition, .. } => {
+            read_condition(path, condition, scope, diagnostics);
+        }
+        EffectExpr::PayThen { cost, .. } => {
+            read_cost(path, cost, scope, diagnostics);
+        }
+        _ => {}
+    }
+}
+
+fn read_object_ref(
+    path: &Path,
+    target: &ObjectRef,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match target {
+        ObjectRef::Binding(binding) | ObjectRef::PerPlayer(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ObjectRef::Source | ObjectRef::ThisCard => {}
+    }
+}
+
+fn read_object_target(
+    path: &Path,
+    target: &ObjectTarget,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match target {
+        ObjectTarget::Referenced(reference) => {
+            read_object_ref(path, reference, scope, diagnostics);
+        }
+        ObjectTarget::Select(selection) => {
+            read_selection(path, selection, scope, diagnostics);
+        }
+    }
+}
+
+fn read_reference(
+    path: &Path,
+    reference: &ReferenceExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match reference {
+        ReferenceExpr::Binding(binding)
+        | ReferenceExpr::RemainderOf(binding)
+        | ReferenceExpr::PaidWith(binding)
+        | ReferenceExpr::CardsUnder(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ReferenceExpr::LastKnown(inner) => {
+            read_reference(path, inner, scope, diagnostics);
+        }
+        ReferenceExpr::Source
+        | ReferenceExpr::Controller
+        | ReferenceExpr::TriggeringCard
+        | ReferenceExpr::TriggeringPlayer
+        | ReferenceExpr::ThisCard
+        | ReferenceExpr::AffectedBy(_) => {}
+    }
+}
+
+fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    match value {
+        ValueExpr::Count(source) => match &**source {
+            CountSource::Query(query) => read_query(path, query, scope, diagnostics),
+            CountSource::Group(group) => read_group(path, group, scope, diagnostics),
+        },
+        ValueExpr::Sum { group, .. } | ValueExpr::CountDistinct { group, .. } => {
+            read_group(path, group, scope, diagnostics);
+        }
+        ValueExpr::Stat { of, .. } => {
+            read_reference(path, of, scope, diagnostics);
+        }
+        ValueExpr::BoundValue(binding) => {
+            check_resolved(path, binding, scope, diagnostics);
+        }
+        ValueExpr::Add(left, right)
+        | ValueExpr::Subtract(left, right)
+        | ValueExpr::Max(left, right)
+        | ValueExpr::Min(left, right) => {
+            read_value(path, left, scope, diagnostics);
+            read_value(path, right, scope, diagnostics);
+        }
+        ValueExpr::Conditional { condition, then_value, else_value } => {
+            read_condition(path, condition, scope, diagnostics);
+            read_value(path, then_value, scope, diagnostics);
+            read_value(path, else_value, scope, diagnostics);
+        }
+        ValueExpr::Fixed(_) | ValueExpr::EventCount(_) | ValueExpr::EventExists(_) => {}
+        ValueExpr::ActualOutcome { effect, .. } => {
+            if effect.get() >= scope.steps_available {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::UnresolvedBinding,
+                    path,
+                    format!("effect step {} has not resolved yet in this sequence", effect.get()),
+                ));
+            }
+        }
+    }
+}
+
+fn read_group(path: &Path, group: &GroupRef, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    if let GroupRef::Binding(binding) = group {
+        check_resolved(path, binding, scope, diagnostics);
+    }
+}
+
+fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
+    if let Some(group) = &query.filter_group {
+        check_resolved(path, group, scope, diagnostics);
+    }
+    if let Some(filter) = &query.group {
+        check_resolved(path, &filter.group, scope, diagnostics);
+    }
+    if let Some(stat) = &query.stat {
+        read_value(path, &stat.value, scope, diagnostics);
+    }
+    if let Some(classifications) = &query.classifications {
+        for classification in classifications {
+            if !classification.is_known() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidClassification,
+                    path,
+                    format!(
+                        "query classification {:?} is not in the allowed-value registry",
+                        classification.as_str()
+                    ),
+                ));
+            }
+        }
+    }
+}
+
+fn read_selection(
+    path: &Path,
+    selection: &CardSelection,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    read_query(path, &selection.query, scope, diagnostics);
+}
+
+fn read_reveal_source(
+    path: &Path,
+    source: &RevealSource,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let RevealSource::Group(binding) = source {
+        check_resolved(path, binding, scope, diagnostics);
+    }
+}
+
+fn read_condition(
+    path: &Path,
+    condition: &lorcana_core::expression::values::ConditionExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    use lorcana_core::expression::values::ConditionExpr;
+    match condition {
+        ConditionExpr::All(conditions) | ConditionExpr::Any(conditions) => {
+            for inner in conditions {
+                read_condition(path, inner, scope, diagnostics);
+            }
+        }
+        ConditionExpr::Not(inner) => read_condition(path, inner, scope, diagnostics),
+        ConditionExpr::Predicate(predicate) => match predicate {
+            lorcana_core::expression::values::Predicate::CardExists(query) => {
+                read_query(path, query, scope, diagnostics);
+            }
+            lorcana_core::expression::values::Predicate::ValueComparison {
+                left, right, ..
+            } => {
+                read_value(path, left, scope, diagnostics);
+                read_value(path, right, scope, diagnostics);
+            }
+            lorcana_core::expression::values::Predicate::EventMatches(_) => {}
+        },
+    }
+}
+
+fn read_cost(
+    path: &Path,
+    cost: &lorcana_core::expression::cost::CostExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    use lorcana_core::expression::cost::CostExpr;
+    match cost {
+        CostExpr::All(costs) | CostExpr::OneOf(costs) => {
+            for inner in costs {
+                read_cost(path, inner, scope, diagnostics);
+            }
+        }
+        CostExpr::Ink(value) => read_value(path, value, scope, diagnostics),
+        CostExpr::Exert(selection) | CostExpr::Discard(selection) | CostExpr::Banish(selection) => {
+            read_selection(path, selection, scope, diagnostics);
+        }
+        CostExpr::MoveCards { cards, .. } => {
+            read_selection(path, cards, scope, diagnostics);
+        }
+        CostExpr::LoseLore { amount, .. } => {
+            read_value(path, amount, scope, diagnostics);
+        }
+        CostExpr::None | CostExpr::RemoveCounters(_) => {}
+    }
+}
+
+fn check_resolved(
+    path: &Path,
+    binding: &BindingId,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if scope.resolve(binding).is_none() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::UnresolvedBinding,
+            path,
+            format!(
+                "binding {:?} is never established by an earlier effect step",
+                binding.as_str()
+            ),
+        ));
+    }
+}
+
+/// What the resolving card can do, derived from its kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum KindContext {
+    /// Characters: statistics, damage, ready state, quest and challenge.
+    Character,
+    /// Actions resolve and leave play: no ready state, no statistics, no
+    /// damage pool.
+    Action,
+    /// Items are persistent and exert for abilities, but carry no
+    /// statistics and no damage pool.
+    Item,
+    /// Locations carry willpower and lore but no strength; they do not
+    /// exert, ready, quest, or challenge. Structural validation rejects
+    /// locations outright for now, so this context only keeps semantic
+    /// diagnostics precise when both passes collect on the same file.
+    Location,
+}
+
+impl KindContext {
+    fn of(definition: &CardDefinition) -> Self {
+        match definition.kind {
+            CardKind::Character { .. } => Self::Character,
+            CardKind::Action { .. } => Self::Action,
+            CardKind::Item => Self::Item,
+            CardKind::Location { .. } => Self::Location,
+        }
+    }
+
+    fn is_character(self) -> bool {
+        matches!(self, Self::Character)
+    }
+
+    /// Whether the kind can receive the characteristic modifier.
+    fn supports(self, characteristic: ModifierCharacteristic) -> bool {
+        match characteristic {
+            ModifierCharacteristic::Strength
+            | ModifierCharacteristic::CanQuest
+            | ModifierCharacteristic::CanChallenge
+            | ModifierCharacteristic::CanReady => self.is_character(),
+            ModifierCharacteristic::Willpower | ModifierCharacteristic::Lore => {
+                matches!(self, Self::Character | Self::Location)
+            }
+        }
+    }
+
+    /// Whether the kind has a ready/exert state.
+    fn has_ready_state(self) -> bool {
+        matches!(self, Self::Character | Self::Item)
+    }
+
+    /// Whether the kind carries a damage pool.
+    fn has_damage_pool(self) -> bool {
+        self.is_character()
+    }
+}
+
+fn validate_keywords(
+    path: &Path,
+    context: KindContext,
+    definition: &CardDefinition,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if !context.is_character() {
+        for keyword in &definition.keywords {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                format!("keyword {keyword:?} requires a character, not this card kind"),
+            ));
+        }
+    }
+}
+
+fn validate_play_options(
+    path: &Path,
+    definition: &CardDefinition,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for option in &definition.play_options {
+        match &option.kind {
+            PlayOptionKind::Shift { .. }
+                if !matches!(definition.kind, CardKind::Character { .. }) =>
+            {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::CharacterOnlyOperation,
+                    path,
+                    "Shift is a character play option",
+                ));
+            }
+            PlayOptionKind::Sing => match definition.kind {
+                CardKind::Action { song: true } => {}
+                _ => diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::SongOnlyPlayOption,
+                    path,
+                    "singing is a play option of songs only",
+                )),
+            },
+            PlayOptionKind::Normal | PlayOptionKind::Free | PlayOptionKind::Shift { .. } => {}
+        }
+    }
+}
+
+fn validate_trigger(
+    path: &Path,
+    context: KindContext,
+    trigger: &TriggerExpr,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let TriggerExpr::CharacterQuested { card: Some(reference) } = trigger {
+        if matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+            && !context.is_character()
+        {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "quest triggers require the card itself to be a character",
+            ));
+        }
+    }
+}
+
+/// Static modifiers apply continuously to a target query; permission
+/// modifiers only make sense for characters, and stat modifiers only for
+/// kinds that carry statistics.
+fn check_static_modifier(
+    path: &Path,
+    modifier: &lorcana_core::expression::ability::StaticModifier,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let character_only = matches!(
+        modifier.characteristic,
+        ModifierCharacteristic::CanQuest
+            | ModifierCharacteristic::CanChallenge
+            | ModifierCharacteristic::CanReady
+    );
+    let target_is_non_character =
+        !matches!(modifier.target_query.card_type, KindFilter::Character | KindFilter::Any);
+    if character_only && target_is_non_character {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            "permission modifiers require character targets",
+        ));
+    }
+}
+
+fn walk_effect(
+    path: &Path,
+    context: KindContext,
+    effect: &EffectExpr,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match effect {
+        EffectExpr::Sequence(clauses) | EffectExpr::ChooseOne { modes: clauses, .. } => {
+            for clause in clauses {
+                walk_effect(path, context, clause, diagnostics);
+            }
+        }
+        EffectExpr::ChooseModes { modes, .. } => {
+            for clause in modes {
+                walk_effect(path, context, clause, diagnostics);
+            }
+        }
+        EffectExpr::Optional { effect, .. }
+        | EffectExpr::PayThen { effect, .. }
+        | EffectExpr::ForEachPlayer { effect, .. }
+        | EffectExpr::CreateTrigger { effect, .. }
+        | EffectExpr::CreateReplacement { effect, .. } => {
+            walk_effect(path, context, effect, diagnostics);
+        }
+        EffectExpr::If { then_effect, else_effect, .. } => {
+            walk_effect(path, context, then_effect, diagnostics);
+            if let Some(else_effect) = else_effect {
+                walk_effect(path, context, else_effect, diagnostics);
+            }
+        }
+        EffectExpr::PhasedForEachPlayer { phases, .. } => {
+            for phase in phases {
+                walk_effect(path, context, phase, diagnostics);
+            }
+        }
+        EffectExpr::ApplyModifier { target, characteristic, .. } => {
+            if references_this_definition(target) {
+                check_characteristic(path, context, *characteristic, diagnostics);
+            }
+        }
+        EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. }
+            if references_this_definition(target) && !context.has_ready_state() =>
+        {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "actions have no ready or exert state while they resolve",
+            ));
+        }
+        EffectExpr::Banish { target, .. }
+            if target_references_this_definition(target) && !context.has_ready_state() =>
+        {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "actions cannot banish themselves as permanents",
+            ));
+        }
+        EffectExpr::DealDamage { target, source, .. } => {
+            check_damage_target(path, context, target, diagnostics);
+            if let Some(source) = source {
+                if matches!(**source, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+                    && !context.has_damage_pool()
+                {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::CharacterOnlyOperation,
+                        path,
+                        "this card kind cannot be a damage source",
+                    ));
+                }
+            }
+        }
+        EffectExpr::PutDamage { target, .. } | EffectExpr::RemoveDamage { target, .. } => {
+            check_damage_target(path, context, target, diagnostics);
+        }
+        EffectExpr::MoveDamage { from, to, .. } => {
+            check_damage_target(path, context, from, diagnostics);
+            check_damage_target(path, context, to, diagnostics);
+        }
+        _ => {}
+    }
+}
+
+fn check_damage_target(
+    path: &Path,
+    context: KindContext,
+    target: &ObjectTarget,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let ObjectTarget::Referenced(reference) = target {
+        if references_this_definition(reference) && !context.has_damage_pool() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "only characters carry a damage pool",
+            ));
+        }
+    }
+}
+
+fn check_characteristic(
+    path: &Path,
+    context: KindContext,
+    characteristic: ModifierCharacteristic,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if !context.supports(characteristic) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            format!("this card kind cannot receive a {characteristic:?} modifier"),
+        ));
+    }
+}
+
+/// Whether the reference resolves to the card carrying the definition.
+fn references_this_definition(reference: &ObjectRef) -> bool {
+    matches!(reference, ObjectRef::Source | ObjectRef::ThisCard)
+}
+
+/// Whether an operation target resolves to the card carrying the definition.
+fn target_references_this_definition(target: &ObjectTarget) -> bool {
+    matches!(target, ObjectTarget::Referenced(reference) if references_this_definition(reference))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use lorcana_core::expression::ability::TriggeredAbility;
+    use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
+    use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
+    use lorcana_core::expression::values::{
+        BindingId, CardQuery, CardSelection, Chooser, Distinctness, Duration, EffectStepId,
+        KindFilter, OutcomeMetric, PlayerRef, Quantity, SelectionVisibility, UsagePolicy,
+        ValueExpr, Zone,
+    };
+    use lorcana_core::expression::Keyword;
+    use lorcana_core::schema::{
+        CardDefinition, CardDefinitionId, CardName, Classification, Ink, InkSet,
+    };
+
+    fn definition_of_kind(kind: CardKind) -> CardDefinition {
+        let name = match &kind {
+            CardKind::Character { version, .. } => format!("Parse Proof {version}"),
+            _ => "Parse Proof".to_owned(),
+        };
+        CardDefinition {
+            id: CardDefinitionId::from_str(&lorcana_core::schema::slug_from_full_name(&name))
+                .expect("valid id"),
+            name: CardName { name, also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amethyst]).expect("inks"),
+            cost: 3,
+            inkable: true,
+            kind,
+            classifications: vec![Classification::from_unchecked("Dreamborn".to_owned())],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn character() -> CardDefinition {
+        definition_of_kind(CardKind::Character {
+            version: "Healer".to_owned(),
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        })
+    }
+
+    fn action(song: bool) -> CardDefinition {
+        definition_of_kind(CardKind::Action { song })
+    }
+
+    fn item() -> CardDefinition {
+        definition_of_kind(CardKind::Item)
+    }
+
+    fn choose_character() -> ObjectTarget {
+        ObjectTarget::Select(Box::new(CardSelection {
+            query: CardQuery {
+                zone: Zone::Play,
+                owner: PlayerRef::Any,
+                card_type: KindFilter::Character,
+                classifications: None,
+                name: None,
+                inks: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }))
+    }
+
+    fn codes(diagnostics: &[Diagnostic]) -> Vec<DiagnosticCode> {
+        diagnostics.iter().map(|d| d.code).collect()
+    }
+
+    #[test]
+    fn keywords_on_actions_and_items_are_character_only() {
+        let mut item = item();
+        item.keywords = vec![Keyword::Ward, Keyword::Rush];
+        let diagnostics = validate_kind_semantics(Path::new("cards/parse-lens.ron"), &item);
+        assert_eq!(
+            codes(&diagnostics),
+            vec![DiagnosticCode::CharacterOnlyOperation, DiagnosticCode::CharacterOnlyOperation,]
+        );
+        let mut character = character();
+        character.keywords = vec![Keyword::Ward];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &character), Vec::new());
+    }
+
+    #[test]
+    fn shift_is_a_character_play_option_and_singing_is_a_song_option() {
+        let mut singer = action(true);
+        singer.play_options = vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &singer), Vec::new());
+
+        let mut nonsong = action(false);
+        nonsong.play_options = singer.play_options.clone();
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &nonsong);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::SongOnlyPlayOption]);
+
+        let mut shifter = item();
+        shifter.play_options = vec![PlayOption {
+            kind: PlayOptionKind::Shift { target_requirement: ShiftTargetRequirement::SameName },
+            cost: CostExpr::None,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &shifter);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+    }
+
+    #[test]
+    fn actions_cannot_exert_themselves_but_items_can() {
+        let mut shifty_action = action(false);
+        shifty_action.effects = vec![EffectExpr::Exert { target: ObjectRef::ThisCard, bind: None }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &shifty_action);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        let mut exerting_item = item();
+        exerting_item.effects = vec![EffectExpr::Exert { target: ObjectRef::ThisCard, bind: None }];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &exerting_item), Vec::new());
+    }
+
+    #[test]
+    fn modifiers_for_missing_characteristics_are_rejected() {
+        let mut stat_action = action(false);
+        stat_action.effects = vec![EffectExpr::ApplyModifier {
+            target: ObjectRef::ThisCard,
+            characteristic: ModifierCharacteristic::Strength,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+            operation: ModifierOperation::Add,
+            duration: Duration::ThisTurn,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &stat_action);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        let mut permission_item = item();
+        permission_item.effects = vec![EffectExpr::ApplyModifier {
+            target: ObjectRef::ThisCard,
+            characteristic: ModifierCharacteristic::CanQuest,
+            amount: ValueTiming::Current(Box::new(ValueExpr::Fixed(0))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &permission_item);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+    }
+
+    #[test]
+    fn damage_operations_on_items_are_character_only() {
+        let mut damaging_item = item();
+        damaging_item.effects = vec![EffectExpr::RemoveDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+            bind: Some(BindingId::new("removed").expect("valid")),
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &damaging_item);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        let mut damaging_character = character();
+        damaging_character.effects = vec![EffectExpr::RemoveDamage {
+            target: choose_character(),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+            bind: None,
+        }];
+        assert_eq!(
+            validate_kind_semantics(Path::new("cards/x.ron"), &damaging_character),
+            Vec::new()
+        );
+    }
+
+    #[test]
+    fn quest_triggers_require_a_character_source() {
+        let mut questing_action = action(false);
+        questing_item_or_action_trigger(&mut questing_action);
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &questing_action);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        let mut questing_character = character();
+        questing_item_or_action_trigger(&mut questing_character);
+        assert_eq!(
+            validate_kind_semantics(Path::new("cards/x.ron"), &questing_character),
+            Vec::new()
+        );
+    }
+
+    fn questing_item_or_action_trigger(definition: &mut CardDefinition) {
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            trigger: TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)) },
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::default(),
+        }))];
+    }
+
+    fn rapunzel_style_effects() -> Vec<EffectExpr> {
+        vec![
+            EffectExpr::RemoveDamage {
+                target: choose_character(),
+                amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(3))),
+                bind: Some(BindingId::new("damage_removed").expect("valid")),
+            },
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::ActualOutcome {
+                    effect: EffectStepId::new(0),
+                    metric: OutcomeMetric::AmountRemoved,
+                }),
+                bind: None,
+            },
+        ]
+    }
+
+    #[test]
+    fn golden_removal_binding_resolves_for_a_later_clause() {
+        let mut definition = character();
+        definition.effects = rapunzel_style_effects();
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn bindings_established_by_later_clauses_are_unresolved_earlier() {
+        let mut definition = character();
+        definition.effects = vec![
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::BoundValue(
+                    BindingId::new("damage_removed").expect("valid"),
+                )),
+                bind: None,
+            },
+            EffectExpr::Bind {
+                name: BindingId::new("damage_removed").expect("valid"),
+                value: Box::new(ValueExpr::Fixed(1)),
+            },
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn bindings_established_inside_a_branch_do_not_escape_it() {
+        let inner_bind = EffectExpr::Bind {
+            name: BindingId::new("inner").expect("valid"),
+            value: Box::new(ValueExpr::Fixed(1)),
+        };
+        let mut self_contained = character();
+        self_contained.effects =
+            vec![EffectExpr::Optional { effect: Box::new(inner_bind.clone()), bind_outcome: None }];
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &self_contained), Vec::new());
+
+        let mut leaked = character();
+        leaked.effects = vec![
+            EffectExpr::Optional { effect: Box::new(inner_bind), bind_outcome: None },
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::BoundValue(BindingId::new("inner").expect("valid"))),
+                bind: None,
+            },
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &leaked);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn effect_steps_must_precede_their_actual_outcome_reads() {
+        let mut definition = character();
+        definition.effects = vec![EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::ActualOutcome {
+                effect: EffectStepId::new(3),
+                metric: OutcomeMetric::AmountRemoved,
+            }),
+            bind: None,
+        }];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+        definition.effects = rapunzel_style_effects();
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn ability_grants_must_reference_carried_abilities() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(
+            lorcana_core::expression::ability::ActivatedAbility {
+                id: AbilityId::new("known_ability").expect("valid"),
+                cost: CostExpr::None,
+                usage_policy: UsagePolicy::default(),
+                effect: EffectExpr::Sequence(vec![]),
+            },
+        ))];
+        definition.effects = vec![
+            EffectExpr::GrantAbility {
+                target: ObjectRef::ThisCard,
+                ability: AbilityId::new("known_ability").expect("valid"),
+                duration: Duration::ThisTurn,
+            },
+            EffectExpr::GrantAbility {
+                target: ObjectRef::ThisCard,
+                ability: AbilityId::new("typoed_ability").expect("valid"),
+                duration: Duration::ThisTurn,
+            },
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedAbilityReference]);
+    }
+}

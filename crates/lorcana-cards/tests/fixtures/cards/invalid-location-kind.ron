@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-location-kind",
+        name: CardName(name: "Invalid", also_named: []),
+        inks: [Steel],
+        cost: 2,
+        inkable: true,
+        kind: Location(version: "Location Kind", move_cost: 2, willpower: 4, lore: 1),
+        classifications: [],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "099", rarity: Common, language: "en"),
+    ],
+)

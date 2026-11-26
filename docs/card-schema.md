@@ -109,15 +109,11 @@ CardFile(
         abilities: [],
         effects: [
             DealDamage(
-                amount: Fixed(3),
-                target: Choose(
-                    query: CardQuery(
-                        zone: Play,
-                        owner: Any,
-                        card_type: Character,
-                    ),
-                    count: Exactly(1),
-                ),
+                target: Select(CardSelection(
+                    query: CardQuery(zone: Play, owner: Any, card_type: Character),
+                    quantity: Exactly(1),
+                )),
+                amount: Exactly(Fixed(3)),
             ),
         ],
     ),
@@ -169,7 +165,9 @@ enum CardKind {
     },
     Item,
     // Reserved for future compatibility; rejected by the first runtime.
+    // Locations carry a version like characters: Atlantica - Concert Hall.
     Location {
+        version: String,
         move_cost: i32,
         willpower: i32,
         lore: i32,
@@ -179,7 +177,7 @@ enum CardKind {
 
 The first runtime only supports `Character`, `Action`, and `Item`. The `Location` variant is a future-compatibility placeholder and must fail validation until location behavior is implemented.
 
-Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change.
+Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change. Values are checked against an allowed-value registry derived from the implemented sets; unknown values fail validation, and the registry grows additively as later sets are implemented.
 
 The `Choose` operation in the example above happens during effect resolution, not when the action is announced.
 
@@ -189,37 +187,31 @@ A triggered ability can compose selectors, values, optional effects, and result 
 
 ```ron
 abilities: [
-    Triggered(
-        name: Some("Gleam and Glow"),
-        on: ThisCardPlayed,
-        condition: None,
+    Triggered(TriggeredAbility(
+        trigger: ThisCardPlayed,
         effect: Sequence([
-            Optional(
-                RemoveDamage(
-                    target: Choose(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: You,
-                            card_type: Character,
-                        ),
-                        count: Exactly(1),
+            RemoveDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
                     ),
-                    amount: UpTo(Fixed(3)),
-                    bind_result: "damage_removed",
-                ),
+                    quantity: Exactly(1),
+                )),
+                amount: UpTo(Fixed(3)),
+                bind: Some("damage_removed"),
             ),
             Draw(
-                count: ActualOutcome(
-                    binding: "damage_removed",
-                    metric: AmountRemoved,
-                ),
+                player: You,
+                count: ActualOutcome(effect: 0, metric: AmountRemoved),
             ),
         ]),
-    ),
+    )),
 ]
 ```
 
-This example shows the target Rapunzel – Gifted with Healing pattern: the number drawn depends on the actual damage removed, not on the configured maximum.
+This example shows the target Rapunzel – Gifted with Healing pattern: the number drawn depends on the actual damage removed, not on the configured maximum. The removal clause binds its actual outcome, and the draw clause reads it through the earlier effect step.
 
 ## Abilities and effects
 
@@ -248,6 +240,12 @@ Keyword and story ability names should be represented as metadata or stable loca
 - Valid classifications and ink types.
 - Valid card kind combinations.
 - `song: true` only on actions.
+
+The concrete numeric bounds are: ink cost `0..=10`, printed character
+statistics `0..=99`, keyword parameters positive, and release dates
+`YYYY-MM-DD`-shaped with month `01..=12` and day `01..=31`. Classification
+values must be in the allowed-value registry, and a Shift cost must not be
+free — free play is its own play option, not an empty cost expression.
 
 ### Semantic validation
 

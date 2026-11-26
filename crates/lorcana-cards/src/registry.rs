@@ -1,0 +1,353 @@
+//! The validated card registry: deterministic ordering, stable lookup, and
+//! derived per-set views.
+//!
+//! The registry is built from already-loaded files and manifests. Building
+//! runs structural and semantic validation over the whole corpus, rejects
+//! duplicate gameplay IDs and duplicate printings, and requires every
+//! printing's set to have a manifest. Iteration order is defined by the
+//! data — definitions ordered by ID, printings by set and collector number
+//! — so repeated loading produces identical registries regardless of file
+//! order.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardFile, Printing, SetDef};
+
+use crate::diagnostics::{Diagnostic, DiagnosticCode};
+use crate::semantic;
+use crate::validation;
+
+/// The validated, deterministically ordered card catalog.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CardRegistry {
+    definitions: BTreeMap<CardDefinitionId, CardDefinition>,
+    printings: BTreeMap<CardDefinitionId, Vec<Printing>>,
+    sets: BTreeMap<u16, SetDef>,
+}
+
+impl CardRegistry {
+    /// Builds a registry from loaded card files and set manifests.
+    ///
+    /// # Errors
+    ///
+    /// Returns every collected diagnostic when any file fails structural or
+    /// semantic validation, two definitions share a gameplay ID, two
+    /// printings share a set and collector number, two manifests declare
+    /// the same set number, or a printing references a set without a
+    /// manifest.
+    pub fn build(
+        files: &[(PathBuf, CardFile)],
+        manifests: &[(PathBuf, SetDef)],
+    ) -> Result<Self, Vec<Diagnostic>> {
+        let mut diagnostics = validation::validate_corpus(files);
+        for (path, manifest) in manifests {
+            diagnostics.extend(validation::validate_set_manifest(path, manifest));
+        }
+        for (path, file) in files {
+            diagnostics.extend(semantic::validate_kind_semantics(path, &file.definition));
+            diagnostics.extend(semantic::validate_references(path, &file.definition));
+        }
+
+        let mut sets: BTreeMap<u16, SetDef> = BTreeMap::new();
+        for (path, manifest) in manifests {
+            let number = manifest.number.get();
+            if sets.insert(number, manifest.clone()).is_some() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::DuplicateSetNumber,
+                    path,
+                    format!("set {number} is declared by more than one manifest"),
+                ));
+            }
+        }
+
+        let mut printings: BTreeMap<(u16, &str), &Path> = BTreeMap::new();
+        for (path, file) in files {
+            for printing in &file.printings {
+                let set = printing.set.get();
+                if !sets.contains_key(&set) {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::UnknownSetReference,
+                        path,
+                        format!("printing references set {set}, which has no manifest"),
+                    ));
+                }
+                let key = (set, printing.collector_number.as_str());
+                if let Some(first_path) = printings.get(&key) {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::DuplicatePrinting,
+                        path,
+                        format!(
+                            "set {set} collector number {:?} is already printed in {}",
+                            printing.collector_number,
+                            first_path.display()
+                        ),
+                    ));
+                } else {
+                    printings.insert(key, path);
+                }
+            }
+        }
+
+        if !diagnostics.is_empty() {
+            return Err(diagnostics);
+        }
+
+        let mut definitions = BTreeMap::new();
+        let mut printings_by_definition: BTreeMap<CardDefinitionId, Vec<Printing>> =
+            BTreeMap::new();
+        for (_, file) in files {
+            let id = file.definition.id.clone();
+            definitions.insert(id.clone(), file.definition.clone());
+            let mut for_definition = file.printings.clone();
+            for_definition.sort_by(|a, b| {
+                (a.set.get(), &a.collector_number).cmp(&(b.set.get(), &b.collector_number))
+            });
+            printings_by_definition.insert(id, for_definition);
+        }
+
+        Ok(Self { definitions, printings: printings_by_definition, sets })
+    }
+
+    /// All definitions, ordered by gameplay ID.
+    pub fn definitions(&self) -> impl Iterator<Item = &CardDefinition> {
+        self.definitions.values()
+    }
+
+    /// The definition with the given gameplay ID, if present.
+    #[must_use]
+    pub fn definition(&self, id: &CardDefinitionId) -> Option<&CardDefinition> {
+        self.definitions.get(id)
+    }
+
+    /// All declared sets, ordered by number.
+    pub fn sets(&self) -> impl Iterator<Item = &SetDef> {
+        self.sets.values()
+    }
+
+    /// The set manifest with the given number, if present.
+    #[must_use]
+    pub fn set(&self, number: u16) -> Option<&SetDef> {
+        self.sets.get(&number)
+    }
+
+    /// Every printing of a definition, ordered by set and collector number.
+    #[must_use]
+    pub fn printings_of(&self, id: &CardDefinitionId) -> &[Printing] {
+        self.printings.get(id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The definitions and printings belonging to a set, derived from
+    /// printing data and ordered deterministically by gameplay ID, then
+    /// collector number.
+    pub fn printings_in_set(&self, set: u16) -> impl Iterator<Item = (&CardDefinition, &Printing)> {
+        self.definitions.values().flat_map(move |definition| {
+            self.printings
+                .get(&definition.id)
+                .into_iter()
+                .flatten()
+                .filter(move |printing| printing.set.get() == set)
+                .map(move |printing| (definition, printing))
+        })
+    }
+
+    /// The number of gameplay definitions in the registry.
+    #[must_use]
+    pub fn definition_count(&self) -> usize {
+        self.definitions.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use lorcana_core::expression::values::{BindingId, PlayerRef, ValueExpr};
+    use lorcana_core::expression::EffectExpr;
+    use lorcana_core::schema::{CardKind, CardName, Ink, InkSet, Rarity, SchemaVersion, SetNumber};
+
+    fn minimal_card(id: &str, name: &str, collector: &str) -> CardFile {
+        CardFile {
+            schema_version: SchemaVersion::CURRENT,
+            definition: CardDefinition {
+                id: CardDefinitionId::from_str(id).expect("valid id"),
+                name: CardName { name: name.to_owned(), also_named: vec![] },
+                inks: InkSet::from_vec(vec![Ink::Steel]).expect("inks"),
+                cost: 1,
+                inkable: true,
+                kind: CardKind::Item,
+                classifications: vec![],
+                text: String::new(),
+                keywords: vec![],
+                abilities: vec![],
+                effects: vec![],
+                play_options: vec![],
+            },
+            printings: vec![Printing {
+                set: SetNumber::new(1).expect("set"),
+                collector_number: collector.to_owned(),
+                rarity: Rarity::Common,
+                language: "en".to_owned(),
+            }],
+        }
+    }
+
+    fn manifest(number: u16) -> SetDef {
+        SetDef {
+            schema_version: SchemaVersion::CURRENT,
+            number: SetNumber::new(number).expect("set"),
+            code: None,
+            name: format!("Set {number}"),
+            release_date: "2023-08-18".to_owned(),
+            expected_gameplay_cards: None,
+        }
+    }
+
+    fn file_pair(id: &str, name: &str, collector: &str) -> (PathBuf, CardFile) {
+        (PathBuf::from(format!("cards/{id}.ron")), minimal_card(id, name, collector))
+    }
+
+    #[test]
+    fn registry_builds_with_deterministic_definition_order() {
+        let files = vec![
+            file_pair("zeta-card", "Zeta Card", "003"),
+            file_pair("alpha-card", "Alpha Card", "001"),
+            file_pair("mid-card", "Mid Card", "002"),
+        ];
+        let registry =
+            CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+                .expect("valid corpus");
+        let ids: Vec<&str> = registry.definitions().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, vec!["alpha-card", "mid-card", "zeta-card"]);
+        assert_eq!(registry.definition_count(), 3);
+    }
+
+    #[test]
+    fn lookup_by_gameplay_id_is_stable() {
+        let files = vec![file_pair("alpha-card", "Alpha Card", "001")];
+        let registry =
+            CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+                .expect("valid corpus");
+        let id = CardDefinitionId::from_str("alpha-card").expect("valid id");
+        assert_eq!(registry.definition(&id).map(|d| d.name.name.as_str()), Some("Alpha Card"));
+        assert!(registry
+            .definition(&CardDefinitionId::from_str("missing").expect("valid"))
+            .is_none());
+    }
+
+    #[test]
+    fn per_set_views_are_derived_and_deterministic() {
+        let mut second_printing = minimal_card("alpha-card", "Alpha Card", "001");
+        second_printing.printings.push(Printing {
+            set: SetNumber::new(2).expect("set"),
+            collector_number: "050".to_owned(),
+            rarity: Rarity::Rare,
+            language: "de".to_owned(),
+        });
+        let files = vec![
+            file_pair("zeta-card", "Zeta Card", "003"),
+            (PathBuf::from("cards/alpha-card.ron"), second_printing),
+        ];
+        let registry = CardRegistry::build(
+            &files,
+            &[
+                (PathBuf::from("sets/set-1.ron"), manifest(1)),
+                (PathBuf::from("sets/set-2.ron"), manifest(2)),
+            ],
+        )
+        .expect("valid corpus");
+
+        let set_one: Vec<&str> = registry
+            .printings_in_set(1)
+            .map(|(d, p)| (d.id.as_str(), p.collector_number.as_str()))
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(set_one, vec!["alpha-card", "zeta-card"]);
+
+        let set_two: Vec<(&str, &str)> = registry
+            .printings_in_set(2)
+            .map(|(d, p)| (d.id.as_str(), p.collector_number.as_str()))
+            .collect();
+        assert_eq!(set_two, vec![("alpha-card", "050")]);
+
+        // Alternate-art printings reuse the definition; collector number and
+        // language stay distinct per printing.
+        let printings =
+            registry.printings_of(&CardDefinitionId::from_str("alpha-card").expect("id"));
+        assert_eq!(printings.len(), 2);
+        assert_eq!(printings[0].language, "en");
+        assert_eq!(printings[1].language, "de");
+    }
+
+    #[test]
+    fn duplicate_gameplay_ids_identify_both_sources() {
+        let files = vec![
+            file_pair("alpha-card", "Alpha Card", "001"),
+            file_pair("alpha-card", "Alpha Card Two", "002"),
+        ];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("duplicate ids must fail");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::DuplicateDefinitionId));
+    }
+
+    #[test]
+    fn unknown_set_references_are_rejected() {
+        let files = vec![file_pair("alpha-card", "Alpha Card", "001")];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-2.ron"), manifest(2))])
+            .expect_err("printing references set 1 without a manifest");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::UnknownSetReference));
+    }
+
+    #[test]
+    fn duplicate_set_manifests_are_rejected() {
+        let files = vec![file_pair("alpha-card", "Alpha Card", "001")];
+        let manifests = vec![
+            (PathBuf::from("sets/set-1-a.ron"), manifest(1)),
+            (PathBuf::from("sets/set-1-b.ron"), manifest(1)),
+        ];
+        let error = CardRegistry::build(&files, &manifests).expect_err("duplicate manifests");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::DuplicateSetNumber));
+    }
+
+    #[test]
+    fn semantic_diagnostics_block_registry_construction() {
+        let mut dangling = minimal_card("alpha-card", "Alpha Card", "001");
+        dangling.definition.effects = vec![EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::BoundValue(BindingId::new("never_bound").expect("valid"))),
+            bind: None,
+        }];
+        let files = vec![(PathBuf::from("cards/alpha-card.ron"), dangling)];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("unresolved binding must block construction");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::UnresolvedBinding));
+    }
+
+    #[test]
+    fn corpus_printing_uniqueness_spans_files() {
+        let mut first = minimal_card("alpha-card", "Alpha Card", "001");
+        let mut second = minimal_card("beta-card", "Beta Card", "001");
+        second.printings[0].collector_number = "001".to_owned();
+        first.printings[0].collector_number = "001".to_owned();
+        let files = vec![
+            (PathBuf::from("cards/alpha-card.ron"), first),
+            (PathBuf::from("cards/beta-card.ron"), second),
+        ];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("same set and collector number across files");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::DuplicatePrinting));
+    }
+
+    #[test]
+    fn duplicate_printings_within_one_file_are_reported_once() {
+        let mut card = minimal_card("alpha-card", "Alpha Card", "001");
+        card.printings.push(card.printings[0].clone());
+        let files = vec![(PathBuf::from("cards/alpha-card.ron"), card)];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("identical printings in one file");
+        let duplicates =
+            error.iter().filter(|d| d.code == DiagnosticCode::DuplicatePrinting).count();
+        assert_eq!(duplicates, 1);
+    }
+}
