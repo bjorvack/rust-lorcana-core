@@ -1,16 +1,24 @@
 # Tasks
 
+## 0. Runtime state support
+
+- [ ] 0.1 Add ready and exerted state to inkwell card instances, place inked cards ready, and expose available-ink queries over ready ink cards.
+- [ ] 0.2 Represent ink drop counters in the Inkwell and support their removal as a payment resource distinct from ink cards.
+- [ ] 0.3 Add atomic exert and ready transitions for in-play objects and ink cards, usable inside payment transactions.
+- [ ] 0.4 Add payment modifier storage with source, scope, and duration, and verify quoted totals never rewrite declared costs.
+- [ ] 0.5 Record payment reference, purpose, and consumed resources on payment-caused events, and verify historical queries distinguish paid ink from removal for another purpose.
+
 ## 1. Cost algebra
 
 - [ ] 1.1 Implement no-cost, unordered complete obligation sets, exclusive branches, and atomic payment leaves, and verify representative costs parse and validate.
-- [ ] 1.2 Validate nested composition, duplicate obligations, invalid selections, and kind/zone requirements, and verify malformed costs fail with stable diagnostics before runtime use.
+- [ ] 1.2 Validate nested composition, invalid selections, and kind/zone requirements statically, detect overlapping obligations at plan time, and verify malformed costs fail with stable diagnostics before runtime use.
 - [ ] 1.3 Add unit tests proving one payment cannot satisfy two obligations and exactly one exclusive branch is selected.
 
 ## 2. Quote and payment planning
 
 - [ ] 2.1 Implement the distinction between declared cost, quoted cost, and concrete plan, and verify payment modifiers do not rewrite printed or declared cost.
-- [ ] 2.2 Implement branch selection, nested flattening, selection requests, resource reservation, and payment ordering, and verify legal plans for ink, exert, discard, banish, move, counter removal, and lore-loss obligations.
-- [ ] 2.3 Implement atomic application and rollback, and verify a failed plan leaves no partial state change or payment event.
+- [ ] 2.2 Implement branch selection, nested flattening, selection requests, resource reservation, and payment ordering, and verify legal plans for ink paid through ready ink cards and/or removed ink drop counters, exert, discard, banish, move, counter removal, and lore-loss obligations.
+- [ ] 2.3 Implement atomic application and rollback, and verify a failed plan leaves no partial state change or payment event, including un-exerting tentatively spent ink.
 
 ## 3. Payment context and history
 
@@ -22,7 +30,7 @@
 
 - [ ] 4.1 Implement normal, Shift, singing, and free play as complete play options with requirements and costs, and verify only one option is selected and applied.
 - [ ] 4.2 Verify generalized Shift accepts non-ink costs and target requirements without reducing Shift to a numeric discount.
-- [ ] 4.3 Implement `PayThen` cost gating for mandatory and optional clauses, and verify dependent effects do not execute after payment failure.
+- [ ] 4.3 Implement `PayThen` cost gating for mandatory and optional clauses through the minimal continuation seam, and verify dependent effects do not execute after payment failure.
 - [ ] 4.4 Implement generic collection of additional turn-action costs and verify a synthetic additional cost is planned through the shared algebra.
 
 ## 5. Payment matrix, documentation, and quality gate
