@@ -338,6 +338,8 @@ pub enum EventKind {
     CardLeftPlay,
     /// The active player or turn advanced.
     TurnAdvanced,
+    /// A payment was applied; provenance identifies purpose and resources.
+    PaymentApplied,
 }
 
 /// The kind of resource used for a payment.
@@ -363,6 +365,11 @@ pub enum PaymentPurpose {
     /// recorded with this purpose were not paid toward the card's normal
     /// cost (CR 1.5.5).
     AlternateCost,
+    /// An additional cost attached to a core turn action such as questing
+    /// or challenging (CR 4.5.1.2, CR 4.6.4.3).
+    TurnAction,
+    /// A cost paid during effect resolution, such as a `PayThen` clause.
+    EffectCost,
 }
 
 /// A query over recorded game events with provenance, used by historical

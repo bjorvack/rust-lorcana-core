@@ -254,3 +254,43 @@ The payment implementation must cover at least:
 - payment-purpose history distinguishing ink cards from ink drop counters.
 
 Each test should use representative official cards where possible and cite the relevant rule or card example.
+
+## Implemented planner
+
+The planner lives in `crates/lorcana-core/src/state/planner.rs`. The test names below map one-to-one onto the matrix entries above.
+
+### Pipeline
+
+`plan_payment` quotes the cost twice — once with modifiers (`quote_cost`) and once without (`quote_declared_cost`) — selects a `OneOf` branch, flattens nested `All` nodes, resolves selections, reserves resources, and returns an ordered [`PaymentPlan`]. `commit_payment` clones the state, applies the plan, emits one `PaymentApplied` event, appends a [`PaymentRecord`] to `GameState::payment_history`, and swaps the state in only on success. Any failure drops the candidate clone, which is what makes rollback total, including un-exerting tentatively spent ink.
+
+Operation order is deterministic: ink obligations first, then identity-claiming actions in leaf order. This encodes requirement ink being paid before dependent selections are checked (CR 6.7.3.1–6.7.3.3) inside an otherwise unordered set.
+
+### Choice seam
+
+The planner requests player decisions through the `PaymentChoices` trait; `DeterministicChoices` is the headless default:
+
+- **Branches**: `None` means the planner tries `OneOf` branches in order and pays the first payable one; an explicit index must plan or the payment fails.
+- **Selections**: the minimal legal quantity in candidate order.
+- **Ink**: `choose_ink_payment` receives the ready ink cards (inkwell order) and the removable ink drop counters, and returns which cards to exert and how many counters to remove. The planner verifies the answer covers the obligation exactly and that exerted cards are distinct and ready.
+
+### Reservations
+
+One payment cannot satisfy two obligations (CR 1.5.3): planning tracks reserved ink cards, reserved ink drop counters, and identity-claimed card instances. Two exert leaves with different queries but overlapping candidates therefore fail at plan time even when the static shape check passes, and two ink leaves cannot share one ink card.
+
+### Scope limits that fail loudly
+
+- **Counter costs** support only ink drop counters. Damage counters are an official kind, but the cost shape (`CounterSelection`) carries no target object, so a damage-counter cost is rejected instead of guessing a target (CR 1.13.1).
+- **Query filters** beyond zone, owner, kind, and (in play) state are rejected: name, classifications, inks, stat, group, and stack-position filters are not yet resolvable by the planner.
+- **`Placement::Bottom`** card moves are rejected; the state mover only places on top today.
+
+### Payment purposes
+
+`PaymentPurpose` gained two variants: `TurnAction` for additional costs attached to core turn actions, and `EffectCost` for `PayThen` clauses during resolution. Play purposes (`PlayCard`, `PlayAction`, `AlternateCost`) consume applicable payment modifiers on commit — including free plays, where the reduced amount is never paid (CR 4.3.6); effect and turn-action payments do not consume play modifiers.
+
+### Player lore
+
+Lore totals now live on `GameState` (`lore`, `lore_of`, `gain_lore`), so a `LoseLore` obligation is a real state change floored at zero, recorded in the payment record.
+
+### Singing and Shift
+
+`singing_candidates` returns the controller's ready, dry characters whose effective singing cost meets the song's cost; `effective_singing_cost` implements Singer N counting as cost N only while singing (CR 8.11.1). "Counts as +N to sing songs" effects are not modeled yet. `shift_targets` enforces the keyword's target requirement (same-name for Set 1), and the Shift cost — ink or not — is planned through the shared algebra. Free ability use strips every obligation except exert from the ability cost (CR 1.5.5.4).

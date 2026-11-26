@@ -9,6 +9,7 @@ pub mod game;
 pub mod id;
 pub mod modifier;
 pub mod payment;
+pub mod planner;
 pub mod player;
 pub mod rng;
 pub mod stack;
@@ -28,6 +29,10 @@ pub use id::{
 };
 pub use modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
 pub use payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance, QuotedCost};
+pub use planner::{
+    DeterministicChoices, ExertEligibility, PayGate, PayThenOutcome, PaymentChoices,
+    PaymentContext, PaymentOperation, PaymentPlan, PaymentRecord, ResolvedPlayOption,
+};
 pub use player::{Player, PlayerOrder, PlayerOrderError};
 pub use rng::DeterministicRng;
 pub use stack::{CardStack, Object, StackEntry, StackError};

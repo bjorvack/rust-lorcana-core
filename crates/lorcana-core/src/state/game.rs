@@ -242,6 +242,10 @@ pub struct GameState {
     pub ink_drop_counters: BTreeMap<PlayerId, u32>,
     /// Stored payment modifiers that adjust quoted costs.
     pub payment_modifiers: BTreeMap<PaymentModifierId, PaymentModifier>,
+    /// Completed payments, in payment order.
+    pub payment_history: Vec<super::planner::PaymentRecord>,
+    /// Current lore totals per player.
+    pub lore: BTreeMap<PlayerId, u32>,
     /// Committed event log.
     pub event_log: Vec<EventRecord>,
     /// Event sequence number within the turn.
@@ -267,6 +271,7 @@ impl GameState {
     /// Returns [`GameStateError::Player`] when the player list is empty.
     pub fn new(seed: u64, players: &[Player]) -> Result<Self, GameStateError> {
         let player_ids: Vec<PlayerId> = players.iter().map(Player::id).collect();
+        let lore = player_ids.iter().map(|&id| (id, 0)).collect();
         let player_order = PlayerOrder::new(player_ids)?;
         let active = player_order.active();
         let zones = ZoneState::new(player_order.all());
@@ -285,6 +290,8 @@ impl GameState {
             exerted_ink: BTreeSet::new(),
             ink_drop_counters: BTreeMap::new(),
             payment_modifiers: BTreeMap::new(),
+            payment_history: Vec::new(),
+            lore,
             event_log: Vec::new(),
             event_sequence: 0,
             rng: DeterministicRng::new(seed),
@@ -574,6 +581,12 @@ impl GameState {
         let effect = GeneratedEffect { id, source, controller, duration };
         self.generated_effects.insert(id, effect);
         Ok(id)
+    }
+
+    /// The completed payment with `id`, if recorded.
+    #[must_use]
+    pub fn payment_record(&self, id: PaymentId) -> Option<&super::planner::PaymentRecord> {
+        self.payment_history.iter().find(|record| record.id == id)
     }
 
     /// Issues the next event identifier.
@@ -1010,7 +1023,7 @@ impl GameState {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn record_event(
+    pub(crate) fn record_event(
         &mut self,
         kind: EventKind,
         source: Option<ObjectInstanceId>,
@@ -1269,6 +1282,56 @@ impl GameState {
             return Err(GameStateError::UnknownPlayer(player));
         }
         Ok(self.ink_drop_counters.get(&player).copied().unwrap_or(0))
+    }
+
+    /// The player's current lore total.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game.
+    pub fn lore_of(&self, player: PlayerId) -> Result<u32, GameStateError> {
+        if !self.players.contains(player) {
+            return Err(GameStateError::UnknownPlayer(player));
+        }
+        Ok(self.lore.get(&player).copied().unwrap_or(0))
+    }
+
+    /// Adds lore to `player`, capped at `u32::MAX`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game.
+    pub fn gain_lore(&mut self, player: PlayerId, amount: u32) -> Result<(), GameStateError> {
+        if !self.players.contains(player) {
+            return Err(GameStateError::UnknownPlayer(player));
+        }
+        let current = self.lore.get(&player).copied().unwrap_or(0);
+        self.lore.insert(player, current.saturating_add(amount));
+        Ok(())
+    }
+
+    /// In-place version of lore loss used inside payment transactions;
+    /// returns the amount actually lost, floored at zero. Callers must
+    /// guarantee atomicity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// game.
+    pub(crate) fn remove_lore_in_place(
+        &mut self,
+        player: PlayerId,
+        amount: u32,
+    ) -> Result<u32, GameStateError> {
+        if !self.players.contains(player) {
+            return Err(GameStateError::UnknownPlayer(player));
+        }
+        let current = self.lore.get(&player).copied().unwrap_or(0);
+        let lost = current.min(amount);
+        self.lore.insert(player, current - lost);
+        Ok(lost)
     }
 
     /// The ink `player` can currently pay with: ready ink cards plus

@@ -177,7 +177,9 @@ impl GameState {
     /// then adjusted by every applicable payment modifier, floored at zero,
     /// and never rewrites the declared cost (CR 1.5.4, CR 4.3.2.3). `OneOf`
     /// branches are quoted as independent alternatives, each receiving the
-    /// full adjustment.
+    /// full adjustment. Costs that are not tied to a card play pass
+    /// `None` for both `source_instance` and `definition` and receive no
+    /// modifier adjustment.
     ///
     /// # Errors
     ///
@@ -191,13 +193,13 @@ impl GameState {
         cost: &CostExpr,
         controller: PlayerId,
         source: Option<ObjectInstanceId>,
-        source_instance: CardInstanceId,
-        definition: &CardDefinition,
+        source_instance: Option<CardInstanceId>,
+        definition: Option<&CardDefinition>,
     ) -> Result<QuotedCost, GameStateError> {
-        if let Err(shape) = cost.validate_shape() {
-            return Err(GameStateError::InvalidMove(shape.message()));
-        }
-        let quoted = self.quote_node(cost, controller, source)?;
+        let quoted =
+            self.quote_declared_cost(cost, controller, source, source_instance, definition)?;
+        let Some(definition) = definition else { return Ok(quoted) };
+        let Some(source_instance) = source_instance else { return Ok(quoted) };
         let reduction: i64 = self
             .applicable_payment_modifiers(controller, source_instance, definition)?
             .iter()
@@ -206,6 +208,27 @@ impl GameState {
                 sum.checked_add(adjustment).ok_or(GameStateError::IntegerOverflow)
             })?;
         Ok(apply_ink_adjustment(quoted, reduction))
+    }
+
+    /// Quotes `cost` without applying payment modifiers: the declared
+    /// structure with amounts resolved to concrete numbers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`GameState::quote_cost`].
+    pub fn quote_declared_cost(
+        &self,
+        cost: &CostExpr,
+        controller: PlayerId,
+        source: Option<ObjectInstanceId>,
+        source_instance: Option<CardInstanceId>,
+        definition: Option<&CardDefinition>,
+    ) -> Result<QuotedCost, GameStateError> {
+        let _ = (source_instance, definition);
+        if let Err(shape) = cost.validate_shape() {
+            return Err(GameStateError::InvalidMove(shape.message()));
+        }
+        self.quote_node(cost, controller, source)
     }
 
     fn quote_node(
@@ -373,7 +396,13 @@ mod tests {
     fn fixed_ink_quotes_to_itself() {
         let (state, card, def) = hand_state();
         let quoted = state
-            .quote_cost(&CostExpr::Ink(ValueExpr::Fixed(2)), PlayerId::new(1), None, card, &def)
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(2)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
             .expect("quote");
         assert_eq!(quoted, QuotedCost::Ink(2));
     }
@@ -391,7 +420,7 @@ mod tests {
             KindFilter::Any,
         )))));
         let quoted = state
-            .quote_cost(&CostExpr::Ink(dynamic), PlayerId::new(1), None, card, &def)
+            .quote_cost(&CostExpr::Ink(dynamic), PlayerId::new(1), None, Some(card), Some(&def))
             .expect("quote");
         assert_eq!(quoted, QuotedCost::Ink(2));
     }
@@ -410,7 +439,13 @@ mod tests {
             .expect("add modifier");
 
         let quoted = state
-            .quote_cost(&CostExpr::Ink(ValueExpr::Fixed(2)), PlayerId::new(1), None, card, &def)
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(2)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
             .expect("quote");
         assert_eq!(quoted, QuotedCost::Ink(1));
         // The declared cost is untouched (CR 1.5.4).
@@ -435,7 +470,8 @@ mod tests {
             CostExpr::Ink(ValueExpr::Fixed(2)),
             CostExpr::Exert(Box::new(selection(Zone::Play, KindFilter::Character))),
         ]);
-        let quoted = state.quote_cost(&cost, PlayerId::new(1), None, card, &def).expect("quote");
+        let quoted =
+            state.quote_cost(&cost, PlayerId::new(1), None, Some(card), Some(&def)).expect("quote");
         match quoted {
             QuotedCost::All(leaves) => {
                 assert_eq!(leaves[0], QuotedCost::Ink(0));
@@ -462,7 +498,8 @@ mod tests {
             CostExpr::Ink(ValueExpr::Fixed(3)),
             CostExpr::Ink(ValueExpr::Fixed(1)),
         ]);
-        let quoted = state.quote_cost(&cost, PlayerId::new(1), None, card, &def).expect("quote");
+        let quoted =
+            state.quote_cost(&cost, PlayerId::new(1), None, Some(card), Some(&def)).expect("quote");
         assert_eq!(quoted, QuotedCost::OneOf(vec![QuotedCost::Ink(2), QuotedCost::Ink(0)]));
     }
 
@@ -480,7 +517,13 @@ mod tests {
     fn quoting_rejects_malformed_shapes() {
         let (state, card, def) = hand_state();
         assert!(matches!(
-            state.quote_cost(&CostExpr::All(vec![]), PlayerId::new(1), None, card, &def),
+            state.quote_cost(
+                &CostExpr::All(vec![]),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def)
+            ),
             Err(GameStateError::InvalidMove("cost set has no branches"))
         ));
         assert!(matches!(
@@ -488,8 +531,8 @@ mod tests {
                 &CostExpr::Ink(ValueExpr::Fixed(-1)),
                 PlayerId::new(1),
                 None,
-                card,
-                &def
+                Some(card),
+                Some(&def)
             ),
             Err(GameStateError::InvalidMove("cost amount is negative"))
         ));
@@ -507,8 +550,8 @@ mod tests {
                 &CostExpr::RemoveCounters(counters),
                 PlayerId::new(1),
                 None,
-                card,
-                &def
+                Some(card),
+                Some(&def)
             ),
             Err(GameStateError::InvalidMove("counter cost requires an exact quantity"))
         ));
