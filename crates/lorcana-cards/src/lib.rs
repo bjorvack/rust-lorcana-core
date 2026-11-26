@@ -3,9 +3,6 @@
 //! This crate owns filesystem access. The core engine consumes an already
 //! validated registry.
 
-#![deny(missing_docs)]
-#![warn(clippy::pedantic)]
-
 /// Semantic version exposed by the card-catalog crate.
 pub const CATALOG_VERSION: &str = env!("CARGO_PKG_VERSION");
 

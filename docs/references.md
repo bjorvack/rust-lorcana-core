@@ -58,6 +58,15 @@ Lorcast is not authoritative. Card behavior must be checked against official Eng
 | [CR 8](https://lorcana.gg/rules/comprehensive-rules/#r-8-1) | Keywords |
 | [CR 9](https://lorcana.gg/rules/comprehensive-rules/#r-9-1) | Multiplayer |
 
+## Engineering sources
+
+Rust coding standards used by this repository are summarized in [`rust-guidelines.md`](rust-guidelines.md); the primary sources:
+
+- [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
+- [Clippy lint groups](https://doc.rust-lang.org/clippy/lints.html)
+- [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/)
+- [Rust Engineering Best Practices (auser gist)](https://gist.github.com/auser/c3161f55a8393faa8af5ddda68c6befa)
+
 ## Cards frequently used as design proofs
 
 These card names appear throughout the docs as semantic examples. They should be checked against the official card gallery when implementing.

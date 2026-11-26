@@ -5,6 +5,7 @@ Start with [`docs/index.md`](docs/index.md). It is the canonical design record a
 ## Required reading by task
 
 - Any schema, effect, cost, timing, or engine work: read [`docs/design-overview.md`](docs/design-overview.md), [`docs/card-schema.md`](docs/card-schema.md), [`docs/expression-semantics.md`](docs/expression-semantics.md), [`docs/costs-and-payments.md`](docs/costs-and-payments.md), and [`docs/engine-model.md`](docs/engine-model.md).
+- Writing or reviewing any Rust code: read [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
 - Rules questions: read [`docs/rules-map.md`](docs/rules-map.md) and the linked official sections before coding a workaround.
 - Adding card content: read [`docs/set-01-scope.md`](docs/set-01-scope.md) and [`docs/card-schema.md`](docs/card-schema.md).
 - Changing test or quality tooling: read [`docs/testing.md`](docs/testing.md).
@@ -41,4 +42,4 @@ That must pass:
 - all workspace tests
 - rustdoc build with warnings denied
 
-Add or update tests for changed behavior and bug fixes. A bug fix without a regression test is incomplete.
+Add or update tests for changed behavior and bug fixes. A bug fix without a regression test is incomplete. Follow the review checklist in [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
