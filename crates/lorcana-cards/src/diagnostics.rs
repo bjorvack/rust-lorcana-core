@@ -51,6 +51,8 @@ pub enum DiagnosticCode {
     DuplicateSetNumber,
     /// The file's schema version is not understood by this loader.
     UnsupportedSchemaVersion,
+    /// A classification value is not in the allowed-value registry.
+    InvalidClassification,
 }
 
 impl DiagnosticCode {
@@ -78,6 +80,7 @@ impl DiagnosticCode {
             Self::UnknownSetReference => "unknown-set-reference",
             Self::DuplicateSetNumber => "duplicate-set-number",
             Self::UnsupportedSchemaVersion => "unsupported-schema-version",
+            Self::InvalidClassification => "invalid-classification",
         }
     }
 }

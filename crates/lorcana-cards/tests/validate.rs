@@ -68,3 +68,12 @@ fn invalid_set_codes_are_rejected_through_the_transparent_path() {
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code.as_str(), "invalid-set-code");
 }
+
+#[test]
+fn classifications_outside_the_allowed_registry_are_rejected() {
+    let path = fixture_path("cards/invalid-classification.ron");
+    let card: CardFile = loader::load_card_file(&path).unwrap();
+    let diagnostics = validation::validate_card_file(&path, &card);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "invalid-classification");
+}

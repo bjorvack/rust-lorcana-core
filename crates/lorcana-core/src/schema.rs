@@ -351,11 +351,40 @@ impl CardKind {
 
 /// A story classification such as Hero, Villain, or Floodborn.
 ///
-/// Official classifications grow over time, so values are checked against an
-/// allowed-value registry during validation instead of a closed Rust enum.
+/// Official classifications grow over time, so values are checked against
+/// an allowed-value registry instead of a closed Rust enum. The registry
+/// covers the implemented set and grows additively with later sets.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Classification(String);
+
+/// The classification values known to the catalog, sorted. This is the
+/// official Set 1 classification list.
+pub const KNOWN_CLASSIFICATIONS: &[&str] = &[
+    "Alien",
+    "Ally",
+    "Broom",
+    "Captain",
+    "Deity",
+    "Detective",
+    "Dragon",
+    "Dreamborn",
+    "Fairy",
+    "Floodborn",
+    "Hero",
+    "Inventor",
+    "King",
+    "Mentor",
+    "Musketeer",
+    "Pirate",
+    "Prince",
+    "Princess",
+    "Queen",
+    "Sorcerer",
+    "Storyborn",
+    "Tigger",
+    "Villain",
+];
 
 impl Classification {
     /// Creates a classification without consulting the allowed-value
@@ -369,6 +398,12 @@ impl Classification {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Whether the value is in the allowed-value registry.
+    #[must_use]
+    pub fn is_known(&self) -> bool {
+        KNOWN_CLASSIFICATIONS.binary_search(&self.0.as_str()).is_ok()
     }
 }
 

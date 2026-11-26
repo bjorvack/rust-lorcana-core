@@ -214,6 +214,18 @@ fn validate_definition(
 
     validate_kind(path, &definition.kind, diagnostics);
     validate_keywords(path, &definition.keywords, diagnostics);
+    for classification in &definition.classifications {
+        if !classification.is_known() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidClassification,
+                path,
+                format!(
+                    "classification {:?} is not in the allowed-value registry",
+                    classification.as_str()
+                ),
+            ));
+        }
+    }
 }
 
 fn validate_kind(path: &Path, kind: &CardKind, diagnostics: &mut Vec<Diagnostic>) {
