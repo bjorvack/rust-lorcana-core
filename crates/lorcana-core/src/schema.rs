@@ -1,0 +1,734 @@
+//! Typed card schema: identity, names, inks, kinds, sets, and printings.
+//!
+//! These types are the serde-native data model shared by `lorcana-cards`
+//! (which parses and validates RON) and the engine (which consumes an
+//! already validated registry). Behavior comes from typed fields; printed
+//! text is display and audit data only.
+#![expect(
+    clippy::module_name_repetitions,
+    reason = "domain types such as `SchemaVersion` and `InkSet` intentionally repeat the `schema` module name"
+)]
+
+use std::fmt;
+use std::num::NonZeroU16;
+use std::str::FromStr;
+
+use serde::{Deserialize, Serialize};
+
+/// Version of the RON card-file and manifest schema.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct SchemaVersion(u32);
+
+impl SchemaVersion {
+    /// The schema version understood by this loader generation.
+    pub const CURRENT: Self = Self(1);
+
+    /// Whether this version is the one the loader fully understands.
+    #[must_use]
+    pub const fn is_current(self) -> bool {
+        self.0 == Self::CURRENT.0
+    }
+
+    /// The numeric version value.
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl Default for SchemaVersion {
+    fn default() -> Self {
+        Self::CURRENT
+    }
+}
+
+/// Stable gameplay identity of a card definition: the slug of its full name.
+///
+/// The ID is independent of printing; sets and collector numbers live on
+/// printings. Mechanical errata create a new revision-suffixed ID instead of
+/// reusing this one.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct CardDefinitionId(String);
+
+/// The reason a definition ID string is invalid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidDefinitionId;
+
+impl fmt::Display for InvalidDefinitionId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            "definition ID must be lowercase alphanumeric with single interior hyphens, \
+             without leading or trailing hyphens",
+        )
+    }
+}
+
+impl std::error::Error for InvalidDefinitionId {}
+
+impl CardDefinitionId {
+    /// Builds the ID from a card's full printed name using the documented
+    /// slug algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidDefinitionId`] when the name produces an empty slug,
+    /// which means the name itself is not usable as identity.
+    pub fn from_full_name(full_name: &str) -> Result<Self, InvalidDefinitionId> {
+        Self::from_str(&slug_from_full_name(full_name))
+    }
+
+    /// The ID as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for CardDefinitionId {
+    type Err = InvalidDefinitionId;
+
+    /// # Errors
+    ///
+    /// Returns [`InvalidDefinitionId`] when the string is empty, contains
+    /// characters outside `a-z0-9-`, or starts, ends, or doubles hyphens.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if is_valid_slug_id(s) {
+            Ok(Self(s.to_owned()))
+        } else {
+            Err(InvalidDefinitionId)
+        }
+    }
+}
+
+impl fmt::Display for CardDefinitionId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+fn is_valid_slug_id(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with('-')
+        && !s.ends_with('-')
+        && !s.contains("--")
+        && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Derives a definition slug from a full printed name.
+///
+/// Lowercases; drops apostrophes (`Merlin's Wand` becomes `merlins-wand`);
+/// drops `&` and joins the surrounding names; maps en/em dashes to `-`;
+/// strips remaining non-alphanumeric characters; collapses whitespace and
+/// hyphen runs to a single `-`. The result may be empty for names without
+/// usable characters.
+#[must_use]
+pub fn slug_from_full_name(full_name: &str) -> String {
+    let mut slug = String::with_capacity(full_name.len());
+    let mut last_was_hyphen = false;
+    for ch in full_name.chars() {
+        let mapped = match ch {
+            'a'..='z' | '0'..='9' => Some(ch),
+            'A'..='Z' => Some(ch.to_ascii_lowercase()),
+            // Apostrophes are dropped entirely (Merlin's -> merlins);
+            // ampersands are dropped and surrounding names are joined.
+            '\u{0027}' | '\u{2019}' | '&' => None,
+            '-' | '\u{2013}' | '\u{2014}' => Some('-'),
+            _ if ch.is_whitespace() => Some('-'),
+            _ => None,
+        };
+        match mapped {
+            Some('-') if last_was_hyphen => {}
+            Some(ch) => {
+                last_was_hyphen = ch == '-';
+                slug.push(ch);
+            }
+            // Dropped characters keep the separator state so " & " and
+            // similar sequences collapse to a single hyphen.
+            None => {}
+        }
+    }
+    while slug.starts_with('-') {
+        slug.remove(0);
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    slug
+}
+
+/// A card's names: the main printed name plus additional matching names.
+///
+/// Dual-named characters list their component names in [`CardName::also_named`];
+/// they remain one card, one target, and one stack.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub struct CardName {
+    /// Main printed name.
+    pub name: String,
+    /// Additional names that participate in any-name matching.
+    pub also_named: Vec<String>,
+}
+
+impl CardName {
+    /// All names that participate in any-name matching: main name first,
+    /// then the additional names in listed order.
+    pub fn any_names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.name.as_str()).chain(self.also_named.iter().map(String::as_str))
+    }
+
+    /// Any-name matching: the candidate equals the main name or one of the
+    /// additional names.
+    #[must_use]
+    pub fn matches_any_name(&self, candidate: &str) -> bool {
+        self.any_names().any(|name| name == candidate)
+    }
+
+    /// Printed-name matching: the candidate equals the main printed name and
+    /// ignores version distinctions and additional names.
+    #[must_use]
+    pub fn matches_printed_name(&self, candidate: &str) -> bool {
+        self.name == candidate
+    }
+
+    /// Whether the any-name sets of both cards intersect, for
+    /// reference-derived name matching.
+    #[must_use]
+    pub fn shares_any_name(&self, other: &Self) -> bool {
+        other.any_names().any(|name| self.matches_any_name(name))
+    }
+}
+
+/// One of the six official ink colors.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub enum Ink {
+    /// Amber ink.
+    Amber,
+    /// Amethyst ink.
+    Amethyst,
+    /// Emerald ink.
+    Emerald,
+    /// Ruby ink.
+    Ruby,
+    /// Sapphire ink.
+    Sapphire,
+    /// Steel ink.
+    Steel,
+}
+
+/// A non-empty collection of inks without duplicates.
+///
+/// Set 1 cards carry exactly one ink; the collection shape future-proofs
+/// dual-ink cards.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub struct InkSet(Vec<Ink>);
+
+/// The reason an ink collection is invalid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InkSetError {
+    /// The collection was empty; every card needs at least one ink.
+    Empty,
+    /// The same ink was listed more than once.
+    DuplicateInk(Ink),
+}
+
+impl fmt::Display for InkSetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => f.write_str("ink collection must not be empty"),
+            Self::DuplicateInk(ink) => write!(f, "ink collection lists {ink:?} more than once"),
+        }
+    }
+}
+
+impl std::error::Error for InkSetError {}
+
+impl InkSet {
+    /// Builds an ink set, rejecting empty and duplicate-ink collections.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InkSetError::Empty`] for an empty collection and
+    /// [`InkSetError::DuplicateInk`] naming the repeated ink otherwise.
+    pub fn from_vec(inks: Vec<Ink>) -> Result<Self, InkSetError> {
+        if inks.is_empty() {
+            return Err(InkSetError::Empty);
+        }
+        for (index, ink) in inks.iter().enumerate() {
+            if inks[..index].contains(ink) {
+                return Err(InkSetError::DuplicateInk(*ink));
+            }
+        }
+        Ok(Self(inks))
+    }
+
+    /// The inks in listed order.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Ink] {
+        &self.0
+    }
+
+    /// Whether the set contains the ink.
+    #[must_use]
+    pub fn contains(&self, ink: Ink) -> bool {
+        self.0.contains(&ink)
+    }
+
+    /// Whether every ink of this set is also in `other`, for deck checks
+    /// that require every card ink to belong to the deck's selected inks.
+    #[must_use]
+    pub fn is_subset_of(&self, other: &Self) -> bool {
+        self.0.iter().all(|ink| other.contains(*ink))
+    }
+}
+
+impl IntoIterator for InkSet {
+    type Item = Ink;
+    type IntoIter = std::vec::IntoIter<Ink>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
+/// A card's kind with its kind-specific required statistics.
+///
+/// `Location` is a future-compatibility placeholder; validation rejects it
+/// until location behavior is implemented.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum CardKind {
+    /// A character with its version and printed statistics.
+    Character {
+        /// Version distinguishing same-name characters.
+        version: String,
+        /// Printed strength; raw signed value, clamped only at gameplay time.
+        strength: i32,
+        /// Printed willpower.
+        willpower: i32,
+        /// Printed lore.
+        lore: i32,
+    },
+    /// An action card.
+    Action {
+        /// Whether the action is a song.
+        song: bool,
+    },
+    /// An item card.
+    Item,
+    /// Future-compatibility placeholder, rejected by validation for now.
+    Location {
+        /// Ink cost to move a character here.
+        move_cost: i32,
+        /// Printed willpower of the location.
+        willpower: i32,
+        /// Lore gained when characters are here.
+        lore: i32,
+    },
+}
+
+impl CardKind {
+    /// The character version, when the kind is a character.
+    #[must_use]
+    pub fn version(&self) -> Option<&str> {
+        match self {
+            Self::Character { version, .. } => Some(version),
+            Self::Action { .. } | Self::Item | Self::Location { .. } => None,
+        }
+    }
+}
+
+/// A story classification such as Hero, Villain, or Floodborn.
+///
+/// Official classifications grow over time, so values are checked against an
+/// allowed-value registry during validation instead of a closed Rust enum.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct Classification(String);
+
+impl Classification {
+    /// Creates a classification without consulting the allowed-value
+    /// registry; validation rejects unknown values.
+    #[must_use]
+    pub fn from_unchecked(value: String) -> Self {
+        Self(value)
+    }
+
+    /// The classification as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Official set number, one-based.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct SetNumber(NonZeroU16);
+
+/// The reason a set number is invalid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidSetNumber;
+
+impl fmt::Display for InvalidSetNumber {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("set number must be at least one")
+    }
+}
+
+impl std::error::Error for InvalidSetNumber {}
+
+impl SetNumber {
+    /// Builds a set number, rejecting zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidSetNumber`] when `number` is zero.
+    pub fn new(number: u16) -> Result<Self, InvalidSetNumber> {
+        NonZeroU16::new(number).map(Self).ok_or(InvalidSetNumber)
+    }
+
+    /// The numeric set number.
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0.get()
+    }
+}
+
+/// Optional short display code for a set, such as `tfc`.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct SetCode(String);
+
+/// The reason a set code is invalid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidSetCode;
+
+impl fmt::Display for InvalidSetCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("set code must be non-empty lowercase alphanumeric characters")
+    }
+}
+
+impl std::error::Error for InvalidSetCode {}
+
+impl SetCode {
+    /// Builds a set code, rejecting anything but non-empty lowercase
+    /// alphanumeric strings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidSetCode`] when the string is empty or contains
+    /// characters outside `a-z0-9`.
+    pub fn new(code: &str) -> Result<Self, InvalidSetCode> {
+        if !code.is_empty() && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
+            Ok(Self(code.to_owned()))
+        } else {
+            Err(InvalidSetCode)
+        }
+    }
+
+    /// The code as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Official printing rarity.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub enum Rarity {
+    /// Common printing.
+    Common,
+    /// Uncommon printing.
+    Uncommon,
+    /// Rare printing.
+    Rare,
+    /// Super rare printing.
+    SuperRare,
+    /// Legendary printing.
+    Legendary,
+    /// Enchanted alternate-art printing.
+    Enchanted,
+}
+
+/// Physical printing metadata, separate from gameplay mechanics.
+///
+/// Two printings sharing gameplay mechanics but differing in set, collector
+/// number, language, or rarity remain one definition and stay distinct as
+/// printings.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Printing {
+    /// Set the printing belongs to.
+    pub set: SetNumber,
+    /// Collector number within the set.
+    pub collector_number: String,
+    /// Printing rarity.
+    pub rarity: Rarity,
+    /// Printing language code, such as `en`.
+    pub language: String,
+}
+
+/// Manifest declaring an official set.
+///
+/// Membership in the set is derived from printing data, never stored here;
+/// the manifest only declares what sets exist.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetDef {
+    /// Manifest schema version.
+    pub schema_version: SchemaVersion,
+    /// Official set number.
+    pub number: SetNumber,
+    /// Optional display shorthand code for documentation and matrices.
+    pub code: Option<SetCode>,
+    /// Official set name.
+    pub name: String,
+    /// Release date in `YYYY-MM-DD` form.
+    pub release_date: String,
+    /// Expected number of base gameplay cards; informational, enforced by
+    /// content completion tests rather than the loader.
+    pub expected_gameplay_cards: Option<u32>,
+}
+
+/// Gameplay mechanics of one card, independent of printing.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardDefinition {
+    /// Stable gameplay identity: the full-name slug.
+    pub id: CardDefinitionId,
+    /// Card names and matching modes.
+    pub name: CardName,
+    /// Ink requirements.
+    pub inks: InkSet,
+    /// Ink cost to play the card.
+    pub cost: u8,
+    /// Whether the card can be used as ink.
+    pub inkable: bool,
+    /// Kind with its kind-specific statistics.
+    pub kind: CardKind,
+    /// Story classifications.
+    pub classifications: Vec<Classification>,
+    /// Printed rules text; display and audit data only, never parsed.
+    pub text: String,
+}
+
+impl CardDefinition {
+    /// Full printed name: main name plus character version where the kind
+    /// has one, joined by an en dash.
+    #[must_use]
+    pub fn full_name(&self) -> String {
+        match self.kind.version() {
+            Some(version) => format!("{} \u{2013} {}", self.name.name, version),
+            None => self.name.name.clone(),
+        }
+    }
+
+    /// The ID this definition must carry given its full name; a mismatch
+    /// with the authored `id` or the filename is a validation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidDefinitionId`] when the full name yields an empty
+    /// slug.
+    pub fn expected_id(&self) -> Result<CardDefinitionId, InvalidDefinitionId> {
+        CardDefinitionId::from_full_name(&self.full_name())
+    }
+}
+
+/// One card file: a single gameplay definition plus all of its printings.
+///
+/// Reprints add printing entries to the same file; only mechanical errata
+/// creates a new revision-suffixed definition file.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardFile {
+    /// File schema version.
+    pub schema_version: SchemaVersion,
+    /// Gameplay definition.
+    pub definition: CardDefinition,
+    /// Physical printings of the definition.
+    pub printings: Vec<Printing>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slug_of_full_name_matches_documented_examples() {
+        let cases = [
+            ("Ariel \u{2013} Spectacular Singer", "ariel-spectacular-singer"),
+            ("Merlin's Wand", "merlins-wand"),
+            ("Merlin\u{2019}s Wand", "merlins-wand"),
+            ("Sulley & Boo \u{2013} Scare Buddies", "sulley-boo-scare-buddies"),
+            ("A Whole New World", "a-whole-new-world"),
+            ("I2I", "i2i"),
+        ];
+        for (full_name, expected) in cases {
+            assert_eq!(slug_from_full_name(full_name), expected, "for {full_name:?}");
+        }
+    }
+
+    #[test]
+    fn slug_of_symbol_only_name_is_empty() {
+        assert_eq!(slug_from_full_name("\u{2603} \u{2603}"), "");
+    }
+
+    #[test]
+    fn definition_id_rejects_invalid_shapes() {
+        for invalid in ["", "TFC", "tfc_x", "-tfc", "tfc-", "tf--c", "tfc 1"] {
+            let parsed = CardDefinitionId::from_str(invalid);
+            assert_eq!(parsed, Err(InvalidDefinitionId), "for {invalid:?}");
+        }
+    }
+
+    #[test]
+    fn definition_id_accepts_valid_slug() {
+        assert_eq!(
+            CardDefinitionId::from_str("ariel-spectacular-singer"),
+            Ok(CardDefinitionId("ariel-spectacular-singer".to_owned()))
+        );
+    }
+
+    #[test]
+    fn definition_id_from_full_name_derives_the_slug() {
+        assert_eq!(
+            CardDefinitionId::from_full_name("Ariel \u{2013} Spectacular Singer"),
+            Ok(CardDefinitionId("ariel-spectacular-singer".to_owned()))
+        );
+        assert_eq!(CardDefinitionId::from_full_name("\u{2603}"), Err(InvalidDefinitionId));
+    }
+
+    #[test]
+    fn any_name_matching_includes_main_and_additional_names() {
+        let name = CardName {
+            name: "Sulley & Boo".to_owned(),
+            also_named: vec!["Sulley".to_owned(), "Boo".to_owned()],
+        };
+        assert!(name.matches_any_name("Sulley & Boo"));
+        assert!(name.matches_any_name("Sulley"));
+        assert!(name.matches_any_name("Boo"));
+        assert!(!name.matches_any_name("Randall"));
+    }
+
+    #[test]
+    fn printed_name_matching_ignores_additional_names() {
+        let name = CardName {
+            name: "Sulley & Boo".to_owned(),
+            also_named: vec!["Sulley".to_owned(), "Boo".to_owned()],
+        };
+        assert!(name.matches_printed_name("Sulley & Boo"));
+        assert!(!name.matches_printed_name("Sulley"));
+    }
+
+    #[test]
+    fn dual_named_cards_share_any_name() {
+        let sulley_boo = CardName {
+            name: "Sulley & Boo".to_owned(),
+            also_named: vec!["Sulley".to_owned(), "Boo".to_owned()],
+        };
+        let merlin = CardName { name: "Merlin's Wand".to_owned(), also_named: vec![] };
+        assert!(sulley_boo.shares_any_name(&sulley_boo));
+        assert!(!sulley_boo.shares_any_name(&merlin));
+    }
+
+    #[test]
+    fn ink_set_rejects_empty_collection() {
+        assert_eq!(InkSet::from_vec(vec![]), Err(InkSetError::Empty));
+    }
+
+    #[test]
+    fn ink_set_rejects_duplicate_ink() {
+        assert_eq!(
+            InkSet::from_vec(vec![Ink::Ruby, Ink::Ruby]),
+            Err(InkSetError::DuplicateInk(Ink::Ruby))
+        );
+    }
+
+    #[test]
+    fn ink_set_accepts_single_and_multi_ink_collections() {
+        let single = InkSet::from_vec(vec![Ink::Steel]).expect("single ink");
+        let dual = InkSet::from_vec(vec![Ink::Amber, Ink::Ruby]).expect("dual ink");
+        assert_eq!(single.as_slice(), &[Ink::Steel]);
+        assert!(dual.contains(Ink::Amber) && dual.contains(Ink::Ruby));
+    }
+
+    #[test]
+    fn ink_set_is_subset_of_detects_missing_ink() {
+        let deck = InkSet::from_vec(vec![Ink::Amber, Ink::Ruby]).expect("deck inks");
+        let card = InkSet::from_vec(vec![Ink::Amber]).expect("card ink");
+        let foreign = InkSet::from_vec(vec![Ink::Steel]).expect("card ink");
+        assert!(card.is_subset_of(&deck));
+        assert!(!foreign.is_subset_of(&deck));
+    }
+
+    #[test]
+    fn character_kind_exposes_version_and_other_kinds_do_not() {
+        let character = CardKind::Character {
+            version: "Spectacular Singer".to_owned(),
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        };
+        assert_eq!(character.version(), Some("Spectacular Singer"));
+        assert_eq!(CardKind::Item.version(), None);
+    }
+
+    #[test]
+    fn character_full_name_appends_version_with_en_dash() {
+        let definition = CardDefinition {
+            id: CardDefinitionId::from_full_name("Ariel \u{2013} Spectacular Singer")
+                .expect("valid id"),
+            name: CardName { name: "Ariel".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amethyst]).expect("inks"),
+            cost: 3,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "Spectacular Singer".to_owned(),
+                strength: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            classifications: vec![Classification::from_unchecked("Dreamborn".to_owned())],
+            text: String::new(),
+        };
+        assert_eq!(definition.full_name(), "Ariel \u{2013} Spectacular Singer");
+        assert_eq!(
+            definition.expected_id(),
+            Ok(CardDefinitionId("ariel-spectacular-singer".to_owned()))
+        );
+    }
+
+    #[test]
+    fn action_full_name_is_the_plain_name() {
+        let definition = CardDefinition {
+            id: CardDefinitionId::from_str("smash").expect("valid id"),
+            name: CardName { name: "Smash".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Steel]).expect("inks"),
+            cost: 3,
+            inkable: true,
+            kind: CardKind::Action { song: false },
+            classifications: vec![],
+            text: "Deal 3 damage to chosen character.".to_owned(),
+        };
+        assert_eq!(definition.full_name(), "Smash");
+        assert_eq!(definition.expected_id(), Ok(definition.id.clone()));
+    }
+
+    #[test]
+    fn set_number_rejects_zero() {
+        assert!(SetNumber::new(0).is_err());
+        assert_eq!(SetNumber::new(1).expect("valid set"), SetNumber::new(1).expect("valid set"));
+    }
+
+    #[test]
+    fn set_code_rejects_invalid_characters() {
+        assert!(SetCode::new("TFC").is_err());
+        assert!(SetCode::new("t-c").is_err());
+        assert_eq!(SetCode::new("tfc").expect("valid code").as_str(), "tfc");
+    }
+
+    #[test]
+    fn schema_version_current_is_version_one() {
+        assert!(SchemaVersion::CURRENT.is_current());
+        assert_eq!(SchemaVersion::default(), SchemaVersion::CURRENT);
+        assert!(!SchemaVersion(2).is_current());
+    }
+}

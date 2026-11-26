@@ -3,6 +3,9 @@
 //! This crate is intentionally UI-independent. Commands and choices enter the
 //! engine, and deterministic state transitions and events leave it.
 
+/// Typed card schema shared by the card loader and the engine.
+pub mod schema;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
