@@ -27,7 +27,7 @@ The workspace has three crates:
 | `lorcana-cards` | Filesystem loading, card registry construction, validation, and diagnostics |
 | `lorcana-cli` | Development commands such as validation and inspection |
 
-Card definitions live outside Rust under `cards/`. They are authored in RON and loaded into a validated registry.
+Card definitions and set manifests live outside Rust under `cards/`. They are authored in RON and loaded into a validated registry. The schema and AST types are pure serde-native data owned by `lorcana-core`; `lorcana-cards` depends on it and owns only filesystem loading, validation, and registry construction.
 
 The runtime is command-driven:
 
@@ -104,7 +104,7 @@ A configured effect that reaches an unsupported runtime capability must fail cle
 ## Crate flow
 
 ```text
-cards/*.ron
+cards/  (flat definitions + cards/sets/ manifests)
     ↓ lorcana-cards loader / validator
 CardRegistry
     ↓ lorcana-core engine

@@ -30,7 +30,7 @@ Encode and test cards in the documented order: vanilla and simple modifiers; dam
 
 ### One file per base gameplay card
 
-Each gameplay card gets one RON definition. Enchanted alternate arts are printings, not new gameplay definitions.
+Each gameplay card gets one RON file containing its definition and all of its printings; the filename is the definition's full-name slug. Enchanted alternate arts are additional printing entries in the same file, not new gameplay definitions or new files.
 
 *Alternative:* one file per physical card. Rejected because it duplicates mechanics and complicates errata ownership.
 

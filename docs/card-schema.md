@@ -6,21 +6,52 @@ The examples below are target syntax for schema version 1. Exact field names may
 
 ## Principles
 
-1. **One card, one definition.** The card’s mechanics are represented once, not split across special cases.
+1. **One card, one definition.** The card's mechanics are represented once, not split across special cases.
 2. **Names and inks are collections.** This future-proofs dual-named and dual-ink cards.
 3. **Kind determines required statistics.** A character must have strength, willpower, and lore; an action must not.
 4. **Rules text is not behavior.** The `text` field is for display and audit.
 5. **Unknown fields fail.** Typos must be caught during validation.
 6. **All effects are typed AST nodes.** The engine does not interpret prose.
+7. **Identity is set-free.** A definition is identified by its full name, never by set or collector number; sets belong to printings.
+8. **Filenames are navigational.** The loader validates that filenames match definition IDs; it never parses them for behavior.
+
+## Files and layout
+
+Card files live flat under `cards/`; set manifests live under `cards/sets/`:
+
+```text
+cards/
+├── sets/
+│   └── set-1.ron
+├── a-whole-new-world.ron
+├── ariel-spectacular-singer.ron
+├── merlins-wand.ron
+├── smash.ron
+└── sulley-boo-scare-buddies.ron
+```
+
+- The filename stem MUST equal the definition `id` inside the file.
+- Definition IDs are the slug of the card's full printed name (name plus version for characters).
+- Enchanted alternate arts and reprints are printing entries inside the same file, never new files.
+- A mechanical errata creates a revision-suffixed sibling file (`…-r2.ron`) with a new definition ID; the original definition keeps its identity.
+
+### Slug algorithm
+
+Lowercase; drop apostrophes (`Merlin's Wand` → `merlins-wand`); drop `&` and join the surrounding names (`Sulley & Boo` → `sulley-boo`); en and em dashes become `-`; strip remaining non-alphanumeric characters (`I2I` stays `i2i`); collapse whitespace and hyphen runs to a single `-`.
+
+| Card | Slug |
+| --- | --- |
+| Ariel – Spectacular Singer | `ariel-spectacular-singer` |
+| Merlin's Wand | `merlins-wand` |
+| Sulley & Boo – Scare Buddies | `sulley-boo-scare-buddies` |
+| A Whole New World | `a-whole-new-world` |
 
 ## Identity
 
 | Field | Meaning |
 | --- | --- |
 | `schema_version` | Version of the RON schema and AST semantics |
-| `id` | Stable gameplay definition identifier, independent of printing |
-| `set` | Initial release set |
-| `collector_number` | Printing metadata |
+| `id` | Stable gameplay definition identifier: the full-name slug, independent of printing |
 | `name` | Main printed name |
 | `also_named` | Additional matching names, used by dual-named characters |
 | `full_name` | Derived from `name` plus character or location version |
@@ -40,6 +71,73 @@ also_named: ["Sulley", "Boo"],
 ```
 
 The full name for deck-copy limits remains `Sulley & Boo` plus the version, such as `Scare Buddies`.
+
+## Sets and printings
+
+Sets are declared once in a manifest and are never duplicated as card metadata. Membership in a set is derived from printings.
+
+```ron
+// cards/sets/set-1.ron
+SetDef(
+    schema_version: 1,
+    number: 1,
+    code: Some("tfc"),
+    name: "The First Chapter",
+    release_date: "2023-08-18",
+    expected_gameplay_cards: 204,
+)
+```
+
+`code` is optional display shorthand for documentation and coverage matrices. `expected_gameplay_cards` is informational: the loader does not enforce it, content completion tests do.
+
+Each card file holds one gameplay definition and all of its printings:
+
+```ron
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "smash",
+        name: "Smash",
+        also_named: [],
+        inks: [Steel],
+        cost: 3,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Deal 3 damage to chosen character.",
+        keywords: [],
+        abilities: [],
+        effects: [
+            DealDamage(
+                amount: Fixed(3),
+                target: Choose(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                    ),
+                    count: Exactly(1),
+                ),
+            ),
+        ],
+    ),
+    printings: [
+        Printing(
+            set: 1,
+            collector_number: 200,
+            rarity: Uncommon,
+            language: "en",
+        ),
+    ],
+)
+```
+
+Rules:
+
+- Every printing carries its set number; a printing referencing a set without a manifest is a validation error.
+- Two printings sharing mechanics but differing in set, collector number, language, or rarity remain one definition and stay distinct as printings.
+- Deck-copy limits compare full printed name plus version, never definition ID or collector number.
+- `(set, collector_number)` combinations are unique where required; if official data shows shared numbers across rarities, the uniqueness key extends with rarity.
 
 ## Inks
 
@@ -83,43 +181,7 @@ The first runtime only supports `Character`, `Action`, and `Item`. The `Location
 
 Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change.
 
-## Example action
-
-A target syntax for Smash is:
-
-```ron
-CardDef(
-    schema_version: 1,
-    id: "tfc-200",
-    set: 1,
-    collector_number: 200,
-    name: "Smash",
-    also_named: [],
-    inks: [Steel],
-    cost: 3,
-    inkable: true,
-    kind: Action(song: false),
-    classifications: [],
-    text: "Deal 3 damage to chosen character.",
-    keywords: [],
-    abilities: [],
-    effects: [
-        DealDamage(
-            amount: Fixed(3),
-            target: Choose(
-                query: CardQuery(
-                    zone: Play,
-                    owner: Any,
-                    card_type: Character,
-                ),
-                count: Exactly(1),
-            ),
-        ),
-    ],
-)
-```
-
-The `Choose` operation happens during effect resolution, not when the action is announced.
+The `Choose` operation in the example above happens during effect resolution, not when the action is announced.
 
 ## Example character ability
 
@@ -171,14 +233,16 @@ Keyword and story ability names should be represented as metadata or stable loca
 
 ## Validation
 
-`lorcana-cards` must perform both structural and semantic validation.
+`lorcana-cards` performs structural and semantic validation across card files and set manifests.
 
 ### Structural validation
 
 - Valid RON syntax.
 - No unknown fields.
+- Filename stem equals the definition `id`.
 - Unique `id` within the registry.
 - Unique set plus collector-number combinations where required.
+- Every printing references a set that has a manifest.
 - Required fields present.
 - Numeric bounds sensible for card characteristics and costs.
 - Valid classifications and ink types.
@@ -201,7 +265,7 @@ Validation should produce file paths, line or column information where available
 
 ## Schema evolution
 
-- Every card file carries `schema_version`.
+- Every card file and set manifest carries `schema_version`.
 - Additive fields and variants are preferred.
 - Renaming or changing semantics requires a migration and a version bump.
 - Unknown future variants must fail validation until their runtime is implemented.
@@ -209,20 +273,14 @@ Validation should produce file paths, line or column information where available
 
 ## Errata and printings
 
-The initial schema can treat the collector number as printing metadata, but gameplay definitions must be separable from physical printings.
-
-Longer term:
-
 ```text
-CardDefinition
-├── gameplay mechanics
-└── referenced by one or more Printings
-Printing
-├── set
-├── collector number
-├── language
-├── rarity
-└── source text revision
+CardFile
+├── definition: CardDefinition   # mechanics, identified by full-name slug
+│        ↑ referenced by
+└── printings: [Printing]        # set, collector number, language, rarity,
+                                 # later: source text revision
 ```
 
-A reprint usually points to the same gameplay definition, but errata or a mechanically meaningful wording change can point to a new definition. Deck-copy rules use full name, not gameplay definition identity.
+A reprint adds a printing entry to the existing card file. Errata or a mechanically meaningful wording change creates a new definition file with a revision-suffixed ID while preserving the old definition's identity. Full name, not definition ID, controls deck-copy limits.
+
+When older Set 1 text and later reprint wording differ, record the authoritative interpretation explicitly instead of silently merging them.

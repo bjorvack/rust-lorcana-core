@@ -28,9 +28,9 @@
 
 ## 5. Printings and official review
 
-- [ ] 5.1 Configure the twelve Enchanted alternate-art printings as links to existing gameplay definitions, and verify they add no separate gameplay behavior.
+- [ ] 5.1 Configure the twelve Enchanted alternate-art printings as additional printing entries in their gameplay definition's card file, and verify they add no separate gameplay behavior.
 - [ ] 5.2 Review all definitions against current official English card text, record divergent Set 1 versus reprint interpretations, and verify unresolved interpretations block completion.
-- [ ] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts.
+- [ ] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts, matching the set manifest's expected inventory.
 
 ## 6. Hardening and completion gate
 

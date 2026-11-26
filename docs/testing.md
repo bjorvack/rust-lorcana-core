@@ -57,6 +57,8 @@ Cover:
 - deterministic registry order,
 - stable lookup by definition ID,
 - collection diagnostics,
+- set manifests loading and unknown set reference rejection,
+- per-set membership views derived from printings with deterministic order,
 - duplicate collector-number handling where required,
 - printings versus gameplay definitions.
 

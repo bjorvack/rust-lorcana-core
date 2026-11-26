@@ -66,7 +66,7 @@ The system SHALL treat the printed text field as display and audit data and SHAL
 - **THEN** validation follows the current official interpretation represented by the typed definition and does not infer mechanics from the text string
 
 ### Requirement: Structural validation
-The system SHALL reject malformed RON, unknown fields, missing required fields, duplicate gameplay IDs, duplicate collector-number combinations where required, invalid inks, invalid classifications, invalid kind combinations, and numeric values outside sensible bounds.
+The system SHALL reject malformed RON, unknown fields, missing required fields, duplicate gameplay IDs, filenames that do not match their definition ID, duplicate collector-number combinations where required, set references without manifests, invalid inks, invalid classifications, invalid kind combinations, and numeric values outside sensible bounds.
 
 #### Scenario: Unknown field fails
 - **WHEN** a card file contains a field absent from the declared schema version
@@ -131,3 +131,33 @@ The system SHALL keep physical printing metadata separate from gameplay mechanic
 #### Scenario: Deck-copy limit uses full name
 - **WHEN** deck construction checks the allowed number of copies
 - **THEN** it compares full printed name plus version, not the internal gameplay definition ID
+
+### Requirement: Set registry and membership
+The system SHALL declare every known set in a manifest file carrying at least its number, name, and release information, SHALL reject printings that reference an unknown set, and SHALL derive per-set membership from printings without storing card-to-set assignment twice.
+
+#### Scenario: Set manifest defines existence
+- **WHEN** the loader constructs the registry
+- **THEN** the sets known to the registry are exactly those declared by set manifests
+
+#### Scenario: Unknown set reference fails
+- **WHEN** a printing references a set number that has no manifest
+- **THEN** validation fails with a stable unknown-set diagnostic identifying the printing
+
+#### Scenario: Per-set view is derived and deterministic
+- **WHEN** the registry is queried for the definitions and printings in a set
+- **THEN** the result is derived from printing data, ordered deterministically, and repeated loading produces the same order
+
+### Requirement: File organization and naming
+The system SHALL store card definitions as flat files whose filename stem equals the definition ID, SHALL identify each definition by the slug of its full printed name, and SHALL treat filenames as navigational data that the loader validates but never parses for behavior.
+
+#### Scenario: Filename matches definition identity
+- **WHEN** a card file is loaded
+- **THEN** its filename stem equals the definition ID inside the file, or validation reports a naming mismatch diagnostic
+
+#### Scenario: Enchanted printings reuse the file
+- **WHEN** an alternate-art printing of an existing gameplay definition is added
+- **THEN** it becomes an additional printing in the same card file without a new file or new gameplay mechanics
+
+#### Scenario: Errata creates a revision file
+- **WHEN** a reprint changes mechanics under the current official interpretation
+- **THEN** a new definition file with a revision-suffixed ID is created and the original definition keeps its identity

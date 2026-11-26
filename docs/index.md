@@ -49,7 +49,7 @@ docs/                 Canonical design documentation
 crates/lorcana-core   Deterministic rules engine and schema types
 crates/lorcana-cards  Card loading, registry, and validation
 crates/lorcana-cli    Development CLI
-cards/                RON card definitions, grouped by set
+cards/                Flat RON card definitions (filename = definition ID); set manifests under cards/sets/
 scripts/              Local quality gates
 ```
 
