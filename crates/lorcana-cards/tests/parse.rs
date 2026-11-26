@@ -52,10 +52,10 @@ fn song_fixture_parses_with_per_player_draw() {
 }
 
 #[test]
-fn item_fixture_parses_with_ward() {
+fn item_fixture_parses_minimally() {
     let card = load_card("cards/parse-lens.ron").unwrap();
     assert_eq!(card.definition.kind, CardKind::Item);
-    assert_eq!(card.definition.keywords, vec![Keyword::Ward]);
+    assert_eq!(card.definition.keywords, Vec::new());
 }
 
 #[test]

@@ -5,6 +5,7 @@
 
 pub mod diagnostics;
 pub mod loader;
+pub mod semantic;
 pub mod validation;
 
 /// Semantic version exposed by the card-catalog crate.

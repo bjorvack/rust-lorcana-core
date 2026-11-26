@@ -9,7 +9,6 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "Opponents must pay 1 more to play actions.",
-        keywords: [Ward],
     ),
     printings: [
         Printing(set: 1, collector_number: "176", rarity: Common, language: "en"),

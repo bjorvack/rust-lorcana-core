@@ -39,6 +39,10 @@ pub enum DiagnosticCode {
     EmptySetName,
     /// The release date is not a `YYYY-MM-DD` calendar-shaped date.
     InvalidReleaseDate,
+    /// A character-only operation is used by an action or item definition.
+    CharacterOnlyOperation,
+    /// The Sing play option is used on a card that is not a song.
+    SongOnlyPlayOption,
 }
 
 impl DiagnosticCode {
@@ -60,6 +64,8 @@ impl DiagnosticCode {
             Self::InvalidSetCode => "invalid-set-code",
             Self::EmptySetName => "empty-set-name",
             Self::InvalidReleaseDate => "invalid-release-date",
+            Self::CharacterOnlyOperation => "character-only-operation",
+            Self::SongOnlyPlayOption => "song-only-play-option",
         }
     }
 }
