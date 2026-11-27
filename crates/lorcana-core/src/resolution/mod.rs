@@ -24,5 +24,5 @@ pub use error::ResolutionError;
 pub use machine::{ResolutionLimits, Resolver};
 pub use step::{
     ChoiceAnswer, ChoiceRequest, EffectCursor, FailureKind, OptionalAnswer, PendingChoice,
-    RecordedFailure, ResolutionOutcome, ResolutionStep,
+    PendingPayment, RecordedFailure, ResolutionOutcome, ResolutionStep,
 };

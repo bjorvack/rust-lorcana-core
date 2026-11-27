@@ -16,6 +16,9 @@ pub mod state;
 /// checkpoints.
 pub mod resolution;
 
+/// The turn machine: setup, turn phases, and core player actions.
+pub mod turn;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 

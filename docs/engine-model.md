@@ -307,6 +307,15 @@ End-of-Turn
 
 Official rules are in [CR 3](https://lorcana.gg/rules/comprehensive-rules/#r-3-1).
 
+The turn machine drives the phases. During the Ready step the active
+player's cards and inkwell ready, "at the start of your turn" triggers
+queue through a game-state check but do not resolve (CR 3.2.1.4). The Set
+step ends drying for the active player's characters and gains location
+lore (an extension point until locations exist), after which the bag
+drains (CR 3.2.2.3). The Draw step draws one card — skipped on the first
+turn of the game (CR 3.2.3.1) — and the Main Phase opens once the bag is
+empty. A game-state check ends each step (CR 1.8.1).
+
 The end-of-turn order is important:
 
 1. End-of-turn triggered abilities resolve.
@@ -318,8 +327,11 @@ See [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4).
 
 The state substrate maps this onto the turn boundary: `ThisTurn` modifiers
 stay active through the whole end-of-turn phase so triggers can still read
-them, and they are removed when the turn actually advances. The ordering of
-steps 1–4 within the phase belongs to the turn machine, not the state layer.
+them. The turn machine owns the phase's internal order: end-of-turn
+triggers resolve from the bag first, then the machine ends `ThisTurn`
+effects (CR 3.4.1.2) and resolves any triggers the expiry caused, and the
+final game-state check runs before the turn advances. The state layer's
+boundary sweep remains as a backstop for effects created during the phase.
 
 Duration evaluation is a distinct predicate from current application: a
 `DuringNextTurn` modifier applies nothing between its creation and its
@@ -333,7 +345,8 @@ convention: the end of a zone's list is the top of the deck.
 
 ## Turn actions
 
-Core turn actions are explicit processes:
+Core turn actions are explicit processes, implemented by the turn machine
+(`crates/lorcana-core/src/turn/`):
 
 | Action | Required process |
 | --- | --- |
@@ -346,7 +359,57 @@ Core turn actions are explicit processes:
 
 Official rules are in [CR 4](https://lorcana.gg/rules/comprehensive-rules/#r-4-1).
 
-Actions remain in the Play zone while their effects resolve. They do not yet count themselves in the discard for effects checking the discard during their own resolution.
+Actions remain in the Play zone while their effects resolve. They do not
+yet count themselves in the discard for effects checking the discard during
+their own resolution.
+
+The machine validates the complete action on a cloned candidate before any
+commit: a rejected action leaves game state, event history, payment
+resources, and pending triggers unchanged (CR 1.7.6, CR 4.1.4). After a
+commit, a checkpoint resolver runs the game-state check and the bag
+barrier at the official points, so a turn action's triggers resolve through
+the bag before the next command is accepted (CR 4.1.2). Each resolver's
+trigger scan starts at the event-log watermark captured before the action
+committed, so only the action's own events are scanned, exactly once.
+
+Play options delegate to the payment planner (normal, Shift, singing, and
+free play; CR 4.3.2.2). The announced card's zone is re-derived from its
+instance after payment, so a card that changed zones during its own play
+process is played from its new zone (CR 4.3.2). Enter-play application is
+part of the play step: a played character enters play drying (CR 5.1.1.11),
+a Shift play inherits the covered stack's exerted, drying, and damage state
+as it enters (CR 8.10), and the played event — which on-play triggers match
+— is recorded only after the card is fully in play, so no observer can act
+on an unmodified intermediate state (CR 4.3.3, CR 6.7.9). An action card
+resolves its effects while in the Play zone and moves to the discard after
+the effect resolves and before the bag drains (CR 4.3.3.2, CR 6.7.1.2).
+
+Questing is a declare → limit checks → exert → gain lore → bag process; the
+quest records a `CharacterQuested` event after the lore event, so lore is
+gained before quest triggers resolve (CR 4.5.2). A challenge commits its
+declaration (exertion plus a `ChallengeDeclared` event), resolves
+declaration triggers through a bag barrier, then calculates damage —
+negative strength counts as zero — applies both participants' damage
+simultaneously, and runs the game-state check and bag barrier before the
+challenge ends (CR 4.6). A participant removed before the damage step ends
+the challenge without damage; readying a challenger does not remove it
+(CR 4.6.4.4, CR 4.6.9).
+
+Movement and locations have no runtime yet: playing a location and moving a
+character are rejected with stable unsupported-action diagnostics instead
+of silently doing nothing.
+
+Two trigger-scoping gaps are deliberate milestones, not silent gaps:
+
+- `TriggerExpr::StartOfTurn` and `TriggerExpr::EndOfTurn` match the
+  phase-start events for every player's abilities. The official "at the
+  start of your turn" scoping needs a controller filter on the trigger
+  vocabulary, which lands with the keyword work; until then a
+  turn-boundary trigger queues for any controller.
+- Expiry-trigger queueing is structurally present (the End-of-Turn phase
+  runs a checkpoint after `ThisTurn` effects end) but vacuous: expiry
+  records no event and no trigger variant matches it yet, so step 3 of
+  the CR 3.4 order queues nothing until that vocabulary lands.
 
 ## Quest state machine
 

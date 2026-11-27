@@ -128,6 +128,77 @@ impl Resolver {
         }
     }
 
+    /// Builds a resolver for `effect` whose trigger scan starts at
+    /// `watermark`, the event-log length when the enclosing turn action
+    /// began. Only events the action commits are scanned, so a mid-game
+    /// resolution never re-queues historical triggers.
+    #[must_use]
+    pub fn for_effect_with_watermark(
+        effect: EffectExpr,
+        context: EffectContext,
+        watermark: usize,
+    ) -> Self {
+        let mut resolver = Self::for_effect(effect, context);
+        resolver.scanned_events = watermark;
+        resolver
+    }
+
+    /// Builds a resolver that runs only official checkpoint work: a
+    /// game-state check followed by the bag barrier where queued triggers
+    /// resolve (CR 1.8.1, CR 7.7). Turn actions run one of these after each
+    /// commit; `watermark` is the event-log length captured before the
+    /// action's events were recorded.
+    #[must_use]
+    pub fn for_turn_checkpoints(watermark: usize) -> Self {
+        Self {
+            pending: VecDeque::from([ResolutionStep::GameStateCheck, ResolutionStep::BagBarrier]),
+            nested: VecDeque::new(),
+            scanned_events: watermark,
+            applied_replacements: std::collections::BTreeSet::new(),
+            context: ResolutionContext::new(),
+            limits: ResolutionLimits::default(),
+            steps_consumed: 0,
+            failures: Vec::new(),
+        }
+    }
+
+    /// Builds a resolver that runs only a game-state check: the
+    /// checkpointed fixpoint over new events, without a bag barrier
+    /// (CR 1.8.1). The turn machine uses this where the official process
+    /// checks state but resolves the bag later, such as the Ready step of
+    /// the Start-of-Turn Phase (CR 3.2.1.4, CR 3.2.2.3).
+    #[must_use]
+    pub fn for_state_check(watermark: usize) -> Self {
+        Self {
+            pending: VecDeque::from([ResolutionStep::GameStateCheck]),
+            nested: VecDeque::new(),
+            scanned_events: watermark,
+            applied_replacements: std::collections::BTreeSet::new(),
+            context: ResolutionContext::new(),
+            limits: ResolutionLimits::default(),
+            steps_consumed: 0,
+            failures: Vec::new(),
+        }
+    }
+
+    /// Overrides whether completing this resolution schedules a duration
+    /// checkpoint, game-state check, and bag barrier. The turn machine
+    /// clears this for an action card's effect, whose follow-up work (the
+    /// move to the discard, then the checkpoints) runs in official order.
+    pub fn set_schedules_check(&mut self, schedules_check: bool) {
+        if let Some(ResolutionStep::Effect { cursor }) = self.pending.front_mut() {
+            cursor.schedules_check = schedules_check;
+        }
+    }
+
+    /// Attaches the usage receipt a completed resolution consumes, for
+    /// machine-scheduled ability work (CR 6.1.13.2).
+    pub fn set_usage_completion(&mut self, key: crate::state::UsageKey, policy: UsagePolicy) {
+        if let Some(ResolutionStep::Effect { cursor }) = self.pending.front_mut() {
+            cursor.usage_completion = Some((key, policy));
+        }
+    }
+
     /// Overrides the resolution limits.
     #[must_use]
     pub const fn with_limits(mut self, limits: ResolutionLimits) -> Self {
@@ -1779,9 +1850,15 @@ impl Resolver {
                         _ => None,
                     })
                     .collect();
+                let source_top = object.top_instance();
                 for triggered in triggered_abilities {
                     let Some(ability_id) = &triggered.id else { continue };
-                    if !event_matches_trigger(&event, &triggered.trigger, Some(object_id)) {
+                    if !event_matches_trigger(
+                        &event,
+                        &triggered.trigger,
+                        Some(object_id),
+                        source_top,
+                    ) {
                         continue;
                     }
                     let instance_id =
@@ -1825,7 +1902,10 @@ impl Resolver {
                 }
                 let Some(triggered) = effect.trigger.clone() else { continue };
                 let source = effect.source;
-                if !event_matches_trigger(&event, &triggered.trigger, source) {
+                let source_top = source
+                    .and_then(|object| state.objects.get(&object))
+                    .and_then(crate::state::stack::Object::top_instance);
+                if !event_matches_trigger(&event, &triggered.trigger, source, source_top) {
                     continue;
                 }
                 let context = EffectContext {
@@ -2669,16 +2749,18 @@ fn optional_outcome_code(outcome: OptionalOutcome) -> i64 {
     }
 }
 
-/// Whether an event satisfies a trigger expression. `CharacterQuested` has
-/// no producing event yet (questing lands with the turn actions), so it
-/// matches nothing for now.
+/// Whether an event satisfies a trigger expression. `CharacterQuested` and
+/// `ChallengeDeclared` match the events the turn actions record; turn
+/// boundaries match the phase-start events the turn machine records.
 fn event_matches_trigger(
     event: &crate::state::events::EventRecord,
     trigger: &crate::expression::values::TriggerExpr,
     source: Option<ObjectInstanceId>,
+    source_top: Option<CardInstanceId>,
 ) -> bool {
+    use crate::expression::values::{ReferenceExpr, TriggerExpr};
     match trigger {
-        crate::expression::values::TriggerExpr::ThisCardPlayed => {
+        TriggerExpr::ThisCardPlayed => {
             if event.kind != EventKind::PlayedCard {
                 return false;
             }
@@ -2688,7 +2770,34 @@ fn event_matches_trigger(
                 Some(source) => event.source == Some(source),
             }
         }
-        crate::expression::values::TriggerExpr::CharacterQuested { .. } => false,
+        TriggerExpr::CharacterQuested { card } => {
+            if event.kind != EventKind::CharacterQuested {
+                return false;
+            }
+            // A card filter narrows the quest to the referenced card, such
+            // as the source itself; without one, any quest matches.
+            match card {
+                Some(reference) => match reference.as_ref() {
+                    ReferenceExpr::ThisCard => event.source == source && source.is_some(),
+                    _ => false,
+                },
+                None => true,
+            }
+        }
+        TriggerExpr::ChallengeDeclared => {
+            if event.kind != EventKind::ChallengeDeclared {
+                return false;
+            }
+            match source {
+                None => true,
+                Some(object) => {
+                    event.source == Some(object)
+                        || source_top.is_some_and(|top| event.affected_cards.contains(&top))
+                }
+            }
+        }
+        TriggerExpr::StartOfTurn => event.kind == EventKind::StartOfTurnStarted,
+        TriggerExpr::EndOfTurn => event.kind == EventKind::EndOfTurnStarted,
     }
 }
 
