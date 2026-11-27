@@ -16,7 +16,7 @@
 
 ## 2. Choices and nested actions
 
-- [ ] 2.1 Implement validated card, player, name, mode, cost-branch, bag-ability, ordering, and mulligan choices, and verify only legal options are offered and illegal submissions are rejected.
+- [x] 2.1 Implement validated card, player, name, mode, cost-branch, bag-ability, ordering, and mulligan choices, and verify only legal options are offered and illegal submissions are rejected.
 - [x] 2.2 Implement nested-action timing with a parent-effect barrier, and verify a nested play waits for its parent and resolves before older bag triggers.
 - [x] 2.3 Implement phased per-player execution so each phase completes for all players in turn order before any player begins the next phase, and verify phase continuations are tracked per player.
 
