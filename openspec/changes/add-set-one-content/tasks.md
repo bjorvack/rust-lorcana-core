@@ -41,7 +41,7 @@
 ## 7. Encoding tooling
 
 - [x] 7.1 Add draft-snippet generation for templatable abilities and effects to the triage worklist, and verify every draft block parses through the real effect and ability types in a regression test.
-- [ ] 7.2 Add `lorcana-cli` subcommands `show`, `triage`, `gaps`, and `primitives`, and verify `primitives` output is generated from typed sample values rather than hand-written RON.
+- [x] 7.2 Add `lorcana-cli` subcommands `show`, `triage`, `gaps`, and `primitives`, and verify `primitives` output is generated from typed sample values rather than hand-written RON.
 - [x] 7.3 Record the tooling workflow in `docs/set-01-scope.md` and verify the full quality gate passes.
 
 ## Workflow follow-up

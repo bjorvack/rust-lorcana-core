@@ -24,7 +24,10 @@ dependencies = [
 name = "lorcana-cli"
 version = "0.1.0"
 dependencies = [
+ "lorcana-cards",
  "lorcana-core",
+ "ron",
+ "serde",
 ]
 
 [[package]]

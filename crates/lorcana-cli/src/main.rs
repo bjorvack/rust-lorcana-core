@@ -1,9 +1,944 @@
 //! Development CLI for the Lorcana engine.
+//!
+//! Subcommands for card-content encoding work:
+//!
+//! - `show <id>`: print one definition's summary, its canonical RON, and
+//!   any machine-drafted clauses.
+//! - `triage [--status STATUS] [--family TEXT]`: list the coverage matrix
+//!   grouped by behavior family.
+//! - `gaps [--strict]`: report unencoded and untested cards; `--strict`
+//!   exits nonzero while gaps remain (the completion gate).
+//! - `primitives`: print the authoring vocabulary as example RON rendered
+//!   from typed sample values, so examples cannot drift from the schema.
+//!
+//! The cards directory defaults to the repository's `cards/` and can be
+//! overridden with `--cards PATH`.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use lorcana_cards::loader;
+use lorcana_cards::registry::CardRegistry;
+use lorcana_core::expression::{
+    AbilityExpr, AbilityId, ActivatedAbility, AmountSpec, BindingId, CardQuery, CardSelection,
+    Chooser, ConditionExpr, CostExpr, CounterId, CounterSelection, DestinationOwner, Duration,
+    EffectExpr, EventQuery, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter,
+    NameMatchMode, ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayOption, PlayOptionKind,
+    PlayerRef, Predicate, Quantity, ReferenceExpr, ReplacementAbility, RevealSource,
+    SelectionVisibility, ShiftTargetRequirement, StaticAbility, StaticModifier, TriggerExpr,
+    TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming, Zone,
+};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind};
+
+use std::str::FromStr;
+
+const USAGE: &str = "usage: lorcana-cli [--cards PATH] <command>
+
+commands:
+  show <id>                          print one definition and its drafts
+  triage [--status S] [--family F]   list the coverage matrix by family
+  gaps [--strict]                    report unencoded and untested cards
+  primitives                         print the authoring vocabulary";
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let code = match run(&args) {
+        Ok(code) => code,
+        Err(message) => {
+            eprintln!("error: {message}");
+            2
+        }
+    };
+    std::process::exit(code);
+}
+
+fn run(args: &[String]) -> Result<i32, String> {
+    let mut cards_dir = default_cards_dir();
+    let mut rest = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--cards" => {
+                index += 1;
+                let value = args.get(index).ok_or("--cards requires a path")?;
+                cards_dir = PathBuf::from(value);
+            }
+            _ => rest.push(args[index].clone()),
+        }
+        index += 1;
+    }
+    let command = rest.first().ok_or(USAGE)?;
+    match command.as_str() {
+        "show" => {
+            let id = rest.get(1).ok_or("show requires a card id")?;
+            show(&cards_dir, id)?;
+            Ok(0)
+        }
+        "triage" => {
+            triage(&cards_dir, &rest[1..])?;
+            Ok(0)
+        }
+        "gaps" => {
+            let strict = rest.iter().any(|arg| arg == "--strict");
+            let gaps_remain = gaps(&cards_dir)?;
+            Ok(i32::from(strict && gaps_remain))
+        }
+        "primitives" => {
+            primitives()?;
+            Ok(0)
+        }
+        "--help" | "-h" | "help" => {
+            println!("{USAGE}");
+            Ok(0)
+        }
+        other => Err(format!("unknown command {other:?}\n{USAGE}")),
+    }
+}
+
+fn default_cards_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
+}
+
+fn load_catalog(cards_dir: &Path) -> Result<CardRegistry, String> {
+    let mut files = Vec::new();
+    let entries = std::fs::read_dir(cards_dir)
+        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    paths.sort();
+    for path in paths {
+        let card = loader::load_card_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
+        files.push((path, card));
+    }
+    let manifest_path = cards_dir.join("sets").join("set-1.ron");
+    let manifest =
+        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
+    CardRegistry::build(&files, &[(manifest_path, manifest)])
+        .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))
+}
+
+fn show(cards_dir: &Path, id: &str) -> Result<(), String> {
+    let registry = load_catalog(cards_dir)?;
+    let definition_id = CardDefinitionId::from_str(id)
+        .map_err(|error| format!("invalid card id {id:?}: {error}"))?;
+    let definition =
+        registry.definition(&definition_id).ok_or_else(|| format!("unknown card id {id:?}"))?;
+
+    println!("{}", definition.full_name());
+    match &definition.kind {
+        CardKind::Character { version, strength, willpower, lore } => println!(
+            "character {version}: cost {}, {strength}/{willpower}, {lore} lore, inkable: {}",
+            definition.cost, definition.inkable
+        ),
+        CardKind::Action { song } => println!(
+            "action (song: {song}), cost {}, inkable: {}",
+            definition.cost, definition.inkable
+        ),
+        CardKind::Item => {
+            println!("item, cost {}, inkable: {}", definition.cost, definition.inkable);
+        }
+        CardKind::Location { .. } => println!("location"),
+    }
+    print_keywords(definition);
+    println!();
+    let rendered = ron::ser::to_string_pretty(definition, ron::ser::PrettyConfig::default())
+        .map_err(|error| format!("cannot render definition: {error}"))?;
+    println!("{rendered}");
+
+    let drafts = load_drafts(&cards_dir.join("sets").join("set-1-drafts.ron"))?;
+    if let Some(draft) = drafts.iter().find(|draft| draft.id == id) {
+        println!("\nmachine drafts (review against official text before encoding):");
+        for clause in &draft.clauses {
+            println!("  [{:?}] {}\n    from: {}", clause.target, clause.ron, clause.text);
+        }
+    }
+    Ok(())
+}
+
+fn print_keywords(definition: &CardDefinition) {
+    if definition.keywords.is_empty() {
+        return;
+    }
+    println!("keywords:");
+    for keyword in &definition.keywords {
+        println!("  - {keyword:?}");
+    }
+}
+
+fn load_drafts(path: &Path) -> Result<Vec<CardDraft>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let catalog: DraftCatalog = ron::from_str(&text)
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+    Ok(catalog.drafts)
+}
+
+fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
+    let mut status_filter = None;
+    let mut family_filter = None;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--status" => {
+                index += 1;
+                status_filter = Some(args.get(index).ok_or("--status requires a value")?.clone());
+            }
+            "--family" => {
+                index += 1;
+                family_filter = Some(args.get(index).ok_or("--family requires a value")?.clone());
+            }
+            other => return Err(format!("unknown triage option {other:?}")),
+        }
+        index += 1;
+    }
+
+    let registry = load_catalog(cards_dir)?;
+    let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
+    let groups =
+        group_by_family(&matrix.entries, status_filter.as_deref(), family_filter.as_deref());
+    for (family, entries) in &groups {
+        println!("{family} ({})", entries.len());
+        for entry in entries {
+            let definition_id = CardDefinitionId::from_str(&entry.id)
+                .map_err(|error| format!("invalid id in matrix {:?}: {error}", entry.id))?;
+            let full_name = registry
+                .definition(&definition_id)
+                .map_or_else(|| entry.id.clone(), CardDefinition::full_name);
+            println!(
+                "  {} [{}] {full_name} ({}){}",
+                entry.id,
+                entry.status,
+                entry.reference,
+                if entry.interpretation.is_some() { " *interpretation recorded*" } else { "" },
+            );
+        }
+    }
+    let shown: usize = groups.iter().map(|(_, entries)| entries.len()).sum();
+    println!("\n{shown} entries shown of {} total", matrix.entries.len());
+    Ok(())
+}
+
+fn group_by_family<'a>(
+    entries: &'a [CoverageEntry],
+    status_filter: Option<&str>,
+    family_filter: Option<&str>,
+) -> Vec<(String, Vec<&'a CoverageEntry>)> {
+    let mut groups: Vec<(String, Vec<&CoverageEntry>)> = Vec::new();
+    for entry in entries {
+        if let Some(status) = status_filter {
+            if entry.status != status {
+                continue;
+            }
+        }
+        if let Some(family) = family_filter {
+            if !entry.family.contains(family) {
+                continue;
+            }
+        }
+        match groups.iter_mut().find(|(name, _)| name == &entry.family) {
+            Some((_, group)) => group.push(entry),
+            None => groups.push((entry.family.clone(), vec![entry])),
+        }
+    }
+    groups
+}
+
+fn gaps(cards_dir: &Path) -> Result<bool, String> {
+    let registry = load_catalog(cards_dir)?;
+    let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
+    let full_name_of = |id: &str| {
+        registry
+            .definitions()
+            .find(|definition| definition.id.to_string() == id)
+            .map_or_else(|| id.to_owned(), CardDefinition::full_name)
+    };
+    let (pending, untested) = compute_gaps(&matrix.entries);
     println!(
-        "lorcana-cli {} (lorcana-core {})",
-        env!("CARGO_PKG_VERSION"),
-        lorcana_core::ENGINE_VERSION
+        "Set 1 gaps: {} cards with unencoded mechanics, {} cards without behavior tests",
+        pending.len(),
+        untested.len()
     );
+    for (label, list) in [("unencoded", &pending), ("untested", &untested)] {
+        if list.is_empty() {
+            continue;
+        }
+        println!("  {label}:");
+        for id in list.iter().take(20) {
+            println!("    - {}", full_name_of(id));
+        }
+        if list.len() > 20 {
+            println!("    ... and {} more", list.len() - 20);
+        }
+    }
+    Ok(!pending.is_empty() || !untested.is_empty())
+}
+
+fn compute_gaps(entries: &[CoverageEntry]) -> (Vec<String>, Vec<String>) {
+    let mut pending = Vec::new();
+    let mut untested = Vec::new();
+    for entry in entries {
+        if entry.status == "Pending" {
+            pending.push(entry.id.clone());
+        }
+        if entry.tests.is_empty() {
+            untested.push(entry.id.clone());
+        }
+    }
+    (pending, untested)
+}
+
+fn primitives() -> Result<(), String> {
+    for (name, sample) in effect_samples()? {
+        println!("// EffectExpr::{}\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in ability_samples()? {
+        println!("// AbilityExpr::{}\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in cost_samples()? {
+        println!("// CostExpr::{}\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in play_option_samples() {
+        println!("// PlayOption ({})\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in trigger_samples() {
+        println!("// TriggerExpr::{}\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in duration_samples() {
+        println!("// Duration::{}\n{}", name, render(&sample)?);
+    }
+    for (name, sample) in quantity_samples() {
+        println!("// Quantity::{}\n{}", name, render(&sample)?);
+    }
+    Ok(())
+}
+
+fn render<T: serde::Serialize>(value: &T) -> Result<String, String> {
+    ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default())
+        .map_err(|error| format!("cannot render sample: {error}"))
+}
+
+fn binding(name: &str) -> Result<BindingId, String> {
+    BindingId::new(name).map_err(|error| format!("invalid sample binding: {error:?}"))
+}
+
+fn query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
+    CardQuery {
+        zone,
+        owner,
+        card_type,
+        classifications: None,
+        name: None,
+        inks: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+    }
+}
+
+fn selection(
+    zone: Zone,
+    owner: PlayerRef,
+    card_type: KindFilter,
+    quantity: Quantity,
+) -> CardSelection {
+    CardSelection {
+        query: query(zone, owner, card_type),
+        quantity,
+        chooser: Chooser::default(),
+        visibility: SelectionVisibility::default(),
+        distinct_by: lorcana_core::expression::values::Distinctness::default(),
+    }
+}
+
+fn chosen_character() -> CardSelection {
+    selection(Zone::Play, PlayerRef::Any, KindFilter::Character, Quantity::Exactly(1))
+}
+
+fn condition() -> ConditionExpr {
+    ConditionExpr::Predicate(Predicate::CardExists(Box::new(query(
+        Zone::Play,
+        PlayerRef::You,
+        KindFilter::Character,
+    ))))
+}
+
+#[expect(
+    clippy::unnecessary_box_returns,
+    reason = "every call site stores the value in a boxed struct field"
+)]
+fn fixed(n: i32) -> Box<ValueExpr> {
+    Box::new(ValueExpr::Fixed(n))
+}
+
+fn draw_one() -> EffectExpr {
+    EffectExpr::Draw { player: PlayerRef::You, count: fixed(1), bind: None }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "one sample per variant keeps the vocabulary reference complete"
+)]
+fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
+    Ok(vec![
+        ("Sequence", EffectExpr::Sequence(vec![draw_one(), gain_one()])),
+        ("Optional", EffectExpr::Optional { effect: Box::new(draw_one()), bind_outcome: None }),
+        (
+            "If",
+            EffectExpr::If {
+                condition: condition(),
+                then_effect: Box::new(draw_one()),
+                else_effect: None,
+            },
+        ),
+        (
+            "ChooseOne",
+            EffectExpr::ChooseOne {
+                modes: vec![draw_one(), gain_one()],
+                bind_mode: None,
+                chooser: Chooser::default(),
+            },
+        ),
+        (
+            "ChooseModes",
+            EffectExpr::ChooseModes {
+                modes: vec![draw_one()],
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+            },
+        ),
+        (
+            "PayThen",
+            EffectExpr::PayThen {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                effect: Box::new(draw_one()),
+                bind_payment: None,
+            },
+        ),
+        ("Bind", EffectExpr::Bind { name: binding("value")?, value: fixed(2) }),
+        (
+            "Select",
+            EffectExpr::Select {
+                selection: Box::new(chosen_character()),
+                bind: binding("chosen")?,
+            },
+        ),
+        (
+            "ForEachPlayer",
+            EffectExpr::ForEachPlayer {
+                players: PerPlayerScope::AllOpponents,
+                effect: Box::new(EffectExpr::LoseLore {
+                    player: PlayerRef::Iterated,
+                    amount: fixed(1),
+                    bind: None,
+                }),
+                per_player_bind: None,
+            },
+        ),
+        (
+            "PhasedForEachPlayer",
+            EffectExpr::PhasedForEachPlayer {
+                players: PerPlayerScope::All,
+                phases: vec![EffectExpr::Draw {
+                    player: PlayerRef::Iterated,
+                    count: fixed(7),
+                    bind: None,
+                }],
+                per_player_bind: None,
+            },
+        ),
+        (
+            "ApplyModifier",
+            EffectExpr::ApplyModifier {
+                target: ObjectRef::ThisCard,
+                characteristic: ModifierCharacteristic::Strength,
+                amount: ValueTiming::Current(fixed(1)),
+                operation: ModifierOperation::Add,
+                duration: Duration::ThisTurn,
+            },
+        ),
+        (
+            "GrantAbility",
+            EffectExpr::GrantAbility {
+                target: ObjectRef::ThisCard,
+                ability: AbilityId::new("sample_ability").map_err(|error| error.to_string())?,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+            },
+        ),
+        (
+            "CreateTrigger",
+            EffectExpr::CreateTrigger {
+                trigger: TriggerExpr::ThisCardPlayed,
+                effect: Box::new(draw_one()),
+                duration: Duration::ThisTurn,
+            },
+        ),
+        (
+            "CreateReplacement",
+            EffectExpr::CreateReplacement {
+                applies_to: condition(),
+                effect: Box::new(draw_one()),
+                duration: Duration::IndefiniteWhileSourceInPlay,
+            },
+        ),
+        (
+            "MoveCards",
+            EffectExpr::MoveCards {
+                selection: Box::new(selection(
+                    Zone::Discard,
+                    PlayerRef::You,
+                    KindFilter::Any,
+                    Quantity::Exactly(1),
+                )),
+                destination: Zone::Hand,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                bind: None,
+            },
+        ),
+        ("Exert", EffectExpr::Exert { target: ObjectRef::ThisCard, bind: None }),
+        ("Ready", EffectExpr::Ready { target: ObjectRef::ThisCard }),
+        (
+            "DealDamage",
+            EffectExpr::DealDamage {
+                target: ObjectTarget::Select(Box::new(chosen_character())),
+                amount: AmountSpec::Exactly(fixed(2)),
+                source: Some(Box::new(ReferenceExpr::Source)),
+                bind: None,
+            },
+        ),
+        (
+            "PutDamage",
+            EffectExpr::PutDamage {
+                target: ObjectTarget::Select(Box::new(chosen_character())),
+                amount: AmountSpec::Exactly(fixed(1)),
+                bind: None,
+            },
+        ),
+        (
+            "RemoveDamage",
+            EffectExpr::RemoveDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                amount: AmountSpec::UpTo(fixed(3)),
+                bind: None,
+            },
+        ),
+        (
+            "MoveDamage",
+            EffectExpr::MoveDamage {
+                from: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                to: ObjectTarget::Select(Box::new(chosen_character())),
+                amount: AmountSpec::UpTo(fixed(1)),
+                bind: None,
+            },
+        ),
+        ("GainLore", EffectExpr::GainLore { player: PlayerRef::You, amount: fixed(1), bind: None }),
+        (
+            "LoseLore",
+            EffectExpr::LoseLore { player: PlayerRef::Opponent, amount: fixed(1), bind: None },
+        ),
+        ("Discard", EffectExpr::Discard { selection: Box::new(chosen_character()), bind: None }),
+        (
+            "Banish",
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                bind: None,
+            },
+        ),
+        (
+            "Reveal",
+            EffectExpr::Reveal {
+                from: RevealSource::TopOfDeck { count: 2, owner: PlayerRef::You },
+                visibility: SelectionVisibility::Public,
+                bind: None,
+                per_player_bind: None,
+            },
+        ),
+        (
+            "LookAt",
+            EffectExpr::LookAt {
+                from: RevealSource::TopOfDeck { count: 4, owner: PlayerRef::You },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                bind: binding("looked")?,
+            },
+        ),
+        (
+            "Search",
+            EffectExpr::Search {
+                from: RevealSource::Zone { zone: Zone::Deck, owner: PlayerRef::You },
+                query: Box::new(query(Zone::Deck, PlayerRef::You, KindFilter::Song)),
+                quantity: Quantity::Exactly(1),
+                reveal: false,
+                destination: Zone::Hand,
+                placement: Placement::Top,
+                bind: None,
+            },
+        ),
+        ("Shuffle", EffectExpr::Shuffle { zone: Zone::Deck, owner: PlayerRef::You }),
+    ])
+}
+
+fn gain_one() -> EffectExpr {
+    EffectExpr::GainLore { player: PlayerRef::You, amount: fixed(1), bind: None }
+}
+
+fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
+    Ok(vec![
+        (
+            "Triggered",
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::ThisCardPlayed,
+                guard: None,
+                resolution_condition: None,
+                effect: draw_one(),
+                usage_policy: UsagePolicy::default(),
+            })),
+        ),
+        (
+            "Activated",
+            AbilityExpr::Activated(Box::new(ActivatedAbility {
+                id: AbilityId::new("sample_activated").map_err(|error| error.to_string())?,
+                cost: CostExpr::Exert(Box::new(selection(
+                    Zone::Play,
+                    PlayerRef::You,
+                    KindFilter::Item,
+                    Quantity::Exactly(1),
+                ))),
+                usage_policy: UsagePolicy::OncePerTurn,
+                effect: draw_one(),
+            })),
+        ),
+        (
+            "Static",
+            AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier {
+                    target_query: Box::new(CardQuery {
+                        zone: Zone::Play,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: Some(NameFilter {
+                            name: "Sample".to_owned(),
+                            mode: NameMatchMode::PrintedName,
+                        }),
+                        inks: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    }),
+                    characteristic: ModifierCharacteristic::Strength,
+                    operation: ModifierOperation::Add,
+                    amount: fixed(1),
+                },
+            })),
+        ),
+        (
+            "Replacement",
+            AbilityExpr::Replacement(Box::new(ReplacementAbility {
+                id: None,
+                applies_to: condition(),
+                effect: EffectExpr::Banish {
+                    target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                    bind: None,
+                },
+                duration: Duration::IndefiniteWhileSourceInPlay,
+            })),
+        ),
+    ])
+}
+
+fn cost_samples() -> Result<Vec<(&'static str, CostExpr)>, String> {
+    Ok(vec![
+        ("None", CostExpr::None),
+        ("Ink", CostExpr::Ink(ValueExpr::Fixed(2))),
+        (
+            "All",
+            CostExpr::All(vec![
+                CostExpr::Ink(ValueExpr::Fixed(1)),
+                CostExpr::Exert(Box::new(selection(
+                    Zone::Play,
+                    PlayerRef::You,
+                    KindFilter::Character,
+                    Quantity::Exactly(1),
+                ))),
+            ]),
+        ),
+        (
+            "OneOf",
+            CostExpr::OneOf(vec![
+                CostExpr::Ink(ValueExpr::Fixed(3)),
+                CostExpr::Ink(ValueExpr::Fixed(2)),
+            ]),
+        ),
+        (
+            "Exert",
+            CostExpr::Exert(Box::new(selection(
+                Zone::Play,
+                PlayerRef::You,
+                KindFilter::Character,
+                Quantity::Exactly(1),
+            ))),
+        ),
+        (
+            "Discard",
+            CostExpr::Discard(Box::new(selection(
+                Zone::Hand,
+                PlayerRef::You,
+                KindFilter::Any,
+                Quantity::Exactly(1),
+            ))),
+        ),
+        (
+            "Banish",
+            CostExpr::Banish(Box::new(selection(
+                Zone::Play,
+                PlayerRef::You,
+                KindFilter::Item,
+                Quantity::Exactly(1),
+            ))),
+        ),
+        (
+            "MoveCards",
+            CostExpr::MoveCards {
+                cards: Box::new(selection(
+                    Zone::Hand,
+                    PlayerRef::You,
+                    KindFilter::Any,
+                    Quantity::Exactly(1),
+                )),
+                destination: Zone::Inkwell,
+                placement: Placement::Top,
+            },
+        ),
+        (
+            "RemoveCounters",
+            CostExpr::RemoveCounters(CounterSelection {
+                counter: CounterId::new("damage").map_err(|error| error.to_string())?,
+                quantity: Quantity::Exactly(1),
+            }),
+        ),
+        (
+            "LoseLore",
+            CostExpr::LoseLore { player: Chooser::Controller, amount: ValueExpr::Fixed(1) },
+        ),
+    ])
+}
+
+fn play_option_samples() -> Vec<(&'static str, PlayOption)> {
+    vec![
+        (
+            "normal play",
+            PlayOption { kind: PlayOptionKind::Normal, cost: CostExpr::Ink(ValueExpr::Fixed(3)) },
+        ),
+        (
+            "Shift onto a same-named character",
+            PlayOption {
+                kind: PlayOptionKind::Shift {
+                    target_requirement: ShiftTargetRequirement::SameName,
+                },
+                cost: CostExpr::Ink(ValueExpr::Fixed(4)),
+            },
+        ),
+        (
+            "sing via an eligible character",
+            PlayOption {
+                kind: PlayOptionKind::Sing,
+                cost: CostExpr::Exert(Box::new(selection(
+                    Zone::Play,
+                    PlayerRef::You,
+                    KindFilter::Character,
+                    Quantity::Exactly(1),
+                ))),
+            },
+        ),
+        ("free play", PlayOption { kind: PlayOptionKind::Free, cost: CostExpr::None }),
+    ]
+}
+
+fn trigger_samples() -> Vec<(&'static str, TriggerExpr)> {
+    vec![
+        ("ThisCardPlayed", TriggerExpr::ThisCardPlayed),
+        ("CharacterQuested (any character)", TriggerExpr::CharacterQuested { card: None }),
+        (
+            "CharacterQuested (the source)",
+            TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)) },
+        ),
+    ]
+}
+
+fn duration_samples() -> Vec<(&'static str, Duration)> {
+    vec![
+        ("ThisTurn", Duration::ThisTurn),
+        ("IndefiniteWhileSourceInPlay", Duration::IndefiniteWhileSourceInPlay),
+        ("UntilStartOfNextTurn", Duration::UntilStartOfNextTurn(PlayerRef::Opponent)),
+        ("DuringNextTurn", Duration::DuringNextTurn(PlayerRef::You)),
+        ("While", Duration::While(Box::new(condition()))),
+        ("UntilConsumed", Duration::UntilConsumed),
+        (
+            "UntilEvent",
+            Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
+                kind: KindFilter::Song,
+            })),
+        ),
+    ]
+}
+
+fn quantity_samples() -> Vec<(&'static str, Quantity)> {
+    vec![
+        ("Exactly", Quantity::Exactly(1)),
+        ("UpTo", Quantity::UpTo(2)),
+        ("AtLeast", Quantity::AtLeast(1)),
+        ("Between", Quantity::Between { min: 1, max: 3 }),
+        ("AnyNumber", Quantity::AnyNumber),
+        ("AllMatching", Quantity::AllMatching),
+    ]
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct DraftCatalog {
+    drafts: Vec<CardDraft>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct CardDraft {
+    id: String,
+    clauses: Vec<DraftClause>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct DraftClause {
+    text: String,
+    target: DraftTarget,
+    ron: String,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+enum DraftTarget {
+    Effects,
+    Abilities,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct CoverageMatrix {
+    entries: Vec<CoverageEntry>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+struct CoverageEntry {
+    id: String,
+    family: String,
+    status: String,
+    reference: String,
+    interpretation: Option<String>,
+    tests: Vec<String>,
+}
+
+fn load_matrix(path: &Path) -> Result<CoverageMatrix, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    ron::from_str(&text).map_err(|error| format!("cannot parse {}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_primitive_sample_round_trips_through_serde() {
+        fn round_trip<
+            T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+        >(
+            name: &str,
+            sample: &T,
+        ) {
+            let rendered = render(sample).unwrap_or_else(|error| panic!("{name}: {error}"));
+            let parsed: T = ron::from_str(&rendered)
+                .unwrap_or_else(|error| panic!("{name}: {rendered}: {error}"));
+            assert_eq!(parsed, *sample, "round-trip mismatch for {name}");
+        }
+        for (name, sample) in
+            effect_samples().unwrap_or_else(|error| panic!("effect samples: {error}"))
+        {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in
+            ability_samples().unwrap_or_else(|error| panic!("ability samples: {error}"))
+        {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in cost_samples().unwrap_or_else(|error| panic!("cost samples: {error}"))
+        {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in play_option_samples() {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in trigger_samples() {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in duration_samples() {
+            round_trip(name, &sample);
+        }
+        for (name, sample) in quantity_samples() {
+            round_trip(name, &sample);
+        }
+    }
+
+    #[test]
+    fn gap_computation_splits_pending_and_untested() {
+        let entries = vec![
+            entry("a", "Vanilla", "Encoded", vec![]),
+            entry("b", "Damage", "Pending", vec![]),
+            entry("c", "Damage", "Authored", vec!["t1".to_owned()]),
+        ];
+        let (pending, untested) = compute_gaps(&entries);
+        assert_eq!(pending, vec!["b".to_owned()]);
+        assert_eq!(untested, vec!["a".to_owned(), "b".to_owned()]);
+    }
+
+    #[test]
+    fn triage_grouping_filters_status_and_family() {
+        let entries = vec![
+            entry("a", "Vanilla", "Encoded", vec![]),
+            entry("b", "Damage", "Pending", vec![]),
+            entry("c", "Damage", "Authored", vec![]),
+        ];
+        let all = group_by_family(&entries, None, None);
+        assert_eq!(all.len(), 2);
+        let pending_only = group_by_family(&entries, Some("Pending"), None);
+        assert_eq!(pending_only.len(), 1);
+        assert_eq!(pending_only[0].1.len(), 1);
+        let damage = group_by_family(&entries, None, Some("Damage"));
+        assert_eq!(damage[0].1.len(), 2);
+    }
+
+    fn entry(id: &str, family: &str, status: &str, tests: Vec<String>) -> CoverageEntry {
+        CoverageEntry {
+            id: id.to_owned(),
+            family: family.to_owned(),
+            status: status.to_owned(),
+            reference: "TFC 001".to_owned(),
+            interpretation: None,
+            tests,
+        }
+    }
 }
