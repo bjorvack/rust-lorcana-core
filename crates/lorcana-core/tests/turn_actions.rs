@@ -6,9 +6,9 @@ use lorcana_core::expression::ability::{
     AbilityExpr, AbilityId, ActivatedAbility, TriggeredAbility,
 };
 use lorcana_core::expression::cost::{
-    CostExpr, PlayOption, PlayOptionKind, ShiftTargetRequirement,
+    CostExpr, Placement, PlayOption, PlayOptionKind, ShiftTargetRequirement,
 };
-use lorcana_core::expression::effects::{EffectExpr, ObjectRef, ObjectTarget};
+use lorcana_core::expression::effects::{DestinationOwner, EffectExpr, ObjectRef, ObjectTarget};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     BindingId, CardQuery, CardSelection, Characteristic, Chooser, Distinctness, Duration,
@@ -505,9 +505,13 @@ fn start_of_turn_readies_and_draws_before_main_opens() {
     assert_eq!(hand_before, 7, "the first turn draws no card");
     assert_eq!(machine.state().turn.phase, TurnPhase::Main);
 
-    machine.submit(TurnCommand::EndTurn).expect("end turn 1");
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
     assert!(matches!(pending_outcome(&machine), TurnOutcome::AwaitingAction));
     assert_eq!(machine.state().turn.active_player, p2);
+    // CR 3.3.2: ending the turn is the active player's declaration; a
+    // non-active player's command is rejected.
+    let end_rejected = rejection(machine.submit(TurnCommand::EndTurn { player: p1 }));
+    assert!(matches!(end_rejected.kind, RejectionKind::NotActivePlayer { .. }));
     // Player 2 drew during their start-of-turn phase (CR 3.2.3.1).
     let p2_hand = machine.state().zones.cards_in_zone(Zone::Hand, p2).expect("hand").len();
     assert_eq!(p2_hand, 8, "player 2 drew one card before the Main Phase opened");
@@ -522,8 +526,8 @@ fn start_of_turn_readies_and_draws_before_main_opens() {
         .place_card(ink_card, Zone::Inkwell, p2, Visibility::FaceDown, None)
         .expect("ink");
     machine.state_mut().exert_ink(ink_card).expect("exert ink");
-    machine.submit(TurnCommand::EndTurn).expect("end turn 2");
-    machine.submit(TurnCommand::EndTurn).expect("end turn 3");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 3");
 
     let ready = machine.state().objects.get(&object).expect("object").ready;
     assert!(ready, "the Ready step readied the character before the Main Phase");
@@ -577,7 +581,7 @@ fn end_of_turn_resolves_triggers_while_this_turn_effects_still_apply() {
         machine.state().effective_characteristic(object, Characteristic::Strength).expect("stat");
     assert_eq!(modified, 4);
 
-    machine.submit(TurnCommand::EndTurn).expect("end turn");
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
     // The end-of-turn trigger waits in the bag; the phase cannot advance
     // past the trigger step until it resolves.
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
@@ -758,6 +762,106 @@ fn a_payable_ability_pays_then_resolves() {
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the effect resolved after paying");
 }
 
+#[test]
+fn an_ability_trigger_waits_for_the_action_barrier() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    // A "deploy" ability whose effect moves a hand card into play; the
+    // moved card's own play trigger queues at the ability's post-effect
+    // game-state check and resolves through the bag, never interrupting
+    // the costed action (CR 4.4.4, CR 4.4.5).
+    let deployer = {
+        let definition = character(
+            "commander-deploying",
+            "Commander",
+            "Deploying",
+            2,
+            [2, 4, 1],
+            vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+                id: AbilityId::new("deploy").expect("ability id"),
+                cost: CostExpr::Ink(ValueExpr::Fixed(1)),
+                usage_policy: UsagePolicy::Unlimited,
+                effect: EffectExpr::MoveCards {
+                    selection: Box::new(CardSelection {
+                        query: CardQuery {
+                            zone: Zone::Hand,
+                            owner: PlayerRef::You,
+                            card_type: KindFilter::Any,
+                            classifications: None,
+                            name: None,
+                            inks: None,
+                            state: None,
+                            stack_position: None,
+                            stat: None,
+                            group: None,
+                            filter_group: None,
+                            exclude: None,
+                        },
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::default(),
+                        visibility: SelectionVisibility::default(),
+                        distinct_by: Distinctness::default(),
+                    }),
+                    destination: Zone::Play,
+                    placement: Placement::Top,
+                    destination_owner: DestinationOwner::CardOwner,
+                    bind: None,
+                },
+            }))],
+        );
+        machine.state_mut().add_definition(definition.clone());
+        definition
+    };
+    let recruit = {
+        let definition = character(
+            "recruit-arriving",
+            "Recruit",
+            "Arriving",
+            1,
+            [1, 2, 1],
+            vec![gain_lore_trigger("arrived_lore", TriggerExpr::ThisCardPlayed)],
+        );
+        machine.state_mut().add_definition(definition.clone());
+        definition
+    };
+    let (_, commander) = arrange_in_play(&mut machine, p1, &deployer);
+    let moved = deal_to_hand(&mut machine, p1, &recruit.id, 1).remove(0);
+    // The recruit must be the only hand card so the deterministic
+    // selection moves it.
+    let hand: Vec<CardInstanceId> =
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").to_vec();
+    for other in hand {
+        if other != moved {
+            machine
+                .state_mut()
+                .move_card(other, Zone::Deck, p1, Visibility::FaceDown, None)
+                .expect("return filler to the deck");
+        }
+    }
+
+    machine
+        .submit(TurnCommand::ActivateAbility {
+            object: commander,
+            ability: AbilityId::new("deploy").expect("id"),
+        })
+        .expect("activate");
+    // The ability's effect selects the card to move; the only candidate is
+    // the recruit.
+    machine.submit_cards(&[moved]).expect("select the recruit");
+
+    // The costed action completed — ink paid, recruit in play — and the
+    // trigger it created waits in the bag at the action barrier.
+    let record = machine.state().payment_history.last().expect("payment");
+    assert_eq!(record.purpose, lorcana_core::expression::values::PaymentPurpose::ActivateAbility);
+    let object = machine.state().object_for_instance(moved).expect("moved into play");
+    assert!(machine.state().objects.get(&object).expect("object").is_in_play());
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "the trigger has not resolved yet");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the trigger resolved from the bag");
+    assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
+}
+
 // ----------------------------------------------------------------------
 // Task 2.5: enter-play pipeline
 // ----------------------------------------------------------------------
@@ -901,6 +1005,10 @@ fn quest_exerts_gains_lore_then_resolves_triggers() {
         .map(|(index, _)| index)
         .collect();
     assert_eq!(lore_events.len(), 2, "quest lore and trigger lore both recorded");
+    assert!(
+        lore_events[0] < lore_events[1],
+        "lore is gained before quest triggers resolve (CR 4.5.2)"
+    );
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 3, "2 quest lore plus 1 trigger lore");
     // The quest action resolved its own bag: nothing pends (CR 4.5.2).
     assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
@@ -962,7 +1070,6 @@ fn challenge_damage_is_simultaneous_and_checked() {
     let (mut machine, f) = machine();
     let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
     let (defender_top, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
-    let arranged_defender = (defender, defender_top);
     machine.state_mut().exert_object(defender).expect("exert defender");
 
     machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
@@ -970,10 +1077,6 @@ fn challenge_damage_is_simultaneous_and_checked() {
     // Simultaneous damage, then the game-state check banished the
     // defender (CR 4.6.6.2, CR 4.6.6.3, CR 1.8.1.4).
     assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 2);
-    let defender_top = {
-        let (_, top) = arranged_defender;
-        top
-    };
     assert!(
         machine.state().object_for_instance(defender_top).is_none(),
         "the defender left play through the post-damage check"
@@ -1214,9 +1317,9 @@ fn a_full_command_sequence_replays_identically() {
         machine
             .submit(TurnCommand::PlayCard { card: bully, option: None, shift_target: None })
             .expect("play");
-        machine.submit(TurnCommand::EndTurn).expect("end turn");
+        machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
         // Turn 2: opponent quests nothing; end immediately.
-        machine.submit(TurnCommand::EndTurn).expect("end turn");
+        machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn");
         (
             machine.state().event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
             machine.state().zones.cards_in_zone(Zone::Deck, p1).expect("deck").to_vec(),

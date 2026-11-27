@@ -399,6 +399,18 @@ Movement and locations have no runtime yet: playing a location and moving a
 character are rejected with stable unsupported-action diagnostics instead
 of silently doing nothing.
 
+Two trigger-scoping gaps are deliberate milestones, not silent gaps:
+
+- `TriggerExpr::StartOfTurn` and `TriggerExpr::EndOfTurn` match the
+  phase-start events for every player's abilities. The official "at the
+  start of your turn" scoping needs a controller filter on the trigger
+  vocabulary, which lands with the keyword work; until then a
+  turn-boundary trigger queues for any controller.
+- Expiry-trigger queueing is structurally present (the End-of-Turn phase
+  runs a checkpoint after `ThisTurn` effects end) but vacuous: expiry
+  records no event and no trigger variant matches it yet, so step 3 of
+  the CR 3.4 order queues nothing until that vocabulary lands.
+
 ## Quest state machine
 
 ```text

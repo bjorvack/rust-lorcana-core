@@ -54,8 +54,12 @@ pub enum TurnCommand {
         /// The character being challenged.
         defender: ObjectInstanceId,
     },
-    /// Declare the end of the turn (CR 3.3.2).
-    EndTurn,
+    /// Declare the end of the turn (CR 3.3.2). Only the active player may
+    /// declare it.
+    EndTurn {
+        /// The player declaring the end of the turn.
+        player: PlayerId,
+    },
     /// Move a character to a location (CR 4.7). Always rejected with a
     /// stable unsupported-action diagnostic in this milestone.
     MoveCharacterToLocation {

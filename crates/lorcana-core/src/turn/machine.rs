@@ -30,9 +30,10 @@ use super::command::{ActionRejection, RejectionKind, TurnCommand, TurnOutcome, U
 
 /// Maps a payment-planning failure to its player-facing rejection: a cost
 /// that cannot be paid is a rejection, not an engine failure (CR 4.1.4).
+/// Unsupported capabilities stay engine errors so they fail loudly.
 fn plan_failure(error: GameStateError) -> TurnError {
     match error {
-        GameStateError::InvalidMove(reason) | GameStateError::UnsupportedValue(reason) => {
+        GameStateError::InvalidMove(reason) => {
             ActionRejection::new(RejectionKind::UnpayableCost { reason }).into()
         }
         GameStateError::InsufficientInkDropCounters { .. } => {
@@ -307,7 +308,7 @@ impl TurnMachine {
             }
             TurnCommand::Quest { object } => self.quest(object),
             TurnCommand::Challenge { challenger, defender } => self.challenge(challenger, defender),
-            TurnCommand::EndTurn => self.end_turn(),
+            TurnCommand::EndTurn { player } => self.end_turn(player),
             TurnCommand::MoveCharacterToLocation { .. } => {
                 Err(RejectionKind::Unsupported { action: UnsupportedAction::CharacterMovement }
                     .into())
@@ -458,8 +459,9 @@ impl TurnMachine {
             return Err(RejectionKind::MulliganUnavailable { player }.into());
         }
         let hand = self.state.zones.cards_in_zone(Zone::Hand, player).map_err(TurnError::from)?;
+        let mut seen = std::collections::BTreeSet::new();
         for card in cards {
-            if !hand.contains(card) {
+            if !hand.contains(card) || !seen.insert(*card) {
                 return Err(RejectionKind::IllegalMulligan.into());
             }
         }
@@ -702,7 +704,8 @@ impl TurnMachine {
         }
 
         // CR 4.3.2.2–4.3.2.4: choose one complete play option, determine
-        // the total cost, and plan its payment.
+        // the total cost, and plan its payment. An option index the card
+        // does not declare is a player input error, not an engine fault.
         let resolved = planner::choose_play_option(
             &self.state,
             player,
@@ -710,7 +713,14 @@ impl TurnMachine {
             option,
             &mut DeterministicChoices,
         )
-        .map_err(TurnError::from)?;
+        .map_err(|error| -> TurnError {
+            match error {
+                GameStateError::InvalidMove(reason) => {
+                    ActionRejection::new(RejectionKind::IllegalTarget { reason }).into()
+                }
+                other => other.into(),
+            }
+        })?;
         let plan = self.plan_play(player, card, &resolved, shift_target)?;
         self.commit_play(player, card, &resolved, &plan, &definition, shift_target)
     }
@@ -1247,8 +1257,9 @@ impl TurnMachine {
     // End of turn (CR 3.3.2, CR 3.4)
     // ------------------------------------------------------------------
 
-    fn end_turn(&mut self) -> TurnResult {
-        self.ensure_actionable(None)?;
+    fn end_turn(&mut self, player: PlayerId) -> TurnResult {
+        // CR 3.3.2: ending the turn is the active player's declaration.
+        self.ensure_actionable(Some(player))?;
         // CR 3.3.2.1: no abilities may wait in the bag when the turn ends.
         for player in self.state.players.all() {
             let empty = self.state.zones.bag_is_empty(*player).map_err(TurnError::from)?;
@@ -1319,6 +1330,9 @@ impl TurnMachine {
         let active = self.state.players.active();
         match step {
             StartStep::Ready => {
+                // The scan watermark precedes every event this step
+                // records, so the check below sees each exactly once.
+                let watermark = self.watermark();
                 // CR 3.2.1.1: ready all cards in play and in the inkwell.
                 let object_ids: Vec<ObjectInstanceId> = self
                     .state
@@ -1358,9 +1372,7 @@ impl TurnMachine {
                 }
                 // CR 3.2.1.4: "at the start of your turn" triggers queue
                 // during the Ready step but do not resolve until after the
-                // Set step. The scan watermark precedes the events the
-                // step records, so the check below sees them.
-                let watermark = self.watermark();
+                // Set step.
                 self.state.record_event(
                     EventKind::StartOfTurnStarted,
                     None,
