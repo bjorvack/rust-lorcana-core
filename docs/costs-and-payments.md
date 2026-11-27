@@ -31,6 +31,19 @@ enum CostExpr {
 
 The atomic variants will grow as official mechanics require them. The algebra cannot predict a wholly new atomic payment mechanic; it can only compose known payment operations.
 
+### Paying ink
+
+Official rule [CR 4.3.2.4](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2-4) fixes how an ink obligation is paid: exert a number of ready ink cards, remove ink drops, or a combination of the two. There are two ink payment resources:
+
+- **Ready ink cards.** Cards enter the inkwell facedown and ready ([CR 7.5.2](https://lorcana.gg/rules/comprehensive-rules/#r-7-5-2)), and the Ready step readies all of a player's ink again ([CR 3.2.1.1](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-1-1)). Exerting an ink card keeps it in the inkwell, exerted, until it is readied again. There is no separate spent-ink ledger.
+- **Ink drop counters.** Counters held in the Inkwell and removed to pay ink. They are a distinct resource and do not count as ink ([CR 1.13.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-1-13-1-2)), which is what lets card text distinguish paying ink from removing ink drops for another purpose.
+
+Available ink is therefore the number of ready ink cards plus the removable ink drop counters.
+
+### Counters
+
+Official rule [CR 1.13.1](https://lorcana.gg/rules/comprehensive-rules/#r-1-13-1) defines exactly two counter kinds: damage counters on characters and locations, and ink drop counters in the Inkwell. `RemoveCounters` validates against these kinds; an unsupported counter kind fails loudly instead of degrading to a no-op.
+
 ### `All`
 
 `All` means every child obligation must be paid. Payment order is irrelevant.
@@ -82,7 +95,13 @@ PaymentQuote    Cost after applicable payment modifiers or waivers
 PaymentPlan     Concrete cards and resources selected to satisfy the quote
 ```
 
-Payment modifiers must not rewrite the configured `CostExpr`. A Lantern reducing the amount paid does not change the character’s printed ink cost.
+Payment modifiers must not rewrite the configured `CostExpr`. A Lantern reducing the amount paid does not change the character’s printed ink cost. This mirrors the official model: a cost can't be changed, and adjustments to the total amount paid are payment modifiers ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4)); the total cost is the ink cost or alternate cost plus any payment modifiers ([CR 4.3.2.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2-3)).
+
+Payment modifiers are floating, duration-bound state ("the next character you play this turn"), not card characteristics:
+
+- They apply to alternate-cost plays, including free plays, and are consumed by that play even when the reduced amount is never paid ([CR 4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-6)).
+- A modifier is self-referential when it applies to playing its own card from any zone; otherwise it functions only while its source is in play ([CR 4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-6)).
+- Effects that change how a cost is paid, such as Singer, do not change the ink cost ([CR 4.3.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)); Singer N counts as cost N only while singing, and "counts as having +N cost to sing songs" effects combine with Singer ([CR 8.11.1](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-1)–[CR 8.11.3](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-3)).
 
 ## Payment planner
 
@@ -96,7 +115,11 @@ The planner should:
 6. Apply the payment atomically.
 7. Emit payment events and bindings only after the whole payment succeeds.
 
-If any obligation fails, the attempted payment rolls back. A failed payment must not leave partial exertions, discards, banishes, or counter removals behind.
+Ordering differs by context. Costs attached to a turn action can be paid in any order but must be paid in full ([CR 4.3.2.4](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2-4)). Inside a resolving effect, requirement ink is paid first, then selections are made, then limiters are checked ([CR 6.7.3.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-3-1)–[CR 6.7.3.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-3-3)), and effect instructions run in the order written ([CR 6.7.2.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-2-3)).
+
+If any obligation fails, the attempted payment rolls back, mirroring the official undo rules: an illegal action is undone and all payments are undone ([CR 1.7.6](https://lorcana.gg/rules/comprehensive-rules/#r-1-7-6)), and a failed ink payment readies the ink that was exerted ([CR 1.7.7](https://lorcana.gg/rules/comprehensive-rules/#r-1-7-7)). Because some actions cannot be undone, such as shuffling or revealing, irreversible operations are committed only after the whole plan succeeds ([CR 1.7.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-1-7-6-2)). A failed payment must not leave partial exertions, discards, banishes, or counter removals behind.
+
+Exert eligibility comes from the paying context: exerting always requires a ready card, and activating an ability or singing additionally requires a dry character ([CR 1.7.5](https://lorcana.gg/rules/comprehensive-rules/#r-1-7-5), [CR 3.2.2.1](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-2-1), [CR 4.4.2.1](https://lorcana.gg/rules/comprehensive-rules/#r-4-4-2-1)).
 
 ### Cost-produced context
 
@@ -134,13 +157,15 @@ PlayOption
 └── requirements
 ```
 
-A player chooses one alternate cost and ignores the others.
+A player announces how they intend to play the card and, if multiple alternate costs could apply, chooses one and ignores the others ([CR 4.3.2.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2-2)).
 
 ### Free play
 
 “Free” is not merely `CostExpr::None`. Under current Comprehensive Rules 2.3.0, playing a card for free ignores all costs and cannot be combined with another alternate cost. See [CR 1.5.5.3](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-5-3) and [CR 6.1.7](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-7).
 
 Older release notes may describe different free-play behavior. Always check against the current rules baseline.
+
+Free ability use is narrower: using an activated ability "for free" ignores all costs except the exert symbol ([CR 1.5.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-5-4), [CR 6.1.7.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-7-1)). The payment model therefore distinguishes free card play from free ability use.
 
 ### Shift
 
@@ -155,9 +180,11 @@ ShiftAbility
 
 Set 1 uses ink costs and same-name targets. Later cards use discard costs, classification targets, universal targets, duo targets, temporary return behavior, and non-character targets. The model should not assume all Shift costs are ink.
 
+The additional behavior is concrete: a shifted character enters play exerted, dry, or drying according to the card it covers ([CR 8.10.2](https://lorcana.gg/rules/comprehensive-rules/#r-8-10-2)–[CR 8.10.4](https://lorcana.gg/rules/comprehensive-rules/#r-8-10-4)) and retains the target's damage ([CR 8.10.6](https://lorcana.gg/rules/comprehensive-rules/#r-8-10-6)). Duo Shift and Combo Shift later require two targets ([CR 8.10.8.3](https://lorcana.gg/rules/comprehensive-rules/#r-8-10-8-3)), so the target requirement must stay extensible beyond a single card.
+
 ### Singing
 
-Singing is an alternate cost that exerts an eligible character. Singer modifies that character’s effective singing cost. Sing Together later extends this to multiple characters and teammates. The first runtime only implements Set 1 singing behavior.
+A song's special rule is "exert a character with ink cost N or greater", where N is the song's ink cost ([CR 5.4.4.2](https://lorcana.gg/rules/comprehensive-rules/#r-5-4-4-2)). The singer must be ready and dry ([CR 3.2.2.1](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-2-1)). Singer N means the character counts as cost N only while singing ([CR 8.11.1](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-1)), and "counts as having +N cost to sing songs" effects combine with Singer to form the effective singing cost ([CR 8.11.3](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-3)). Sing Together later extends this to multiple characters and teammates. The first runtime only implements Set 1 singing behavior.
 
 ## Costs inside effects
 
@@ -179,9 +206,9 @@ Timing differs by context:
 | `PayThen` effect | During effect resolution | Dependent effect does not happen |
 | Optional `PayThen` | During effect resolution | Treated like declining the option |
 
-Official rules [CR 6.1.5](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-5) define sequential effects such as “A to B” and “A. If you do, B.”
+Official rules [CR 6.1.5](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-5) define sequential effects such as “A to B” and “A. If you do, B.” If part [A] cannot be completely performed, the effect cannot continue in sequence ([CR 6.1.5.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-5-1)).
 
-A failed `PayThen` must not execute its dependent effect, but other independent clauses in the same ability still resolve where the rules allow.
+A failed `PayThen` must not execute its dependent effect, but other independent clauses in the same ability still resolve where the rules allow. When a requirement combines an ink cost with a selection, the ink is paid first and the selection is checked against its limiters afterward ([CR 6.7.3.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-3-1)–[CR 6.7.3.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-3-3)).
 
 ## Turn-action costs
 
@@ -194,13 +221,16 @@ The same cost algebra can represent additional costs attached to:
 - using an activated ability,
 - keyword-driven actions.
 
-The relevant turn-action rule collects and validates these costs. There should be no card-specific cost checks.
+The relevant turn-action rule collects and validates these costs. There should be no card-specific cost checks. The quest and challenge processes officially pay "any costs required" during their steps ([CR 4.5.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-5-1-2), [CR 4.6.4.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4-3)), confirming collection is generic.
 
 ## Test matrix
 
 The payment implementation must cover at least:
 
 - single ink costs,
+- ink paid by exerting ready ink cards,
+- ink paid by removing ink drop counters,
+- ink paid by a combination of both,
 - ink plus exert,
 - ink plus discard,
 - ink plus banish,
@@ -210,12 +240,57 @@ The payment implementation must cover at least:
 - invalid duplicate payment obligations,
 - payment-order independence,
 - full rollback on failure,
+- failed payment un-exerts tentatively spent ink,
 - `PayThen` failure semantics,
+- requirement ink paid before dependent selections,
 - cost reductions versus printed cost,
+- a payment modifier applied to an alternate-cost or free play,
 - Shift costs that are not ink,
 - singing costs,
+- exert eligibility for ready and dry characters,
 - free play,
+- free ability use that still pays exert,
 - cost-produced bindings,
-- payment-purpose history.
+- payment-purpose history distinguishing ink cards from ink drop counters.
 
 Each test should use representative official cards where possible and cite the relevant rule or card example.
+
+## Implemented planner
+
+The planner lives in `crates/lorcana-core/src/state/planner.rs`. The test names below map one-to-one onto the matrix entries above.
+
+### Pipeline
+
+`plan_payment` quotes the cost twice — once with modifiers (`quote_cost`) and once without (`quote_declared_cost`) — selects a `OneOf` branch, flattens nested `All` nodes, resolves selections, reserves resources, and returns an ordered [`PaymentPlan`]. `commit_payment` clones the state, applies the plan, emits one `PaymentApplied` event, appends a [`PaymentRecord`] to `GameState::payment_history`, and swaps the state in only on success. Any failure drops the candidate clone, which is what makes rollback total, including un-exerting tentatively spent ink.
+
+Operation order is deterministic: ink obligations first, then identity-claiming actions in leaf order. This encodes requirement ink being paid before dependent selections are checked (CR 6.7.3.1–6.7.3.3) inside an otherwise unordered set.
+
+### Choice seam
+
+The planner requests player decisions through the `PaymentChoices` trait; `DeterministicChoices` is the headless default:
+
+- **Branches**: `None` means the planner tries `OneOf` branches in order and pays the first payable one; an explicit index must plan or the payment fails.
+- **Selections**: the minimal legal quantity in candidate order.
+- **Ink**: `choose_ink_payment` receives the ready ink cards (inkwell order) and the removable ink drop counters, and returns which cards to exert and how many counters to remove. The planner verifies the answer covers the obligation exactly and that exerted cards are distinct and ready.
+
+### Reservations
+
+One payment cannot satisfy two obligations (CR 1.5.3): planning tracks reserved ink cards, reserved ink drop counters, and identity-claimed card instances. Two exert leaves with different queries but overlapping candidates therefore fail at plan time even when the static shape check passes, and two ink leaves cannot share one ink card.
+
+### Scope limits that fail loudly
+
+- **Counter costs** support only ink drop counters. Damage counters are an official kind, but the cost shape (`CounterSelection`) carries no target object, so a damage-counter cost is rejected instead of guessing a target (CR 1.13.1).
+- **Query filters** beyond zone, owner, kind, and (in play) state are rejected: name, classifications, inks, stat, group, and stack-position filters are not yet resolvable by the planner.
+- **`Placement::Bottom`** card moves are rejected; the state mover only places on top today.
+
+### Payment purposes
+
+`PaymentPurpose` gained two variants: `TurnAction` for additional costs attached to core turn actions, and `EffectCost` for `PayThen` clauses during resolution. Play purposes (`PlayCard`, `PlayAction`, `AlternateCost`) consume applicable payment modifiers on commit — including free plays, where the reduced amount is never paid (CR 4.3.6); effect and turn-action payments do not consume play modifiers.
+
+### Player lore
+
+Lore totals now live on `GameState` (`lore`, `lore_of`, `gain_lore`), so a `LoseLore` obligation is a real state change floored at zero, recorded in the payment record.
+
+### Singing and Shift
+
+`singing_candidates` returns the controller's ready, dry characters whose effective singing cost meets the song's cost; `effective_singing_cost` implements Singer N counting as cost N only while singing (CR 8.11.1). "Counts as +N to sing songs" effects are not modeled yet. `shift_targets` enforces the keyword's target requirement (same-name for Set 1), and the Shift cost — ink or not — is planned through the shared algebra. Free ability use strips every obligation except exert from the ability cost (CR 1.5.5.4).

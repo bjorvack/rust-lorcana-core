@@ -98,6 +98,8 @@ id_type!(ObjectInstanceId);
 id_type!(AbilityInstanceId);
 id_type!(EffectInstanceId);
 id_type!(ModifierId);
+id_type!(PaymentId);
+id_type!(PaymentModifierId);
 id_type!(EventId);
 id_type!(PlayerId);
 

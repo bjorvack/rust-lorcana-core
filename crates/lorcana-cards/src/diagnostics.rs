@@ -57,6 +57,16 @@ pub enum DiagnosticCode {
     UnresolvedAbilityReference,
     /// A play option is not valid for the card kind or its cost shape.
     InvalidPlayOption,
+    /// A cost set has no branches.
+    EmptyCostSet,
+    /// A fixed cost amount is negative.
+    NegativeCostAmount,
+    /// A cost selection draws from a zone the payment cannot act on.
+    CostSelectionZone,
+    /// One unordered cost set claims the same payment action twice.
+    DuplicateCostObligation,
+    /// A counter cost does not use an exact quantity.
+    NonExactCounterQuantity,
 }
 
 impl DiagnosticCode {
@@ -87,6 +97,11 @@ impl DiagnosticCode {
             Self::InvalidClassification => "invalid-classification",
             Self::UnresolvedAbilityReference => "unresolved-ability-reference",
             Self::InvalidPlayOption => "invalid-play-option",
+            Self::EmptyCostSet => "empty-cost-set",
+            Self::NegativeCostAmount => "negative-cost-amount",
+            Self::CostSelectionZone => "cost-selection-zone",
+            Self::DuplicateCostObligation => "duplicate-cost-obligation",
+            Self::NonExactCounterQuantity => "non-exact-counter-quantity",
         }
     }
 }

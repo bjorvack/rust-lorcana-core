@@ -516,7 +516,19 @@ fn read_cost(
     scope: &Scope,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    use lorcana_core::expression::cost::CostExpr;
+    use lorcana_core::expression::cost::{CostExpr, CostShapeError};
+    // Structural shape checks run before the walk so malformed costs fail
+    // with stable diagnostics before any runtime use.
+    if let Err(shape) = cost.validate_shape() {
+        let code = match shape {
+            CostShapeError::EmptySet => DiagnosticCode::EmptyCostSet,
+            CostShapeError::NegativeAmount => DiagnosticCode::NegativeCostAmount,
+            CostShapeError::InvalidSelectionZone => DiagnosticCode::CostSelectionZone,
+            CostShapeError::DuplicateObligation => DiagnosticCode::DuplicateCostObligation,
+            CostShapeError::NonExactCounterQuantity => DiagnosticCode::NonExactCounterQuantity,
+        };
+        diagnostics.push(Diagnostic::at_file(code, path, shape.message()));
+    }
     match cost {
         CostExpr::All(costs) | CostExpr::OneOf(costs) => {
             for inner in costs {
@@ -1141,5 +1153,77 @@ mod tests {
         ];
         let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedAbilityReference]);
+    }
+
+    fn pay_then_cost(cost: CostExpr) -> CardDefinition {
+        let mut def = character();
+        def.effects = vec![EffectExpr::PayThen {
+            cost: Box::new(cost),
+            effect: Box::new(EffectExpr::Sequence(vec![])),
+            bind_payment: None,
+        }];
+        def
+    }
+
+    fn selection(zone: Zone, kind: KindFilter) -> CardSelection {
+        CardSelection {
+            query: CardQuery {
+                zone,
+                owner: PlayerRef::You,
+                card_type: kind,
+                classifications: None,
+                name: None,
+                inks: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }
+    }
+
+    #[test]
+    fn malformed_cost_shapes_produce_stable_diagnostics() {
+        let cases: Vec<(CostExpr, DiagnosticCode)> = vec![
+            (CostExpr::All(vec![]), DiagnosticCode::EmptyCostSet),
+            (CostExpr::OneOf(vec![]), DiagnosticCode::EmptyCostSet),
+            (CostExpr::Ink(ValueExpr::Fixed(-1)), DiagnosticCode::NegativeCostAmount),
+            (
+                CostExpr::LoseLore {
+                    player: Chooser::Specific(PlayerRef::You),
+                    amount: ValueExpr::Fixed(-2),
+                },
+                DiagnosticCode::NegativeCostAmount,
+            ),
+            (
+                CostExpr::Exert(Box::new(selection(Zone::Hand, KindFilter::Character))),
+                DiagnosticCode::CostSelectionZone,
+            ),
+            (
+                CostExpr::All(vec![
+                    CostExpr::Exert(Box::new(selection(Zone::Play, KindFilter::Character))),
+                    CostExpr::Exert(Box::new(selection(Zone::Play, KindFilter::Character))),
+                ]),
+                DiagnosticCode::DuplicateCostObligation,
+            ),
+            (
+                CostExpr::RemoveCounters(lorcana_core::expression::cost::CounterSelection {
+                    counter: lorcana_core::expression::cost::CounterId::new("damage")
+                        .expect("valid"),
+                    quantity: Quantity::AtLeast(1),
+                }),
+                DiagnosticCode::NonExactCounterQuantity,
+            ),
+        ];
+        for (cost, expected) in cases {
+            let diagnostics = validate_references(Path::new("cards/x.ron"), &pay_then_cost(cost));
+            assert_eq!(codes(&diagnostics), vec![expected]);
+        }
     }
 }

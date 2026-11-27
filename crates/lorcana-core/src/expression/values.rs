@@ -338,12 +338,17 @@ pub enum EventKind {
     CardLeftPlay,
     /// The active player or turn advanced.
     TurnAdvanced,
+    /// A payment was applied; provenance identifies purpose and resources.
+    PaymentApplied,
 }
 
 /// The kind of resource used for a payment.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum PaymentKind {
-    /// An ink drop removed from play.
+    /// A ready ink card exerted from the inkwell (CR 4.3.2.4).
+    Ink,
+    /// An ink drop counter removed from the Inkwell to pay ink; a resource
+    /// distinct from ink cards (CR 1.13.1.2).
     InkDrop,
 }
 
@@ -356,6 +361,15 @@ pub enum PaymentPurpose {
     PlayAction,
     /// Paying an activated ability's cost.
     ActivateAbility,
+    /// Part of an alternate cost, such as Shift or singing. Resources
+    /// recorded with this purpose were not paid toward the card's normal
+    /// cost (CR 1.5.5).
+    AlternateCost,
+    /// An additional cost attached to a core turn action such as questing
+    /// or challenging (CR 4.5.1.2, CR 4.6.4.3).
+    TurnAction,
+    /// A cost paid during effect resolution, such as a `PayThen` clause.
+    EffectCost,
 }
 
 /// A query over recorded game events with provenance, used by historical

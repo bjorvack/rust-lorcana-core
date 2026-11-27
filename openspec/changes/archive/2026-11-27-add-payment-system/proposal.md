@@ -7,7 +7,8 @@ Costs are an algebra, not a list of side effects. Playing cards, activated abili
 ## What Changes
 
 - Add a `payments` capability for cost composition, payment quoting, payment planning, atomic application, rollback, payment records, and cost-produced bindings.
-- Distinguish a card’s declared cost from the quoted cost after modifiers and the concrete plan selected to pay it.
+- Extend the runtime state with payment resources and provenance: ink card readiness, ink drop counters, cost exertion transitions, payment modifier storage, and payment provenance on events.
+- Distinguish a card’s declared cost from the quoted cost after payment modifiers and the concrete plan selected to pay it.
 - Support unordered `All` obligations and `OneOf` branch selection, including nested composition.
 - Ensure payment modifiers do not rewrite printed or declared costs.
 - Model alternate play options—normal cost, Shift, singing, and free play—as complete options rather than one undifferentiated cost.
@@ -22,11 +23,11 @@ Costs are an algebra, not a list of side effects. Playing cards, activated abili
 
 ### Modified Capabilities
 
-<!-- None: this is a new capability. -->
+- `runtime-state`: Ink card readiness, ink drop counters, cost exertion transitions, payment modifier storage, and payment provenance on events.
 
 ## Impact
 
 - Affects `crates/lorcana-core` and card-definition validation in `crates/lorcana-cards`.
-- Consumes runtime-state resources and event provenance, and supplies payment context to expressions and effect resolution.
-- Does not implement the full play-card, activated-ability, quest, or challenge processes; `add-turn-actions` owns those processes.
-- Does not implement later-set mechanics such as Sing Together, Boost, locations, or multiplayer payment teams.
+- Extends runtime-state with payment resources, cost exertion transitions, payment modifiers, and payment provenance, and supplies payment context to expressions and effect resolution.
+- Does not decide when a player may announce a play, quest, challenge, or ability; the turn-action processes own that timing.
+- Does not implement Sing Together, Boost, locations, multiplayer teammates, or counter kinds beyond the two defined by the official rules.
