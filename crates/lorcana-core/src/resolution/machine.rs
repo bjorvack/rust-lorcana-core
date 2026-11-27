@@ -16,6 +16,7 @@ use crate::expression::effects::{
     AmountSpec, DestinationOwner, EffectExpr, ModifierCharacteristic, ObjectRef, ObjectTarget,
     OptionalOutcome, PerPlayerScope, RevealSource, ValueTiming,
 };
+use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
     BindingId, CardSelection, Characteristic, Chooser, ConditionExpr, Distinctness, Duration,
     EffectStepId, EventKind, PaymentPurpose, PlayerRef, Quantity, ReferenceExpr,
@@ -1020,6 +1021,10 @@ impl Resolver {
                 self.grant_ability(&target, &ability, &duration, &context, state)?;
                 Ok(ClauseFlow::Continue)
             }
+            EffectExpr::GrantKeyword { target, keyword, duration } => {
+                self.grant_keyword(&target, &keyword, &duration, &context, state)?;
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::CreateTrigger { trigger, effect, duration } => {
                 let ability = TriggeredAbility {
                     id: None,
@@ -1042,7 +1047,11 @@ impl Resolver {
                 "replacement application lands with the replacement work (task 4.2)",
             )),
             EffectExpr::Select { selection, bind } => {
-                self.card_selection_step(&selection, Some(bind), None, cursor, state)?;
+                if let Some(step) =
+                    self.card_selection_step(&selection, Some(bind), None, cursor, state)?
+                {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::MoveCards {
@@ -1052,7 +1061,7 @@ impl Resolver {
                 destination_owner,
                 bind,
             } => {
-                self.card_selection_step(
+                if let Some(step) = self.card_selection_step(
                     &selection,
                     bind,
                     Some(SelectionAction::Move {
@@ -1063,17 +1072,21 @@ impl Resolver {
                     }),
                     cursor,
                     state,
-                )?;
+                )? {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Discard { selection, bind } => {
-                self.card_selection_step(
+                if let Some(step) = self.card_selection_step(
                     &selection,
                     bind,
                     Some(SelectionAction::Discard),
                     cursor,
                     state,
-                )?;
+                )? {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Exert { target, bind } => {
@@ -1121,7 +1134,7 @@ impl Resolver {
                     }
                     None => None,
                 };
-                self.damage_step(
+                if let Some(step) = self.damage_step(
                     &target,
                     &amount,
                     source_object,
@@ -1130,11 +1143,17 @@ impl Resolver {
                     cursor,
                     &context,
                     state,
-                )?;
+                )? {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::PutDamage { target, amount, bind } => {
-                self.damage_step(&target, &amount, None, bind, step_id, cursor, &context, state)?;
+                if let Some(step) = self
+                    .damage_step(&target, &amount, None, bind, step_id, cursor, &context, state)?
+                {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::RemoveDamage { target, amount, bind } => {
@@ -1294,7 +1313,11 @@ impl Resolver {
                     destination_owner: DestinationOwner::EffectController,
                     reveal,
                 };
-                self.card_selection_step(&selection, bind, Some(action), cursor, state)?;
+                if let Some(step) =
+                    self.card_selection_step(&selection, bind, Some(action), cursor, state)?
+                {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Shuffle { zone, owner } => {
@@ -1549,6 +1572,10 @@ impl Resolver {
     /// A mandatory selection with no legal candidate records an
     /// unavailable-choice failure and binds nothing; an optional one with no
     /// candidates binds an empty group without suspending.
+    ///
+    /// Returns the choice step to yield when a decision is required; the
+    /// caller must then stop the cursor so the parked continuation — which
+    /// carries the sequence's remaining clauses — runs after the answer.
     fn card_selection_step(
         &mut self,
         selection: &CardSelection,
@@ -1556,17 +1583,37 @@ impl Resolver {
         action: Option<SelectionAction>,
         cursor: &mut EffectCursor,
         state: &mut GameState,
-    ) -> Result<(), ResolutionError> {
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
         let context = cursor.top_context();
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context);
-        let candidates = state.matching_cards(&selection.query, &scope)?;
+        let chooser = Self::resolve_chooser(selection.chooser, &context, state)?;
+        // CR 8.15.1: an opponent can't choose a Ward character when
+        // resolving an effect. The Ward character's controller choosing it
+        // is not blocked, and effects that do not choose still affect it
+        // (CR 8.15.2), so only this choice seam filters.
+        let mut candidates = Vec::new();
+        for card in state.matching_cards(&selection.query, &scope)? {
+            let warded_against_chooser = match state.object_for_instance(card) {
+                Some(object_id) => {
+                    let opponent_owns = state
+                        .objects
+                        .get(&object_id)
+                        .is_some_and(|object| object.controller != chooser);
+                    opponent_owns && state.has_keyword(object_id, KeywordKind::Ward)?
+                }
+                None => false,
+            };
+            if !warded_against_chooser {
+                candidates.push(card);
+            }
+        }
         if candidates.is_empty() {
             if selection.quantity.allows_zero() {
                 if let Some(name) = bind {
                     self.context.bind_cards(name, std::iter::empty());
                 }
-                return Ok(());
+                return Ok(None);
             }
             self.failures.push(super::step::RecordedFailure {
                 kind: super::step::FailureKind::UnavailableMandatoryChoice,
@@ -1576,7 +1623,7 @@ impl Resolver {
             if let Some(name) = bind {
                 self.context.bind_cards(name, std::iter::empty());
             }
-            return Ok(());
+            return Ok(None);
         }
         // A non-empty candidate list can still be unsatisfiable: fewer
         // candidates than the quantity's minimum means no legal answer
@@ -1593,19 +1640,17 @@ impl Resolver {
             if let Some(name) = bind {
                 self.context.bind_cards(name, std::iter::empty());
             }
-            return Ok(());
+            return Ok(None);
         }
-        let chooser = Self::resolve_chooser(selection.chooser, &context, state)?;
         let continuation = Self::sub_cursor(cursor, Vec::new());
-        self.pending.push_front(ResolutionStep::Choice {
+        Ok(Some(ResolutionStep::Choice {
             request: ChoiceRequest::Cards { candidates, quantity: selection.quantity },
             answer: None,
             continuation,
             bind_outcome: bind,
             action,
             chooser,
-        });
-        Ok(())
+        }))
     }
 
     /// Moves the answered cards to the destination zone, recording events.
@@ -2232,6 +2277,33 @@ impl Resolver {
         Ok(())
     }
 
+    /// Grants a typed keyword instance to the referenced objects. The
+    /// granting object anchors `IndefiniteWhileSourceInPlay` grants.
+    fn grant_keyword(
+        &mut self,
+        target: &ObjectRef,
+        keyword: &crate::expression::keyword::Keyword,
+        duration: &Duration,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let objects = self.resolve_objects(target, context, state)?;
+        for object in objects {
+            if !state.objects.contains_key(&object) {
+                continue;
+            }
+            state.grant_keyword(
+                object,
+                keyword.clone(),
+                context.source,
+                duration.clone(),
+                context.controller,
+                context.generation_event,
+            )?;
+        }
+        Ok(())
+    }
+
     /// Deals or puts damage on the targeted objects.
     #[expect(
         clippy::too_many_arguments,
@@ -2247,7 +2319,7 @@ impl Resolver {
         cursor: &mut EffectCursor,
         context: &EffectContext,
         state: &mut GameState,
-    ) -> Result<(), ResolutionError> {
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
         if let ObjectTarget::Select(selection) = target {
             let AmountSpec::Exactly(expr) = amount else {
                 return Err(ResolutionError::Unsupported(
@@ -2256,14 +2328,14 @@ impl Resolver {
             };
             let evaluated = self.evaluate_value(expr, context, state)?;
             let amount = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
-            self.card_selection_step(
+            let step = self.card_selection_step(
                 selection,
                 bind,
                 Some(SelectionAction::Damage { amount, source }),
                 cursor,
                 state,
             )?;
-            return Ok(());
+            return Ok(step);
         }
         let objects = self.resolve_object_target(target, context, state)?;
         let AmountSpec::Exactly(expr) = amount else {
@@ -2280,7 +2352,7 @@ impl Resolver {
             outcome.affected = affected_cards;
         });
         self.bind_value(bind, i64::from(total));
-        Ok(())
+        Ok(None)
     }
 
     /// Applies `amount` damage to each object, returning the total actually
@@ -2847,6 +2919,7 @@ fn search_source(from: &RevealSource) -> Result<ZoneSource, ResolutionError> {
 mod tests {
     use super::*;
     use crate::expression::effects::{ModifierCharacteristic, PerPlayerScope};
+    use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
         Chooser, ComparisonOp, GroupRef, OutcomeMetric, Predicate, Projection, TriggerExpr,
     };
@@ -3325,6 +3398,28 @@ mod tests {
             Duration::ThisTurn,
             "the effect's duration reaches the modifier rather than hardcoding source-indefinite"
         );
+    }
+
+    #[test]
+    fn granted_keywords_apply_with_their_configured_duration() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::GrantKeyword {
+            target: ObjectRef::Source,
+            keyword: Keyword::Evasive,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert!(state.has_keyword(object, KeywordKind::Evasive).expect("query"));
+        assert_eq!(
+            state.active_keyword_grants(object).expect("grants").len(),
+            1,
+            "duplicate grants do not stack, so one instance is recorded per grant"
+        );
+
+        state.advance_turn().expect("advance");
+        assert!(!state.has_keyword(object, KeywordKind::Evasive).expect("query"));
     }
 
     #[test]

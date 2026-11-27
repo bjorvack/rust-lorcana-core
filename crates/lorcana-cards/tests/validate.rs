@@ -79,6 +79,15 @@ fn classifications_outside_the_allowed_registry_are_rejected() {
 }
 
 #[test]
+fn keyword_parameters_outside_their_range_are_rejected() {
+    let path = fixture_path("cards/invalid-keyword-parameter.ron");
+    let card: CardFile = loader::load_card_file(&path).unwrap();
+    let diagnostics = validation::validate_card_file(&path, &card);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code.as_str(), "invalid-keyword-parameter");
+}
+
+#[test]
 fn kind_statistics_outside_bounds_are_rejected() {
     let path = fixture_path("cards/invalid-kind-statistics.ron");
     let card: CardFile = loader::load_card_file(&path).unwrap();

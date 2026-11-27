@@ -374,6 +374,39 @@ Some cards grant complete quoted abilities, not just keywords. That requires an 
 
 Non-`+N` keywords do not stack. If a duplicate keyword effect applies, the longer-duration instance applies and the other does not. See [CR 8.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-8-1-2).
 
+Implementation decisions that refine the semantics above:
+
+- Runtime keyword grants are `KeywordGrant` records with a typed instance,
+  source object, duration, controller, and creation watermark, held on game
+  state next to modifiers. Keyword queries (`has_keyword`,
+  `challenger_bonus`) derive the effective keyword set from the top card's
+  configured keywords plus active grants, so a card leaving play ends its
+  grants through the same gained-effects cleanup as modifiers.
+- Duplicate non-valued grants deduplicate at grant time: the instance with
+  the statically longer duration applies and the other ceases to exist
+  (CR 8.1.2). Duration comparison is a documented partial order —
+  indefinite outlasts finite, "during next turn" outlasts "until start of
+  next turn" and "this turn", "until start of next turn" outlasts "this
+  turn" — and equal or incomparable durations keep the incumbent grant.
+  Valued keywords such as Challenger keep every instance, each contributing
+  its parameter.
+- A printed keyword outlasts any finite grant of the same non-valued
+  keyword, so queries prefer the configured instance (for example, a
+  printed Singer over a granted Singer).
+- Ward filters only the target-choice seam of effect resolution: candidates
+  controlled by an opponent of the chooser are removed when they carry
+  Ward. Effects that do not choose still affect a Ward character
+  (CR 8.15.2).
+- Support is a triggered ability synthesized when its character quests:
+  an optional clause selects another character and applies the questing
+  character's current strength as a resolved-once `ThisTurn` modifier.
+- Challenge legality consults keywords at the turn-action seam: Evasive
+  and the Bodyguard must-challenge limiter validate the declared pair
+  (CR 8.6.1, CR 8.3.3), Rush overrides only the drying restriction
+  (CR 8.9.1), Challenger adds its bonus in the challenge damage
+  calculation only (CR 8.5.1), and Reckless blocks questing and blocks
+  declaring the end of the turn while a legal target exists (CR 8.7).
+
 ## Event queries
 
 Historical effects need `EventQuery`, for example:

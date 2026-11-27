@@ -231,6 +231,15 @@ pub enum EffectExpr {
         /// When the grant ends.
         duration: Duration,
     },
+    /// Grant a typed keyword instance to the referenced objects.
+    GrantKeyword {
+        /// What receives the keyword.
+        target: ObjectRef,
+        /// The typed keyword instance to grant.
+        keyword: crate::expression::keyword::Keyword,
+        /// When the grant ends.
+        duration: Duration,
+    },
     /// Create a floating or delayed trigger that exists outside the bag
     /// under its own duration and may outlive its source card.
     CreateTrigger {

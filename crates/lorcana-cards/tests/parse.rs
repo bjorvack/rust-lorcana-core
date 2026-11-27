@@ -82,3 +82,10 @@ fn unknown_field_is_rejected_at_parse() {
         .expect_err("unknown field must fail");
     assert_eq!(error.code, DiagnosticCode::Parse);
 }
+
+#[test]
+fn unknown_keyword_is_rejected_at_parse() {
+    let error = loader::load_card_file(&fixture_path("cards/parse-unknown-keyword.ron"))
+        .expect_err("unknown keyword must fail before runtime use");
+    assert_eq!(error.code, DiagnosticCode::Parse);
+}

@@ -8,6 +8,7 @@ mod eval;
 pub mod events;
 pub mod game;
 pub mod id;
+pub mod keyword;
 pub mod modifier;
 pub mod payment;
 pub mod planner;
@@ -29,8 +30,9 @@ pub use game::{
 };
 pub use id::{
     AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdExhausted, IdGenerator,
-    ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
+    KeywordGrantId, ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
+pub use keyword::KeywordGrant;
 pub use modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
 pub use payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance, QuotedCost};
 pub use planner::{

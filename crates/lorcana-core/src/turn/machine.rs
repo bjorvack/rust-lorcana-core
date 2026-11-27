@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 
 use crate::expression::ability::AbilityId;
 use crate::expression::cost::CostExpr;
+use crate::expression::keyword::{is_support_trigger, KeywordKind};
 use crate::expression::values::{Duration, EventKind, PaymentPurpose, UsagePolicy, Zone};
 use crate::resolution::{
     OptionalAnswer, PendingChoice, ResolutionError, ResolutionOutcome, Resolver,
@@ -977,6 +978,13 @@ impl TurnMachine {
                 RejectionKind::CharacterNotAvailable { reason: "character is drying" }.into()
             );
         }
+        // CR 8.7.2: a Reckless character can't quest.
+        if self.state.has_keyword(object, KeywordKind::Reckless)? {
+            return Err(RejectionKind::CharacterNotAvailable {
+                reason: "a Reckless character cannot quest",
+            }
+            .into());
+        }
 
         let mut candidate = self.state.clone();
         // CR 4.5.1.3: exert the questing character.
@@ -1031,6 +1039,31 @@ impl TurnMachine {
             None,
         )?;
 
+        // CR 8.13.1: Support is a triggered ability that fires whenever
+        // this character quests. The synthesized floating trigger carries
+        // it and resolves through the bag with the quest's other triggers.
+        // A still-live carrier from an earlier quest this turn (the
+        // character was readied by an effect) would match the new quest
+        // event again, so replace it: each quest queues exactly one
+        // Support trigger.
+        if candidate.has_keyword(object, KeywordKind::Support)? {
+            candidate.generated_effects.retain(|_, effect| {
+                !(effect.source == Some(object)
+                    && effect.trigger.as_ref().is_some_and(is_support_trigger))
+            });
+            let support =
+                crate::expression::keyword::support_triggered_ability().map_err(|_| {
+                    GameStateError::UnsupportedValue("the Support ability binding is invalid")
+                })?;
+            candidate.create_generated_effect(
+                Some(object),
+                player,
+                Duration::ThisTurn,
+                Some(support),
+                None,
+            )?;
+        }
+
         let watermark = self.watermark();
         self.state = candidate;
         self.seed_checkpoints(watermark);
@@ -1083,6 +1116,98 @@ impl TurnMachine {
         Ok((defender_top, object.controller))
     }
 
+    /// Whether the challenged player controls a legal Bodyguard target other
+    /// than `defender` for this challenge (CR 8.3.3): an exerted opposing
+    /// character whose Evasive limiter this challenger satisfies.
+    fn other_bodyguard_available(
+        &self,
+        player: PlayerId,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+    ) -> Result<bool, TurnError> {
+        let Some(defender_object) = self.state.objects.get(&defender) else {
+            return Ok(false);
+        };
+        let challenged_player = defender_object.controller;
+        for (&object_id, object) in &self.state.objects {
+            if object_id == defender
+                || object.controller != challenged_player
+                || object.controller == player
+                || !object.is_in_play()
+                || object.ready
+            {
+                continue;
+            }
+            // Only characters can be challenged, so a keyword on any other
+            // kind is not a legal target and cannot satisfy the limiter
+            // (CR 4.6.1, CR 4.6.4.2).
+            let Some(definition) = self.state.definition_of_object(object_id) else { continue };
+            if !matches!(definition.kind, CardKind::Character { .. }) {
+                continue;
+            }
+            if !self.state.has_keyword(object_id, KeywordKind::Bodyguard)? {
+                continue;
+            }
+            if self.state.has_keyword(object_id, KeywordKind::Evasive)?
+                && !self.state.has_keyword(challenger, KeywordKind::Evasive)?
+            {
+                continue;
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// The first ready Reckless character of `player` with a legal opposing
+    /// character to challenge, if any (CR 8.7.3). Locations have no runtime
+    /// in this milestone.
+    fn ready_reckless_with_target(
+        &self,
+        player: PlayerId,
+    ) -> Result<Option<ObjectInstanceId>, TurnError> {
+        for (&object_id, object) in &self.state.objects {
+            if object.controller != player || !object.is_in_play() || !object.ready {
+                continue;
+            }
+            if !self.state.has_keyword(object_id, KeywordKind::Reckless)? {
+                continue;
+            }
+            if self.can_challenge_an_opposing_character(object_id)? {
+                return Ok(Some(object_id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Whether `challenger` has a legal opposing character to challenge
+    /// (CR 4.6.4.2, CR 8.6.1): an exerted opposing character whose Evasive
+    /// limiter the challenger satisfies.
+    fn can_challenge_an_opposing_character(
+        &self,
+        challenger: ObjectInstanceId,
+    ) -> Result<bool, TurnError> {
+        let Some(challenger_object) = self.state.objects.get(&challenger) else {
+            return Ok(false);
+        };
+        let challenging_player = challenger_object.controller;
+        for (&object_id, object) in &self.state.objects {
+            if object.controller == challenging_player || !object.is_in_play() || object.ready {
+                continue;
+            }
+            let Some(definition) = self.state.definition_of_object(object_id) else { continue };
+            if !matches!(definition.kind, CardKind::Character { .. }) {
+                continue;
+            }
+            if self.state.has_keyword(object_id, KeywordKind::Evasive)?
+                && !self.state.has_keyword(challenger, KeywordKind::Evasive)?
+            {
+                continue;
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     fn challenge(
         &mut self,
         challenger: ObjectInstanceId,
@@ -1116,12 +1241,36 @@ impl TurnMachine {
                 RejectionKind::CharacterNotAvailable { reason: "challenger is exerted" }.into()
             );
         }
-        if object.drying {
+        // CR 8.9.1: Rush challenges as though the character were in play at
+        // the beginning of the turn, overriding the drying restriction;
+        // every other legality requirement still applies (CR 4.6.4.1).
+        if object.drying && !self.state.has_keyword(challenger, KeywordKind::Rush)? {
             return Err(
                 RejectionKind::CharacterNotAvailable { reason: "challenger is drying" }.into()
             );
         }
         let (defender_top, defender_controller) = self.validate_defender(player, defender)?;
+
+        // CR 8.6.1: an Evasive character can't be challenged except by a
+        // character with Evasive.
+        if self.state.has_keyword(defender, KeywordKind::Evasive)?
+            && !self.state.has_keyword(challenger, KeywordKind::Evasive)?
+        {
+            return Err(RejectionKind::IllegalTarget {
+                reason: "only characters with Evasive can challenge an Evasive character",
+            }
+            .into());
+        }
+        // CR 8.3.3: the challenger must choose a Bodyguard character of the
+        // challenged player if one is able to be challenged.
+        if !self.state.has_keyword(defender, KeywordKind::Bodyguard)?
+            && self.other_bodyguard_available(player, challenger, defender)?
+        {
+            return Err(RejectionKind::IllegalTarget {
+                reason: "a Bodyguard character must be challenged if able",
+            }
+            .into());
+        }
 
         let mut candidate = self.state.clone();
         // CR 4.6.4.4: the challenging player exerts the challenging
@@ -1191,7 +1340,21 @@ impl TurnMachine {
                     return Ok(Some(ChallengeStep::End));
                 }
                 // CR 4.6.6.1: calculate each character's damage; negative
-                // strength counts as zero.
+                // strength counts as zero. CR 8.5.1: the challenging
+                // character gains its Challenger bonus while challenging;
+                // the challenged character never does (CR 8.5.2). The bonus
+                // is computed only here, so it ends with the challenge
+                // (CR 4.6.7).
+                let challenger_damage = {
+                    let strength = self
+                        .state
+                        .effective_characteristic(
+                            challenger,
+                            crate::expression::values::Characteristic::Strength,
+                        )?
+                        .saturating_add(self.state.challenger_bonus(challenger)?);
+                    u32::try_from(strength.max(0)).unwrap_or(u32::MAX)
+                };
                 let strength_of = |state: &GameState, object| {
                     state
                         .effective_characteristic(
@@ -1200,7 +1363,6 @@ impl TurnMachine {
                         )
                         .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
                 };
-                let challenger_damage = strength_of(&self.state, challenger)?;
                 let defender_damage = strength_of(&self.state, defender)?;
                 // CR 4.6.6.2: all damage is dealt simultaneously.
                 let mut candidate = self.state.clone();
@@ -1266,6 +1428,11 @@ impl TurnMachine {
             if !empty {
                 return Err(RejectionKind::BagNotEmpty.into());
             }
+        }
+        // CR 8.7.3: the turn cannot end while a ready Reckless character of
+        // the active player has a legal opposing character to challenge.
+        if let Some(reckless) = self.ready_reckless_with_target(player)? {
+            return Err(RejectionKind::RecklessChallengeRequired { object: reckless }.into());
         }
 
         self.state.begin_end_of_turn_phase()?;

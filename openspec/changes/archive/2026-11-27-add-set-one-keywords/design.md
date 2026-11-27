@@ -47,7 +47,12 @@ Support calculates and stores its amount at resolution. Target eligibility uses 
 
 ### Non-numeric keywords do not stack
 
-Duplicate grants are deduplicated by keyword type, with the longer-duration instance controlling expiry. Numeric keywords such as Challenger retain their parameter and scoped application.
+Duplicate grants are deduplicated by keyword type at grant time: the
+instance with the statically longer duration applies and the other ceases
+to exist, exactly as CR 8.1.2 describes. Duration comparison is a
+documented partial order over the Set 1 durations; equal or incomparable
+durations keep the incumbent grant. Numeric keywords such as Challenger
+retain their parameter and scoped application.
 
 *Alternative:* stack every duplicate grant. Rejected because current rules explicitly prevent non-`+N` keyword stacking.
 
