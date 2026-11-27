@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "stitch-rock-star",
+        name: CardName(name: "Stitch", also_named: []),
+        inks: [Amber],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Rock Star", strength: 3, willpower: 5, lore: 3),
+        classifications: ["Floodborn", "Hero", "Alien"],
+        text: "Shift 4 (You may pay 4 {I} to play this on top of one of your characters named Stitch.)\nADORING FANS Whenever you play a character with cost 2 or less, you may exert them to draw a card.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "023", rarity: SuperRare, language: "en"),
+    ],
+)

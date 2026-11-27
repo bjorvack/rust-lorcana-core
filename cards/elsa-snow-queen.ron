@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "elsa-snow-queen",
+        name: CardName(name: "Elsa", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Snow Queen", strength: 2, willpower: 3, lore: 1),
+        classifications: ["Dreamborn", "Hero", "Queen", "Sorcerer"],
+        text: "FREEZE {E} — Exert chosen opposing character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "041", rarity: Uncommon, language: "en"),
+    ],
+)

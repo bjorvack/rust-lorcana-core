@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "magic-broom-bucket-brigade",
+        name: CardName(name: "Magic Broom", also_named: []),
+        inks: [Amethyst],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Bucket Brigade", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Dreamborn", "Broom"],
+        text: "SWEEP When you play this character, you may shuffle a card from any discard into its player's deck.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "047", rarity: Common, language: "en"),
+    ],
+)

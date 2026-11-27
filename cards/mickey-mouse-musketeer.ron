@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "mickey-mouse-musketeer",
+        name: CardName(name: "Mickey Mouse", also_named: []),
+        inks: [Steel],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Musketeer", strength: 2, willpower: 7, lore: 2),
+        classifications: ["Dreamborn", "Hero", "Musketeer"],
+        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nALL FOR ONE Your other Musketeer characters get +1 {S}.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "186", rarity: Rare, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "cerberus-three-headed-dog",
+        name: CardName(name: "Cerberus", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Three-Headed Dog", strength: 5, willpower: 6, lore: 1),
+        classifications: ["Storyborn"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "176", rarity: Common, language: "en"),
+    ],
+)

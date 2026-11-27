@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "sebastian-court-composer",
+        name: CardName(name: "Sebastian", also_named: []),
+        inks: [Amber],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Court Composer", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "Singer 4 (This character counts as cost 4 to sing songs.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "019", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "plasma-blaster",
+        name: CardName(name: "Plasma Blaster", also_named: []),
+        inks: [Steel],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "QUICK SHOT {E}, 2 {I} — Deal 1 damage to chosen character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "204", rarity: Rare, language: "en"),
+    ],
+)

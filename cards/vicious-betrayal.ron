@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "vicious-betrayal",
+        name: CardName(name: "Vicious Betrayal", also_named: []),
+        inks: [Emerald],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Chosen character gets +2 {S} this turn. If a Villain character is chosen, they get +3 {S} instead.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "100", rarity: Common, language: "en"),
+    ],
+)

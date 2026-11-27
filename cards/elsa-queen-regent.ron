@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "elsa-queen-regent",
+        name: CardName(name: "Elsa", also_named: []),
+        inks: [Amethyst],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Queen Regent", strength: 4, willpower: 4, lore: 1),
+        classifications: ["Storyborn", "Hero", "Queen", "Sorcerer"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "040", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "hades-infernal-schemer",
+        name: CardName(name: "Hades", also_named: []),
+        inks: [Sapphire],
+        cost: 7,
+        inkable: false,
+        kind: Character(version: "Infernal Schemer", strength: 3, willpower: 6, lore: 2),
+        classifications: ["Dreamborn", "Villain", "Deity"],
+        text: "IS THERE A DOWNSIDE TO THIS? When you play this character, you may put chosen opposing character into their player's inkwell facedown.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "147", rarity: Legendary, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "stitch-new-dog",
+        name: CardName(name: "Stitch", also_named: []),
+        inks: [Amber],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "New Dog", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Hero", "Alien"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "022", rarity: Common, language: "en"),
+    ],
+)

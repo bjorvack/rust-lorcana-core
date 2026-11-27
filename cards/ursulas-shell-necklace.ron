@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "ursulas-shell-necklace",
+        name: CardName(name: "Ursula's Shell Necklace", also_named: []),
+        inks: [Amber],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "NOW, SING! Whenever you play a song, you may pay 1 {I} to draw a card.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "034", rarity: Rare, language: "en"),
+    ],
+)

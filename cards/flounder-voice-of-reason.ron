@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "flounder-voice-of-reason",
+        name: CardName(name: "Flounder", also_named: []),
+        inks: [Sapphire],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Voice of Reason", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "145", rarity: Common, language: "en"),
+    ],
+)

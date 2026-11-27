@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "yzma-alchemist",
+        name: CardName(name: "Yzma", also_named: []),
+        inks: [Amethyst],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Alchemist", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Dreamborn", "Villain", "Sorcerer"],
+        text: "YOU'RE EXCUSED Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "060", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "white-rabbits-pocket-watch",
+        name: CardName(name: "White Rabbit's Pocket Watch", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "I'M LATE! {E}, 1 {I} — Chosen character gains Rush this turn. (They can challenge the turn they're played.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "068", rarity: Rare, language: "en"),
+    ],
+)

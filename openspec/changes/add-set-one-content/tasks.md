@@ -2,8 +2,8 @@
 
 ## 1. Coverage infrastructure
 
-- [ ] 1.1 Create the Set 1 card-coverage matrix with columns for gameplay ID, behavior family, official reference, interpretation notes, and test locations, and verify all 204 base gameplay cards are represented.
-- [ ] 1.2 Add a mechanical completeness check for the matrix and configured card IDs, and verify missing cards or tests are reported as gaps.
+- [x] 1.1 Create the Set 1 card-coverage matrix with columns for gameplay ID, behavior family, official reference, interpretation notes, and test locations, and verify all 204 base gameplay cards are represented.
+- [x] 1.2 Add a mechanical completeness check for the matrix and configured card IDs, and verify missing cards or tests are reported as gaps.
 - [ ] 1.3 Add small representative fixtures for vanilla playability, validation failures, and replay scenarios, and verify they load or fail as intended.
 
 ## 2. Vanilla and simple effects

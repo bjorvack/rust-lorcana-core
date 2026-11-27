@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "ursulas-cauldron",
+        name: CardName(name: "Ursula's Cauldron", also_named: []),
+        inks: [Amethyst],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "PEER INTO THE DEPTHS {E} — Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "067", rarity: Uncommon, language: "en"),
+    ],
+)

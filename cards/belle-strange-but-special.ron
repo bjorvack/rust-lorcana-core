@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "belle-strange-but-special",
+        name: CardName(name: "Belle", also_named: []),
+        inks: [Sapphire],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Strange but Special", strength: 2, willpower: 4, lore: 1),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "READ A BOOK During your turn, you may put an additional card from your hand into your inkwell facedown.\nMY FAVORITE PART! While you have 10 or more cards in your inkwell, this character gets +4 {L}.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "142", rarity: Legendary, language: "en"),
+        Printing(set: 1, collector_number: "214", rarity: Enchanted, language: "en"),
+    ],
+)

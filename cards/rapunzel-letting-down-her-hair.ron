@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "rapunzel-letting-down-her-hair",
+        name: CardName(name: "Rapunzel", also_named: []),
+        inks: [Ruby],
+        cost: 6,
+        inkable: false,
+        kind: Character(version: "Letting Down Her Hair", strength: 5, willpower: 4, lore: 2),
+        classifications: ["Dreamborn", "Hero", "Princess"],
+        text: "TANGLE When you play this character, each opponent loses 1 lore.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "121", rarity: Uncommon, language: "en"),
+    ],
+)

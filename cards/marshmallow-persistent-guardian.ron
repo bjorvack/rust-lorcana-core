@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "marshmallow-persistent-guardian",
+        name: CardName(name: "Marshmallow", also_named: []),
+        inks: [Amethyst],
+        cost: 6,
+        inkable: false,
+        kind: Character(version: "Persistent Guardian", strength: 5, willpower: 5, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "DURABLE When this character is banished in a challenge, you may return this card to your hand.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "050", rarity: SuperRare, language: "en"),
+    ],
+)

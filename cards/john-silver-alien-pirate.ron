@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "john-silver-alien-pirate",
+        name: CardName(name: "John Silver", also_named: []),
+        inks: [Emerald],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Alien Pirate", strength: 5, willpower: 5, lore: 2),
+        classifications: ["Storyborn", "Villain", "Alien", "Pirate", "Captain"],
+        text: "PICK YOUR FIGHTS When you play this character and whenever he quests, chosen opposing character gains Reckless during their next turn. (They can't quest and must challenge if able.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "082", rarity: Legendary, language: "en"),
+    ],
+)

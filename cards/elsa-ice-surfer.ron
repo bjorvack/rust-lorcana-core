@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "elsa-ice-surfer",
+        name: CardName(name: "Elsa", also_named: []),
+        inks: [Ruby],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Ice Surfer", strength: 3, willpower: 4, lore: 1),
+        classifications: ["Dreamborn", "Hero", "Queen", "Sorcerer"],
+        text: "THAT'S NO BLIZZARD Whenever you play a character named Anna, ready this character. This character can't quest for the rest of this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "109", rarity: Common, language: "en"),
+    ],
+)

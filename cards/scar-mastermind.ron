@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "scar-mastermind",
+        name: CardName(name: "Scar", also_named: []),
+        inks: [Sapphire],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Mastermind", strength: 5, willpower: 4, lore: 2),
+        classifications: ["Storyborn", "Villain"],
+        text: "INSIDIOUS PLOT When you play this character, chosen opposing character gets -5 {S} this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "158", rarity: Rare, language: "en"),
+    ],
+)

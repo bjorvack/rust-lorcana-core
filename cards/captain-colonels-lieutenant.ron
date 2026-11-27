@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "captain-colonels-lieutenant",
+        name: CardName(name: "Captain", also_named: []),
+        inks: [Ruby],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Colonel's Lieutenant", strength: 6, willpower: 5, lore: 1),
+        classifications: ["Storyborn", "Ally", "Captain"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "106", rarity: Uncommon, language: "en"),
+    ],
+)

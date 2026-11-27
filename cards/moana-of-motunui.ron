@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "moana-of-motunui",
+        name: CardName(name: "Moana", also_named: []),
+        inks: [Amber],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Of Motunui", strength: 1, willpower: 6, lore: 3),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "WE CAN FIX IT Whenever this character quests, you may ready your other Princess characters. They can't quest for the rest of this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "014", rarity: Rare, language: "en"),
+    ],
+)

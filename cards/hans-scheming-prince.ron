@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "hans-scheming-prince",
+        name: CardName(name: "Hans", also_named: []),
+        inks: [Emerald],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Scheming Prince", strength: 3, willpower: 3, lore: 3),
+        classifications: ["Storyborn", "Villain", "Prince"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "078", rarity: Rare, language: "en"),
+    ],
+)

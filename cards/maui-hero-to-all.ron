@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "maui-hero-to-all",
+        name: CardName(name: "Maui", also_named: []),
+        inks: [Ruby],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Hero to All", strength: 6, willpower: 5, lore: 0),
+        classifications: ["Storyborn", "Hero", "Deity"],
+        text: "Rush (This character can challenge the turn they're played.)\nReckless (This character can't quest and must challenge each turn if able.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "114", rarity: Rare, language: "en"),
+        Printing(set: 1, collector_number: "212", rarity: Enchanted, language: "en"),
+    ],
+)

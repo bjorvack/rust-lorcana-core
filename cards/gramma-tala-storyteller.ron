@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "gramma-tala-storyteller",
+        name: CardName(name: "Gramma Tala", also_named: []),
+        inks: [Sapphire],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Storyteller", strength: 1, willpower: 1, lore: 1),
+        classifications: ["Storyborn", "Mentor"],
+        text: "I WILL BE WITH YOU When this character is banished, you may put this card into your inkwell facedown and exerted.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "146", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "musketeer-tabard",
+        name: CardName(name: "Musketeer Tabard", also_named: []),
+        inks: [Steel],
+        cost: 4,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "ALL FOR ONE AND ONE FOR ALL Whenever one of your characters with Bodyguard is banished, you may draw a card.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "203", rarity: Rare, language: "en"),
+    ],
+)

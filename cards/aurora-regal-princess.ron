@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "aurora-regal-princess",
+        name: CardName(name: "Aurora", also_named: []),
+        inks: [Sapphire],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Regal Princess", strength: 2, willpower: 2, lore: 2),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "140", rarity: Uncommon, language: "en"),
+    ],
+)

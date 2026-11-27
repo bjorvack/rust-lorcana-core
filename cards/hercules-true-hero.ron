@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "hercules-true-hero",
+        name: CardName(name: "Hercules", also_named: []),
+        inks: [Steel],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "True Hero", strength: 3, willpower: 3, lore: 1),
+        classifications: ["Dreamborn", "Hero", "Prince"],
+        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "181", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "mufasa-king-of-the-pride-lands",
+        name: CardName(name: "Mufasa", also_named: []),
+        inks: [Sapphire],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "King of the Pride Lands", strength: 4, willpower: 6, lore: 3),
+        classifications: ["Storyborn", "Mentor", "King"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "155", rarity: Common, language: "en"),
+    ],
+)

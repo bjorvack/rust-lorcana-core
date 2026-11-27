@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "archimedes-highly-educated-owl",
+        name: CardName(name: "Archimedes", also_named: []),
+        inks: [Amethyst],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Highly Educated Owl", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Dreamborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "036", rarity: Common, language: "en"),
+    ],
+)

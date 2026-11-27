@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "sergeant-tibbs-courageous-cat",
+        name: CardName(name: "Sergeant Tibbs", also_named: []),
+        inks: [Ruby],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Courageous Cat", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "124", rarity: Common, language: "en"),
+    ],
+)

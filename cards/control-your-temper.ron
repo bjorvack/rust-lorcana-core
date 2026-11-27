@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "control-your-temper",
+        name: CardName(name: "Control Your Temper!", also_named: []),
+        inks: [Amber],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Chosen character gets -2 {S} this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "026", rarity: Common, language: "en"),
+    ],
+)

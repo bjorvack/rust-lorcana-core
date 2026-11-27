@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "tangle",
+        name: CardName(name: "Tangle", also_named: []),
+        inks: [Ruby],
+        cost: 2,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Each opponent loses 1 lore.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "133", rarity: Common, language: "en"),
+    ],
+)

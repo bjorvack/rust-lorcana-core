@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "simba-rightful-heir",
+        name: CardName(name: "Simba", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: false,
+        kind: Character(version: "Rightful Heir", strength: 3, willpower: 5, lore: 2),
+        classifications: ["Storyborn", "Hero", "Prince"],
+        text: "I KNOW WHAT I HAVE TO DO During your turn, whenever this character banishes another character in a challenge, you gain 1 lore.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "190", rarity: Uncommon, language: "en"),
+    ],
+)

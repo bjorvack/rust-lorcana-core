@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "aladdin-prince-ali",
+        name: CardName(name: "Aladdin", also_named: []),
+        inks: [Emerald],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Prince Ali", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Hero", "Prince"],
+        text: "Ward (Opponents can't choose this character except to challenge.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "069", rarity: Common, language: "en"),
+    ],
+)

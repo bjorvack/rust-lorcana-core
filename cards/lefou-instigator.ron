@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "lefou-instigator",
+        name: CardName(name: "LeFou", also_named: []),
+        inks: [Ruby],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Instigator", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Dreamborn", "Ally"],
+        text: "FAN THE FLAMES When you play this character, ready chosen character. They can't quest for the rest of this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "112", rarity: Rare, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "donald-duck-musketeer",
+        name: CardName(name: "Donald Duck", also_named: []),
+        inks: [Steel],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Musketeer", strength: 2, willpower: 5, lore: 1),
+        classifications: ["Dreamborn", "Hero", "Musketeer"],
+        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nSTAY ALERT! During your turn, your Musketeer characters gain Evasive. (They can challenge characters with Evasive.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "177", rarity: Uncommon, language: "en"),
+    ],
+)

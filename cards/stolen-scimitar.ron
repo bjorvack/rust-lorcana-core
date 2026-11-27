@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "stolen-scimitar",
+        name: CardName(name: "Stolen Scimitar", also_named: []),
+        inks: [Emerald],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "SLASH {E} — Chosen character gets +1 {S} this turn. If a character named Aladdin is chosen, he gets +2 {S} instead.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "102", rarity: Common, language: "en"),
+    ],
+)

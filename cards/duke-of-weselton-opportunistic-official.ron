@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "duke-of-weselton-opportunistic-official",
+        name: CardName(name: "Duke of Weselton", also_named: []),
+        inks: [Emerald],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Opportunistic Official", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Villain"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "073", rarity: Common, language: "en"),
+    ],
+)

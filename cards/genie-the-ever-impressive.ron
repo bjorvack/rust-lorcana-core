@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "genie-the-ever-impressive",
+        name: CardName(name: "Genie", also_named: []),
+        inks: [Emerald],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "The Ever Impressive", strength: 2, willpower: 3, lore: 1),
+        classifications: ["Dreamborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "077", rarity: Common, language: "en"),
+    ],
+)

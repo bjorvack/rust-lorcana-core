@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "fan-the-flames",
+        name: CardName(name: "Fan the Flames", also_named: []),
+        inks: [Ruby],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Ready chosen character. They can't quest for the rest of this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "131", rarity: Uncommon, language: "en"),
+    ],
+)

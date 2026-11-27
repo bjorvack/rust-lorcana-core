@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "dragon-fire",
+        name: CardName(name: "Dragon Fire", also_named: []),
+        inks: [Ruby],
+        cost: 5,
+        inkable: false,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Banish chosen character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "130", rarity: Uncommon, language: "en"),
+    ],
+)

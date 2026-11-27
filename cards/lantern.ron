@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "lantern",
+        name: CardName(name: "Lantern", also_named: []),
+        inks: [Amber],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "BIRTHDAY LIGHTS {E} — You pay 1 {I} less for the next character you play this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "033", rarity: Rare, language: "en"),
+    ],
+)

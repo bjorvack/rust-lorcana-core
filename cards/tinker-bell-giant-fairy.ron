@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "tinker-bell-giant-fairy",
+        name: CardName(name: "Tinker Bell", also_named: []),
+        inks: [Steel],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Giant Fairy", strength: 4, willpower: 5, lore: 2),
+        classifications: ["Floodborn", "Ally", "Fairy"],
+        text: "Shift 4 (You may pay 4 {I} to play this on top of one of your characters named Tinker Bell.)\nROCK THE BOAT When you play this character, deal 1 damage to each opposing character.\nPUNY PIRATE! During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen opposing character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "193", rarity: SuperRare, language: "en"),
+        Printing(set: 1, collector_number: "216", rarity: Enchanted, language: "en"),
+    ],
+)

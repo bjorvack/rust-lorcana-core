@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "prince-phillip-dragonslayer",
+        name: CardName(name: "Prince Phillip", also_named: []),
+        inks: [Amber],
+        cost: 4,
+        inkable: false,
+        kind: Character(version: "Dragonslayer", strength: 3, willpower: 3, lore: 2),
+        classifications: ["Storyborn", "Hero", "Prince"],
+        text: "HEROISM When this character challenges and is banished, you may banish the challenged character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "016", rarity: Uncommon, language: "en"),
+    ],
+)

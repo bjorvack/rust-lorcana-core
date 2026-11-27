@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "be-our-guest",
+        name: CardName(name: "Be Our Guest", also_named: []),
+        inks: [Amber],
+        cost: 2,
+        inkable: true,
+        kind: Action(song: true),
+        classifications: [],
+        text: "(A character with cost 2 or more can {E} to sing this song for free.)\nLook at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "025", rarity: Uncommon, language: "en"),
+    ],
+)

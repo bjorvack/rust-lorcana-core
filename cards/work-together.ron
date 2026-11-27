@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "work-together",
+        name: CardName(name: "Work Together", also_named: []),
+        inks: [Sapphire],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character's {S} this turn.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "165", rarity: Common, language: "en"),
+    ],
+)

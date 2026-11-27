@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "belle-inventive-engineer",
+        name: CardName(name: "Belle", also_named: []),
+        inks: [Sapphire],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Inventive Engineer", strength: 2, willpower: 3, lore: 2),
+        classifications: ["Dreamborn", "Hero", "Princess", "Inventor"],
+        text: "TINKER Whenever this character quests, you pay 1 {I} less for the next item you play this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "141", rarity: Uncommon, language: "en"),
+    ],
+)

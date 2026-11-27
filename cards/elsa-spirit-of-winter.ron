@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "elsa-spirit-of-winter",
+        name: CardName(name: "Elsa", also_named: []),
+        inks: [Amethyst],
+        cost: 8,
+        inkable: false,
+        kind: Character(version: "Spirit of Winter", strength: 4, willpower: 6, lore: 3),
+        classifications: ["Floodborn", "Hero", "Queen", "Sorcerer"],
+        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Elsa.)\nDEEP FREEZE When you play this character, exert up to 2 chosen characters. They can't ready at the start of their next turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "042", rarity: Legendary, language: "en"),
+        Printing(set: 1, collector_number: "207", rarity: Enchanted, language: "en"),
+    ],
+)

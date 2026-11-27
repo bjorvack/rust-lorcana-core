@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "stampede",
+        name: CardName(name: "Stampede", also_named: []),
+        inks: [Emerald],
+        cost: 1,
+        inkable: false,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Deal 2 damage to chosen damaged character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "096", rarity: Common, language: "en"),
+    ],
+)

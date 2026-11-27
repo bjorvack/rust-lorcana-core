@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "the-beast-is-mine",
+        name: CardName(name: "The Beast is Mine!", also_named: []),
+        inks: [Emerald],
+        cost: 3,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Chosen character gains Reckless during their next turn. (They can't quest and must challenge if able.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "099", rarity: Uncommon, language: "en"),
+    ],
+)

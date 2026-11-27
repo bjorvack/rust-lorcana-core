@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "dinglehopper",
+        name: CardName(name: "Dinglehopper", also_named: []),
+        inks: [Amber],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "STRAIGHTEN HAIR {E} — Remove up to 1 damage from chosen character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "032", rarity: Common, language: "en"),
+    ],
+)

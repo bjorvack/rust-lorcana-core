@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "cut-to-the-chase",
+        name: CardName(name: "Cut to the Chase", also_named: []),
+        inks: [Ruby],
+        cost: 2,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Chosen character gains Rush this turn. (They can challenge the turn they're played.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "129", rarity: Uncommon, language: "en"),
+    ],
+)

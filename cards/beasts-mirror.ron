@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "beasts-mirror",
+        name: CardName(name: "Beast's Mirror", also_named: []),
+        inks: [Steel],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "SHOW ME {E}, 3 {I} — If you have no cards in your hand, draw a card.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "201", rarity: Common, language: "en"),
+    ],
+)

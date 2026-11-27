@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "merlin-self-appointed-mentor",
+        name: CardName(name: "Merlin", also_named: []),
+        inks: [Sapphire],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Self-Appointed Mentor", strength: 3, willpower: 4, lore: 1),
+        classifications: ["Dreamborn", "Mentor", "Sorcerer"],
+        text: "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "153", rarity: Common, language: "en"),
+    ],
+)

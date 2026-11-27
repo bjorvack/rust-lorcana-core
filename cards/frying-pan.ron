@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "frying-pan",
+        name: CardName(name: "Frying Pan", also_named: []),
+        inks: [Steel],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "CLANG! Banish this item — Chosen character can't challenge during their next turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "202", rarity: Uncommon, language: "en"),
+    ],
+)

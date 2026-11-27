@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "olaf-friendly-snowman",
+        name: CardName(name: "Olaf", also_named: []),
+        inks: [Amethyst],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Friendly Snowman", strength: 1, willpower: 3, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "052", rarity: Uncommon, language: "en"),
+    ],
+)

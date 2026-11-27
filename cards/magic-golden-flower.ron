@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "magic-golden-flower",
+        name: CardName(name: "Magic Golden Flower", also_named: []),
+        inks: [Sapphire],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "HEALING POLLEN Banish this item — Remove up to 3 damage from chosen character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "169", rarity: Common, language: "en"),
+    ],
+)

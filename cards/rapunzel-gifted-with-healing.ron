@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "rapunzel-gifted-with-healing",
+        name: CardName(name: "Rapunzel", also_named: []),
+        inks: [Amber],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Gifted with Healing", strength: 1, willpower: 5, lore: 2),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "GLEAM AND GLOW When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "018", rarity: Legendary, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "aladdin-street-rat",
+        name: CardName(name: "Aladdin", also_named: []),
+        inks: [Ruby],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Street Rat", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Hero"],
+        text: "IMPROVISE When you play this character, each opponent loses 1 lore.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "105", rarity: Common, language: "en"),
+    ],
+)

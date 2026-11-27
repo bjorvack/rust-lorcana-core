@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "moana-chosen-by-the-ocean",
+        name: CardName(name: "Moana", also_named: []),
+        inks: [Ruby],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Chosen by the Ocean", strength: 2, willpower: 6, lore: 2),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "THIS IS NOT WHO YOU ARE When you play this character, you may banish chosen character named Te Kā.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "117", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "a-whole-new-world",
+        name: CardName(name: "A Whole New World", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: false,
+        kind: Action(song: true),
+        classifications: [],
+        text: "(A character with cost 5 or more can {E} to sing this song for free.)\nEach player discards their hand and draws 7 cards.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "195", rarity: SuperRare, language: "en"),
+    ],
+)

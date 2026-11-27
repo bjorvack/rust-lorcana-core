@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "you-have-forgotten-me",
+        name: CardName(name: "You Have Forgotten Me", also_named: []),
+        inks: [Amber],
+        cost: 4,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Each opponent chooses and discards 2 cards.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "031", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "ariel-whoseit-collector",
+        name: CardName(name: "Ariel", also_named: []),
+        inks: [Sapphire],
+        cost: 4,
+        inkable: false,
+        kind: Character(version: "Whoseit Collector", strength: 3, willpower: 3, lore: 1),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "LOOK AT THIS STUFF Whenever you play an item, you may ready this character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "137", rarity: Rare, language: "en"),
+    ],
+)

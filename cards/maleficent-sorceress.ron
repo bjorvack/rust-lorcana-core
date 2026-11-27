@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "maleficent-sorceress",
+        name: CardName(name: "Maleficent", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Sorceress", strength: 2, willpower: 2, lore: 1),
+        classifications: ["Storyborn", "Villain", "Sorcerer"],
+        text: "CAST MY SPELL! When you play this character, you may draw a card.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "049", rarity: Common, language: "en"),
+    ],
+)

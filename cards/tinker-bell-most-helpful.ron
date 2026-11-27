@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "tinker-bell-most-helpful",
+        name: CardName(name: "Tinker Bell", also_named: []),
+        inks: [Emerald],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Most Helpful", strength: 2, willpower: 3, lore: 2),
+        classifications: ["Storyborn", "Ally", "Fairy"],
+        text: "Evasive (Only characters with Evasive can challenge this character.)\nPIXIE DUST When you play this character, chosen character gains Evasive this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "093", rarity: Common, language: "en"),
+    ],
+)

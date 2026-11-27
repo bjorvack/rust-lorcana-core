@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "scepter-of-arendelle",
+        name: CardName(name: "Scepter of Arendelle", also_named: []),
+        inks: [Sapphire],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "COMMAND {E} — Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character's {S} this turn.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "170", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -134,6 +134,14 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 - Prefer one file per base gameplay card.
 - Do not create separate gameplay definitions for Enchanted alternate arts.
 
+The catalog scaffold (`cards/` with the `set-1.ron` manifest and one file per
+base gameplay card, plus the machine-checked coverage matrix at
+`cards/sets/set-1-coverage.ron`) is generated from the Lorcast Set 1 API by
+`scripts/generate-set-one-catalog.py` and verified by
+`crates/lorcana-cards/tests/set_one_catalog.rs`. Generated statistics,
+printings, and text are research data until the official-text review
+(task 5.2); mechanics are encoded per behavior-family batch.
+
 ## Set 1 golden cases
 
 The first card-content batch should prove the AST on Set 1 examples such as:

@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "aladdin-heroic-outlaw",
+        name: CardName(name: "Aladdin", also_named: []),
+        inks: [Ruby],
+        cost: 7,
+        inkable: true,
+        kind: Character(version: "Heroic Outlaw", strength: 5, willpower: 5, lore: 2),
+        classifications: ["Floodborn", "Hero"],
+        text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Aladdin.)\nDARING EXPLOIT During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "104", rarity: SuperRare, language: "en"),
+        Printing(set: 1, collector_number: "211", rarity: Enchanted, language: "en"),
+    ],
+)

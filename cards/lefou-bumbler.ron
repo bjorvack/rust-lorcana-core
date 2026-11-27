@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "lefou-bumbler",
+        name: CardName(name: "LeFou", also_named: []),
+        inks: [Amber],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Bumbler", strength: 1, willpower: 2, lore: 2),
+        classifications: ["Storyborn", "Ally"],
+        text: "LOYAL If you have a character named Gaston in play, you pay 1 {I} less to play this character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "008", rarity: Uncommon, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "starkey-hooks-henchman",
+        name: CardName(name: "Starkey", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Hook's Henchman", strength: 5, willpower: 4, lore: 1),
+        classifications: ["Storyborn", "Ally", "Pirate"],
+        text: "AYE AYE, CAPTAIN While you have a Captain character in play, this character gets +1 {L}.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "191", rarity: Uncommon, language: "en"),
+    ],
+)

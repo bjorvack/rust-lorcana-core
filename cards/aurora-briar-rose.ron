@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "aurora-briar-rose",
+        name: CardName(name: "Aurora", also_named: []),
+        inks: [Sapphire],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Briar Rose", strength: 2, willpower: 5, lore: 1),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "DISARMING BEAUTY When you play this character, chosen character gets -2 {S} this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "138", rarity: Common, language: "en"),
+    ],
+)

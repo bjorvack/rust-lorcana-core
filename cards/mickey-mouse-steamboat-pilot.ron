@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "mickey-mouse-steamboat-pilot",
+        name: CardName(name: "Mickey Mouse", also_named: []),
+        inks: [Emerald],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Steamboat Pilot", strength: 3, willpower: 4, lore: 1),
+        classifications: ["Storyborn", "Hero", "Captain"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "089", rarity: Common, language: "en"),
+    ],
+)

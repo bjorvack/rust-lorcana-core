@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "cheshire-cat-not-all-there",
+        name: CardName(name: "Cheshire Cat", also_named: []),
+        inks: [Emerald],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Not All There", strength: 0, willpower: 3, lore: 2),
+        classifications: ["Storyborn"],
+        text: "LOSE SOMETHING? When this character is challenged and banished, banish the challenging character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "071", rarity: Uncommon, language: "en"),
+    ],
+)

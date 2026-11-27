@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "abu-mischievous-monkey",
+        name: CardName(name: "Abu", also_named: []),
+        inks: [Ruby],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Mischievous Monkey", strength: 3, willpower: 2, lore: 2),
+        classifications: ["Storyborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "103", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "gantu-galactic-federation-captain",
+        name: CardName(name: "Gantu", also_named: []),
+        inks: [Steel],
+        cost: 8,
+        inkable: true,
+        kind: Character(version: "Galactic Federation Captain", strength: 6, willpower: 6, lore: 2),
+        classifications: ["Storyborn", "Alien", "Captain"],
+        text: "UNDER ARREST Characters with cost 2 or less can't challenge your characters.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "178", rarity: Legendary, language: "en"),
+    ],
+)

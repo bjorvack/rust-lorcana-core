@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "donald-duck-strutting-his-stuff",
+        name: CardName(name: "Donald Duck", also_named: []),
+        inks: [Sapphire],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Strutting His Stuff", strength: 4, willpower: 3, lore: 2),
+        classifications: ["Dreamborn", "Hero", "Inventor"],
+        text: "Ward (Opponents can't choose this character except to challenge.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "144", rarity: Common, language: "en"),
+    ],
+)

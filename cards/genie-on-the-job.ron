@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "genie-on-the-job",
+        name: CardName(name: "Genie", also_named: []),
+        inks: [Emerald],
+        cost: 6,
+        inkable: false,
+        kind: Character(version: "On the Job", strength: 3, willpower: 4, lore: 2),
+        classifications: ["Storyborn", "Ally"],
+        text: "Evasive (Only characters with Evasive can challenge this character.)\nDISAPPEAR When you play this character, you may return chosen character to their player's hand.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "075", rarity: SuperRare, language: "en"),
+        Printing(set: 1, collector_number: "209", rarity: Enchanted, language: "en"),
+    ],
+)

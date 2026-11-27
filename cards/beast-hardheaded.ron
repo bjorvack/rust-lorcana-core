@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "beast-hardheaded",
+        name: CardName(name: "Beast", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Hardheaded", strength: 4, willpower: 4, lore: 2),
+        classifications: ["Storyborn", "Hero", "Prince"],
+        text: "BREAK When you play this character, you may banish chosen item.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "172", rarity: Uncommon, language: "en"),
+    ],
+)

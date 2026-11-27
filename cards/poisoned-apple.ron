@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "poisoned-apple",
+        name: CardName(name: "Poisoned Apple", also_named: []),
+        inks: [Ruby],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "TAKE A BITE... 1 {I}, Banish this item — Exert chosen character. If a Princess character is chosen, banish her instead.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "134", rarity: Rare, language: "en"),
+    ],
+)

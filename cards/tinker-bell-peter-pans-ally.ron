@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "tinker-bell-peter-pans-ally",
+        name: CardName(name: "Tinker Bell", also_named: []),
+        inks: [Amethyst],
+        cost: 5,
+        inkable: false,
+        kind: Character(version: "Peter Pan's Ally", strength: 3, willpower: 3, lore: 2),
+        classifications: ["Storyborn", "Ally", "Fairy"],
+        text: "Evasive (Only characters with Evasive can challenge this character.)\nLOYAL AND DEVOTED Your characters named Peter Pan gain Challenger +1. (They get +1 {S} while challenging.)",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "058", rarity: Common, language: "en"),
+    ],
+)

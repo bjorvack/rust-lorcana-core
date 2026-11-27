@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "the-wardrobe-belles-confidant",
+        name: CardName(name: "The Wardrobe", also_named: []),
+        inks: [Amethyst],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Belle's Confidant", strength: 3, willpower: 4, lore: 1),
+        classifications: ["Dreamborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "057", rarity: Common, language: "en"),
+    ],
+)

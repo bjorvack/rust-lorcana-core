@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "genie-powers-unleashed",
+        name: CardName(name: "Genie", also_named: []),
+        inks: [Emerald],
+        cost: 8,
+        inkable: false,
+        kind: Character(version: "Powers Unleashed", strength: 3, willpower: 5, lore: 3),
+        classifications: ["Floodborn", "Hero"],
+        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Genie.)\nEvasive (Only characters with Evasive can challenge this character.)\nPHENOMENAL COSMIC POWER! Whenever this character quests, you may play an action with cost 5 or less for free.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "076", rarity: Rare, language: "en"),
+    ],
+)

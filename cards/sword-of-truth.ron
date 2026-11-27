@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "sword-of-truth",
+        name: CardName(name: "Sword of Truth", also_named: []),
+        inks: [Ruby],
+        cost: 4,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        text: "FINAL ENCHANTMENT Banish this item — Banish chosen Villain character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "136", rarity: Rare, language: "en"),
+    ],
+)

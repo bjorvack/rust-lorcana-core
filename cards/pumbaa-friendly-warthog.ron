@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "pumbaa-friendly-warthog",
+        name: CardName(name: "Pumbaa", also_named: []),
+        inks: [Amber],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Friendly Warthog", strength: 3, willpower: 5, lore: 1),
+        classifications: ["Storyborn", "Ally"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "017", rarity: Common, language: "en"),
+    ],
+)

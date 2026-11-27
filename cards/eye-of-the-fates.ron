@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "eye-of-the-fates",
+        name: CardName(name: "Eye of the Fates", also_named: []),
+        inks: [Sapphire],
+        cost: 4,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        text: "SEE THE FUTURE {E} — Chosen character gets +1 {L} this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "167", rarity: Uncommon, language: "en"),
+    ],
+)

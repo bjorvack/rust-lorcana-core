@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "minnie-mouse-always-classy",
+        name: CardName(name: "Minnie Mouse", also_named: []),
+        inks: [Ruby],
+        cost: 1,
+        inkable: true,
+        kind: Character(version: "Always Classy", strength: 1, willpower: 3, lore: 1),
+        classifications: ["Storyborn", "Hero"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "116", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "reflection",
+        name: CardName(name: "Reflection", also_named: []),
+        inks: [Amethyst],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: true),
+        classifications: [],
+        text: "(A character with cost 1 or more can {E} to sing this song for free.)\nLook at the top 3 cards of your deck. Put them back on the top of your deck in any order.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "065", rarity: Uncommon, language: "en"),
+    ],
+)

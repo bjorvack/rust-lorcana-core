@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "grab-your-sword",
+        name: CardName(name: "Grab Your Sword", also_named: []),
+        inks: [Steel],
+        cost: 5,
+        inkable: false,
+        kind: Action(song: true),
+        classifications: [],
+        text: "(A character with cost 5 or more can {E} to sing this song for free.)\nDeal 2 damage to each opposing character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "198", rarity: Rare, language: "en"),
+    ],
+)

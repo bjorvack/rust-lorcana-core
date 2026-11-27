@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "goofy-musketeer",
+        name: CardName(name: "Goofy", also_named: []),
+        inks: [Amber],
+        cost: 5,
+        inkable: true,
+        kind: Character(version: "Musketeer", strength: 3, willpower: 6, lore: 1),
+        classifications: ["Dreamborn", "Hero", "Musketeer"],
+        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nAND TWO FOR TEA! When you play this character, you may remove up to 2 damage from each of your Musketeer characters.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "004", rarity: Uncommon, language: "en"),
+    ],
+)

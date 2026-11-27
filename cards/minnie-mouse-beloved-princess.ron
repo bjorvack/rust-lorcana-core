@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "minnie-mouse-beloved-princess",
+        name: CardName(name: "Minnie Mouse", also_named: []),
+        inks: [Amber],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Beloved Princess", strength: 2, willpower: 3, lore: 1),
+        classifications: ["Dreamborn", "Princess"],
+        text: "",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "013", rarity: Common, language: "en"),
+    ],
+)

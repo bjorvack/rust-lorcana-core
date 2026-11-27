@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "mother-gothel-selfish-manipulator",
+        name: CardName(name: "Mother Gothel", also_named: []),
+        inks: [Emerald],
+        cost: 6,
+        inkable: true,
+        kind: Character(version: "Selfish Manipulator", strength: 3, willpower: 6, lore: 2),
+        classifications: ["Storyborn", "Villain"],
+        text: "SKIP THE DRAMA, STAY WITH MAMA While this character is exerted, opposing characters can't quest.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "090", rarity: SuperRare, language: "en"),
+    ],
+)

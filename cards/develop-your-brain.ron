@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "develop-your-brain",
+        name: CardName(name: "Develop Your Brain", also_named: []),
+        inks: [Sapphire],
+        cost: 1,
+        inkable: true,
+        kind: Action(song: false),
+        classifications: [],
+        text: "Look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of the deck.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "161", rarity: Common, language: "en"),
+    ],
+)

@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "let-it-go",
+        name: CardName(name: "Let It Go", also_named: []),
+        inks: [Sapphire],
+        cost: 5,
+        inkable: true,
+        kind: Action(song: true),
+        classifications: [],
+        text: "(A character with cost 5 or more can {E} to sing this song for free.)\nPut chosen character into their player's inkwell facedown and exerted.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "163", rarity: Rare, language: "en"),
+    ],
+)

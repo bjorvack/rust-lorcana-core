@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "cruella-de-vil-miserable-as-usual",
+        name: CardName(name: "Cruella De Vil", also_named: []),
+        inks: [Emerald],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Miserable as Usual", strength: 1, willpower: 3, lore: 1),
+        classifications: ["Storyborn", "Villain"],
+        text: "YOU'LL BE SORRY! When this character is challenged and banished, you may return chosen character to their player's hand.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "072", rarity: Rare, language: "en"),
+    ],
+)

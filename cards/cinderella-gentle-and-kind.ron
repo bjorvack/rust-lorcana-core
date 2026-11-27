@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "cinderella-gentle-and-kind",
+        name: CardName(name: "Cinderella", also_named: []),
+        inks: [Amber],
+        cost: 4,
+        inkable: true,
+        kind: Character(version: "Gentle and Kind", strength: 2, willpower: 5, lore: 2),
+        classifications: ["Storyborn", "Hero", "Princess"],
+        text: "Singer 5 (This character counts as cost 5 to sing songs.)\nA WONDERFUL DREAM {E} — Remove up to 3 damage from chosen Princess character.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "003", rarity: Uncommon, language: "en"),
+    ],
+)

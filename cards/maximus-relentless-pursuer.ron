@@ -1,0 +1,16 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "maximus-relentless-pursuer",
+        name: CardName(name: "Maximus", also_named: []),
+        inks: [Amber],
+        cost: 3,
+        inkable: true,
+        kind: Character(version: "Relentless Pursuer", strength: 3, willpower: 3, lore: 1),
+        classifications: ["Dreamborn", "Ally"],
+        text: "HORSE KICK When you play this character, chosen character gets -2 {S} this turn.",
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "011", rarity: Uncommon, language: "en"),
+    ],
+)
