@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "King of Olympus", strength: 6, willpower: 7, lore: 1),
         classifications: ["Floodborn", "Villain", "King", "Deity"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Hades.)\nSINISTER PLOT This character gets +1 {L} for each other Villain character you have in play.",
+        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
     ),
     printings: [
         Printing(set: 1, collector_number: "005", rarity: Rare, language: "en"),

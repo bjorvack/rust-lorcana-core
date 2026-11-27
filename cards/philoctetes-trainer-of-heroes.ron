@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Trainer of Heroes", strength: 3, willpower: 1, lore: 1),
         classifications: ["Storyborn", "Mentor"],
         text: "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
+        keywords: [Support],
     ),
     printings: [
         Printing(set: 1, collector_number: "156", rarity: Common, language: "en"),

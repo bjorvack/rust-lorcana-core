@@ -92,7 +92,7 @@
     NameEntry(name: "Hidden Cove", version: Some("Tranquil Haven"), kind: Location),
     NameEntry(name: "Horace", version: Some("No-Good Scoundrel"), kind: Character),
     NameEntry(name: "Iago", version: Some("Loud-Mouthed Parrot"), kind: Character),
-    NameEntry(name: "If it's Not Baroque", version: None, kind: Action),
+    NameEntry(name: "If It's Not Baroque", version: None, kind: Action),
     NameEntry(name: "Jafar", version: Some("Keeper of Secrets"), kind: Character),
     NameEntry(name: "Jafar", version: Some("Wicked Sorcerer"), kind: Character),
     NameEntry(name: "Jasmine", version: Some("Disguised"), kind: Character),

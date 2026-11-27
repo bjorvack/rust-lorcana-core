@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Strutting His Stuff", strength: 4, willpower: 3, lore: 2),
         classifications: ["Dreamborn", "Hero", "Inventor"],
         text: "Ward (Opponents can't choose this character except to challenge.)",
+        keywords: [Ward],
     ),
     printings: [
         Printing(set: 1, collector_number: "144", rarity: Common, language: "en"),

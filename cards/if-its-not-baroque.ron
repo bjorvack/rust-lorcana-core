@@ -2,7 +2,7 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "if-its-not-baroque",
-        name: CardName(name: "If it's Not Baroque", also_named: []),
+        name: CardName(name: "If It's Not Baroque", also_named: []),
         inks: [Sapphire],
         cost: 3,
         inkable: false,

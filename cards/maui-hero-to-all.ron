@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Hero to All", strength: 6, willpower: 5, lore: 0),
         classifications: ["Storyborn", "Hero", "Deity"],
         text: "Rush (This character can challenge the turn they're played.)\nReckless (This character can't quest and must challenge each turn if able.)",
+        keywords: [Rush, Reckless],
     ),
     printings: [
         Printing(set: 1, collector_number: "114", rarity: Rare, language: "en"),

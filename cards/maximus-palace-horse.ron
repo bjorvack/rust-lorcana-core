@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Palace Horse", strength: 4, willpower: 5, lore: 1),
         classifications: ["Storyborn", "Ally"],
         text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nSupport (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
+        keywords: [Bodyguard, Support],
     ),
     printings: [
         Printing(set: 1, collector_number: "010", rarity: SuperRare, language: "en"),

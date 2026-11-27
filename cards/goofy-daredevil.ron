@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Daredevil", strength: 3, willpower: 4, lore: 2),
         classifications: ["Dreamborn", "Hero"],
         text: "Evasive (Only characters with Evasive can challenge this character.)",
+        keywords: [Evasive],
     ),
     printings: [
         Printing(set: 1, collector_number: "111", rarity: Common, language: "en"),

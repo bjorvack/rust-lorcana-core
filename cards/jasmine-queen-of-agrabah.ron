@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Queen of Agrabah", strength: 2, willpower: 5, lore: 2),
         classifications: ["Floodborn", "Hero", "Princess", "Queen"],
         text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)\nCARETAKER When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.",
+        keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName)],
     ),
     printings: [
         Printing(set: 1, collector_number: "149", rarity: Rare, language: "en"),

@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Fearless Fighter", strength: 3, willpower: 2, lore: 1),
         classifications: ["Storyborn", "Hero"],
         text: "Rush (This character can challenge the turn they're played.)",
+        keywords: [Rush],
     ),
     printings: [
         Printing(set: 1, collector_number: "119", rarity: Common, language: "en"),

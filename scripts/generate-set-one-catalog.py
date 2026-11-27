@@ -1,35 +1,62 @@
-"""Generate the Set 1 (The First Chapter) card catalog from the Lorcast API.
+"""Generate the Set 1 (The First Chapter) card catalog from research data.
 
 Writes `cards/*.ron` (one file per base gameplay definition, printings
-included), the `cards/sets/set-1.ron` manifest, and the
-`cards/sets/set-1-coverage.ron` matrix. The committed RON files are the
+included), the `cards/sets/set-1.ron` manifest, the machine-checked
+`cards/sets/set-1-coverage.ron` matrix, and the generated manual-encoding
+worklist `cards/sets/set-1-triage.md`. The committed RON files are the
 source of truth afterwards; rerunning regenerates them and is useful for
-auditing the derivation. Mechanics (keywords, abilities, effects, play
-options) are intentionally not generated: they are encoded and tested in
-behavior-family batches. Lorcast is the research source, not the authority —
-every non-vanilla card must still be reviewed against current official
-English card text (add-set-one-content task 5.2) before behavior encoding.
+auditing the derivation.
 
-Usage: scripts/generate-set-one-catalog.py [--snapshot PATH]
+Sources:
+- Lorcast Set 1 API (`--snapshot`): statistics, printings, display text.
+- LorcanaJSON set data (`--abilities`): structured keyword instances with
+  values, typed abilities, clarifications, and errata; also the triage
+  worklist input. Both are research sources, not authorities — every
+  non-vanilla card must still be reviewed against current official English
+  card text (add-set-one-content task 5.2) before behavior encoding.
+
+Keyword instances are the only mechanics the script emits: they are typed,
+unambiguous data (the nine Set 1 keywords with their printed values).
+Abilities, effects, and play options are never generated; they are encoded
+and tested by hand in behavior-family batches.
+
+Usage: scripts/generate-set-one-catalog.py [--snapshot PATH] [--abilities PATH]
 """
 import argparse
 import json
-import os
 import urllib.request
 from collections import Counter
 from pathlib import Path
 
 API_URL = "https://api.lorcast.com/v0/sets/1/cards"
+ABILITIES_URL = "https://lorcanajson.org/files/current/en/sets/setdata.1.json"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CARDS_DIR = REPO_ROOT / "cards"
 EXPECTED_DEFINITIONS = 204
 EXPECTED_PRINTINGS = 216
 
+# Official capitalization per the card gallery and app data; the Lorcast
+# research source lowercases "it's" (slug is unaffected).
+NAME_OVERRIDES = {("If it's Not Baroque", None): "If It's Not Baroque"}
 
-def load_snapshot(snapshot: str | None) -> list[dict]:
-    if snapshot:
-        return json.loads(Path(snapshot).read_text())
-    with urllib.request.urlopen(API_URL, timeout=30) as response:
+# Keyword name to typed RON template. `N` is replaced with the printed
+# keyword value; unit keywords carry none. Set 1 Shift always targets a
+# character of the same name, verified per card against the reminder text.
+KEYWORD_TEMPLATES = {
+    "Bodyguard": "Bodyguard",
+    "Challenger": "Challenger({N})",
+    "Evasive": "Evasive",
+    "Reckless": "Reckless",
+    "Rush": "Rush",
+    "Shift": "Shift(cost: Ink(Fixed({N})), target_requirement: SameName)",
+    "Singer": "Singer({N})",
+    "Support": "Support",
+    "Ward": "Ward",
+}
+
+
+def fetch_json(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=30) as response:
         return json.loads(response.read().decode())
 
 
@@ -69,15 +96,87 @@ def pad(collector_number: str) -> str:
     return collector_number.zfill(3)
 
 
+def mechanics_projection(card: dict) -> tuple:
+    """The mechanics-relevant fields of a LorcanaJSON card, ignoring OCR
+    line-wrap noise in fullText that differs between printings."""
+    abilities = tuple(
+        (
+            ability.get("type"),
+            ability.get("keyword"),
+            ability.get("keywordValueNumber"),
+            ability.get("name"),
+            ability.get("effect"),
+        )
+        for ability in card.get("abilities") or []
+    )
+    return abilities, tuple(card.get("effects") or [])
+
+
+def load_abilities(path: str | None) -> dict[str, dict]:
+    """LorcanaJSON cards indexed by gameplay slug, base printing only."""
+    payload = json.loads(Path(path).read_text()) if path else fetch_json(ABILITIES_URL)
+    by_slug: dict[str, dict] = {}
+    for card in payload["cards"]:
+        if card["rarity"] == "Special":
+            continue
+        key = slug(card["fullName"])
+        existing = by_slug.get(key)
+        if existing is None:
+            by_slug[key] = card
+        else:
+            # Base and Enchanted printings are one gameplay card; the
+            # enchanted entry must not carry different mechanics.
+            assert mechanics_projection(existing) == mechanics_projection(card), key
+    return by_slug
+
+
+def keyword_ron(card: dict) -> str:
+    names = [a["keyword"] for a in card.get("abilities") or [] if a["type"] == "keyword"]
+    listed = set(card.get("keywordAbilities") or [])
+    assert listed == set(names), (card["fullName"], names, listed)
+    instances = []
+    for ability in card.get("abilities") or []:
+        if ability["type"] != "keyword":
+            continue
+        template = KEYWORD_TEMPLATES[ability["keyword"]]
+        if "{N}" in template:
+            value = ability.get("keywordValueNumber")
+            assert value is not None, (card["fullName"], ability)
+            if ability["keyword"] == "Shift":
+                # Set 1 Shift targets a character sharing the card's name.
+                assert "named" in (ability.get("reminderText") or ""), card["fullName"]
+            instances.append(template.replace("{N}", str(value)))
+        else:
+            instances.append(template)
+    return ", ".join(instances)
+
+
+def keyword_names(card: dict) -> list[str]:
+    return [a["keyword"] for a in card.get("abilities") or [] if a["type"] == "keyword"]
+
+
+def has_non_keyword_mechanics(card: dict) -> bool:
+    abilities = card.get("abilities") or []
+    return bool(card.get("effects")) or any(a["type"] != "keyword" for a in abilities)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", help="Path to a cached lorcast set-1 JSON dump")
+    parser.add_argument("--abilities", help="Path to a cached lorcanajson setdata.1.json")
+    parser.add_argument(
+        "--no-abilities",
+        action="store_true",
+        help="Skip keyword extraction and triage (statistics-only regeneration)",
+    )
     args = parser.parse_args()
 
     CARDS_DIR.mkdir(parents=True, exist_ok=True)
 
-    data = load_snapshot(args.snapshot)
+    data = fetch_json(API_URL) if args.snapshot is None else json.loads(Path(args.snapshot).read_text())
     assert len(data) == EXPECTED_PRINTINGS, f"expected {EXPECTED_PRINTINGS} printings, got {len(data)}"
+
+    abilities_index = {} if args.no_abilities else load_abilities(args.abilities)
 
     groups: dict[tuple[str, str | None], list[dict]] = {}
     for entry in data:
@@ -85,9 +184,12 @@ def main() -> None:
     assert len(groups) == EXPECTED_DEFINITIONS, f"expected {EXPECTED_DEFINITIONS} definitions, got {len(groups)}"
 
     kind_counts: Counter[str] = Counter()
+    status_counts: Counter[str] = Counter()
     entries: list[str] = []
+    triage: list[str] = []
 
     for (name, version), printings in sorted(groups.items()):
+        name = NAME_OVERRIDES.get((name, version), name)
         base = printings[0]
         types = set(base["type"])
         if "Character" in types:
@@ -116,6 +218,17 @@ def main() -> None:
         classifications = base.get("classifications") or []
         text = base.get("text") or ""
 
+        source = abilities_index.get(card_id)
+        if text.strip():
+            assert source is not None, f"no LorcanaJSON entry for {card_id}"
+            # The two research sources must agree on which keywords exist.
+            lorcast_keywords = set(base.get("keywords") or [])
+            assert lorcast_keywords == set(keyword_names(source)), card_id
+
+        keywords_line = ""
+        if source is not None and keyword_names(source):
+            keywords_line = f"        keywords: [{keyword_ron(source)}],\n"
+
         printings_sorted = sorted(printings, key=lambda p: int(p["collector_number"]))
         printing_lines = ",\n".join(
             f'        Printing(set: 1, collector_number: "{pad(p["collector_number"])}", '
@@ -135,7 +248,7 @@ def main() -> None:
         kind: {kind},
         classifications: [{classifications_str}],
         text: {ron_str(text)},
-    ),
+{keywords_line}    ),
     printings: [
 {printing_lines},
     ],
@@ -143,13 +256,19 @@ def main() -> None:
 """
         (CARDS_DIR / f"{card_id}.ron").write_text(body)
 
-        keywords = base.get("keywords") or []
         family = (
             "Vanilla"
             if not text.strip()
-            else ("Keywords: " + ", ".join(keywords) if keywords else "Unclassified")
+            else ("Keywords: " + ", ".join(keyword_names(source)) if keyword_names(source) else "Unclassified")
         )
-        status = "Encoded" if not text.strip() else "Pending"
+        if not text.strip():
+            status = "Encoded"
+        elif source is not None and not has_non_keyword_mechanics(source):
+            status = "Authored"
+        else:
+            status = "Pending"
+        status_counts[status] += 1
+
         numbers = ", ".join(pad(p["collector_number"]) for p in printings_sorted)
         entries.append(
             "        CoverageEntry(\n"
@@ -161,6 +280,9 @@ def main() -> None:
             "            tests: [],\n"
             "        )"
         )
+
+        if status != "Encoded" and source is not None:
+            triage.append(triage_section(card_id, full_name, status, source))
 
     cards_sets = CARDS_DIR / "sets"
     cards_sets.mkdir(parents=True, exist_ok=True)
@@ -180,11 +302,12 @@ def main() -> None:
 // crates/lorcana-cards/tests/set_one_catalog.rs: entry IDs must exactly match
 // the configured card files, and every entry needs a behavior family, an
 // official reference, and test locations before Set 1 completion. Data
-// derived from the Lorcast Set 1 API as the research source (see
-// scripts/generate-set-one-catalog.py); Lorcast is not authoritative, so
-// every non-vanilla card needs official-text review (task 5.2) before its
-// behavior batch. `status`: Encoded = mechanics data complete and covered,
-// Pending = text present but mechanics not yet encoded. The
+// derived from the Lorcast Set 1 API and LorcanaJSON (official app data) as
+// research sources (see scripts/generate-set-one-catalog.py); neither is
+// authoritative, so every non-vanilla card needs official-text review
+// (task 5.2) before its behavior batch. `status`: Encoded = mechanics data
+// complete and covered; Authored = keyword data complete, behavior tests
+// still outstanding; Pending = abilities or effects not yet encoded. The
 // set_one_completeness_reports_outstanding_gaps test reports the remaining
 // gaps and is enforced (un-ignored) at the Set 1 completion gate.
 CoverageMatrix(
@@ -195,10 +318,34 @@ CoverageMatrix(
 """
     (cards_sets / "set-1-coverage.ron").write_text(matrix)
 
+    triage_doc = "\n".join(triage)
+    (cards_sets / "set-1-triage.md").write_text(triage_doc)
+
     print("definitions:", len(groups), "kinds:", dict(kind_counts))
-    print("vanilla:", sum(1 for e in entries if '"Vanilla"' in e))
-    print("keyword cards:", sum(1 for e in entries if '"Keywords:' in e))
-    print("unclassified:", sum(1 for e in entries if '"Unclassified"' in e))
+    print("statuses:", dict(status_counts))
+
+
+def triage_section(card_id: str, full_name: str, status: str, source: dict) -> str:
+    lines = [f"## {full_name}", "", f"- id: `{card_id}`", f"- status: {status}"]
+    keywords = keyword_names(source)
+    if keywords:
+        lines.append(f"- keywords: {', '.join(keywords)} (authored)")
+    for ability in source.get("abilities") or []:
+        if ability["type"] == "keyword":
+            continue
+        label = ability.get("name") or ability["type"]
+        body = ability.get("effect") or ability.get("fullText") or ""
+        lines.append(f"- ability ({ability['type']}): {label} — {body}")
+    if source.get("abilities") and source.get("effects"):
+        lines.append("- note: character carries both abilities and effects")
+    for effect in source.get("effects") or []:
+        lines.append(f"- effect: {effect}")
+    for clarification in source.get("clarifications") or []:
+        lines.append(f"- official clarification: {clarification}")
+    for erratum in source.get("errata") or []:
+        lines.append(f"- errata history: {erratum}")
+    lines.append("")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

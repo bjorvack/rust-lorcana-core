@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Charlatan", strength: 0, willpower: 4, lore: 1),
         classifications: ["Storyborn", "Villain", "Sorcerer"],
         text: "Challenger +2 (While challenging, this character gets +2 {S}.)",
+        keywords: [Challenger(2)],
     ),
     printings: [
         Printing(set: 1, collector_number: "038", rarity: Common, language: "en"),

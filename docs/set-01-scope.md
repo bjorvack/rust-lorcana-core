@@ -136,11 +136,15 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 
 The catalog scaffold (`cards/` with the `set-1.ron` manifest and one file per
 base gameplay card, plus the machine-checked coverage matrix at
-`cards/sets/set-1-coverage.ron`) is generated from the Lorcast Set 1 API by
-`scripts/generate-set-one-catalog.py` and verified by
-`crates/lorcana-cards/tests/set_one_catalog.rs`. Generated statistics,
-printings, and text are research data until the official-text review
-(task 5.2); mechanics are encoded per behavior-family batch.
+`cards/sets/set-1-coverage.ron`) is generated from the Lorcast Set 1 API and
+LorcanaJSON (official app data) by `scripts/generate-set-one-catalog.py` and
+verified by `crates/lorcana-cards/tests/set_one_catalog.rs`. Generated
+statistics, printings, and text are research data until the official-text
+review (task 5.2). The script emits typed keyword instances (the nine Set 1
+keywords with their printed values) and the manual-encoding worklist
+`cards/sets/set-1-triage.md` (typed abilities, effects, clarifications, and
+errata per card); abilities, effects, and play options are always encoded by
+hand in behavior-family batches.
 
 ## Set 1 golden cases
 

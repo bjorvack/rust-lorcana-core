@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Ursula's Spy", strength: 3, willpower: 3, lore: 1),
         classifications: ["Storyborn", "Ally"],
         text: "Evasive (Only characters with Evasive can challenge this character.)\nSINISTER SLITHER Your characters named Flotsam gain Evasive.",
+        keywords: [Evasive],
     ),
     printings: [
         Printing(set: 1, collector_number: "046", rarity: Common, language: "en"),

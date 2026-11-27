@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Spirit of Winter", strength: 4, willpower: 6, lore: 3),
         classifications: ["Floodborn", "Hero", "Queen", "Sorcerer"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Elsa.)\nDEEP FREEZE When you play this character, exert up to 2 chosen characters. They can't ready at the start of their next turn.",
+        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
     ),
     printings: [
         Printing(set: 1, collector_number: "042", rarity: Legendary, language: "en"),

@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Brave Little Tailor", strength: 5, willpower: 5, lore: 4),
         classifications: ["Dreamborn", "Hero"],
         text: "Evasive (Only characters with Evasive can challenge this character.)",
+        keywords: [Evasive],
     ),
     printings: [
         Printing(set: 1, collector_number: "115", rarity: Legendary, language: "en"),

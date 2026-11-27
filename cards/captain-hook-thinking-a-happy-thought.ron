@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Thinking a Happy Thought", strength: 2, willpower: 5, lore: 1),
         classifications: ["Floodborn", "Villain", "Pirate", "Captain"],
         text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Captain Hook.)\nChallenger +3 (While challenging, this character gets +3 {S}.)\nSTOLEN DUST Characters with cost 3 or less can't challenge this character.",
+        keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName), Challenger(3)],
     ),
     printings: [
         Printing(set: 1, collector_number: "175", rarity: Rare, language: "en"),

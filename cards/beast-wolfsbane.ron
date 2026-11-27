@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Wolfsbane", strength: 4, willpower: 4, lore: 2),
         classifications: ["Dreamborn", "Hero", "Prince"],
         text: "Rush (This character can challenge the turn they're played.)\nROAR When you play this character, exert all opposing damaged characters.",
+        keywords: [Rush],
     ),
     printings: [
         Printing(set: 1, collector_number: "070", rarity: Legendary, language: "en"),

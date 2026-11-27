@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Wicked Sorcerer", strength: 2, willpower: 5, lore: 1),
         classifications: ["Dreamborn", "Villain", "Sorcerer"],
         text: "Challenger +3 (While challenging, this character gets +3 {S}.)",
+        keywords: [Challenger(3)],
     ),
     printings: [
         Printing(set: 1, collector_number: "045", rarity: Common, language: "en"),

@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Wonderful Thing", strength: 4, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Tigger"],
         text: "Evasive (Only characters with Evasive can challenge this character.)",
+        keywords: [Evasive],
     ),
     printings: [
         Printing(set: 1, collector_number: "127", rarity: Uncommon, language: "en"),

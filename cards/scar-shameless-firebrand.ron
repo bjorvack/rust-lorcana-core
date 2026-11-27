@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Shameless Firebrand", strength: 6, willpower: 6, lore: 1),
         classifications: ["Floodborn", "Villain", "King"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Scar.)\nROUSING SPEECH When you play this character, ready your characters with cost 3 or less. They can't quest for the rest of this turn.",
+        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
     ),
     printings: [
         Printing(set: 1, collector_number: "123", rarity: Rare, language: "en"),

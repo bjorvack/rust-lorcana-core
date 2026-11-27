@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Agent Provocateur", strength: 4, willpower: 5, lore: 3),
         classifications: ["Floodborn", "Villain", "Sorcerer"],
         text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Dr. Facilier.)\nINTO THE SHADOWS Whenever one of your other characters is banished in a challenge, you may return that card to your hand.",
+        keywords: [Shift(cost: Ink(Fixed(5)), target_requirement: SameName)],
     ),
     printings: [
         Printing(set: 1, collector_number: "037", rarity: Rare, language: "en"),

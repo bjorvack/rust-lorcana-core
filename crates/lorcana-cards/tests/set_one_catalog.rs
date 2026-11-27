@@ -192,7 +192,7 @@ fn coverage_matrix_covers_every_definition() {
         assert!(!entry.family.trim().is_empty(), "{} has no family", entry.id);
         assert!(entry.reference.starts_with("TFC "), "{} has no official reference", entry.id);
         assert!(
-            entry.status == "Encoded" || entry.status == "Pending",
+            matches!(entry.status.as_str(), "Encoded" | "Authored" | "Pending"),
             "{} has unknown status {:?}",
             entry.id,
             entry.status
@@ -221,7 +221,9 @@ fn set_one_completeness_reports_outstanding_gaps() {
     let mut pending: Vec<String> = Vec::new();
     let mut untested: Vec<String> = Vec::new();
     for entry in &matrix.entries {
-        if entry.status != "Encoded" {
+        // Pending = abilities or effects not yet encoded; anything without
+        // test locations still owes behavior coverage.
+        if entry.status == "Pending" {
             pending.push(full_name_of(&entry.id));
         }
         if entry.tests.is_empty() {

@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Ursula's Spy", strength: 3, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Ally"],
         text: "Rush (This character can challenge the turn they're played.)\nDEXTEROUS LUNGE Your characters named Jetsam gain Rush.",
+        keywords: [Rush],
     ),
     printings: [
         Printing(set: 1, collector_number: "043", rarity: Rare, language: "en"),

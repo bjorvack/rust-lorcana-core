@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Prince Ali", strength: 2, willpower: 2, lore: 1),
         classifications: ["Storyborn", "Hero", "Prince"],
         text: "Ward (Opponents can't choose this character except to challenge.)",
+        keywords: [Ward],
     ),
     printings: [
         Printing(set: 1, collector_number: "069", rarity: Common, language: "en"),

@@ -9,6 +9,7 @@ CardFile(
         kind: Character(version: "Powers Unleashed", strength: 3, willpower: 5, lore: 3),
         classifications: ["Floodborn", "Hero"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Genie.)\nEvasive (Only characters with Evasive can challenge this character.)\nPHENOMENAL COSMIC POWER! Whenever this character quests, you may play an action with cost 5 or less for free.",
+        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName), Evasive],
     ),
     printings: [
         Printing(set: 1, collector_number: "076", rarity: Rare, language: "en"),
