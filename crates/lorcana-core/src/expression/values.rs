@@ -373,6 +373,17 @@ pub enum EventKind {
     ObjectExerted,
     /// An exerted in-play object was readied.
     ObjectReadied,
+    /// A character quested: declared, exerted, and lore gained (CR 4.5).
+    CharacterQuested,
+    /// A challenge was declared; damage follows after declaration triggers
+    /// resolve (CR 4.6.4).
+    ChallengeDeclared,
+    /// The Start-of-Turn Phase began; "at the start of your turn" triggers
+    /// queue during the Ready step (CR 3.2.1.4).
+    StartOfTurnStarted,
+    /// The End-of-Turn Phase began; "at the end of turn" triggers queue and
+    /// resolve first (CR 3.4.1.1).
+    EndOfTurnStarted,
 }
 
 /// The kind of resource used for a payment.
@@ -776,6 +787,13 @@ pub enum TriggerExpr {
         /// The questing card, or any character when omitted.
         card: Option<Box<ReferenceExpr>>,
     },
+    /// A challenge was declared; the source object must be the challenger or
+    /// the defender.
+    ChallengeDeclared,
+    /// The Start-of-Turn Phase began (CR 3.2.1.4).
+    StartOfTurn,
+    /// The End-of-Turn Phase began (CR 3.4.1.1).
+    EndOfTurn,
 }
 
 #[cfg(test)]

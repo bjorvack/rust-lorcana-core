@@ -440,8 +440,8 @@ impl GameState {
     }
 
     /// In-place version of [`GameState::move_card`] used inside atomic
-    /// batches; callers must guarantee atomicity.
-    fn move_card_in_place(
+    /// batches and turn-action processes; callers must guarantee atomicity.
+    pub(crate) fn move_card_in_place(
         &mut self,
         instance_id: CardInstanceId,
         destination: Zone,
