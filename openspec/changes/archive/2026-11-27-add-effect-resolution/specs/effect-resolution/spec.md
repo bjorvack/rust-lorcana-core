@@ -95,11 +95,11 @@ The system SHALL queue trigger candidates, evaluate guards at trigger time, eval
 - **THEN** the trigger remains active if its duration and rules require it
 
 ### Requirement: Duration expiry
-The system SHALL expire effects and modifiers at their defined checkpoints and SHALL queue triggers caused by expiry rather than applying expiry as an immediate side effect.
+The system SHALL expire effects and modifiers at duration checkpoints during resolution, before game-state checks, so post-expiry state drives state-based results.
 
-#### Scenario: End-of-turn effects expire in order
-- **WHEN** the end of turn is reached
-- **THEN** end-of-turn triggers resolve, expiring effects end, expiry triggers queue, and a final game-state check occurs in the official order
+#### Scenario: Expiry precedes the game-state check
+- **WHEN** a duration ends during or before effect resolution
+- **THEN** the expired effects are swept at the duration checkpoint before the game-state check evaluates state-based results
 
 #### Scenario: Condition duration ends when condition stops
 - **WHEN** a duration is tied to a condition and the condition stops being true

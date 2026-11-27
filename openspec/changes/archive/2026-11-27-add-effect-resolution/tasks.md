@@ -30,6 +30,7 @@
 ## 4. Durations and replacements
 
 - [x] 4.1 Implement typed duration expiry at official checkpoints, including end-of-turn ordering and expiry-trigger queueing.
+  - Delivered: duration checkpoints scheduled at root-effect completion ahead of the game-state check, sweeping modifiers, generated effects, and replacements. Deferred to `add-turn-actions` (whose spec carries the end-of-turn ordering scenario): the end-of-turn interleaving of triggers and expiry, which requires the turn machine. See design.md.
 - [x] 4.2 Implement pre-event replacement application with self-replacement first, affected-player choice, one application per event, duplicate non-stacking, and node-scoped partial replacement that rewrites only the targeted effect or event node, and verify no post-event undo is used.
 - [x] 4.3 Add integration tests proving modified events produce correct history, triggers, and last-known information.
 
