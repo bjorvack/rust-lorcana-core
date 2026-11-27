@@ -25,6 +25,7 @@ A: The active player resolves first, so that player would lose the game.
 
 - id: `aladdin-street-rat`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))`
 - ability (triggered): IMPROVISE — When you play this character, each opponent loses 1 lore.
 
 ## Anna – Heir to Arendelle
@@ -58,6 +59,7 @@ A: Yes, the chosen character will stay exerted by Anna's effect.
 
 - id: `aurora-briar-rose`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))`
 - ability (triggered): DISARMING BEAUTY — When you play this character, chosen character gets -2 ¤ this turn.
 
 ## Aurora – Dreaming Guardian
@@ -81,6 +83,7 @@ on the bottom of your deck in any order.
 
 - id: `be-prepared`
 - status: Pending
+- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching)))`
 - ability (static): static — A character with cost 7 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Banish all characters.
@@ -89,6 +92,7 @@ on the bottom of your deck in any order.
 
 - id: `beast-hardheaded`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)))), bind_outcome: None)))`
 - ability (triggered): BREAK — When you play this character, you may banish chosen item.
 
 ## Beast – Wolfsbane
@@ -135,6 +139,7 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 
 - id: `break`
 - status: Pending
+- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1))))`
 - effect: Banish chosen item.
 
 ## Captain Hook – Captain of the Jolly Roger
@@ -198,6 +203,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `control-your-temper`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])`
 - effect: Chosen character gets -2 ¤ this turn.
 
 ## Cruella De Vil – Miserable as Usual
@@ -281,6 +287,7 @@ A: Dr. Facilier's effect will not occur until after you fully resolve the text o
 
 - id: `dragon-fire`
 - status: Pending
+- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))))`
 - effect: Banish chosen character.
 
 ## Elsa – Ice Surfer
@@ -323,6 +330,7 @@ A: Characters exerted with the ability Deep Freeze can be readied by Fan the Fla
 
 - id: `fire-the-cannons`
 - status: Pending
+- draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2)))`
 - effect: Deal 2 damage to chosen character.
 
 ## Fishbone Quill
@@ -352,6 +360,7 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 
 - id: `freeze`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))])`
 - effect: Exert chosen opposing character.
 - official clarification: Q: If I use Freeze and choose to exert my opponent's The Queen - Wicked and Vain, will The Queen's exert ability I Summon Thee allow me to draw a card?
 A: No. When an ability has a cost, the card's player must pay that cost in order to use the ability. If another effect exerts The Queen, you don't get to draw the card from I Summon Thee. Additionally, you won't be able to use that ability until The Queen is readied.
@@ -360,6 +369,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 
 - id: `friends-on-the-other-side`
 - status: Pending
+- draft (Effects): `Draw(player: You, count: Fixed(2))`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Draw 2 cards.
@@ -457,18 +467,21 @@ Example: If you have Dr. Facilier - Agent Provocateur in play and your Gramma Ta
 
 - id: `hans-thirteenth-in-line`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1))), bind_outcome: None)))`
 - ability (triggered): STAGE A LITTLE ACCIDENT — Whenever this character quests, you may deal 1 damage to chosen character.
 
 ## He's Got a Sword!
 
 - id: `hes-got-a-sword`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Add, duration: ThisTurn)])`
 - effect: Chosen character gets +2 ¤ this turn.
 
 ## Healing Glow
 
 - id: `healing-glow`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))])`
 - effect: Remove up to 2 damage from chosen character.
 
 ## HeiHei – Boat Snack
@@ -615,6 +628,7 @@ A: Your Magic Broom will cost 2 ⬡ less, 1 ⬡ for each copy of Mickey Mouse - 
 
 - id: `maleficent-monstrous-dragon`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)))), bind_outcome: None)))`
 - ability (triggered): DRAGON FIRE — When you play this character, you may banish chosen character.
 
 ## Maleficent – Sorceress
@@ -656,12 +670,14 @@ If a player challenges and banishes Cheshire Cat with Marshmallow, the Cheshire 
 
 - id: `maximus-relentless-pursuer`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))`
 - ability (triggered): HORSE KICK — When you play this character, chosen character gets -2 ¤ this turn.
 
 ## Megara – Pulling the Strings
 
 - id: `megara-pulling-the-strings`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Add, duration: ThisTurn)])))`
 - ability (triggered): WONDER BOY — When you play this character, chosen character gets +2 ¤ this turn.
 
 ## Merlin – Self-Appointed Mentor
@@ -844,6 +860,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `rapunzel-letting-down-her-hair`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))`
 - ability (triggered): TANGLE — When you play this character, each opponent loses 1 lore.
 
 ## Reflection
@@ -925,6 +942,7 @@ Example: If you banish a shifted character with Simba - Rightful Heir, you still
 
 - id: `smash`
 - status: Pending
+- draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(3)))`
 - effect: Deal 3 damage to chosen character.
 
 ## Stampede
@@ -992,6 +1010,7 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `tangle`
 - status: Pending
+- draft (Effects): `LoseLore(player: Opponent, amount: Fixed(1))`
 - effect: Each opponent loses 1 lore.
 
 ## Te Kā – Heartless
@@ -1031,6 +1050,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 
 - id: `timon-grub-rustler`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(1)))]), bind_outcome: None)))`
 - ability (triggered): TASTES LIKE CHICKEN — When you play this character, you may remove up to 1 damage from chosen character.
 
 ## Tinker Bell – Giant Fairy
