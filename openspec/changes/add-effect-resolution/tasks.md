@@ -35,9 +35,9 @@
 
 ## 5. Determinism and quality gate
 
-- [ ] 5.1 Add property or invariant tests for fixpoint termination, bag exhaustion, replay determinism, and rollback without partial events.
-- [ ] 5.2 Update `docs/engine-model.md` and `docs/expression-semantics.md` only where implementation decisions refine them, and verify documented behavior matches tests.
-- [ ] 5.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+- [x] 5.1 Add property or invariant tests for fixpoint termination, bag exhaustion, replay determinism, and rollback without partial events.
+- [x] 5.2 Update `docs/engine-model.md` and `docs/expression-semantics.md` only where implementation decisions refine them, and verify documented behavior matches tests.
+- [x] 5.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
 
 ## Workflow follow-up
 
