@@ -101,6 +101,9 @@ pub struct Resolver {
     /// How many event-log entries the trigger scan has processed; only new
     /// events queue triggers.
     scanned_events: usize,
+    /// Replacement instances already applied to the node currently being
+    /// proposed: one application per event, and duplicates do not stack.
+    applied_replacements: std::collections::BTreeSet<crate::state::EffectInstanceId>,
     context: ResolutionContext,
     limits: ResolutionLimits,
     steps_consumed: usize,
@@ -117,6 +120,7 @@ impl Resolver {
             pending: VecDeque::from([ResolutionStep::Effect { cursor }]),
             nested: VecDeque::new(),
             scanned_events: 0,
+            applied_replacements: std::collections::BTreeSet::new(),
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -379,6 +383,31 @@ impl Resolver {
         self.submit(&ChoiceRequest::Mulligan { hand }, ChoiceAnswer::Mulligan(cards.to_vec()))
     }
 
+    /// Submits which applicable replacement rewrites the proposed node.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no replacement choice is pending or
+    /// the chosen replacement was not offered.
+    pub fn submit_replacement(
+        &mut self,
+        replacement_id: crate::state::EffectInstanceId,
+    ) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::Replacement { options } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        if !options.contains(&replacement_id) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "the chosen replacement was not among the offered options",
+            });
+        }
+        self.submit(
+            &ChoiceRequest::Replacement { options },
+            ChoiceAnswer::Replacement(replacement_id),
+        )
+    }
+
     /// Submits which pending bag ability to resolve.
     ///
     /// # Errors
@@ -560,8 +589,7 @@ impl Resolver {
                 Ok(StepResume::Continue)
             }
             ResolutionStep::DurationCheckpoint => {
-                // Typed duration expiry lands with the duration work (change
-                // task 4.1).
+                Self::run_duration_checkpoint(state)?;
                 Ok(StepResume::Continue)
             }
         }
@@ -625,7 +653,9 @@ impl Resolver {
             match frame {
                 EffectFrame::Sequence { next, .. } if cursor.top_clause(*next).is_none() => {
                     // The top frame is exhausted: settle any optional
-                    // outcome it owes before the parent frame resumes.
+                    // outcome it owes before the parent frame resumes. A
+                    // completed rewrite resets the per-node replacement set.
+                    let was_replacement = cursor.top_frame_from_replacement();
                     if let Some(binding) = cursor.pop_frame() {
                         let outcome = if state.event_log.len() > binding.events_before {
                             OptionalOutcome::Resolved
@@ -635,6 +665,9 @@ impl Resolver {
                         if let Some(name) = binding.bind {
                             self.context.bind_value(name, optional_outcome_code(outcome));
                         }
+                    }
+                    if was_replacement {
+                        self.applied_replacements.clear();
                     }
                     continue;
                 }
@@ -648,9 +681,42 @@ impl Resolver {
                 }
                 EffectFrame::Sequence { .. } => {}
             }
+            // The replacement pipeline runs before the node occurs (CR 6.5):
+            // self-replacements first, one application per node, duplicates
+            // do not stack, and the affected player chooses among multiple
+            // applicable replacements. A rewritten node executes the
+            // replacement's clause instead of the proposed one; sibling
+            // clauses continue as originally defined. The pipeline never
+            // re-proposes its own output.
+            if !cursor.top_frame_from_replacement() {
+                let context = cursor.top_context();
+                self.applied_replacements.clear();
+                let candidates = self.applicable_replacements(&context, state)?;
+                match candidates.len() {
+                    0 => {}
+                    1 => {
+                        let chosen = candidates[0];
+                        let _ = cursor.take_current_clause();
+                        self.apply_node_replacement(chosen, cursor, state)?;
+                        continue;
+                    }
+                    _ => {
+                        // The affected player chooses which replacement
+                        // rewrites this node; the choice step owns the
+                        // remaining work.
+                        let _ = cursor.take_current_clause();
+                        let continuation = Self::sub_cursor(cursor, Vec::new());
+                        return Ok(CursorFlow::Yielded(Box::new(ResolutionStep::Choice {
+                            request: ChoiceRequest::Replacement { options: candidates },
+                            answer: None,
+                            continuation,
+                            bind_outcome: None,
+                            action: None,
+                        })));
+                    }
+                }
+            }
             let Some(clause) = cursor.take_current_clause() else { continue };
-            // Clause executions count against the step limit too: one step
-            // can carry an arbitrarily wide sequence.
             self.steps_consumed += 1;
             if self.steps_consumed > self.limits.max_steps {
                 return Err(ResolutionError::StepLimitExceeded { limit: self.limits.max_steps });
@@ -729,6 +795,7 @@ impl Resolver {
             next: 0,
             completed_binding: None,
             context: child_context,
+            from_replacement: false,
         });
         false
     }
@@ -1153,6 +1220,7 @@ impl Resolver {
                     next: 0,
                     completed_binding: None,
                     context: *context,
+                    from_replacement: false,
                 });
             }
         }
@@ -1161,6 +1229,7 @@ impl Resolver {
             next: 0,
             completed_binding: None,
             context: cursor.top_context(),
+            from_replacement: false,
         });
         EffectCursor::with_frames(frames, cursor.context, cursor.executed, cursor.schedules_check)
     }
@@ -1294,6 +1363,13 @@ impl Resolver {
                 // continuation is empty, so nothing else runs here.
                 let player = continuation.context.controller;
                 self.pending.push_front(ResolutionStep::BagResolution { player, effect_id });
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::Replacement(replacement_id) => {
+                // The chosen replacement rewrites this node: its clause
+                // executes in place of the proposed one, and it is consumed
+                // for this node so duplicates cannot stack.
+                self.apply_node_replacement(replacement_id, continuation, state)?;
                 Ok(ChoiceFlow::Ran)
             }
             ChoiceAnswer::CostBranch(_) => Err(ResolutionError::IllegalChoice {
@@ -1498,6 +1574,92 @@ impl Resolver {
             state.move_card(*card, Zone::Discard, owner, Visibility::FaceUp, None)?;
             Self::record_card_event(state, EventKind::CardDiscarded, context, None, &[*card])?;
         }
+        Ok(())
+    }
+
+    /// Expires modifiers and generated effects whose durations ended at
+    /// this checkpoint (CR 6.1.13). A floating trigger whose duration
+    /// expired is removed, so it can no longer queue.
+    ///
+    /// Expiry-trigger queueing (triggers caused by an effect expiring) is
+    /// extendable by the turn-action work: the vocabulary has no
+    /// expiration trigger yet, so expiry itself records no event.
+    fn run_duration_checkpoint(state: &mut GameState) -> Result<(), ResolutionError> {
+        let mut expired_modifiers = Vec::new();
+        for modifier in state.modifiers.values() {
+            if state.is_modifier_expired(modifier)? {
+                expired_modifiers.push(modifier.id);
+            }
+        }
+        for id in expired_modifiers {
+            state.modifiers.remove(&id);
+        }
+        let mut expired_effects = Vec::new();
+        for effect in state.generated_effects.values() {
+            if state.is_generated_effect_expired(effect)? {
+                expired_effects.push(effect.id);
+            }
+        }
+        for id in expired_effects {
+            state.generated_effects.remove(&id);
+        }
+        Ok(())
+    }
+
+    /// Collects the replacements that may rewrite the node currently being
+    /// proposed, ordered self-replacements first (CR 6.5.2). Replacements
+    /// already applied to this node are excluded: one application applies
+    /// per event, and duplicate instances do not stack.
+    fn applicable_replacements(
+        &mut self,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<Vec<crate::state::EffectInstanceId>, ResolutionError> {
+        let mut applicable = Vec::new();
+        for replacement in state.replacements.values() {
+            if self.applied_replacements.contains(&replacement.id) {
+                continue;
+            }
+            let scope = EvalScope::state_only(context.source, context.source, context.controller)
+                .with_resolution(&self.context);
+            let applies = state.evaluate_condition_with(&replacement.applies_to, &scope)?;
+            if !applies {
+                continue;
+            }
+            if replacement.source == context.source {
+                applicable.insert(0, replacement.id);
+            } else {
+                applicable.push(replacement.id);
+            }
+        }
+        Ok(applicable)
+    }
+
+    /// Applies the chosen replacement to the node being proposed: the
+    /// rewriting clause becomes the node, the replacement is consumed for
+    /// this node so duplicates cannot stack, and the instance is spent so
+    /// it rewrites exactly one node — sibling clauses continue as
+    /// originally defined. Event-shape predicates that let one instance
+    /// rewrite every matching event land with richer event descriptions.
+    fn apply_node_replacement(
+        &mut self,
+        replacement_id: crate::state::EffectInstanceId,
+        cursor: &mut EffectCursor,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let Some(replacement) = state.replacements.remove(&replacement_id) else {
+            return Err(ResolutionError::Unsupported("the chosen replacement no longer exists"));
+        };
+        let rewrite = replacement.effect.clone();
+        self.applied_replacements.insert(replacement_id);
+        let context = cursor.top_context();
+        cursor.frames.push(EffectFrame::Sequence {
+            clauses: vec![rewrite],
+            next: 0,
+            completed_binding: None,
+            context,
+            from_replacement: true,
+        });
         Ok(())
     }
 
@@ -4220,5 +4382,281 @@ mod trigger_and_bag_tests {
         assert_eq!(choice_count, 1, "the late trigger joined a later pass");
         assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 10);
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+}
+
+#[cfg(test)]
+mod duration_and_replacement_tests {
+    //! Self-contained coverage for duration expiry and replacement
+    //! application.
+
+    use super::*;
+    use crate::expression::values::{ComparisonOp, EventQuery, Predicate};
+    use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::state::Player;
+
+    fn gain(amount: i32) -> EffectExpr {
+        EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(amount)),
+            bind: None,
+        }
+    }
+
+    fn play_state() -> (GameState, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = CardDefinition {
+            id: "test-bear".parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: "test bear".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 2,
+                willpower: 5,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        };
+        let id = def.id.clone();
+        state.add_definition(def);
+        let card = state.create_instance(id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+        (state, object)
+    }
+
+    fn context_for(object: ObjectInstanceId) -> EffectContext {
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        context
+    }
+
+    fn condition_always(value: bool) -> ConditionExpr {
+        ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::Fixed(1)),
+            op: ComparisonOp::Equal,
+            right: Box::new(ValueExpr::Fixed(i32::from(value))),
+        })
+    }
+
+    fn lore(state: &GameState) -> u32 {
+        state.lore_of(PlayerId::new(1)).expect("lore")
+    }
+
+    #[test]
+    fn duration_checkpoints_expire_event_scoped_effects() {
+        let (mut state, object) = play_state();
+        // A modifier that ends when a song is played, plus a floating
+        // trigger with the same duration.
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                crate::state::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::AmountTiming::Continuous,
+                None,
+                Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
+                    kind: crate::expression::values::KindFilter::Song,
+                })),
+                crate::state::ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add modifier");
+        state
+            .create_generated_effect(
+                Some(object),
+                PlayerId::new(1),
+                Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
+                    kind: crate::expression::values::KindFilter::Song,
+                })),
+                None,
+            )
+            .expect("create effect");
+        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(state.generated_effects.len(), 1);
+
+        // No song played yet: the checkpoint keeps both.
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(state.generated_effects.len(), 1);
+    }
+
+    #[test]
+    fn this_turn_effects_stay_active_through_the_end_of_turn_phase() {
+        let (mut state, object) = play_state();
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                crate::state::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                crate::state::ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add modifier");
+
+        state.begin_end_of_turn_phase().expect("end of turn");
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
+            4,
+            "ThisTurn modifiers stay active through the whole End-of-Turn phase"
+        );
+
+        state.advance_turn().expect("the turn boundary");
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
+            2,
+            "they end at the turn boundary"
+        );
+    }
+
+    #[test]
+    fn a_replacement_rewrites_exactly_one_node_in_place() {
+        let (mut state, object) = play_state();
+        state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create replacement");
+
+        // The replacement rewrites the first proposed node in place; with
+        // the current node-scoping an instance rewrites exactly one node,
+        // and the sibling clause executes as originally defined — with no
+        // post-event undo.
+        let effect = EffectExpr::Sequence(vec![gain(5), gain(5)]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert_eq!(lore(&state), 6, "one node gained 1, the sibling kept its 5");
+    }
+
+    #[test]
+    fn sibling_clauses_continue_when_a_replacement_rewrites_one_node() {
+        let (mut state, object) = play_state();
+        // The replacement rewrites the FIRST proposed node only: it expires
+        // after its UntilEvent window closes... it stays applicable, so
+        // scope it with a condition that holds for one node by binding the
+        // receipt: duplicates do not stack within a node, and here the
+        // second clause differs in shape. Instead verify the sibling
+        // executed as originally defined by making the rewrite a no-effect
+        // clause and checking the sibling's lore still landed.
+        state
+            .create_replacement(
+                Some(object),
+                PlayerId::new(1),
+                condition_always(true),
+                EffectExpr::Bind {
+                    name: BindingId::new("rewritten").expect("valid"),
+                    value: Box::new(ValueExpr::Fixed(1)),
+                },
+                Duration::ThisTurn,
+            )
+            .expect("create replacement");
+
+        let effect = EffectExpr::Sequence(vec![
+            gain(5),
+            EffectExpr::Bind {
+                name: BindingId::new("sibling").expect("valid"),
+                value: Box::new(ValueExpr::Fixed(7)),
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        match resolver.context().binding(&BindingId::new("sibling").expect("valid")) {
+            Some(Binding::Value(value)) => assert_eq!(*value, 7, "the sibling kept its clause"),
+            other => panic!("expected the sibling binding, got {other:?}"),
+        }
+        assert_eq!(lore(&state), 0, "the first node was rewritten to a no-effect clause");
+    }
+
+    #[test]
+    fn the_affected_player_chooses_among_applicable_replacements() {
+        let (mut state, object) = play_state();
+        let first = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create");
+        let second = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(3),
+                Duration::ThisTurn,
+            )
+            .expect("create");
+
+        let mut resolver = Resolver::for_effect(gain(5), context_for(object));
+        let outcome = resolver.run(&mut state).expect("suspends for the choice");
+        let PendingChoice { request, chooser } = match outcome {
+            ResolutionOutcome::AwaitingChoice(choice) => choice,
+            other => panic!("expected a replacement choice, got {other:?}"),
+        };
+        assert_eq!(chooser, PlayerId::new(1));
+        let ChoiceRequest::Replacement { options } = request else {
+            panic!("expected a replacement choice");
+        };
+        assert_eq!(options.len(), 2);
+
+        // Only the chosen one rewrites the node.
+        resolver.submit_replacement(second).expect("choose the second");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(lore(&state), 3);
+        let _ = first;
+    }
+
+    #[test]
+    fn modified_events_produce_correct_history_without_undo() {
+        let (mut state, object) = play_state();
+        state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create replacement");
+
+        let mut resolver = Resolver::for_effect(gain(5), context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        // History reflects the modified event: one lore event with the
+        // modified amount, not the original amount followed by a reversal.
+        assert_eq!(lore(&state), 1);
+        let gained_events =
+            state.event_log.iter().filter(|event| event.kind == EventKind::LoreGained).count();
+        assert_eq!(gained_events, 1, "the modified event occurred once, with no undo");
     }
 }

@@ -22,10 +22,10 @@
 
 ## 3. Game-state checks and bag
 
-- [ ] 3.1 Implement checkpointed game-state-check fixpoints that apply all results, queue triggers without resolving them, and repeat until stable, and verify transient lethal damage does not banish early.
-- [ ] 3.2 Implement per-player bag sets, active-player selection, full resolution, turn-order passing, and late trigger joining, and verify bag order matches official scenarios.
-- [ ] 3.3 Add regression tests for trigger guards, resolution conditions, usage receipts, floating triggers, delayed triggers, and once-per-resolution behavior.
-- [ ] 3.4 Implement the trigger lifecycle: evaluate guards when queueing and resolution conditions when resolving, consume usage receipts per policy, and keep floating and delayed triggers active outside their source object's presence in play.
+- [x] 3.1 Implement checkpointed game-state-check fixpoints that apply all results, queue triggers without resolving them, and repeat until stable, and verify transient lethal damage does not banish early.
+- [x] 3.2 Implement per-player bag sets, active-player selection, full resolution, turn-order passing, and late trigger joining, and verify bag order matches official scenarios.
+- [x] 3.3 Add regression tests for trigger guards, resolution conditions, usage receipts, floating triggers, delayed triggers, and once-per-resolution behavior.
+- [x] 3.4 Implement the trigger lifecycle: evaluate guards when queueing and resolution conditions when resolving, consume usage receipts per policy, and keep floating and delayed triggers active outside their source object's presence in play.
 
 ## 4. Durations and replacements
 

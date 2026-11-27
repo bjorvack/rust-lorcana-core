@@ -88,10 +88,38 @@ pub struct GeneratedEffect {
     pub controller: PlayerId,
     /// How long the effect lasts.
     pub duration: Duration,
+    /// The turn the effect was created, for turn-relative durations.
+    pub created_turn: u32,
+    /// The event sequence position when the effect was created, forming the
+    /// watermark for `UntilEvent` durations with
+    /// [`GeneratedEffect::created_turn`].
+    pub created_sequence: u32,
     /// The triggered ability this effect resolves, for floating and delayed
     /// triggers. The payload travels with the effect so it stays resolvable
     /// after the source card has left play.
     pub trigger: Option<TriggeredAbility>,
+}
+
+/// A stored replacement effect. It rewrites a proposed event node before
+/// the node occurs; it is never applied as a post-event undo (CR 6.5).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReplacementEffect {
+    /// The replacement instance identifier.
+    pub id: EffectInstanceId,
+    /// The object that created the replacement, if any.
+    pub source: Option<ObjectInstanceId>,
+    /// The controller of the replacement.
+    pub controller: PlayerId,
+    /// The proposed events this replacement may rewrite.
+    pub applies_to: crate::expression::values::ConditionExpr,
+    /// The rewriting clause; the affected player chooses whether it applies.
+    pub effect: crate::expression::effects::EffectExpr,
+    /// How long the replacement exists.
+    pub duration: Duration,
+    /// The turn the replacement was created, for turn-relative durations.
+    pub created_turn: u32,
+    /// The event sequence position when the replacement was created.
+    pub created_sequence: u32,
 }
 
 /// One phase of a turn.
@@ -239,6 +267,9 @@ pub struct GameState {
     pub ability_instances: BTreeMap<AbilityInstanceId, AbilityInstance>,
     /// Generated effects that may outlive their source.
     pub generated_effects: BTreeMap<EffectInstanceId, GeneratedEffect>,
+    /// Replacement effects that rewrite proposed event nodes before they
+    /// occur.
+    pub replacements: BTreeMap<EffectInstanceId, ReplacementEffect>,
     /// Active characteristic modifiers.
     pub modifiers: BTreeMap<ModifierId, Modifier>,
     /// Exerted ink cards; absent means the inkwell card is ready.
@@ -295,6 +326,7 @@ impl GameState {
             zones,
             ability_instances: BTreeMap::new(),
             generated_effects: BTreeMap::new(),
+            replacements: BTreeMap::new(),
             modifiers: BTreeMap::new(),
             exerted_ink: BTreeSet::new(),
             ink_drop_counters: BTreeMap::new(),
@@ -620,8 +652,45 @@ impl GameState {
         trigger: Option<TriggeredAbility>,
     ) -> Result<EffectInstanceId, GameStateError> {
         let id = self.effect_id_gen.next_id()?;
-        let effect = GeneratedEffect { id, source, controller, duration, trigger };
+        let effect = GeneratedEffect {
+            id,
+            source,
+            controller,
+            duration,
+            created_turn: self.turn.number,
+            created_sequence: self.event_sequence,
+            trigger,
+        };
         self.generated_effects.insert(id, effect);
+        Ok(id)
+    }
+
+    /// Stores a replacement effect that rewrites proposed event nodes
+    /// before they occur (CR 6.5).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn create_replacement(
+        &mut self,
+        source: Option<ObjectInstanceId>,
+        controller: PlayerId,
+        applies_to: crate::expression::values::ConditionExpr,
+        effect: crate::expression::effects::EffectExpr,
+        duration: Duration,
+    ) -> Result<EffectInstanceId, GameStateError> {
+        let id = self.effect_id_gen.next_id()?;
+        let replacement = ReplacementEffect {
+            id,
+            source,
+            controller,
+            applies_to,
+            effect,
+            duration,
+            created_turn: self.turn.number,
+            created_sequence: self.event_sequence,
+        };
+        self.replacements.insert(id, replacement);
         Ok(id)
     }
 
@@ -752,6 +821,103 @@ impl GameState {
         Ok(id)
     }
 
+    /// Whether a generated effect's duration has ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the duration cannot be evaluated.
+    pub(crate) fn is_generated_effect_expired(
+        &self,
+        effect: &GeneratedEffect,
+    ) -> Result<bool, GameStateError> {
+        match &effect.duration {
+            // Active through the whole turn, including the End-of-Turn
+            // phase; removal happens at the turn boundary per CR 3.4.
+            Duration::ThisTurn => Ok(effect.created_turn != self.turn.number),
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, effect.controller)?;
+                Ok(self.turn.number > self.next_turn_of(target, effect.created_turn)?)
+            }
+            Duration::UntilStartOfNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, effect.controller)?;
+                let next = self.next_turn_of(target, effect.created_turn)?;
+                Ok(self.turn.number > next
+                    || (self.turn.number == next && self.turn.phase != TurnPhase::StartOfTurn))
+            }
+            Duration::UntilEvent(query) => Ok(self.event_occurs_after(
+                query,
+                effect.controller,
+                (effect.created_turn, effect.created_sequence),
+            )?),
+            Duration::IndefiniteWhileSourceInPlay => Ok(match effect.source {
+                Some(object) => !self.objects.contains_key(&object),
+                None => false,
+            }),
+            Duration::UntilConsumed | Duration::While(_) => Ok(false),
+        }
+    }
+
+    /// Removes generated effects whose durations have ended at the turn
+    /// boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// effect set is left unchanged.
+    pub(crate) fn expire_generated_effects(&mut self) -> Result<(), GameStateError> {
+        let mut alive = BTreeSet::new();
+        for effect in self.generated_effects.values() {
+            if !self.is_generated_effect_expired(effect)? {
+                alive.insert(effect.id);
+            }
+        }
+        self.generated_effects.retain(|id, _| alive.contains(id));
+        Ok(())
+    }
+
+    /// Removes replacement effects whose durations have ended at the turn
+    /// boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// replacement set is left unchanged.
+    pub(crate) fn expire_replacements(&mut self) -> Result<(), GameStateError> {
+        let mut alive = BTreeSet::new();
+        for replacement in self.replacements.values() {
+            let expired = match &replacement.duration {
+                Duration::ThisTurn => replacement.created_turn != self.turn.number,
+                Duration::DuringNextTurn(player_ref) => {
+                    let target =
+                        self.resolve_duration_player(*player_ref, replacement.controller)?;
+                    self.turn.number > self.next_turn_of(target, replacement.created_turn)?
+                }
+                Duration::UntilStartOfNextTurn(player_ref) => {
+                    let target =
+                        self.resolve_duration_player(*player_ref, replacement.controller)?;
+                    let next = self.next_turn_of(target, replacement.created_turn)?;
+                    self.turn.number > next
+                        || (self.turn.number == next && self.turn.phase != TurnPhase::StartOfTurn)
+                }
+                Duration::UntilEvent(query) => self.event_occurs_after(
+                    query,
+                    replacement.controller,
+                    (replacement.created_turn, replacement.created_sequence),
+                )?,
+                Duration::IndefiniteWhileSourceInPlay => match replacement.source {
+                    Some(object) => !self.objects.contains_key(&object),
+                    None => false,
+                },
+                Duration::UntilConsumed | Duration::While(_) => false,
+            };
+            if !expired {
+                alive.insert(replacement.id);
+            }
+        }
+        self.replacements.retain(|id, _| alive.contains(id));
+        Ok(())
+    }
+
     /// Removes modifiers whose durations have ended.
     ///
     /// Expiry differs from current application: a `DuringNextTurn` modifier
@@ -812,6 +978,8 @@ impl GameState {
         self.turn.phase = TurnPhase::StartOfTurn;
         self.expire_modifiers()?;
         self.expire_payment_modifiers()?;
+        self.expire_generated_effects()?;
+        self.expire_replacements()?;
         self.event_sequence = 0;
         self.record_event(
             EventKind::TurnAdvanced,

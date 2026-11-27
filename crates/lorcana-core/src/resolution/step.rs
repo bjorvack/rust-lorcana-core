@@ -25,6 +25,10 @@ pub(crate) enum EffectFrame {
         /// The creation context this frame's clauses resolve against; a
         /// per-player child frame carries the iterated player.
         context: EffectContext,
+        /// Whether this frame is a replacement's rewrite: the replacement
+        /// pipeline does not re-propose its own output, and the applied set
+        /// resets when the frame completes.
+        from_replacement: bool,
     },
     /// Phased per-player iteration: each phase completes for every player in
     /// turn order before any player begins the next phase.
@@ -94,6 +98,7 @@ impl EffectCursor {
                 next: 0,
                 completed_binding: None,
                 context,
+                from_replacement: false,
             }],
             context,
             executed: 0,
@@ -133,6 +138,15 @@ impl EffectCursor {
         }
     }
 
+    /// Whether the top frame is a replacement's rewrite.
+    #[must_use]
+    pub(crate) fn top_frame_from_replacement(&self) -> bool {
+        match self.frames.last() {
+            Some(EffectFrame::Sequence { from_replacement, .. }) => *from_replacement,
+            Some(EffectFrame::PerPlayer { .. }) | None => false,
+        }
+    }
+
     /// Takes the next clause of the top sequence frame.
     #[must_use]
     pub(crate) fn take_current_clause(&mut self) -> Option<EffectExpr> {
@@ -154,6 +168,7 @@ impl EffectCursor {
             next: 0,
             completed_binding: None,
             context,
+            from_replacement: false,
         });
     }
 
@@ -247,6 +262,11 @@ pub enum ChoiceRequest {
         /// The hand to decide over.
         hand: Vec<crate::state::CardInstanceId>,
     },
+    /// Choose which applicable replacement rewrites the proposed node.
+    Replacement {
+        /// The applicable replacements, self-replacements first.
+        options: Vec<crate::state::EffectInstanceId>,
+    },
 }
 
 /// The answer to a pending choice.
@@ -273,6 +293,8 @@ pub enum ChoiceAnswer {
     Ordering(Vec<crate::state::CardInstanceId>),
     /// The cards to mulligan, a subset of the offered hand.
     Mulligan(Vec<crate::state::CardInstanceId>),
+    /// The chosen replacement, one of the offered options.
+    Replacement(crate::state::EffectInstanceId),
 }
 
 /// What a resolved card selection does with the answered cards.
