@@ -101,6 +101,7 @@ on the bottom of your deck in any order.
 - id: `beast-wolfsbane`
 - status: Pending
 - keywords: Rush (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character, state: Some(Damaged)), quantity: AllMatching), bind: "exerted"), Exert(target: Binding("exerted"))])))`
 - ability (triggered): ROAR — When you play this character, exert all opposing damaged characters.
 
 ## Beast's Mirror
@@ -147,6 +148,7 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 
 - id: `captain-hook-captain-of-the-jolly-roger`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action, name: Some(NameFilter(name: "Fire the Cannons!", mode: PrintedName))), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DOUBLE THE POWDER! — When you play this character, you may return an action card named Fire the Cannons! from your discard to your hand.
 
 ## Captain Hook – Forceful Duelist
@@ -217,6 +219,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `cut-to-the-chase`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Rush, duration: ThisTurn)])`
 - effect: Chosen character gains Rush this turn. (They can
 challenge the turn they're played.)
 
@@ -646,6 +649,7 @@ A: Your Magic Broom will cost 2 ⬡ less, 1 ⬡ for each copy of Mickey Mouse - 
 
 - id: `maleficent-sorceress`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): CAST MY SPELL! — When you play this character, you may draw a card.
 
 ## Marshmallow – Persistent Guardian
@@ -1084,6 +1088,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 - id: `tinker-bell-most-helpful`
 - status: Pending
 - keywords: Evasive (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Evasive, duration: ThisTurn)])))`
 - ability (triggered): PIXIE DUST — When you play this character, chosen character gains Evasive this turn.
 
 ## Tinker Bell – Peter Pan's Ally
@@ -1139,6 +1144,7 @@ character is chosen, they get +3 ¤ instead.
 
 - id: `work-together`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Support, duration: ThisTurn)])`
 - effect: Chosen character gains Support this turn. (Whenever
 they quest, you may add their ¤ to another chosen
 character's ¤ this turn.)

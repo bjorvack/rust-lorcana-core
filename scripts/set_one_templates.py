@@ -144,7 +144,39 @@ def _damage(m) -> dict:
 
 
 def _draw(m) -> dict:
-    return {"__variant": "Draw", "player": unit("You"), "count": fixed(int(m["n"]))}
+    n = 1 if m["n"] in ("a", "an") else int(m["n"])
+    return {"__variant": "Draw", "player": unit("You"), "count": fixed(n)}
+
+
+def _gain_lore(m) -> dict:
+    return {
+        "__variant": "GainLore",
+        "player": unit("You"),
+        "amount": fixed(int(m["n"])),
+    }
+
+
+def _chosen_gains_keyword(m) -> dict:
+    return seq([
+        bind_selection("chosen", select_card("Play", "Any", "Character", quantity_exactly(1))),
+        {
+            "__variant": "GrantKeyword",
+            "target": object_binding("chosen"),
+            "keyword": unit(m["kw"]),
+            "duration": unit("ThisTurn"),
+        },
+    ])
+
+
+def _exert_all(m) -> dict:
+    owner = "Opponent" if m.group("opp") else "Any"
+    selection = select_card("Play", owner, "Character", unit("AllMatching"))
+    if m.group("state"):
+        selection["query"]["state"] = {"__some": unit("Damaged")}
+    return seq([
+        bind_selection("exerted", selection),
+        {"__variant": "Exert", "target": object_binding("exerted")},
+    ])
 
 
 def _draw_then_discard(m) -> dict:
@@ -178,9 +210,18 @@ def _each_player_hand_swap(m) -> dict:
 
 def _return_from_discard(m) -> dict:
     kind = {"action": "Action", "character": "Character", "item": "Item"}[m["kind"]]
+    selection = select_card("Discard", "You", kind, quantity_exactly(1))
+    if m.group("name"):
+        selection["query"]["name"] = {
+            "__some": {
+                "__variant": "NameFilter",
+                "name": m["name"],
+                "mode": unit("PrintedName"),
+            }
+        }
     return {
         "__variant": "MoveCards",
-        "selection": select_card("Discard", "You", kind, quantity_exactly(1)),
+        "selection": selection,
         "destination": unit("Hand"),
         "placement": unit("Top"),
         "destination_owner": unit("CardOwner"),
@@ -208,9 +249,10 @@ def _put_top_deck_into_inkwell(m) -> dict:
 
 
 def _put_chosen_into_inkwell(m) -> dict:
+    owner = "Opponent" if m.group("opp") else "Any"
     return {
         "__variant": "MoveCards",
-        "selection": select_card("Play", "Any", "Character", quantity_exactly(1)),
+        "selection": select_card("Play", owner, "Character", quantity_exactly(1)),
         "destination": unit("Inkwell"),
         "placement": unit("Top"),
         "destination_owner": unit("CardOwner"),
@@ -326,14 +368,23 @@ def _damage_each(m) -> dict:
 EFFECT_TEMPLATES = [
     (r"Deal (?P<n>\d+) damage to chosen (?P<opp>opposing )?(?P<state>damaged )?character", _damage),
     (r"Deal (?P<n>\d+) damage to each (?P<opp>opposing )?character", _damage_each),
-    (r"Draw (?P<n>\d+) cards?, then choose and discard (?P<m>\d+) cards", _draw_then_discard),
-    (r"Draw (?P<n>\d+) cards?", _draw),
+    (r"Draw (?P<n>\d+|an?) cards?, then choose and discard (?P<m>\d+) cards", _draw_then_discard),
+    (r"Draw (?P<n>\d+|an?) cards?", _draw),
+    (r"(?:You )?gain (?P<n>\d+) lore", _gain_lore),
+    (
+        r"Chosen character gains (?P<kw>Rush|Evasive|Reckless|Ward|Bodyguard|Support) this turn",
+        _chosen_gains_keyword,
+    ),
+    (
+        r"Exert all (?P<opp>opposing )?(?P<state>damaged )?characters",
+        _exert_all,
+    ),
     (
         r"Each player discards their hand and draws (?P<n>\d+) cards",
         _each_player_hand_swap,
     ),
     (
-        r"Return an? (?P<kind>action|character|item) card from your discard to your hand",
+        r"Return an? (?P<kind>action|character|item) card( named (?P<name>.+?))? from your discard to your hand",
         _return_from_discard,
     ),
     (r"Return chosen character to their player's hand", _return_chosen_to_hand),
@@ -342,7 +393,7 @@ EFFECT_TEMPLATES = [
         _put_top_deck_into_inkwell,
     ),
     (
-        r"Put chosen character into their player's inkwell( facedown and exerted)?",
+        r"Put chosen (?P<opp>opposing )?character into their player's inkwell( facedown and exerted)?",
         _put_chosen_into_inkwell,
     ),
     (r"Banish chosen (?P<opp>opposing )?(?P<kind>character|item)", _banish_chosen),
@@ -370,13 +421,14 @@ EFFECT_TEMPLATES = [
 # unmatched text.
 KNOWN_GAPS = [
     "activated self-exert costs (no source-referencing cost selection)",
-    "gaining a keyword (no keyword-grant effect primitive)",
     "opponent-chooses discards (no iterated-player chooser)",
     "song play options with singer cost constraints",
     "playing cards from effects (no play-card effect primitive)",
     "cost-bounded card filters (no cost comparison in card queries)",
+    "banish and challenge triggers (no trigger variants)",
+    "whenever-you-play-a-kind triggers (no trigger variants)",
+    "cost-reduction effects (no payment-modifier effect primitive)",
 ]
-
 
 def _effect_dict(text: str) -> tuple[dict | None, list[str]]:
     """Draft one effect text. Returns (clause dict, unmatched sentences);
@@ -459,6 +511,12 @@ TEMPLATE_EXAMPLES = [
     ("Deal 2 damage to chosen damaged character.", "effect"),
     ("Deal 2 damage to each opposing character.", "effect"),
     ("Draw 2 cards.", "effect"),
+    ("Draw a card.", "effect"),
+    ("Gain 1 lore.", "effect"),
+    ("You gain 2 lore.", "effect"),
+    ("Chosen character gains Rush this turn.", "effect"),
+    ("Exert all characters.", "effect"),
+    ("Exert all opposing damaged characters.", "effect"),
     ("Draw 2 cards, then choose and discard 2 cards.", "effect"),
     ("Each player discards their hand and draws 7 cards.", "effect"),
     ("Banish chosen character.", "effect"),
@@ -477,6 +535,11 @@ TEMPLATE_EXAMPLES = [
     ("Return chosen character to their player's hand.", "effect"),
     ("Put the top card of your deck into your inkwell facedown and exerted.", "effect"),
     ("Put chosen character into their player's inkwell facedown and exerted.", "effect"),
+    (
+        "Put chosen opposing character into their player's inkwell facedown and exerted.",
+        "effect",
+    ),
+    ("Return an action card named Fire the Cannons! from your discard to your hand.", "effect"),
     ("Ready chosen character. They can't quest for the rest of this turn.", "effect"),
     ("When you play this character, each opponent loses 1 lore.", "ability"),
     (

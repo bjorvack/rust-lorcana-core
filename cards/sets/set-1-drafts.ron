@@ -58,6 +58,16 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "beast-wolfsbane",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, exert all opposing damaged characters.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character, state: Some(Damaged)), quantity: AllMatching), bind: \"exerted\"), Exert(target: Binding(\"exerted\"))])))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "break",
             clauses: [
             DraftClause(
@@ -68,12 +78,32 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "captain-hook-captain-of-the-jolly-roger",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may return an action card named Fire the Cannons! from your discard to your hand.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action, name: Some(NameFilter(name: \"Fire the Cannons!\", mode: PrintedName))), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "control-your-temper",
             clauses: [
             DraftClause(
                 text: "Chosen character gets -2 ¤ this turn.",
                 target: Effects,
                 ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "cut-to-the-chase",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gains Rush this turn. (They can\nchallenge the turn they're played.)",
+                target: Effects,
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Rush, duration: ThisTurn)])",
             ),
             ],
         ),
@@ -258,6 +288,16 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "maleficent-sorceress",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may draw a card.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "maximus-relentless-pursuer",
             clauses: [
             DraftClause(
@@ -384,6 +424,26 @@ DraftCatalog(
                 text: "When you play this character, deal 1 damage to each opposing character.",
                 target: Abilities,
                 ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(1)))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "tinker-bell-most-helpful",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, chosen character gains Evasive this turn.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Evasive, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "work-together",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gains Support this turn. (Whenever\nthey quest, you may add their ¤ to another chosen\ncharacter's ¤ this turn.)",
+                target: Effects,
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Support, duration: ThisTurn)])",
             ),
             ],
         ),
