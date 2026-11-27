@@ -344,6 +344,23 @@ pub enum EventKind {
     TurnAdvanced,
     /// A payment was applied; provenance identifies purpose and resources.
     PaymentApplied,
+    /// A player gained lore.
+    LoreGained,
+    /// A player lost lore.
+    LoreLost,
+    /// A player drew a card from their deck.
+    CardDrawn,
+    /// A card was discarded from a hand.
+    CardDiscarded,
+    /// An object took damage; provenance identifies the source when one
+    /// exists.
+    DamageDealt,
+    /// Damage was removed from an object.
+    DamageRemoved,
+    /// An in-play object was exerted.
+    ObjectExerted,
+    /// An exerted in-play object was readied.
+    ObjectReadied,
 }
 
 /// The kind of resource used for a payment.

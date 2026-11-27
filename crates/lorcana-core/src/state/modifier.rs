@@ -11,6 +11,8 @@ use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId, PlayerI
 pub enum ModifierOperation {
     /// Add the amount to the current value.
     Add,
+    /// Subtract the amount from the current value.
+    Subtract,
     /// Replace the current value with the amount.
     Set,
     /// Take the smaller of the current value and the amount.

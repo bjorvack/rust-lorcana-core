@@ -23,7 +23,7 @@ use super::modifier::{AmountTiming, Modifier, ModifierOperation};
 ///
 /// Modifiers evaluate state-only; the resolver threads a
 /// [`ResolutionContext`] so bindings and actual outcomes can be read.
-pub(crate) struct EvalScope<'a> {
+pub struct EvalScope<'a> {
     /// The object that produced the expression, if any.
     pub source: Option<ObjectInstanceId>,
     /// The object the expression is evaluated for, if any.
@@ -130,6 +130,9 @@ impl GameState {
             current = match modifier.operation {
                 ModifierOperation::Add => {
                     current.checked_add(amount).ok_or(GameStateError::IntegerOverflow)?
+                }
+                ModifierOperation::Subtract => {
+                    current.checked_sub(amount).ok_or(GameStateError::IntegerOverflow)?
                 }
                 ModifierOperation::Set => amount,
                 ModifierOperation::Min => current.min(amount),
@@ -414,7 +417,7 @@ impl GameState {
         )
     }
 
-    fn evaluate_condition_with(
+    pub(crate) fn evaluate_condition_with(
         &self,
         condition: &ConditionExpr,
         scope: &EvalScope<'_>,

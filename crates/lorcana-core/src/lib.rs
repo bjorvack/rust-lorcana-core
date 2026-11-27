@@ -12,6 +12,10 @@ pub mod expression;
 /// Deterministic runtime state, zones, and object lifetimes.
 pub mod state;
 
+/// The deterministic resolution machine for effects, choices, triggers, and
+/// checkpoints.
+pub mod resolution;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 

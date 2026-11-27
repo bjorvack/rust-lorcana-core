@@ -18,7 +18,8 @@ pub mod stack;
 pub mod zone;
 
 pub use crate::expression::values::Zone;
-pub use context::{EffectOutcome, PerPlayerPart, ResolutionContext, UsageKey};
+pub use context::{Binding, EffectOutcome, PerPlayerPart, ResolutionContext, UsageKey};
+pub use eval::EvalScope;
 pub use events::{
     CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
 };
