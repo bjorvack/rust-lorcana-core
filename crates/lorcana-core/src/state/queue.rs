@@ -28,6 +28,9 @@ pub struct EffectContext {
     pub triggering_player: Option<PlayerId>,
     /// The recorded event that created this work, if any.
     pub generation_event: Option<EventId>,
+    /// The player a per-player clause is currently resolving for, when the
+    /// work runs inside per-player iteration.
+    pub iterated_player: Option<PlayerId>,
 }
 
 impl EffectContext {
@@ -41,7 +44,15 @@ impl EffectContext {
             triggering_card: None,
             triggering_player: None,
             generation_event: None,
+            iterated_player: None,
         }
+    }
+
+    /// The same context resolving for `player` in per-player iteration.
+    #[must_use]
+    pub const fn for_iterated(mut self, player: PlayerId) -> Self {
+        self.iterated_player = Some(player);
+        self
     }
 }
 
@@ -120,6 +131,7 @@ mod tests {
             triggering_card: Some(CardInstanceId::new(7)),
             triggering_player: Some(PlayerId::new(2)),
             generation_event: None,
+            iterated_player: None,
         };
         let entry = BagEntry::new(EffectInstanceId::new(11), payload(), context);
 

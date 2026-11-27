@@ -130,6 +130,16 @@ impl ResolutionContext {
         self.bindings.insert(name, Binding::PerPlayer(BTreeMap::new()));
     }
 
+    /// Binds a complete per-player group under `name`, replacing any
+    /// previous binding.
+    pub fn bind_per_player_group(
+        &mut self,
+        name: BindingId,
+        parts: BTreeMap<PlayerId, PerPlayerPart>,
+    ) {
+        self.bindings.insert(name, Binding::PerPlayer(parts));
+    }
+
     /// Records one player's part of a per-player group.
     ///
     /// Returns `false` when `name` is not bound as a per-player group; the

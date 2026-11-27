@@ -2,20 +2,51 @@
 
 use crate::expression::cost::CostExpr;
 use crate::expression::effects::EffectExpr;
+use std::collections::BTreeMap;
+
 use crate::expression::values::{BindingId, Quantity};
 
 use crate::state::queue::EffectContext;
 
-/// One frame of effect work: the remaining clauses of one sequence level.
+/// One frame of effect work. Sequence frames advance through their clauses;
+/// per-player frames drive phased iteration over players.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct EffectFrame {
-    /// The clauses of this sequence level, in written order.
-    pub(crate) clauses: Vec<EffectExpr>,
-    /// The index of the next clause to resolve.
-    pub(crate) next: usize,
-    /// The outcome to bind when this frame completes, for optional clauses
-    /// whose accepted effect resolved as a sub-frame.
-    pub(crate) completed_binding: Option<FrameOutcomeBinding>,
+pub(crate) enum EffectFrame {
+    /// The remaining clauses of one sequence level.
+    Sequence {
+        /// The clauses of this sequence level, in written order.
+        clauses: Vec<EffectExpr>,
+        /// The index of the next clause to resolve.
+        next: usize,
+        /// The outcome to bind when this frame completes, for optional
+        /// clauses whose accepted effect resolved as a sub-frame.
+        completed_binding: Option<FrameOutcomeBinding>,
+        /// The creation context this frame's clauses resolve against; a
+        /// per-player child frame carries the iterated player.
+        context: EffectContext,
+    },
+    /// Phased per-player iteration: each phase completes for every player in
+    /// turn order before any player begins the next phase.
+    PerPlayer {
+        /// The creation context the iteration runs in.
+        context: EffectContext,
+        /// The participating players, in turn order.
+        players: Vec<crate::state::PlayerId>,
+        /// The phases, resolved in written order.
+        phases: Vec<Vec<EffectExpr>>,
+        /// The phase currently running.
+        phase: usize,
+        /// The index of the player currently running the phase.
+        player_index: usize,
+        /// Binds the collected per-player group when the iteration ends.
+        bind: Option<BindingId>,
+        /// The parts collected so far, keyed by player.
+        parts: BTreeMap<crate::state::PlayerId, crate::state::PerPlayerPart>,
+        /// The event-log length before the current player's phase clauses
+        /// started, so the part value reads what their clauses recorded;
+        /// `None` when no player's clauses are running.
+        events_before: Option<usize>,
+    },
 }
 
 /// What an optional clause binds when its accepted effect finishes.
@@ -57,7 +88,12 @@ impl EffectCursor {
             other => vec![other],
         };
         Self {
-            frames: vec![EffectFrame { clauses, next: 0, completed_binding: None }],
+            frames: vec![EffectFrame::Sequence {
+                clauses,
+                next: 0,
+                completed_binding: None,
+                context,
+            }],
             context,
             executed: 0,
             schedules_check: false,
@@ -76,36 +112,77 @@ impl EffectCursor {
         Self { frames, context, executed, schedules_check }
     }
 
-    /// Whether every frame has been exhausted.
+    /// The context the top frame's clauses resolve against.
     #[must_use]
-    pub(crate) fn is_finished(&self) -> bool {
-        self.frames.is_empty()
-    }
-
-    /// The next clause to execute, if any.
-    #[must_use]
-    pub(crate) fn current_clause(&self) -> Option<&EffectExpr> {
-        let frame = self.frames.last()?;
-        frame.clauses.get(frame.next)
-    }
-
-    /// Advances past the current clause.
-    pub(crate) fn advance(&mut self) {
-        if let Some(frame) = self.frames.last_mut() {
-            frame.next += 1;
+    pub(crate) fn top_context(&self) -> EffectContext {
+        match self.frames.last() {
+            Some(
+                EffectFrame::Sequence { context, .. } | EffectFrame::PerPlayer { context, .. },
+            ) => *context,
+            None => self.context,
         }
     }
 
-    /// Pushes a nested sequence level.
+    /// The next clause of the top sequence frame, if any.
+    #[must_use]
+    pub(crate) fn top_clause(&self, next: usize) -> Option<EffectExpr> {
+        match self.frames.last() {
+            Some(EffectFrame::Sequence { clauses, .. }) => clauses.get(next).cloned(),
+            Some(EffectFrame::PerPlayer { .. }) | None => None,
+        }
+    }
+
+    /// Takes the next clause of the top sequence frame.
+    #[must_use]
+    pub(crate) fn take_current_clause(&mut self) -> Option<EffectExpr> {
+        match self.frames.last_mut() {
+            Some(EffectFrame::Sequence { clauses, next, .. }) => {
+                let clause = clauses.get(*next).cloned();
+                *next += 1;
+                clause
+            }
+            Some(EffectFrame::PerPlayer { .. }) | None => None,
+        }
+    }
+
+    /// Pushes a nested sequence level, inheriting the top frame's context.
     pub(crate) fn push_frame(&mut self, clauses: Vec<EffectExpr>) {
-        self.frames.push(EffectFrame { clauses, next: 0, completed_binding: None });
+        let context = self.top_context();
+        self.frames.push(EffectFrame::Sequence {
+            clauses,
+            next: 0,
+            completed_binding: None,
+            context,
+        });
+    }
+
+    /// Pushes a phased per-player iteration frame.
+    pub(crate) fn push_per_player_frame(
+        &mut self,
+        players: Vec<crate::state::PlayerId>,
+        phases: Vec<Vec<EffectExpr>>,
+        bind: Option<BindingId>,
+    ) {
+        let context = self.top_context();
+        self.frames.push(EffectFrame::PerPlayer {
+            context,
+            players,
+            phases,
+            phase: 0,
+            player_index: 0,
+            bind,
+            parts: BTreeMap::new(),
+            events_before: None,
+        });
     }
 
     /// Pops an exhausted frame and returns the outcome binding it owes, if
     /// any.
     pub(crate) fn pop_frame(&mut self) -> Option<FrameOutcomeBinding> {
-        let frame = self.frames.pop()?;
-        frame.completed_binding
+        match self.frames.pop()? {
+            EffectFrame::Sequence { completed_binding, .. } => completed_binding,
+            EffectFrame::PerPlayer { .. } => None,
+        }
     }
 
     /// Drops the top frame without settling its outcome binding; used when
