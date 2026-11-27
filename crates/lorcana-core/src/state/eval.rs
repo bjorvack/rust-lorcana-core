@@ -398,25 +398,6 @@ impl GameState {
         self.evaluate_condition_with(condition, &EvalScope::state_only(source, target, controller))
     }
 
-    /// Evaluates a condition expression inside effect resolution.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError`] for unsupported sub-expressions or evaluation failures.
-    pub fn evaluate_condition_in_context(
-        &self,
-        condition: &ConditionExpr,
-        source: Option<ObjectInstanceId>,
-        target: Option<ObjectInstanceId>,
-        controller: PlayerId,
-        context: &ResolutionContext,
-    ) -> Result<bool, GameStateError> {
-        self.evaluate_condition_with(
-            condition,
-            &EvalScope::state_only(source, target, controller).with_resolution(context),
-        )
-    }
-
     pub(crate) fn evaluate_condition_with(
         &self,
         condition: &ConditionExpr,
@@ -527,7 +508,11 @@ impl GameState {
             };
             let mut matched = Vec::new();
             for &card in cards {
-                if self.card_matches_query(card, None, query, scope)? {
+                // Members in play resolve their object so state and stat
+                // filters apply; members outside play genuinely have no
+                // object, and those filters keep failing loudly for them.
+                let object = self.object_for_instance(card);
+                if self.card_matches_query(card, object, query, scope)? {
                     matched.push(card);
                 }
             }
@@ -559,6 +544,11 @@ impl GameState {
                     if !owners.contains(&object.controller) {
                         continue;
                     }
+                    // A facedown object is not in play at all, so neither its
+                    // top nor its underneath cards answer a play-zone query.
+                    if !object.is_in_play() {
+                        continue;
+                    }
                     if underneath {
                         for entry in object.stack.underneath() {
                             if self.card_matches_query(
@@ -570,19 +560,14 @@ impl GameState {
                                 matched.push(entry.instance_id);
                             }
                         }
-                    } else {
-                        if !object.is_in_play() {
-                            continue;
-                        }
-                        if let Some(top) = object.stack.top() {
-                            if self.card_matches_query(
-                                top.instance_id,
-                                Some(object.id),
-                                query,
-                                scope,
-                            )? {
-                                matched.push(top.instance_id);
-                            }
+                    } else if let Some(top) = object.stack.top() {
+                        if self.card_matches_query(
+                            top.instance_id,
+                            Some(object.id),
+                            query,
+                            scope,
+                        )? {
+                            matched.push(top.instance_id);
                         }
                     }
                 }
@@ -1504,6 +1489,117 @@ mod query_tests {
     }
 
     #[test]
+    fn a_facedown_objects_underneath_cards_are_not_in_play() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let bottom_def = definition("test-bottom", 1, 2, &["Bottom"], vec![]);
+        let top_def = definition("test-top", 2, 3, &["Top"], vec![]);
+        state.add_definition(bottom_def.clone());
+        state.add_definition(top_def.clone());
+
+        let bottom = state.create_instance(bottom_def.id, PlayerId::new(1)).expect("create");
+        let top = state.create_instance(top_def.id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceDown,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bottom facedown");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal top");
+        let object = state.object_for_instance(bottom).expect("object");
+        state
+            .shift_card_onto_object(object, top, Visibility::FaceDown, PlayerId::new(1))
+            .expect("shift facedown");
+        assert!(!state.objects.get(&object).expect("object").is_in_play());
+
+        let context = empty_context();
+        let underneath = play_query(|q| q.stack_position = Some(StackPosition::Underneath));
+        assert_eq!(
+            count_in_context(&state, &underneath, &context),
+            0,
+            "a facedown object is not in play, so neither is anything underneath it",
+        );
+    }
+
+    #[test]
+    fn inks_filters_require_every_listed_ink() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let mut amber = definition("test-amber", 1, 2, &["Amber One"], vec![]);
+        let mut ruby = definition("test-ruby", 1, 2, &["Ruby One"], vec![]);
+        ruby.inks = InkSet::from_vec(vec![Ink::Ruby]).expect("valid inks");
+        let mut dual = definition("test-dual", 1, 2, &["Dual One"], vec![]);
+        dual.inks = InkSet::from_vec(vec![Ink::Amber, Ink::Ruby]).expect("valid inks");
+        amber.inks = InkSet::from_vec(vec![Ink::Amber]).expect("valid inks");
+        for def in [amber, ruby, dual] {
+            state.add_definition(def.clone());
+            let card = state.create_instance(def.id, PlayerId::new(1)).expect("create");
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+        }
+
+        let context = empty_context();
+        let inked = |inks: Vec<Ink>| {
+            play_query(|q| q.inks = Some(InkSet::from_vec(inks).expect("valid inks")))
+        };
+        // Ruby only: the ruby and the dual-ink card.
+        assert_eq!(count_in_context(&state, &inked(vec![Ink::Ruby]), &context), 2);
+        // Amber: the amber and the dual-ink card.
+        assert_eq!(count_in_context(&state, &inked(vec![Ink::Amber]), &context), 2);
+        // Amber + Ruby: only the dual-ink card has both.
+        assert_eq!(count_in_context(&state, &inked(vec![Ink::Amber, Ink::Ruby]), &context), 1);
+        // Sapphire: nothing.
+        assert_eq!(count_in_context(&state, &inked(vec![Ink::Sapphire]), &context), 0);
+    }
+
+    #[test]
+    fn filter_group_state_filters_apply_to_in_play_members() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = definition("test-a", 1, 2, &["A"], vec![]);
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+
+        let mut context = ResolutionContext::new();
+        context.bind_cards(BindingId::new("group").expect("valid"), [card]);
+
+        let ready = play_query(|q| {
+            q.state = Some(StateFilter::Ready);
+            q.filter_group = Some(BindingId::new("group").expect("valid"));
+        });
+        // The member is in play and ready: the state filter applies through
+        // the group scan rather than erroring as if the card were not in play.
+        assert_eq!(count_in_context(&state, &ready, &context), 1);
+
+        let exerted = play_query(|q| {
+            q.state = Some(StateFilter::Exerted);
+            q.filter_group = Some(BindingId::new("group").expect("valid"));
+        });
+        assert_eq!(count_in_context(&state, &exerted, &context), 0);
+    }
+
+    #[test]
     fn filter_group_queries_scan_only_the_bound_group() {
         let player = Player::new(PlayerId::new(1));
         let mut state = GameState::new(0, &[player]).expect("valid state");
@@ -1722,6 +1818,106 @@ mod duration_tests {
             .expect("add modifier");
         assert_eq!(strength(&state, object), 5, "earlier events do not end the duration");
         assert_eq!(state.event_log.len(), song_played);
+    }
+
+    #[test]
+    fn until_event_watermark_is_the_generation_event_for_modifiers_and_effects() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let bear = definition("test-bear", 3, 3);
+        let song = song_definition("test-song");
+        state.add_definition(bear.clone());
+        state.add_definition(song.clone());
+
+        let bear_card = state.create_instance(bear.id, PlayerId::new(1)).expect("create bear");
+        state
+            .place_card(
+                bear_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bear");
+        let object = state.object_for_instance(bear_card).expect("object");
+
+        let song_id = song.id.clone();
+        let play_song = |state: &mut GameState| {
+            let card =
+                state.create_instance(song_id.clone(), PlayerId::new(1)).expect("create song");
+            state
+                .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("deal song");
+            state
+                .apply_command(&Command::MoveCard {
+                    instance_id: card,
+                    destination: Zone::Play,
+                    destination_owner: PlayerId::new(1),
+                    visibility: Visibility::FaceUp,
+                    controller: Some(PlayerId::new(1)),
+                })
+                .expect("play song");
+        };
+
+        // The generating event, then a second occurrence before creation.
+        play_song(&mut state);
+        let generation_event = state.event_log.last().expect("event").id;
+        play_song(&mut state);
+
+        let query = || EventQuery::DidControllerPlayKindThisTurn { kind: KindFilter::Song };
+        let duration = || Duration::UntilEvent(Box::new(query()));
+
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                AmountTiming::Continuous,
+                None,
+                duration(),
+                ApplicationMode::AppliedAtResolution,
+                Some(generation_event),
+            )
+            .expect("add modifier");
+        let effect = state
+            .create_generated_effect(
+                Some(object),
+                PlayerId::new(1),
+                duration(),
+                None,
+                Some(generation_event),
+            )
+            .expect("create effect");
+
+        // The second occurrence sits between the generation event and
+        // creation; both kinds watermark at the generation event, so the
+        // duration has already ended for both.
+        let modifier = state.modifiers.values().next().expect("modifier");
+        assert!(state.is_modifier_expired(modifier).expect("modifier expiry"));
+        let stored = state.generated_effects.get(&effect).expect("effect");
+        assert!(
+            state.is_generated_effect_expired(stored).expect("effect expiry"),
+            "generated effects use the same generation-event watermark",
+        );
+
+        // Without a generation event the watermark is creation itself, so
+        // the same history leaves the duration standing.
+        let mut fresh =
+            GameState::new(0, &[Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))])
+                .expect("valid state");
+        fresh.add_definition(song.clone());
+        play_song(&mut fresh);
+        play_song(&mut fresh);
+        let effect = fresh
+            .create_generated_effect(None, PlayerId::new(1), duration(), None, None)
+            .expect("create effect");
+        let stored = fresh.generated_effects.get(&effect).expect("effect");
+        assert!(
+            !fresh.is_generated_effect_expired(stored).expect("effect expiry"),
+            "creation watermark excludes everything before creation",
+        );
     }
 
     #[test]

@@ -11,6 +11,7 @@ use crate::expression::values::Zone;
 
 use super::id::{CardInstanceId, EffectInstanceId, ObjectInstanceId, PlayerId};
 use super::queue::BagEntry;
+use super::rng::DeterministicRng;
 
 /// How a card's face is visible.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -208,8 +209,8 @@ impl ZoneState {
         self.per_player.get(&player).ok_or(ZoneError::UnknownPlayer)
     }
 
-    /// Moves a card already in the deck to the bottom, keeping its position
-    /// relative to other cards.
+    /// Moves a card already in the deck to the bottom; the other cards keep
+    /// their relative positions.
     ///
     /// # Errors
     ///
@@ -238,7 +239,7 @@ impl ZoneState {
     pub fn shuffle_deck(
         &mut self,
         owner: PlayerId,
-        rng: &mut super::rng::DeterministicRng,
+        rng: &mut DeterministicRng,
     ) -> Result<(), ZoneError> {
         let zones = self.per_player.get_mut(&owner).ok_or(ZoneError::UnknownPlayer)?;
         rng.shuffle(&mut zones.deck);

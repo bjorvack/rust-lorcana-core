@@ -89,7 +89,7 @@ PrivatelyKnown
 
 No player can look at a card in an inkwell, even its owner. See [CR 7.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-7-5-4).
 
-A card in the Play zone is not necessarily in play if it is facedown or underneath another card.
+A card in the Play zone is not necessarily in play if it is facedown or underneath another card. A facedown object is not in play at all, so neither its top nor its underneath cards answer a play-zone query.
 
 ## Stacks
 

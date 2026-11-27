@@ -348,6 +348,8 @@ UntilEvent(event)
 
 Duration expiry has official ordering. See [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4) and [CR 6.1.13](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-13).
 
+An `UntilEvent` duration watermarks at the generating event when one is recorded, and at creation otherwise — consistently for modifiers and generated effects. Only events strictly after the watermark end the duration, so the generating event itself never ends the effect it created.
+
 A generated effect may outlive the card that generated it. For example, a floating trigger or duration modifier is an `EffectInstance`, not merely a field on the source card.
 
 ## Keywords and granted abilities

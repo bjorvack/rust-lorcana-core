@@ -177,7 +177,10 @@ fn the_bag_exhausts_with_each_ability_resolved_once() {
 fn identical_resolutions_replay_identically() {
     let run = |seed: u64| {
         let (mut state, object) = play_state();
+        // `play_state` builds with seed 0; reseeding must replace the rng,
+        // not just the descriptive field — a shuffle reads only the rng.
         state.seed = seed;
+        state.rng = lorcana_core::state::DeterministicRng::new(seed);
         // Shuffle the deck (RNG-driven), then resolve a fixed flow with a
         // selection so choices and randomness both participate.
         for _ in 0..6 {
@@ -249,11 +252,16 @@ fn identical_resolutions_replay_identically() {
             state.lore_of(PlayerId::new(1)).expect("lore"),
             state.event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
             state.zones.cards_in_zone(StateZone::Deck, PlayerId::new(1)).expect("deck").to_vec(),
+            picks,
         )
     };
     let first = run(7);
     let second = run(7);
     assert_eq!(first, second, "same seed and choices reproduce everything");
+    // Without a divergent-seed run a seed-ignoring RNG would satisfy the
+    // equality above: identical output twice proves nothing about seed use.
+    let other_seed = run(8);
+    assert_ne!(first, other_seed, "a different seed must drive different randomness");
 }
 
 #[test]

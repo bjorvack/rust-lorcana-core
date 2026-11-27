@@ -9,7 +9,10 @@ use std::fmt;
 
 use crate::expression::ability::AbilityId;
 use crate::expression::ability::TriggeredAbility;
-use crate::expression::values::{Characteristic, Duration, EventKind, ValueExpr, Zone};
+use crate::expression::effects::EffectExpr;
+use crate::expression::values::{
+    Characteristic, ConditionExpr, Duration, EventKind, ValueExpr, Zone,
+};
 use crate::schema::{CardDefinition, CardDefinitionId};
 
 use super::events::{
@@ -92,8 +95,12 @@ pub struct GeneratedEffect {
     pub created_turn: u32,
     /// The event sequence position when the effect was created, forming the
     /// watermark for `UntilEvent` durations with
-    /// [`GeneratedEffect::created_turn`].
+    /// [`GeneratedEffect::created_turn`] when `generation_event` is absent.
     pub created_sequence: u32,
+    /// The recorded event whose resolution created the effect, if any. Its
+    /// position is the watermark for `UntilEvent` durations, matching the
+    /// modifier semantics.
+    pub generation_event: Option<EventId>,
     /// The triggered ability this effect resolves, for floating and delayed
     /// triggers. The payload travels with the effect so it stays resolvable
     /// after the source card has left play.
@@ -111,9 +118,9 @@ pub struct ReplacementEffect {
     /// The controller of the replacement.
     pub controller: PlayerId,
     /// The proposed events this replacement may rewrite.
-    pub applies_to: crate::expression::values::ConditionExpr,
+    pub applies_to: ConditionExpr,
     /// The rewriting clause; the affected player chooses whether it applies.
-    pub effect: crate::expression::effects::EffectExpr,
+    pub effect: EffectExpr,
     /// How long the replacement exists.
     pub duration: Duration,
     /// The turn the replacement was created, for turn-relative durations.
@@ -652,6 +659,7 @@ impl GameState {
         controller: PlayerId,
         duration: Duration,
         trigger: Option<TriggeredAbility>,
+        generation_event: Option<EventId>,
     ) -> Result<EffectInstanceId, GameStateError> {
         if matches!(duration, Duration::While(_) | Duration::UntilConsumed) {
             // Neither expiry driver exists: condition evaluation and
@@ -661,6 +669,11 @@ impl GameState {
                 "duration is not yet modeled for generated effects",
             ));
         }
+        if let Some(event_id) = generation_event {
+            if !self.event_log.iter().any(|event| event.id == event_id) {
+                return Err(GameStateError::UnknownEvent(event_id));
+            }
+        }
         let id = self.effect_id_gen.next_id()?;
         let effect = GeneratedEffect {
             id,
@@ -669,6 +682,7 @@ impl GameState {
             duration,
             created_turn: self.turn.number,
             created_sequence: self.event_sequence,
+            generation_event,
             trigger,
         };
         self.generated_effects.insert(id, effect);
@@ -685,8 +699,8 @@ impl GameState {
         &mut self,
         source: Option<ObjectInstanceId>,
         controller: PlayerId,
-        applies_to: crate::expression::values::ConditionExpr,
-        effect: crate::expression::effects::EffectExpr,
+        applies_to: ConditionExpr,
+        effect: EffectExpr,
         duration: Duration,
     ) -> Result<EffectInstanceId, GameStateError> {
         let id = self.effect_id_gen.next_id()?;
@@ -854,11 +868,22 @@ impl GameState {
                 Ok(self.turn.number > next
                     || (self.turn.number == next && self.turn.phase != TurnPhase::StartOfTurn))
             }
-            Duration::UntilEvent(query) => Ok(self.event_occurs_after(
-                query,
-                effect.controller,
-                (effect.created_turn, effect.created_sequence),
-            )?),
+            Duration::UntilEvent(query) => {
+                // Same watermark rule as modifiers: the generating event's
+                // position when known, otherwise creation — only events
+                // strictly after the watermark can end the duration.
+                let watermark = match effect.generation_event {
+                    Some(event_id) => self
+                        .event_log
+                        .iter()
+                        .find(|event| event.id == event_id)
+                        .map_or((effect.created_turn, effect.created_sequence), |event| {
+                            (event.turn_number, event.sequence)
+                        }),
+                    None => (effect.created_turn, effect.created_sequence),
+                };
+                Ok(self.event_occurs_after(query, effect.controller, watermark)?)
+            }
             Duration::IndefiniteWhileSourceInPlay => Ok(match effect.source {
                 Some(object) => !self.objects.contains_key(&object),
                 None => false,
@@ -2443,7 +2468,7 @@ mod tests {
             )
             .expect("ability");
         let effect = state
-            .create_generated_effect(Some(object), PlayerId::new(1), Duration::ThisTurn, None)
+            .create_generated_effect(Some(object), PlayerId::new(1), Duration::ThisTurn, None, None)
             .expect("effect");
 
         state
@@ -2464,7 +2489,7 @@ mod tests {
         {
             assert!(
                 matches!(
-                    state.create_generated_effect(None, PlayerId::new(1), duration, None),
+                    state.create_generated_effect(None, PlayerId::new(1), duration, None, None),
                     Err(GameStateError::UnsupportedValue(_))
                 ),
                 "a generated effect without an expiry driver must fail loudly"
@@ -2510,6 +2535,7 @@ mod tests {
                 PlayerId::new(1),
                 Duration::ThisTurn,
                 Some(trigger.clone()),
+                None,
             )
             .expect("floating trigger");
 
@@ -2859,6 +2885,7 @@ mod tests {
                 PlayerId::new(1),
                 Duration::ThisTurn,
                 None,
+                None,
             )
             .expect("effect");
         let amount = ValueExpr::Stat {
@@ -3061,6 +3088,7 @@ mod tests {
                 Some(source_object),
                 PlayerId::new(1),
                 Duration::ThisTurn,
+                None,
                 None,
             )
             .expect("effect");

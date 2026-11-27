@@ -963,6 +963,7 @@ impl Resolver {
                     context.controller,
                     duration,
                     Some(ability),
+                    context.generation_event,
                 )?;
                 Ok(ClauseFlow::Continue)
             }
@@ -1942,7 +1943,7 @@ impl Resolver {
         let start = order.iter().position(|&p| p == state.players.active()).unwrap_or(0);
         (0..order.len()).find_map(|offset| {
             let player = order[(start + offset) % order.len()];
-            let has_entries = state.zones.bag(player).is_ok_and(|bag| !bag.is_empty());
+            let has_entries = state.zones.bag_is_empty(player).is_ok_and(|empty| !empty);
             has_entries.then_some(player)
         })
     }
@@ -2117,7 +2118,7 @@ impl Resolver {
                 None,
                 duration.clone(),
                 crate::state::ApplicationMode::AppliedAtResolution,
-                None,
+                context.generation_event,
             )?;
         }
         Ok(())
@@ -2145,6 +2146,7 @@ impl Resolver {
                 context.controller,
                 duration.clone(),
                 None,
+                context.generation_event,
             )?;
         }
         Ok(())
@@ -2348,12 +2350,12 @@ impl Resolver {
                 _ => return Err(ResolutionError::UnknownBinding(name.clone())),
             },
         };
-        let target_visibility = match visibility {
-            SelectionVisibility::Public => Visibility::Revealed,
-            SelectionVisibility::PrivateToChooser => Visibility::PrivatelyKnown(context.controller),
+        let viewer = match visibility {
+            SelectionVisibility::Public => None,
+            SelectionVisibility::PrivateToChooser => Some(context.controller),
         };
         for card in &cards {
-            state.set_visibility(*card, target_visibility)?;
+            state.reveal(*card, viewer)?;
         }
         Ok(cards)
     }
@@ -3221,15 +3223,12 @@ mod tests {
         let (mut state, object) = play_state();
         // The binding holds a card that is not in play, so the exert clause
         // has no legal target and affects nothing.
-        let mut context = context_for(object);
         let gone = state
             .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(2))
             .expect("create vanished card");
         state
             .place_card(gone, Zone::Hand, PlayerId::new(2), Visibility::FaceDown, None)
             .expect("deal to hand");
-        let mut resolver = Resolver::for_effect(gain(1), context);
-        resolver.context.bind_cards(BindingId::new("gone").expect("valid"), [gone]);
 
         let effect = EffectExpr::Sequence(vec![
             EffectExpr::Exert {
@@ -3240,7 +3239,6 @@ mod tests {
         ]);
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         resolver.context.bind_cards(BindingId::new("gone").expect("valid"), [gone]);
-        let _ = &mut context;
         resolver.run(&mut state).expect("resolves");
 
         assert_eq!(lore(&state, PlayerId::new(1)), 3, "the later clause still resolved");
@@ -4009,6 +4007,59 @@ mod choice_validation_tests {
             resolver.context().name_binding(&BindingId::new("named").expect("valid")),
             Some("test bear")
         );
+    }
+
+    #[test]
+    fn player_choices_validate_candidates_count_and_type() {
+        let (mut state, object) = play_state();
+        // No production effect produces player choices yet; the validation
+        // surface is exercised by parking the choice directly, the same way
+        // the naming and mulligan coverage does.
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(0)),
+                bind: None,
+            },
+            context_for(object),
+        );
+        resolver.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::Players {
+                candidates: vec![PlayerId::new(1), PlayerId::new(2)],
+                quantity: Quantity::Exactly(1),
+            },
+            answer: None,
+            continuation: EffectCursor::new(
+                EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(0)),
+                    bind: None,
+                },
+                context_for(object),
+            ),
+            bind_outcome: Some(BindingId::new("chosen_player").expect("valid")),
+            action: None,
+            chooser: PlayerId::new(1),
+        });
+
+        assert!(matches!(
+            resolver.submit_players(&[PlayerId::new(7)]),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_players(&[PlayerId::new(1), PlayerId::new(2)]),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert!(matches!(resolver.submit_mode(0), Err(ResolutionError::ChoiceMismatch { .. })));
+
+        resolver.submit_players(&[PlayerId::new(2)]).expect("legal submission");
+        resolver.run(&mut state).expect("completes");
+        match resolver.context().binding(&BindingId::new("chosen_player").expect("valid")) {
+            Some(Binding::Players(players)) => {
+                assert_eq!(players, &std::collections::BTreeSet::from([PlayerId::new(2)]));
+            }
+            other => panic!("expected the player binding, got {other:?}"),
+        }
     }
 
     #[test]
@@ -4857,6 +4908,7 @@ mod duration_and_replacement_tests {
                     kind: crate::expression::values::KindFilter::Song,
                 })),
                 None,
+                None,
             )
             .expect("create effect");
         assert_eq!(state.modifiers.len(), 1);
@@ -4891,7 +4943,7 @@ mod duration_and_replacement_tests {
             )
             .expect("add modifier");
         state
-            .create_generated_effect(Some(object), PlayerId::new(1), duration(), None)
+            .create_generated_effect(Some(object), PlayerId::new(1), duration(), None, None)
             .expect("create effect");
 
         // The event occurs: player 1 plays a character.
