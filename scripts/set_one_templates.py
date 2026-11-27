@@ -133,15 +133,103 @@ def normalize(text: str) -> str:
 
 def _damage(m) -> dict:
     owner = "Opponent" if m.group("opp") else "Any"
+    selection = select_card("Play", owner, "Character", quantity_exactly(1))
+    if m.group("state"):
+        selection["query"]["state"] = {"__some": unit("Damaged")}
     return {
         "__variant": "DealDamage",
-        "target": target_select(select_card("Play", owner, "Character", quantity_exactly(1))),
+        "target": target_select(selection),
         "amount": tuple_variant("Exactly", fixed(int(m["n"]))),
     }
 
 
 def _draw(m) -> dict:
     return {"__variant": "Draw", "player": unit("You"), "count": fixed(int(m["n"]))}
+
+
+def _draw_then_discard(m) -> dict:
+    return seq([
+        {"__variant": "Draw", "player": unit("You"), "count": fixed(int(m["n"]))},
+        {
+            "__variant": "Discard",
+            "selection": select_card("Hand", "You", "Any", quantity_exactly(int(m["m"]))),
+        },
+    ])
+
+
+def _each_player_hand_swap(m) -> dict:
+    """A Whole New World's hand replacement, phased per player."""
+    return {
+        "__variant": "PhasedForEachPlayer",
+        "players": unit("All"),
+        "phases": [
+            {
+                "__variant": "Discard",
+                "selection": select_card("Hand", "Iterated", "Any", unit("AllMatching")),
+            },
+            {
+                "__variant": "Draw",
+                "player": unit("Iterated"),
+                "count": fixed(int(m["n"])),
+            },
+        ],
+    }
+
+
+def _return_from_discard(m) -> dict:
+    kind = {"action": "Action", "character": "Character", "item": "Item"}[m["kind"]]
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Discard", "You", kind, quantity_exactly(1)),
+        "destination": unit("Hand"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+    }
+
+
+def _return_chosen_to_hand(m) -> dict:
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Play", "Any", "Character", quantity_exactly(1)),
+        "destination": unit("Hand"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+    }
+
+
+def _put_top_deck_into_inkwell(m) -> dict:
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Deck", "You", "Any", quantity_exactly(1)),
+        "destination": unit("Inkwell"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+    }
+
+
+def _put_chosen_into_inkwell(m) -> dict:
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Play", "Any", "Character", quantity_exactly(1)),
+        "destination": unit("Inkwell"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+    }
+
+
+def _ready_cant_quest(m) -> dict:
+    return seq([
+        bind_selection("chosen", select_card("Play", "Any", "Character", quantity_exactly(1))),
+        {"__variant": "Ready", "target": object_binding("chosen")},
+        {
+            "__variant": "ApplyModifier",
+            "target": object_binding("chosen"),
+            "characteristic": unit("CanQuest"),
+            "amount": {"__variant": "Resolved", "__tuple": [fixed(0)]},
+            "operation": unit("Set"),
+            "duration": unit("ThisTurn"),
+        },
+    ])
 
 
 def _banish_chosen(m) -> dict:
@@ -199,7 +287,7 @@ def _opponents_lose_lore(m) -> dict:
     }
 
 
-def _remove_damage(m) -> dict:
+def _remove_damage_chosen(m) -> dict:
     return seq([
         bind_selection("chosen", select_card("Play", "Any", "Character", quantity_exactly(1))),
         {
@@ -210,9 +298,53 @@ def _remove_damage(m) -> dict:
     ])
 
 
+def _remove_damage_each_of_yours(m) -> dict:
+    return seq([
+        bind_selection(
+            "chosen",
+            select_card("Play", "You", "Character", unit("AllMatching")),
+        ),
+        {
+            "__variant": "RemoveDamage",
+            "target": referenced_binding("chosen"),
+            "amount": tuple_variant("UpTo", fixed(int(m["n"]))),
+        },
+    ])
+
+
+def _damage_each(m) -> dict:
+    owner = "Opponent" if m.group("opp") else "Any"
+    return {
+        "__variant": "DealDamage",
+        "target": target_select(
+            select_card("Play", owner, "Character", unit("AllMatching"))
+        ),
+        "amount": tuple_variant("Exactly", fixed(int(m["n"]))),
+    }
+
+
 EFFECT_TEMPLATES = [
-    (r"Deal (?P<n>\d+) damage to chosen (?P<opp>opposing )?character", _damage),
+    (r"Deal (?P<n>\d+) damage to chosen (?P<opp>opposing )?(?P<state>damaged )?character", _damage),
+    (r"Deal (?P<n>\d+) damage to each (?P<opp>opposing )?character", _damage_each),
+    (r"Draw (?P<n>\d+) cards?, then choose and discard (?P<m>\d+) cards", _draw_then_discard),
     (r"Draw (?P<n>\d+) cards?", _draw),
+    (
+        r"Each player discards their hand and draws (?P<n>\d+) cards",
+        _each_player_hand_swap,
+    ),
+    (
+        r"Return an? (?P<kind>action|character|item) card from your discard to your hand",
+        _return_from_discard,
+    ),
+    (r"Return chosen character to their player's hand", _return_chosen_to_hand),
+    (
+        r"Put the top card of your deck into your inkwell( facedown and exerted)?",
+        _put_top_deck_into_inkwell,
+    ),
+    (
+        r"Put chosen character into their player's inkwell( facedown and exerted)?",
+        _put_chosen_into_inkwell,
+    ),
     (r"Banish chosen (?P<opp>opposing )?(?P<kind>character|item)", _banish_chosen),
     (r"Banish all characters", _banish_all),
     (r"Exert chosen opposing character", _exert_chosen),
@@ -222,7 +354,15 @@ EFFECT_TEMPLATES = [
         _chosen_gets,
     ),
     (r"Each opponent loses (?P<n>\d+) lore", _opponents_lose_lore),
-    (r"Remove up to (?P<n>\d+) damage from chosen character", _remove_damage),
+    (r"Remove up to (?P<n>\d+) damage from chosen character", _remove_damage_chosen),
+    (
+        r"Remove up to (?P<n>\d+) damage from each of your characters",
+        _remove_damage_each_of_yours,
+    ),
+    (
+        r"Ready chosen character\. They can't quest for the rest of this turn",
+        _ready_cant_quest,
+    ),
 ]
 
 # Wording that is a real ability but has no primitive yet. Surfacing these
@@ -233,6 +373,8 @@ KNOWN_GAPS = [
     "gaining a keyword (no keyword-grant effect primitive)",
     "opponent-chooses discards (no iterated-player chooser)",
     "song play options with singer cost constraints",
+    "playing cards from effects (no play-card effect primitive)",
+    "cost-bounded card filters (no cost comparison in card queries)",
 ]
 
 
@@ -314,7 +456,11 @@ def draft_ability(text: str) -> str | None:
 TEMPLATE_EXAMPLES = [
     ("Deal 2 damage to chosen character.", "effect"),
     ("Deal 3 damage to chosen opposing character.", "effect"),
+    ("Deal 2 damage to chosen damaged character.", "effect"),
+    ("Deal 2 damage to each opposing character.", "effect"),
     ("Draw 2 cards.", "effect"),
+    ("Draw 2 cards, then choose and discard 2 cards.", "effect"),
+    ("Each player discards their hand and draws 7 cards.", "effect"),
     ("Banish chosen character.", "effect"),
     ("Banish chosen opposing character.", "effect"),
     ("Banish chosen item.", "effect"),
@@ -324,6 +470,14 @@ TEMPLATE_EXAMPLES = [
     ("Chosen character gets -3 {W} this turn.", "effect"),
     ("Each opponent loses 1 lore.", "effect"),
     ("Remove up to 2 damage from chosen character.", "effect"),
+    ("Remove up to 3 damage from each of your characters.", "effect"),
+    ("Return an action card from your discard to your hand.", "effect"),
+    ("Return a character card from your discard to your hand.", "effect"),
+    ("Return an item card from your discard to your hand.", "effect"),
+    ("Return chosen character to their player's hand.", "effect"),
+    ("Put the top card of your deck into your inkwell facedown and exerted.", "effect"),
+    ("Put chosen character into their player's inkwell facedown and exerted.", "effect"),
+    ("Ready chosen character. They can't quest for the rest of this turn.", "effect"),
     ("When you play this character, each opponent loses 1 lore.", "ability"),
     (
         "When you play this character, you may banish chosen character.",

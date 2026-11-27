@@ -2,6 +2,7 @@
 
 - id: `a-whole-new-world`
 - status: Pending
+- draft (Effects): `PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching)), Draw(player: Iterated, count: Fixed(7))])`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Each player discards their hand and draws 7 cards.
@@ -239,6 +240,7 @@ Example: Develop Your Brain says "Look at the top 2 cards of your deck. Put one 
 
 - id: `do-it-again`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - effect: Return an action card from your discard to your hand.
 
 ## Donald Duck – Musketeer
@@ -321,6 +323,7 @@ A: Characters exerted with the ability Deep Freeze can be readied by Fan the Fla
 
 - id: `fan-the-flames`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])`
 - effect: Ready chosen character. They can't quest for the rest
 of this turn.
 - official clarification: Q: If I use Elsa - Spirit of Winter's ability Deep Freeze to exert 2 characters, can those characters be readied with an ability or effect such as Fan the Flames on their next turn?
@@ -397,6 +400,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 - id: `genie-on-the-job`
 - status: Pending
 - keywords: Evasive (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DISAPPEAR — When you play this character, you may return chosen character to their player's hand.
 
 ## Genie – Powers Unleashed
@@ -423,6 +427,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 
 - id: `grab-your-sword`
 - status: Pending
+- draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(2)))`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Deal 2 damage to each opposing character.
@@ -453,12 +458,14 @@ Example: If you have Dr. Facilier - Agent Provocateur in play and your Gramma Ta
 
 - id: `hades-lord-of-the-underworld`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)))`
 - ability (triggered): WELL OF SOULS — When you play this character, return a character card from your discard to your hand.
 
 ## Hakuna Matata
 
 - id: `hakuna-matata`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))])`
 - ability (static): static — A character with cost 4 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Remove up to 3 damage from each of your characters.
@@ -508,6 +515,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `if-its-not-baroque`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - effect: Return an item card from your discard to your hand.
 
 ## Jafar – Keeper of Secrets
@@ -567,6 +575,7 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 
 - id: `lady-tremaine-wicked-stepmother`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DO IT AGAIN! — When you play this character, you may return an action card from your discard to your hand.
 
 ## Lantern
@@ -587,12 +596,14 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `lefou-instigator`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])))`
 - ability (triggered): FAN THE FLAMES — When you play this character, ready chosen character. They can't quest for the rest of this turn.
 
 ## Let It Go
 
 - id: `let-it-go`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put chosen character into their player's inkwell facedown and
@@ -705,6 +716,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `mickey-mouse-detective`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): GET A CLUE — When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.
 - official clarification: Q: If a card from the top of the deck is put into my inkwell by an effect like Mickey Mouse - Detective's ability Got a Clue, can I check what that card is before it goes facedown?
 A: No. Cards put into an inkwell from any location where the card's information isn't known, such as the top of a deck, can't be looked at by either player.
@@ -749,6 +761,7 @@ A: If you choose to use Moana's We Can Fix It ability to ready your other Prince
 
 - id: `mother-knows-best`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Return chosen character to their player's hand.
@@ -769,6 +782,7 @@ A: If you choose to use Moana's We Can Fix It ability to ready your other Prince
 
 - id: `one-jump-ahead`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 2 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put the top card of your deck into your inkwell facedown and
@@ -778,6 +792,7 @@ exerted.
 
 - id: `part-of-your-world`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Return a character card from your discard to your hand.
@@ -848,6 +863,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `ransack`
 - status: Pending
+- draft (Effects): `Sequence([Draw(player: You, count: Fixed(2)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(2)))])`
 - effect: Draw 2 cards, then choose and discard 2 cards.
 
 ## Rapunzel – Gifted with Healing
@@ -949,6 +965,7 @@ Example: If you banish a shifted character with Simba - Rightful Heir, you still
 
 - id: `stampede`
 - status: Pending
+- draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, state: Some(Damaged)), quantity: Exactly(1))), amount: Exactly(Fixed(2)))`
 - effect: Deal 2 damage to chosen damaged character.
 
 ## Starkey – Hook's Henchman
@@ -1058,6 +1075,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 - id: `tinker-bell-giant-fairy`
 - status: Pending
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(1)))))`
 - ability (triggered): ROCK THE BOAT — When you play this character, deal 1 damage to each opposing character.
 - ability (triggered): PUNY PIRATE! — During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen opposing character.
 
