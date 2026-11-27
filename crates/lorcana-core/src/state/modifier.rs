@@ -5,8 +5,7 @@
 
 use crate::expression::values::{Characteristic, Duration, ValueExpr};
 
-use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId};
-
+use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId, PlayerId};
 /// How a modifier combines with the current characteristic value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ModifierOperation {
@@ -65,8 +64,15 @@ pub struct Modifier {
     pub application_mode: ApplicationMode,
     /// The event that created this modifier, if any.
     pub generation_event: Option<EventId>,
+    /// The controller of the effect that created the modifier, captured at
+    /// creation so turn-relative durations stay stable.
+    pub controller: PlayerId,
     /// The turn number when the modifier was created.
     pub generation_turn: u32,
+    /// The event sequence position when the modifier was created; with
+    /// [`Modifier::generation_turn`] it forms the creation watermark used by
+    /// `UntilEvent` durations.
+    pub generation_sequence: u32,
 }
 
 impl Modifier {
@@ -86,7 +92,9 @@ impl Modifier {
         duration: Duration,
         application_mode: ApplicationMode,
         generation_event: Option<EventId>,
+        controller: PlayerId,
         generation_turn: u32,
+        generation_sequence: u32,
     ) -> Self {
         Self {
             id,
@@ -100,7 +108,9 @@ impl Modifier {
             duration,
             application_mode,
             generation_event,
+            controller,
             generation_turn,
+            generation_sequence,
         }
     }
 }

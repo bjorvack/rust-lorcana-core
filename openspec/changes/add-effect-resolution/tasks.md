@@ -2,11 +2,11 @@
 
 ## 0. State support
 
-- [ ] 0.1 Attach resolvable payloads to queued work: bag entries and queued triggers carry the `EffectExpr` and trigger they resolve plus their creation context, instead of payload-less effect identifiers.
-- [ ] 0.2 Add the resolution context: bindings, a per-step actual-outcome ledger, per-player binding groups, and usage-receipt storage; evaluate `BoundValue`, `ActualOutcome`, `Sum`, and `CountDistinct` against it.
-- [ ] 0.3 Evaluate the full query vocabulary in game-state queries: name matching (including bound-reference any-name matching), classifications, inks, state filters, stat comparisons, group membership, exclusions, and stack positions.
-- [ ] 0.4 Drive the Start-of-Turn and End-of-Turn checkpoint phases so `UntilStartOfNextTurn`, `DuringNextTurn`, and `UntilEvent` durations evaluate instead of failing.
-- [ ] 0.5 Add the state primitives effects assume: draw from the deck top, shuffle a zone with the seeded RNG, and reveal or set visibility without moving a card.
+- [x] 0.1 Attach resolvable payloads to queued work: bag entries and queued triggers carry the `EffectExpr` and trigger they resolve plus their creation context, instead of payload-less effect identifiers.
+- [x] 0.2 Add the resolution context: bindings, a per-step actual-outcome ledger, per-player binding groups, and usage-receipt storage; evaluate `BoundValue`, `ActualOutcome`, `Sum`, and `CountDistinct` against it.
+- [x] 0.3 Evaluate the full query vocabulary in game-state queries: name matching (including bound-reference any-name matching), classifications, inks, state filters, stat comparisons, group membership, exclusions, and stack positions.
+- [x] 0.4 Drive the Start-of-Turn and End-of-Turn checkpoint phases so `UntilStartOfNextTurn`, `DuringNextTurn`, and `UntilEvent` durations evaluate instead of failing.
+- [x] 0.5 Add the state primitives effects assume: draw from the deck top, shuffle a zone with the seeded RNG, and reveal or set visibility without moving a card.
 
 ## 1. Continuation core
 

@@ -117,12 +117,16 @@ impl Quantity {
 }
 
 /// How a name comparison is performed.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum NameMatchMode {
     /// Compare the main printed name and ignore version.
     PrintedName,
     /// Match against the main name plus all additional matching names.
     AnyName,
+    /// Reference-derived any-name matching: a card matches when its any-name
+    /// set intersects the any-name set of the referenced card, covering
+    /// dual-named cards. The filter's `name` field is unused in this mode.
+    AnyNameOf(Box<ReferenceExpr>),
 }
 
 /// A stable, author-chosen identifier for a bound value or group.
@@ -543,7 +547,7 @@ pub struct CardQuery {
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NameFilter {
-    /// The name to match.
+    /// The name to match; unused when `mode` is [`NameMatchMode::AnyNameOf`].
     pub name: String,
     /// How names are compared.
     pub mode: NameMatchMode,

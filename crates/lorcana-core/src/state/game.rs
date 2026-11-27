@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::expression::ability::AbilityId;
+use crate::expression::ability::TriggeredAbility;
 use crate::expression::values::{Characteristic, Duration, EventKind, ValueExpr, Zone};
 use crate::schema::{CardDefinition, CardDefinitionId};
 
@@ -87,6 +88,10 @@ pub struct GeneratedEffect {
     pub controller: PlayerId,
     /// How long the effect lasts.
     pub duration: Duration,
+    /// The triggered ability this effect resolves, for floating and delayed
+    /// triggers. The payload travels with the effect so it stays resolvable
+    /// after the source card has left play.
+    pub trigger: Option<TriggeredAbility>,
 }
 
 /// One phase of a turn.
@@ -244,6 +249,10 @@ pub struct GameState {
     pub payment_modifiers: BTreeMap<PaymentModifierId, PaymentModifier>,
     /// Completed payments, in payment order.
     pub payment_history: Vec<super::planner::PaymentRecord>,
+    /// Usage receipts that outlive a single resolution, keyed per ability or
+    /// generated trigger. Once-per-turn receipts store the turn of their last
+    /// successful resolution; exhaustion is observable by state checks.
+    pub usage_receipts: BTreeMap<super::context::UsageKey, u32>,
     /// Current lore totals per player.
     pub lore: BTreeMap<PlayerId, u32>,
     /// Committed event log.
@@ -291,6 +300,7 @@ impl GameState {
             ink_drop_counters: BTreeMap::new(),
             payment_modifiers: BTreeMap::new(),
             payment_history: Vec::new(),
+            usage_receipts: BTreeMap::new(),
             lore,
             event_log: Vec::new(),
             event_sequence: 0,
@@ -533,6 +543,9 @@ impl GameState {
     fn cleanup_object_abilities(&mut self, object: &Object) {
         for ability_id in &object.abilities {
             self.ability_instances.remove(ability_id);
+            // Receipts die with their ability instance so storage stays
+            // bounded by live abilities.
+            self.usage_receipts.remove(&super::context::UsageKey::Ability(*ability_id));
         }
     }
 
@@ -568,6 +581,10 @@ impl GameState {
 
     /// Creates a generated effect that may outlive its source.
     ///
+    /// `trigger` carries the ability the effect resolves when the effect is a
+    /// floating or delayed trigger; pass `None` for modifiers and other
+    /// payload-free generated effects.
+    ///
     /// # Errors
     ///
     /// Returns [`GameStateError::Id`] when identifiers are exhausted.
@@ -576,9 +593,10 @@ impl GameState {
         source: Option<ObjectInstanceId>,
         controller: PlayerId,
         duration: Duration,
+        trigger: Option<TriggeredAbility>,
     ) -> Result<EffectInstanceId, GameStateError> {
         let id = self.effect_id_gen.next_id()?;
-        let effect = GeneratedEffect { id, source, controller, duration };
+        let effect = GeneratedEffect { id, source, controller, duration, trigger };
         self.generated_effects.insert(id, effect);
         Ok(id)
     }
@@ -637,15 +655,11 @@ impl GameState {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
         }
-        if matches!(
-            duration,
-            Duration::UntilStartOfNextTurn(_)
-                | Duration::DuringNextTurn(_)
-                | Duration::UntilConsumed
-                | Duration::UntilEvent(_)
-        ) {
+        if duration == Duration::UntilConsumed {
+            // Consumption tracking belongs to the payment layer; a
+            // characteristic modifier has no use count to exhaust.
             return Err(GameStateError::UnsupportedValue(
-                "duration requires turn sequencing or consumption tracking",
+                "duration requires consumption tracking not modeled for modifiers",
             ));
         }
         if let Some(event_id) = generation_event {
@@ -661,13 +675,17 @@ impl GameState {
             .map_or(self.players.active(), |e| e.controller);
         let resolved = if timing == AmountTiming::ResolvedOnce {
             Some(
-                i32::try_from(self.evaluate_value_with(
-                    &amount,
-                    source_object,
-                    Some(target),
-                    controller,
-                    &[id],
-                )?)
+                i32::try_from(
+                    self.evaluate_value_with(
+                        &amount,
+                        &super::eval::EvalScope::state_only(
+                            source_object,
+                            Some(target),
+                            controller,
+                        )
+                        .with_excluded(&[id]),
+                    )?,
+                )
                 .map_err(|_| GameStateError::IntegerOverflow)?,
             )
         } else {
@@ -685,26 +703,32 @@ impl GameState {
             duration,
             application_mode,
             generation_event,
+            controller,
             self.turn.number,
+            self.event_sequence,
         );
         self.modifiers.insert(id, modifier);
         Ok(id)
     }
 
-    /// Removes modifiers whose durations have expired.
+    /// Removes modifiers whose durations have ended.
+    ///
+    /// Expiry differs from current application: a `DuringNextTurn` modifier
+    /// applies nothing before its target turn without having ended, so this
+    /// evaluates the duration's end rather than the current contribution.
     ///
     /// # Errors
     ///
     /// Returns [`GameStateError`] when a duration cannot be evaluated; the
     /// modifier set is left unchanged.
     pub fn expire_modifiers(&mut self) -> Result<(), GameStateError> {
-        let mut active = BTreeSet::new();
+        let mut alive = BTreeSet::new();
         for modifier in self.modifiers.values() {
-            if self.is_modifier_active(modifier)? {
-                active.insert(modifier.id);
+            if !self.is_modifier_expired(modifier)? {
+                alive.insert(modifier.id);
             }
         }
-        self.modifiers.retain(|id, _| active.contains(id));
+        self.modifiers.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -1545,16 +1569,11 @@ impl GameState {
                 return Err(GameStateError::UnknownCard(*instance));
             }
         }
-        if matches!(
-            duration,
-            Duration::UntilStartOfNextTurn(_)
-                | Duration::DuringNextTurn(_)
-                | Duration::While(_)
-                | Duration::UntilEvent(_)
-        ) {
+        if matches!(duration, Duration::While(_)) {
+            // Evaluating a condition for a payment modifier needs a scope the
+            // payment layer does not model yet.
             return Err(GameStateError::UnsupportedValue(
-                "duration requires turn sequencing, condition evaluation, or event \
-                 tracking not yet modeled for payment modifiers",
+                "condition evaluation is not yet modeled for payment modifiers",
             ));
         }
         let id = self.payment_modifier_id_gen.next_id()?;
@@ -1566,6 +1585,7 @@ impl GameState {
             source,
             duration,
             created_turn: self.turn.number,
+            created_sequence: self.event_sequence,
         };
         self.payment_modifiers.insert(id, modifier);
         Ok(id)
@@ -1588,6 +1608,20 @@ impl GameState {
             // Consumption is the payment layer's decision when a quoted cost
             // is actually paid.
             Duration::UntilConsumed => Ok(true),
+            Duration::UntilStartOfNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let next = self.next_turn_of(target, modifier.created_turn)?;
+                Ok(self.turn.number < next
+                    || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
+            }
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.created_turn)?)
+            }
+            Duration::UntilEvent(query) => {
+                let watermark = (modifier.created_turn, modifier.created_sequence);
+                Ok(!self.event_occurs_after(query, modifier.controller, watermark)?)
+            }
             Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
                 Some(effect_id) => match self.generated_effects.get(&effect_id) {
                     Some(effect) => match effect.source {
@@ -1598,30 +1632,55 @@ impl GameState {
                 },
                 None => true,
             }),
-            Duration::UntilStartOfNextTurn(_)
-            | Duration::DuringNextTurn(_)
-            | Duration::While(_)
-            | Duration::UntilEvent(_) => Err(GameStateError::UnsupportedValue(
-                "duration not supported for payment modifiers",
+            Duration::While(_) => Err(GameStateError::UnsupportedValue(
+                "condition evaluation is not yet modeled for payment modifiers",
             )),
         }
     }
 
-    /// Removes payment modifiers whose durations have expired.
+    /// Removes payment modifiers whose durations have ended.
+    ///
+    /// Like [`GameState::expire_modifiers`], this evaluates the duration's
+    /// end rather than the current contribution.
     ///
     /// # Errors
     ///
     /// Returns [`GameStateError`] when a duration cannot be evaluated; the
     /// modifier set is left unchanged.
     fn expire_payment_modifiers(&mut self) -> Result<(), GameStateError> {
-        let mut active = BTreeSet::new();
+        let mut alive = BTreeSet::new();
         for modifier in self.payment_modifiers.values() {
-            if self.is_payment_modifier_active(modifier)? {
-                active.insert(modifier.id);
+            if !self.is_payment_modifier_expired(modifier)? {
+                alive.insert(modifier.id);
             }
         }
-        self.payment_modifiers.retain(|id, _| active.contains(id));
+        self.payment_modifiers.retain(|id, _| alive.contains(id));
         Ok(())
+    }
+
+    /// Whether a payment modifier's duration has ended, which differs from
+    /// whether it currently applies for turn-relative durations.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_payment_modifier_expired(
+        &self,
+        modifier: &PaymentModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            Duration::ThisTurn => Ok(modifier.created_turn != self.turn.number),
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.created_turn)?)
+            }
+            Duration::UntilConsumed => Ok(false),
+            Duration::IndefiniteWhileSourceInPlay
+            | Duration::While(_)
+            | Duration::UntilStartOfNextTurn(_)
+            | Duration::UntilEvent(_) => Ok(!self.is_payment_modifier_active(modifier)?),
+        }
     }
 
     /// Returns the payment modifiers that apply to `controller` playing
@@ -1687,6 +1746,255 @@ impl GameState {
     /// Returns [`GameStateError::Id`] when identifiers are exhausted.
     pub fn next_payment_id(&mut self) -> Result<PaymentId, GameStateError> {
         Ok(self.payment_id_gen.next_id()?)
+    }
+
+    /// The player whose turn `turn_number` is, derived from turn order and
+    /// the 1-based turn counter.
+    #[must_use]
+    pub fn turn_active_player(&self, turn_number: u32) -> PlayerId {
+        let players = self.players.all();
+        let offset = u64::from(turn_number - 1);
+        let index =
+            usize::try_from(offset % u64::try_from(players.len()).unwrap_or(u64::MAX)).unwrap_or(0);
+        players[index]
+    }
+
+    /// The first turn after `after_turn` whose active player is `player`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` is not in the
+    /// turn order.
+    pub fn next_turn_of(&self, player: PlayerId, after_turn: u32) -> Result<u32, GameStateError> {
+        if !self.players.contains(player) {
+            return Err(GameStateError::UnknownPlayer(player));
+        }
+        let total =
+            u32::try_from(self.players.len()).map_err(|_| GameStateError::IntegerOverflow)?;
+        let mut candidate = after_turn.checked_add(1).ok_or(GameStateError::IntegerOverflow)?;
+        for _ in 0..total {
+            if self.turn_active_player(candidate) == player {
+                return Ok(candidate);
+            }
+            candidate = candidate.checked_add(1).ok_or(GameStateError::IntegerOverflow)?;
+        }
+        Err(GameStateError::UnknownPlayer(player))
+    }
+
+    /// Resolves the player a turn-relative duration refers to.
+    ///
+    /// `You` is the duration's controller; `Opponent` is the first opponent
+    /// in turn order. Player sets and iteration have no meaning for a
+    /// single-turn deadline.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] for player references
+    /// that cannot name exactly one player for a duration.
+    pub(crate) fn resolve_duration_player(
+        &self,
+        player_ref: crate::expression::values::PlayerRef,
+        controller: PlayerId,
+    ) -> Result<PlayerId, GameStateError> {
+        use crate::expression::values::PlayerRef;
+        match player_ref {
+            PlayerRef::You => Ok(controller),
+            PlayerRef::Opponent => {
+                let opponents = self.players.opponents_of(controller)?;
+                opponents
+                    .first()
+                    .copied()
+                    .ok_or(GameStateError::UnsupportedValue("duration opponent has no player"))
+            }
+            PlayerRef::Any | PlayerRef::Iterated => Err(GameStateError::UnsupportedValue(
+                "player reference not supported in turn-relative durations",
+            )),
+        }
+    }
+
+    /// Whether any event matching `query` was recorded strictly after the
+    /// `(turn, sequence)` watermark.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the query cannot be evaluated.
+    pub(crate) fn event_occurs_after(
+        &self,
+        query: &crate::expression::values::EventQuery,
+        controller: PlayerId,
+        watermark: (u32, u32),
+    ) -> Result<bool, GameStateError> {
+        for event in &self.event_log {
+            if (event.turn_number, event.sequence) <= watermark {
+                continue;
+            }
+            if self.event_satisfies(event, query, controller)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Enters the Main Phase from the Start-of-Turn Phase (CR 3.2 → 3.3).
+    ///
+    /// The turn machine drives this after the ready, set, and draw steps.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::InvalidMove`] when the current phase is not
+    /// the Start-of-Turn Phase.
+    pub fn begin_main_phase(&mut self) -> Result<(), GameStateError> {
+        if self.turn.phase != TurnPhase::StartOfTurn {
+            return Err(GameStateError::InvalidMove(
+                "the Main Phase begins only from the Start-of-Turn Phase",
+            ));
+        }
+        self.turn.phase = TurnPhase::Main;
+        Ok(())
+    }
+
+    /// Enters the End-of-Turn Phase from the Main Phase (CR 3.3 → 3.4).
+    ///
+    /// The turn machine drives this when the active player ends their turn;
+    /// `ThisTurn` modifiers stay active through the whole phase and are
+    /// removed at the turn boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::InvalidMove`] when the current phase is not
+    /// the Main Phase.
+    pub fn begin_end_of_turn_phase(&mut self) -> Result<(), GameStateError> {
+        if self.turn.phase != TurnPhase::Main {
+            return Err(GameStateError::InvalidMove(
+                "the End-of-Turn Phase begins only from the Main Phase",
+            ));
+        }
+        self.turn.phase = TurnPhase::EndOfTurn;
+        Ok(())
+    }
+
+    /// The top card of `player`'s deck, without moving it.
+    ///
+    /// The end of the deck zone's list is the top of the deck.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `player` has no zones.
+    pub fn deck_top(&self, player: PlayerId) -> Result<Option<CardInstanceId>, GameStateError> {
+        Ok(self.zones.cards_in_zone(Zone::Deck, player)?.last().copied())
+    }
+
+    /// Draws the top card of `player`'s deck into their hand.
+    ///
+    /// Returns `Ok(None)` when the deck is empty; drawing from an empty deck
+    /// is a legal recorded outcome, not an error. This primitive moves the
+    /// card only; the resolver records the draw event with its provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the move fails; the state is left
+    /// unchanged.
+    pub fn draw_from_deck(
+        &mut self,
+        player: PlayerId,
+    ) -> Result<Option<CardInstanceId>, GameStateError> {
+        let Some(top) = self.deck_top(player)? else { return Ok(None) };
+        let mut candidate = self.clone();
+        candidate.move_card_in_place(top, Zone::Hand, player, Visibility::FaceDown, None)?;
+        *self = candidate;
+        Ok(Some(top))
+    }
+
+    /// Shuffles `player`'s deck with the seeded RNG.
+    ///
+    /// The RNG state advances deterministically, so the same seed and command
+    /// sequence reproduce the same deck order during replay.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when `player` has no zones; the state is
+    /// left unchanged.
+    pub fn shuffle_deck(&mut self, player: PlayerId) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        let mut rng = candidate.rng.clone();
+        candidate.zones.shuffle_deck(player, &mut rng)?;
+        candidate.rng = rng;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// Sets a card's visibility without moving it.
+    ///
+    /// For a card in a stack the stack entry's visibility is updated too, so
+    /// in-play status (a facedown object is not in play) and views stay
+    /// consistent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownCard`] when the card does not exist.
+    /// A failed call leaves the state unchanged.
+    pub fn set_visibility(
+        &mut self,
+        instance_id: CardInstanceId,
+        visibility: Visibility,
+    ) -> Result<(), GameStateError> {
+        let mut candidate = self.clone();
+        let instance = candidate
+            .instances
+            .get_mut(&instance_id)
+            .ok_or(GameStateError::UnknownCard(instance_id))?;
+        instance.visibility = visibility;
+        if let Some(object_id) = candidate.object_for_instance(instance_id) {
+            let object = candidate
+                .objects
+                .get_mut(&object_id)
+                .ok_or(GameStateError::UnknownObject(object_id))?;
+            if let Some(entry) =
+                object.stack.entries_mut().iter_mut().find(|e| e.instance_id == instance_id)
+            {
+                entry.visibility = visibility;
+            }
+        }
+        *self = candidate;
+        Ok(())
+    }
+
+    /// Reveals a card without moving it: publicly when `viewer` is `None`,
+    /// otherwise only to that player (CR 7.1 visibility).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownCard`] when the card does not exist.
+    pub fn reveal(
+        &mut self,
+        instance_id: CardInstanceId,
+        viewer: Option<PlayerId>,
+    ) -> Result<(), GameStateError> {
+        let visibility = match viewer {
+            None => Visibility::Revealed,
+            Some(viewer) => Visibility::PrivatelyKnown(viewer),
+        };
+        self.set_visibility(instance_id, visibility)
+    }
+
+    /// Marks a usage receipt as used, recording the current turn.
+    ///
+    /// Called by the resolver after a successful full resolution consumed
+    /// the receipt; queueing does not consume usage receipts.
+    pub fn mark_usage_used(&mut self, key: super::context::UsageKey) {
+        self.usage_receipts.insert(key, self.turn.number);
+    }
+
+    /// Whether a once-per-turn usage receipt is spent this turn.
+    #[must_use]
+    pub fn usage_used_this_turn(&self, key: super::context::UsageKey) -> bool {
+        self.usage_receipts.get(&key).is_some_and(|&turn| turn == self.turn.number)
+    }
+
+    /// The turn a usage receipt was last consumed, if it ever was.
+    #[must_use]
+    pub fn usage_turn(&self, key: super::context::UsageKey) -> Option<u32> {
+        self.usage_receipts.get(&key).copied()
     }
 
     /// Applies a single transition for [`ZoneTransitionBatch`].
@@ -1822,11 +2130,14 @@ impl Default for ZoneTransitionBatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::expression::ability::TriggeredAbility;
+    use crate::expression::effects::EffectExpr;
     use crate::expression::values::{
         CardQuery, ConditionExpr, CountSource, EventQuery, KindFilter, PaymentKind, PaymentPurpose,
-        PlayerRef, Predicate, ReferenceExpr,
+        PlayerRef, Predicate, ReferenceExpr, TriggerExpr, UsagePolicy, ValueExpr,
     };
     use crate::schema::CardKind;
+    use crate::state::eval::EvalScope;
 
     #[test]
     fn returning_card_gets_fresh_object_lifetime() {
@@ -1898,7 +2209,7 @@ mod tests {
             )
             .expect("ability");
         let effect = state
-            .create_generated_effect(Some(object), PlayerId::new(1), Duration::ThisTurn)
+            .create_generated_effect(Some(object), PlayerId::new(1), Duration::ThisTurn, None)
             .expect("effect");
 
         state
@@ -1907,6 +2218,56 @@ mod tests {
 
         assert!(!state.ability_instances.contains_key(&ability));
         assert!(state.generated_effects.contains_key(&effect));
+    }
+
+    #[test]
+    fn floating_trigger_keeps_its_payload_after_source_leaves_play() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-source", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id, PlayerId::new(1)).expect("create card");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let object = state.object_for_instance(card).expect("in play");
+
+        let trigger = TriggeredAbility {
+            id: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::OncePerTurn,
+        };
+        let effect = state
+            .create_generated_effect(
+                Some(object),
+                PlayerId::new(1),
+                Duration::ThisTurn,
+                Some(trigger.clone()),
+            )
+            .expect("floating trigger");
+
+        state
+            .move_card(card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+
+        // The payload travels with the generated effect; resolution must not
+        // depend on the source card still being in play.
+        let stored = state.generated_effects.get(&effect).expect("effect survives");
+        assert_eq!(stored.trigger.as_ref().expect("payload"), &trigger);
     }
 
     #[test]
@@ -2240,7 +2601,12 @@ mod tests {
         let target_object = state.object_for_instance(target).expect("target object");
 
         let effect = state
-            .create_generated_effect(Some(source_object), PlayerId::new(1), Duration::ThisTurn)
+            .create_generated_effect(
+                Some(source_object),
+                PlayerId::new(1),
+                Duration::ThisTurn,
+                None,
+            )
             .expect("effect");
         let amount = ValueExpr::Stat {
             characteristic: Characteristic::Strength,
@@ -2438,7 +2804,12 @@ mod tests {
         let target_object = state.object_for_instance(target).expect("target object");
 
         let effect = state
-            .create_generated_effect(Some(source_object), PlayerId::new(1), Duration::ThisTurn)
+            .create_generated_effect(
+                Some(source_object),
+                PlayerId::new(1),
+                Duration::ThisTurn,
+                None,
+            )
             .expect("effect");
         let amount = ValueExpr::Stat {
             characteristic: Characteristic::Strength,
@@ -3032,34 +3403,46 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_durations_are_rejected_at_creation() {
+    fn until_consumed_modifiers_are_rejected_but_turn_durations_are_accepted() {
         let (mut state, first, _) = two_player_play_state();
-        let durations = vec![
+        let result = state.add_modifier(
+            first,
+            Characteristic::Strength,
+            ModifierOperation::Add,
+            ValueExpr::Fixed(1),
+            AmountTiming::Continuous,
+            None,
+            Duration::UntilConsumed,
+            ApplicationMode::AppliedAtResolution,
+            None,
+        );
+        assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
+        assert!(state.modifiers.is_empty());
+
+        // Turn-sequenced and event-scoped durations are created and evaluated
+        // by the state engine now; see the duration expiry tests.
+        for duration in [
             Duration::UntilStartOfNextTurn(PlayerRef::You),
             Duration::DuringNextTurn(PlayerRef::You),
-            Duration::UntilConsumed,
             Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
                 kind: KindFilter::Character,
             })),
-        ];
-        for duration in durations {
-            let result = state.add_modifier(
-                first,
-                Characteristic::Strength,
-                ModifierOperation::Add,
-                ValueExpr::Fixed(1),
-                AmountTiming::Continuous,
-                None,
-                duration,
-                ApplicationMode::AppliedAtResolution,
-                None,
-            );
-            assert!(
-                matches!(result, Err(GameStateError::UnsupportedValue(_))),
-                "duration should be rejected"
-            );
+        ] {
+            state
+                .add_modifier(
+                    first,
+                    Characteristic::Strength,
+                    ModifierOperation::Add,
+                    ValueExpr::Fixed(1),
+                    AmountTiming::Continuous,
+                    None,
+                    duration,
+                    ApplicationMode::AppliedAtResolution,
+                    None,
+                )
+                .expect("turn-sequenced duration is accepted");
         }
-        assert!(state.modifiers.is_empty());
+        assert_eq!(state.modifiers.len(), 3);
     }
 
     #[test]
@@ -3796,10 +4179,7 @@ mod tests {
             state
                 .evaluate_value_with(
                     &ink_paid,
-                    None,
-                    Some(ObjectInstanceId::new(1)),
-                    PlayerId::new(1),
-                    &[]
+                    &EvalScope::state_only(None, Some(ObjectInstanceId::new(1)), PlayerId::new(1))
                 )
                 .expect("evaluate"),
             0
@@ -3808,10 +4188,7 @@ mod tests {
             state
                 .evaluate_value_with(
                     &counters_for_play,
-                    None,
-                    Some(ObjectInstanceId::new(1)),
-                    PlayerId::new(1),
-                    &[]
+                    &EvalScope::state_only(None, Some(ObjectInstanceId::new(1)), PlayerId::new(1))
                 )
                 .expect("evaluate"),
             0
@@ -3820,10 +4197,7 @@ mod tests {
             state
                 .evaluate_value_with(
                     &counters_for_shift,
-                    None,
-                    Some(ObjectInstanceId::new(1)),
-                    PlayerId::new(1),
-                    &[]
+                    &EvalScope::state_only(None, Some(ObjectInstanceId::new(1)), PlayerId::new(1))
                 )
                 .expect("evaluate"),
             0
