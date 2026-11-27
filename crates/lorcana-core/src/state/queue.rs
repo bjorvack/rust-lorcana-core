@@ -31,6 +31,9 @@ pub struct EffectContext {
     /// The player a per-player clause is currently resolving for, when the
     /// work runs inside per-player iteration.
     pub iterated_player: Option<PlayerId>,
+    /// The usage receipt key of a queued triggered ability, consumed by its
+    /// successful full resolution.
+    pub usage_key: Option<super::context::UsageKey>,
 }
 
 impl EffectContext {
@@ -45,7 +48,15 @@ impl EffectContext {
             triggering_player: None,
             generation_event: None,
             iterated_player: None,
+            usage_key: None,
         }
+    }
+
+    /// The same context carrying a usage receipt key.
+    #[must_use]
+    pub const fn with_usage_key(mut self, key: super::context::UsageKey) -> Self {
+        self.usage_key = Some(key);
+        self
     }
 
     /// The same context resolving for `player` in per-player iteration.
@@ -132,6 +143,7 @@ mod tests {
             triggering_player: Some(PlayerId::new(2)),
             generation_event: None,
             iterated_player: None,
+            usage_key: None,
         };
         let entry = BagEntry::new(EffectInstanceId::new(11), payload(), context);
 

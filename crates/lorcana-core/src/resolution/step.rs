@@ -336,6 +336,9 @@ pub enum FailureKind {
     UnavailableMandatoryChoice,
     /// The player declined an optional effect.
     DeclinedOption,
+    /// The ability's usage receipt was already spent; it resolves with an
+    /// explicit no-effect outcome distinct from not triggering.
+    UsageExhausted,
     /// Resolution reached a capability the machine does not implement.
     UnsupportedCapability,
 }
@@ -401,8 +404,29 @@ pub enum ResolutionStep {
         /// What a resolved card selection does with the answered cards.
         action: Option<SelectionAction>,
     },
-    /// The boundary where nested actions resolve before older bag triggers.
+    /// The boundary where nested actions resolve before older bag triggers,
+    /// and where the bag process starts.
     BagBarrier,
+    /// One bag ability resolving: the chosen entry is taken from the bag,
+    /// its lifecycle checks run, and its effect is scheduled before the
+    /// finish step consumes the receipt and continues the bag process.
+    BagResolution {
+        /// The player whose ability resolves.
+        player: crate::state::PlayerId,
+        /// The bag entry the work came from.
+        effect_id: crate::state::EffectInstanceId,
+    },
+    /// The post-resolution work of one bag ability: consume the usage
+    /// receipt after a successful full resolution, run the game-state
+    /// check, and continue the bag process.
+    BagFinish {
+        /// The player whose ability resolved.
+        player: crate::state::PlayerId,
+        /// The ability's usage key, consumed by successful full resolution.
+        usage_key: Option<crate::state::UsageKey>,
+        /// How often the ability may resolve.
+        policy: crate::expression::values::UsagePolicy,
+    },
     /// An official game-state-check checkpoint; the fixpoint lands with the
     /// bag work (change task 3.1).
     GameStateCheck,

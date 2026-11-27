@@ -17,9 +17,9 @@ use crate::expression::effects::{
     OptionalOutcome, PerPlayerScope, RevealSource, ValueTiming,
 };
 use crate::expression::values::{
-    BindingId, Characteristic, Chooser, ConditionExpr, Duration, EffectStepId, EventKind,
-    PaymentPurpose, PlayerRef, Quantity, ReferenceExpr, SelectionVisibility, UsagePolicy,
-    ValueExpr, Zone,
+    BindingId, CardSelection, Characteristic, Chooser, ConditionExpr, Distinctness, Duration,
+    EffectStepId, EventKind, PaymentPurpose, PlayerRef, Quantity, ReferenceExpr,
+    SelectionVisibility, UsagePolicy, ValueExpr, Zone,
 };
 use crate::state::events::EventCause;
 use crate::state::planner::{
@@ -98,6 +98,9 @@ pub struct Resolver {
     /// effect that caused them but before older bag triggers, so they are
     /// flushed between the game-state check and the bag barrier.
     nested: VecDeque<EffectCursor>,
+    /// How many event-log entries the trigger scan has processed; only new
+    /// events queue triggers.
+    scanned_events: usize,
     context: ResolutionContext,
     limits: ResolutionLimits,
     steps_consumed: usize,
@@ -113,6 +116,7 @@ impl Resolver {
         Self {
             pending: VecDeque::from([ResolutionStep::Effect { cursor }]),
             nested: VecDeque::new(),
+            scanned_events: 0,
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -442,6 +446,10 @@ impl Resolver {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per scheduled step kind keeps dispatch readable"
+    )]
     fn execute_step(
         &mut self,
         step: ResolutionStep,
@@ -540,16 +548,15 @@ impl Resolver {
                     }
                 }
             }
-            ResolutionStep::BagBarrier => {
-                // The bag process resolves pending abilities at this
-                // boundary; until the bag work lands the barrier only marks
-                // it (change task 3.2).
-                Ok(StepResume::Continue)
+            ResolutionStep::BagBarrier => self.run_bag_barrier(state),
+            ResolutionStep::BagResolution { player, effect_id } => {
+                self.run_bag_resolution(player, effect_id, state)
+            }
+            ResolutionStep::BagFinish { usage_key, policy, .. } => {
+                Ok(self.run_bag_finish(usage_key, policy, state))
             }
             ResolutionStep::GameStateCheck => {
-                // The checkpointed fixpoint lands with the bag work (change
-                // task 3.1); the checkpoint is already scheduled and consumed
-                // at every official point.
+                self.run_game_state_check(state)?;
                 Ok(StepResume::Continue)
             }
             ResolutionStep::DurationCheckpoint => {
@@ -582,13 +589,20 @@ impl Resolver {
     /// Schedules the work that follows a completed effect: the game-state
     /// check, any nested actions waited for, and the bag barrier that lets
     /// older triggers resolve — in the official order (CR 6.7.8, CR 1.8.1).
+    ///
+    /// Continuations that complete parked work (bag choices, answered
+    /// selections) schedule nothing of their own; their owning steps queue
+    /// the follow-up work.
     fn flush_completed_work(&mut self, schedules_check: bool) {
         let has_nested = !self.nested.is_empty();
+        if !schedules_check && !has_nested {
+            return;
+        }
         self.pending.push_front(ResolutionStep::BagBarrier);
         for cursor in std::mem::take(&mut self.nested).into_iter().rev() {
             self.pending.push_front(ResolutionStep::NestedAction { cursor });
         }
-        if schedules_check || has_nested {
+        if schedules_check {
             self.pending.push_front(ResolutionStep::GameStateCheck);
         }
     }
@@ -1095,12 +1109,12 @@ impl Resolver {
                 // Only zone searches are supported; the source names the
                 // zone and the queried owner.
                 let ZoneSource { zone, owner } = search_source(&from)?;
-                let mut selection = crate::expression::values::CardSelection {
+                let mut selection = CardSelection {
                     query: *query,
                     quantity,
                     chooser: Chooser::Controller,
                     visibility: SelectionVisibility::PrivateToChooser,
-                    distinct_by: crate::expression::values::Distinctness::CardInstance,
+                    distinct_by: Distinctness::CardInstance,
                 };
                 selection.query.zone = zone;
                 selection.query.owner = owner;
@@ -1275,9 +1289,11 @@ impl Resolver {
                 // stage lands; the choice itself validates legality.
                 Ok(ChoiceFlow::Ran)
             }
-            ChoiceAnswer::BagAbility(_) => {
-                // The bag process resolves the selected ability once the bag
-                // work lands (task 3.2).
+            ChoiceAnswer::BagAbility(effect_id) => {
+                // The bag process resolves the selected ability; the
+                // continuation is empty, so nothing else runs here.
+                let player = continuation.context.controller;
+                self.pending.push_front(ResolutionStep::BagResolution { player, effect_id });
                 Ok(ChoiceFlow::Ran)
             }
             ChoiceAnswer::CostBranch(_) => Err(ResolutionError::IllegalChoice {
@@ -1347,7 +1363,7 @@ impl Resolver {
     /// candidates binds an empty group without suspending.
     fn card_selection_step(
         &mut self,
-        selection: &crate::expression::values::CardSelection,
+        selection: &CardSelection,
         bind: Option<BindingId>,
         action: Option<SelectionAction>,
         cursor: &mut EffectCursor,
@@ -1462,7 +1478,11 @@ impl Resolver {
             (_, Zone::Play) => EventKind::PlayedCard,
             _ => EventKind::CardMoved,
         };
-        Self::record_card_event(state, kind, context, &[card])?;
+        // A play's event provenance names the in-play object created for
+        // the card, matching command-driven plays.
+        let event_source =
+            if destination == Zone::Play { state.object_for_instance(card) } else { None };
+        Self::record_card_event(state, kind, context, event_source, &[card])?;
         Ok(())
     }
 
@@ -1476,9 +1496,318 @@ impl Resolver {
             let Some(instance) = state.instances.get(card) else { continue };
             let owner = instance.owner;
             state.move_card(*card, Zone::Discard, owner, Visibility::FaceUp, None)?;
-            Self::record_card_event(state, EventKind::CardDiscarded, context, &[*card])?;
+            Self::record_card_event(state, EventKind::CardDiscarded, context, None, &[*card])?;
         }
         Ok(())
+    }
+
+    /// Runs the checkpointed game-state-check fixpoint: scan new events
+    /// and queue matching triggers without resolving them, apply all
+    /// state-based results found in the check, and repeat until a full pass
+    /// finds neither new conditions nor new events (CR 1.8.1).
+    ///
+    /// Because results apply only at the checkpoint, transient internal
+    /// states — such as lethal damage that a later clause removes — never
+    /// apply.
+    fn run_game_state_check(&mut self, state: &mut GameState) -> Result<(), ResolutionError> {
+        loop {
+            let queued = self.queue_triggers_for_new_events(state)?;
+            let applied = Self::apply_state_conditions(state)?;
+            if !queued && !applied {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Queues triggered abilities for events committed since the last
+    /// check. Guards evaluate at trigger time; a false guard blocks
+    /// queueing entirely. Returns whether anything was queued.
+    fn queue_triggers_for_new_events(
+        &mut self,
+        state: &mut GameState,
+    ) -> Result<bool, ResolutionError> {
+        let mut queued = false;
+        while self.scanned_events < state.event_log.len() {
+            let event = state.event_log[self.scanned_events].clone();
+            self.scanned_events += 1;
+
+            // Card abilities on in-play objects: the scan reads the
+            // object's top card definition, so a card's abilities work
+            // without a separate registration step. Usage receipts key by
+            // a stable ability instance per object and ability.
+            let object_ids: Vec<ObjectInstanceId> = state.objects.keys().copied().collect();
+            for object_id in object_ids {
+                let Some(object) = state.objects.get(&object_id) else { continue };
+                if !object.is_in_play() {
+                    continue;
+                }
+                let controller = object.controller;
+                let Some(definition) = state.definition_of_object(object_id) else {
+                    continue;
+                };
+                let definition = definition.clone();
+                let triggered_abilities: Vec<TriggeredAbility> = definition
+                    .abilities
+                    .iter()
+                    .filter_map(|ability| match ability {
+                        crate::expression::ability::AbilityExpr::Triggered(triggered) => {
+                            Some((**triggered).clone())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                for triggered in triggered_abilities {
+                    let Some(ability_id) = &triggered.id else { continue };
+                    if !event_matches_trigger(&event, &triggered.trigger, Some(object_id)) {
+                        continue;
+                    }
+                    let instance_id =
+                        state.ability_instance_for(object_id, ability_id.clone(), controller)?;
+                    let context = EffectContext {
+                        source: Some(object_id),
+                        controller,
+                        triggering_card: event.affected_cards.first().copied(),
+                        triggering_player: Some(event.controller),
+                        generation_event: Some(event.id),
+                        iterated_player: None,
+                        usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
+                    };
+                    if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+                        continue;
+                    }
+                    let entry = crate::state::BagEntry::new(
+                        next_bag_entry_id(state)?,
+                        crate::state::QueuedPayload::Ability(Box::new(triggered)),
+                        context,
+                    );
+                    state.zones.add_to_bag(entry, controller).map_err(ResolutionError::from)?;
+                    queued = true;
+                }
+            }
+
+            // Floating and delayed triggers carried by generated effects;
+            // they stay active outside their source card's presence in play.
+            let generated: Vec<_> = state
+                .generated_effects
+                .values()
+                .filter(|effect| effect.trigger.is_some())
+                .cloned()
+                .collect();
+            for effect in generated {
+                let Some(triggered) = effect.trigger.clone() else { continue };
+                let source = effect.source;
+                if !event_matches_trigger(&event, &triggered.trigger, source) {
+                    continue;
+                }
+                let context = EffectContext {
+                    source,
+                    controller: effect.controller,
+                    triggering_card: event.affected_cards.first().copied(),
+                    triggering_player: Some(event.controller),
+                    generation_event: Some(event.id),
+                    iterated_player: None,
+                    usage_key: Some(crate::state::UsageKey::Effect(effect.id)),
+                };
+                if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+                    continue;
+                }
+                let entry = crate::state::BagEntry::new(
+                    next_bag_entry_id(state)?,
+                    crate::state::QueuedPayload::Ability(Box::new(triggered)),
+                    context,
+                );
+                state.zones.add_to_bag(entry, effect.controller).map_err(ResolutionError::from)?;
+                queued = true;
+            }
+        }
+        Ok(queued)
+    }
+
+    /// Applies all state-based results found in the check: in-play objects
+    /// whose damage has reached their willpower are banished. Returns
+    /// whether anything was applied.
+    fn apply_state_conditions(state: &mut GameState) -> Result<bool, ResolutionError> {
+        let mut lethal = Vec::new();
+        for (object_id, object) in &state.objects {
+            if !object.is_in_play() || object.damage == 0 {
+                continue;
+            }
+            let willpower = i64::from(
+                state.effective_characteristic(*object_id, Characteristic::Willpower).unwrap_or(0),
+            );
+            if i64::from(object.damage) >= willpower {
+                lethal.push(*object_id);
+            }
+        }
+        if lethal.is_empty() {
+            return Ok(false);
+        }
+        // All results found in this check apply together, preserving
+        // simultaneous causation.
+        for object_id in lethal {
+            let Some(top) =
+                state.objects.get(&object_id).and_then(crate::state::stack::Object::top_instance)
+            else {
+                continue;
+            };
+            let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
+                continue;
+            };
+            if state.move_object(object_id, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
+                let context = EffectContext::for_controller(state.players.active());
+                Self::record_event(state, EventKind::Banished, &context, &[object_id], &[])?;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Evaluates a trigger guard at queue time; no guard means the ability
+    /// may always trigger.
+    fn evaluate_guard(
+        &self,
+        guard: Option<&ConditionExpr>,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<bool, ResolutionError> {
+        match guard {
+            None => Ok(true),
+            Some(condition) => self.evaluate_condition(condition, context, state),
+        }
+    }
+
+    /// Runs the bag process at a barrier: the next player in turn order
+    /// with pending abilities chooses one, it resolves fully, a game-state
+    /// check runs, and the player continues while they still have abilities
+    /// (CR 7.7). New triggers join later passes.
+    fn run_bag_barrier(&mut self, state: &mut GameState) -> Result<StepResume, ResolutionError> {
+        let Some(player) = Self::next_bag_player(state) else {
+            return Ok(StepResume::Continue);
+        };
+        let entries: Vec<crate::state::EffectInstanceId> = state
+            .zones
+            .bag(player)
+            .map_err(ResolutionError::from)?
+            .iter()
+            .map(|entry| entry.effect_id)
+            .collect();
+        // The empty continuation only carries the chooser: the bag logic
+        // runs when the selection resolves.
+        let chooser_context = EffectContext::for_controller(player);
+        self.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::BagAbility { entries: entries.clone() },
+            answer: None,
+            continuation: EffectCursor::new(EffectExpr::Sequence(Vec::new()), chooser_context),
+            bind_outcome: None,
+            action: None,
+        });
+        Ok(StepResume::Suspend(ResolutionOutcome::AwaitingChoice(PendingChoice {
+            request: ChoiceRequest::BagAbility { entries },
+            chooser: player,
+        })))
+    }
+
+    /// The next player in turn order, starting from the active player, with
+    /// pending bag abilities.
+    fn next_bag_player(state: &GameState) -> Option<PlayerId> {
+        let order = state.players.all();
+        let start = order.iter().position(|&p| p == state.players.active()).unwrap_or(0);
+        (0..order.len()).find_map(|offset| {
+            let player = order[(start + offset) % order.len()];
+            let has_entries = state.zones.bag(player).is_ok_and(|bag| !bag.is_empty());
+            has_entries.then_some(player)
+        })
+    }
+
+    /// Resolves one bag ability: takes the chosen entry from the bag,
+    /// evaluates its resolution condition and usage receipts, and schedules
+    /// the ability's effect before the finish step.
+    fn run_bag_resolution(
+        &mut self,
+        player: PlayerId,
+        effect_id: crate::state::EffectInstanceId,
+        state: &mut GameState,
+    ) -> Result<StepResume, ResolutionError> {
+        let entry = state.zones.take_from_bag(player, effect_id).map_err(ResolutionError::from)?;
+        let crate::state::QueuedPayload::Ability(ability) = entry.payload else {
+            return Err(ResolutionError::Unsupported(
+                "only triggered abilities resolve from the bag",
+            ));
+        };
+        let context = entry.context;
+        // The usage key comes from the entry's origin: card abilities key by
+        // their ability instance, floating triggers by their generated
+        // effect. The queueing step recorded it in the entry's context.
+        let usage_key = context.usage_key;
+
+        // The resolution condition is evaluated late, at resolution time.
+        if let Some(condition) = &ability.resolution_condition {
+            let holds = self.evaluate_condition(condition, &context, state)?;
+            if !holds {
+                // The ability resolves according to the resolution-time
+                // condition: no effect, but it still counts as resolving.
+                self.continue_bag_process();
+                return Ok(StepResume::Continue);
+            }
+        }
+
+        // Once-per-turn and once-per-resolution receipts are checked here,
+        // at resolution; queueing never consumes them (CR 6.1.13.2).
+        if let Some(key) = usage_key {
+            let exhausted = match ability.usage_policy {
+                UsagePolicy::OncePerTurn => state.usage_used_this_turn(key),
+                UsagePolicy::OncePerResolution => self.context.receipt_is_used(key),
+                UsagePolicy::Unlimited => false,
+            };
+            if exhausted {
+                self.failures.push(super::step::RecordedFailure {
+                    kind: super::step::FailureKind::UsageExhausted,
+                    controller: context.controller,
+                    reason: "the ability's usage receipt is already spent",
+                });
+                self.continue_bag_process();
+                return Ok(StepResume::Continue);
+            }
+        }
+
+        let effect_id_for_finish = effect_id;
+        self.pending.push_front(ResolutionStep::BagFinish {
+            player,
+            usage_key,
+            policy: ability.usage_policy,
+        });
+        let mut cursor = EffectCursor::new(ability.effect.clone(), context);
+        cursor.schedules_check = false;
+        let _ = effect_id_for_finish;
+        self.pending.push_front(ResolutionStep::Effect { cursor });
+        Ok(StepResume::Continue)
+    }
+
+    /// Continues the bag process: a game-state check, then the next bag
+    /// pass (CR 7.7).
+    fn continue_bag_process(&mut self) {
+        self.pending.push_front(ResolutionStep::BagBarrier);
+        self.pending.push_front(ResolutionStep::GameStateCheck);
+    }
+
+    /// Consumes a resolved bag ability's usage receipt, runs the
+    /// game-state check, and continues the bag process.
+    fn run_bag_finish(
+        &mut self,
+        usage_key: Option<crate::state::UsageKey>,
+        policy: UsagePolicy,
+        state: &mut GameState,
+    ) -> StepResume {
+        // The effect work completed: full resolution succeeded, which is
+        // what consumes usage receipts.
+        if let Some(key) = usage_key {
+            match policy {
+                UsagePolicy::OncePerTurn => state.mark_usage_used(key),
+                UsagePolicy::OncePerResolution => self.context.mark_receipt_used(key),
+                UsagePolicy::Unlimited => {}
+            }
+        }
+        self.continue_bag_process();
+        StepResume::Continue
     }
 
     /// Attempts a pay-then cost through the payment planner.
@@ -1943,12 +2272,13 @@ impl Resolver {
         state: &mut GameState,
         kind: EventKind,
         context: &EffectContext,
+        source: Option<ObjectInstanceId>,
         cards: &[CardInstanceId],
     ) -> Result<(), ResolutionError> {
         let controller = context.iterated_player.unwrap_or(context.controller);
         state.record_event(
             kind,
-            context.source,
+            source,
             EventCause::Ability,
             controller,
             cards.to_vec(),
@@ -2076,6 +2406,36 @@ fn optional_outcome_code(outcome: OptionalOutcome) -> i64 {
         OptionalOutcome::ChosenButNoEffect => 1,
         OptionalOutcome::Resolved => 2,
     }
+}
+
+/// Whether an event satisfies a trigger expression. `CharacterQuested` has
+/// no producing event yet (questing lands with the turn actions), so it
+/// matches nothing for now.
+fn event_matches_trigger(
+    event: &crate::state::events::EventRecord,
+    trigger: &crate::expression::values::TriggerExpr,
+    source: Option<ObjectInstanceId>,
+) -> bool {
+    match trigger {
+        crate::expression::values::TriggerExpr::ThisCardPlayed => {
+            if event.kind != EventKind::PlayedCard {
+                return false;
+            }
+            match source {
+                // A source-less floating trigger watches any play.
+                None => event.source.is_some(),
+                Some(source) => event.source == Some(source),
+            }
+        }
+        crate::expression::values::TriggerExpr::CharacterQuested { .. } => false,
+    }
+}
+
+/// Issues an effect identifier for a queued bag entry.
+fn next_bag_entry_id(
+    state: &mut GameState,
+) -> Result<crate::state::EffectInstanceId, ResolutionError> {
+    state.next_effect_id().map_err(ResolutionError::from)
 }
 
 /// A payment-choices implementation that pays the branch a player chose.
@@ -3317,5 +3677,548 @@ mod choice_validation_tests {
             Err(ResolutionError::IllegalChoice { .. })
         ));
         assert!(resolver.submit_bag_ability(crate::state::EffectInstanceId::new(1)).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod trigger_and_bag_tests {
+    //! Self-contained coverage for game-state checks, the bag process, and
+    //! the trigger lifecycle.
+
+    use super::*;
+    use crate::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
+    use crate::expression::cost::Placement;
+    use crate::expression::values::{
+        CardQuery, KindFilter, NameFilter, NameMatchMode, Predicate, TriggerExpr, UsagePolicy,
+    };
+    use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::state::Player;
+
+    fn definition_with_trigger(
+        id: &str,
+        guard: Option<ConditionExpr>,
+        resolution_condition: Option<ConditionExpr>,
+        usage_policy: UsagePolicy,
+        effect: EffectExpr,
+    ) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.replace('-', " "), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 2,
+                willpower: 2,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: Some(AbilityId::new("on_play").expect("valid")),
+                trigger: TriggerExpr::ThisCardPlayed,
+                guard,
+                resolution_condition,
+                effect,
+                usage_policy,
+            }))],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn gain(amount: i32) -> EffectExpr {
+        EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(amount)),
+            bind: None,
+        }
+    }
+
+    /// A state with the given definition loaded and one instance of it in
+    /// its owner's hand, plus a resolved in-play source object for effect
+    /// context.
+    fn hand_state(def: CardDefinition) -> (GameState, CardInstanceId, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let id = def.id.clone();
+        state.add_definition(def);
+        let held = state.create_instance(id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(held, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let source = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create source");
+        state
+            .place_card(
+                source,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(source).expect("object");
+        (state, held, object)
+    }
+
+    /// Plays the held card through a command so a `PlayedCard` event exists.
+    fn play_held(state: &mut GameState, held: CardInstanceId) {
+        state
+            .apply_command(&crate::state::Command::MoveCard {
+                instance_id: held,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("play the held card");
+    }
+
+    fn context_for(object: ObjectInstanceId) -> EffectContext {
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        context
+    }
+
+    fn run_noop(state: &mut GameState, object: ObjectInstanceId) -> Resolver {
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        resolver.run(state).expect("run");
+        resolver
+    }
+
+    fn condition_always(value: bool) -> ConditionExpr {
+        ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::Fixed(1)),
+            op: crate::expression::values::ComparisonOp::Equal,
+            right: Box::new(ValueExpr::Fixed(i32::from(value))),
+        })
+    }
+
+    #[test]
+    fn guards_block_queueing_and_true_guards_queue_into_the_bag() {
+        let def = definition_with_trigger(
+            "test-guarded",
+            Some(condition_always(false)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        run_noop(&mut state, object);
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 0);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+
+        let def = definition_with_trigger(
+            "test-guarded",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        // The trigger queued and waits for the bag process.
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        resolver.submit_bag_ability(entry_id).expect("choose the ability");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 5);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    #[test]
+    fn resolution_conditions_evaluate_late_at_resolution_time() {
+        // The guard passes at queue time, but the condition is false by the
+        // time the ability resolves: it resolves with no effect.
+        let def = definition_with_trigger(
+            "test-late",
+            Some(condition_always(true)),
+            Some(condition_always(false)),
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 0);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    #[test]
+    fn once_per_turn_receipts_are_consumed_by_resolution_not_queueing() {
+        let def = definition_with_trigger(
+            "test-once",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::OncePerTurn,
+            gain(1),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        // Two trigger instances join the bag from the same event (the
+        // ability instance is scanned once per event, so simulate the
+        // official scenario by queueing, resolving, then re-queueing).
+        let mut resolver = run_noop(&mut state, object);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 1);
+
+        // A second trigger instance in the same turn resolves with no
+        // effect: the receipt is spent.
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        context.usage_key = Some(crate::state::UsageKey::Ability(
+            state.ability_instances.keys().next().copied().expect("ability"),
+        ));
+        let ability = crate::expression::ability::TriggeredAbility {
+            id: Some(AbilityId::new("on_play").expect("valid")),
+            trigger: TriggerExpr::ThisCardPlayed,
+            guard: None,
+            resolution_condition: None,
+            effect: gain(1),
+            usage_policy: UsagePolicy::OncePerTurn,
+        };
+        let second = crate::state::BagEntry::new(
+            state.next_effect_id().expect("id"),
+            crate::state::QueuedPayload::Ability(Box::new(ability)),
+            context,
+        );
+        state.zones.add_to_bag(second, PlayerId::new(1)).expect("queue");
+        let mut resolver = run_noop(&mut state, object);
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 1, "the receipt was spent");
+        assert_eq!(resolver.failures().len(), 1);
+        assert_eq!(resolver.failures()[0].kind, super::super::step::FailureKind::UsageExhausted);
+
+        // The next turn the receipt is fresh again.
+        state.advance_turn().expect("advance");
+        let mut resolver = run_noop(&mut state, object);
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 2);
+    }
+
+    #[test]
+    fn floating_triggers_stay_active_outside_their_source_and_join_later() {
+        let (mut state, _held, _object) = hand_state(definition_with_trigger(
+            "test-floating",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        // The floating trigger's source card is played through a command:
+        // the play event carries the created object as its provenance.
+        let source_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(source_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        play_held(&mut state, source_card);
+        let source_object = state.object_for_instance(source_card).expect("played object");
+
+        // The floating trigger is created afterwards, matching that play.
+        let trigger_effect = EffectExpr::CreateTrigger {
+            trigger: TriggerExpr::ThisCardPlayed,
+            effect: Box::new(gain(2)),
+            duration: Duration::ThisTurn,
+        };
+        let mut creator = Resolver::for_effect(trigger_effect, context_for(source_object));
+        let outcome = creator.run(&mut state).expect("creates the floating trigger");
+        // The play event is scanned at the creation effect's checkpoint; the
+        // trigger queued and waits for the bag.
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+
+        // The source card leaves play before the trigger resolves; the
+        // payload travels with the queued work, so it still resolves.
+        state
+            .move_card(source_card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        creator.submit_bag_ability(entry_id).expect("choose the ability");
+        creator.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 2);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    #[test]
+    fn transient_lethal_damage_does_not_banish_before_the_checkpoint() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-damage",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        // The effect deals lethal damage and then removes it again; the
+        // checkpoint never sees lethal damage, so nothing banishes.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::PutDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                bind: None,
+            },
+            EffectExpr::RemoveDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(5))),
+                bind: None,
+            },
+        ]);
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("resolves");
+        assert!(state.objects.contains_key(&object), "transient lethal damage must not banish");
+    }
+
+    #[test]
+    fn lethal_damage_banishes_at_the_checkpoint() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-damage",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        let effect = EffectExpr::PutDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("resolves");
+        assert!(
+            !state.objects.contains_key(&object),
+            "lethal damage banishes at the game-state check"
+        );
+        assert!(
+            state.event_log.iter().any(|event| event.kind == EventKind::Banished),
+            "the banish is recorded"
+        );
+    }
+
+    #[test]
+    fn the_bag_passes_in_turn_order_and_resolves_fully_per_player() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-bag",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(1),
+        ));
+        // Both players hold one pending ability; player 1 is active.
+        for player in [PlayerId::new(1), PlayerId::new(2)] {
+            let ability = crate::expression::ability::TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::ThisCardPlayed,
+                guard: None,
+                resolution_condition: None,
+                effect: gain(1),
+                usage_policy: UsagePolicy::Unlimited,
+            };
+            let context = EffectContext::for_controller(player);
+            let entry = crate::state::BagEntry::new(
+                state.next_effect_id().expect("id"),
+                crate::state::QueuedPayload::Ability(Box::new(ability)),
+                context,
+            );
+            state.zones.add_to_bag(entry, player).expect("queue");
+        }
+        let first_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let second_id = state.zones.bag(PlayerId::new(2)).expect("bag")[0].effect_id;
+
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        let mut resolver = Resolver::for_effect(gain(0), context);
+
+        // Active player first.
+        let outcome = resolver.run(&mut state).expect("suspends");
+        let PendingChoice { chooser, .. } = match outcome {
+            ResolutionOutcome::AwaitingChoice(choice) => choice,
+            other => panic!("expected a bag choice, got {other:?}"),
+        };
+        assert_eq!(chooser, PlayerId::new(1), "the active player chooses first");
+        resolver.submit_bag_ability(first_id).expect("resolve");
+        resolver.run(&mut state).expect("passes to player 2");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 1);
+
+        let outcome = resolver.run(&mut state).expect("suspends for player 2");
+        let PendingChoice { chooser, .. } = match outcome {
+            ResolutionOutcome::AwaitingChoice(choice) => choice,
+            other => panic!("expected a bag choice, got {other:?}"),
+        };
+        assert_eq!(chooser, PlayerId::new(2), "the bag passes in turn order");
+        resolver.submit_bag_ability(second_id).expect("resolve");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 1);
+        assert_eq!(state.lore_of(PlayerId::new(2)).expect("lore"), 1);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+        assert_eq!(state.zones.bag(PlayerId::new(2)).expect("bag"), []);
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the scenario builds a full definition, a bag entry, and a multi-step flow"
+    )]
+    #[test]
+    fn late_triggers_join_a_later_bag_pass() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-late",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(1),
+        ));
+        // A card waits in hand; the first bag ability will move it into
+        // play, whose event queues the freshly created floating trigger for
+        // a later bag pass.
+        state.add_definition(CardDefinition {
+            id: "test-bear".parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: "test bear".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 1,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 1,
+                willpower: 5,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        });
+        let played = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(played, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let ability = crate::expression::ability::TriggeredAbility {
+            id: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![
+                EffectExpr::CreateTrigger {
+                    trigger: TriggerExpr::ThisCardPlayed,
+                    effect: Box::new(gain(10)),
+                    duration: Duration::ThisTurn,
+                },
+                EffectExpr::MoveCards {
+                    selection: Box::new(CardSelection {
+                        query: CardQuery {
+                            zone: Zone::Hand,
+                            owner: PlayerRef::You,
+                            card_type: KindFilter::Any,
+                            classifications: None,
+                            name: Some(NameFilter {
+                                name: "test bear".to_owned(),
+                                mode: NameMatchMode::PrintedName,
+                            }),
+                            inks: None,
+                            state: None,
+                            stack_position: None,
+                            stat: None,
+                            group: None,
+                            filter_group: None,
+                            exclude: None,
+                        },
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::Controller,
+                        visibility: SelectionVisibility::Public,
+                        distinct_by: Distinctness::CardInstance,
+                    }),
+                    destination: Zone::Play,
+                    placement: Placement::Top,
+                    destination_owner: DestinationOwner::EffectController,
+                    bind: None,
+                },
+            ]),
+            usage_policy: UsagePolicy::Unlimited,
+        };
+        // The ability's context has no source, so the floating trigger it
+        // creates watches any play.
+        let entry = crate::state::BagEntry::new(
+            state.next_effect_id().expect("id"),
+            crate::state::QueuedPayload::Ability(Box::new(ability)),
+            EffectContext::for_controller(PlayerId::new(1)),
+        );
+        state.zones.add_to_bag(entry, PlayerId::new(1)).expect("queue");
+        let first_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        let outcome = resolver.run(&mut state).expect("suspends for the bag");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(first_id).expect("resolve the ability");
+
+        // The ability creates the floating trigger and moves the card into
+        // play; the selection then needs its own answer.
+        resolver.run(&mut state).expect("suspends for the selection");
+        let ChoiceRequest::Cards { candidates, .. } =
+            resolver.pending_choice().expect("pending").request
+        else {
+            panic!("expected the card selection for the play");
+        };
+        assert_eq!(candidates, vec![played]);
+        resolver.submit_cards(&[played]).expect("play the card");
+
+        // The moved card's play event queues the floating trigger, which
+        // resolves through a later bag pass without another submission
+        // beyond its own bag choice.
+        let mut choice_count = 0;
+        loop {
+            match resolver.run(&mut state).expect("run") {
+                ResolutionOutcome::Completed => break,
+                ResolutionOutcome::AwaitingChoice(pending) => {
+                    let ChoiceRequest::BagAbility { entries } = pending.request else {
+                        panic!("expected a bag choice, got {:?}", pending.request);
+                    };
+                    choice_count += 1;
+                    assert!(choice_count <= 2, "the late trigger resolves once");
+                    resolver.submit_bag_ability(entries[0]).expect("resolve");
+                }
+                other @ ResolutionOutcome::AwaitingPayment(_) => {
+                    panic!("unexpected outcome {other:?}")
+                }
+            }
+        }
+        assert_eq!(choice_count, 1, "the late trigger joined a later pass");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 10);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
     }
 }

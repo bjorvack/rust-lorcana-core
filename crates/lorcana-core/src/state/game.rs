@@ -555,6 +555,30 @@ impl GameState {
         self.modifiers.retain(|_, modifier| modifier.target != object_id);
     }
 
+    /// Finds the ability instance for `ability_id` on `source`, creating it
+    /// if the object carries none yet, so usage receipts stay stable across
+    /// trigger occurrences.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when `source` is not in play,
+    /// or [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn ability_instance_for(
+        &mut self,
+        source: ObjectInstanceId,
+        ability_id: AbilityId,
+        controller: PlayerId,
+    ) -> Result<AbilityInstanceId, GameStateError> {
+        if let Some(object) = self.objects.get(&source) {
+            if let Some(&existing) = object.abilities.iter().find(|&&id| {
+                self.ability_instances.get(&id).is_some_and(|a| a.ability_id == ability_id)
+            }) {
+                return Ok(existing);
+            }
+        }
+        self.create_ability_instance(source, ability_id, controller)
+    }
+
     /// Creates an ability instance on an in-play object.
     ///
     /// # Errors
@@ -616,6 +640,15 @@ impl GameState {
         Ok(self.event_id_gen.next_id()?)
     }
 
+    /// Issues the next effect identifier for queued resolution work.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn next_effect_id(&mut self) -> Result<EffectInstanceId, GameStateError> {
+        Ok(self.effect_id_gen.next_id()?)
+    }
+
     /// Loads a card definition into the state.
     pub fn add_definition(&mut self, definition: CardDefinition) {
         self.definitions.insert(definition.id.clone(), definition);
@@ -625,6 +658,14 @@ impl GameState {
     #[must_use]
     pub fn definition(&self, id: &CardDefinitionId) -> Option<&CardDefinition> {
         self.definitions.get(id)
+    }
+
+    /// Returns the definition of the top card of an in-play object.
+    #[must_use]
+    pub fn definition_of_object(&self, object: ObjectInstanceId) -> Option<&CardDefinition> {
+        let instance_id = self.objects.get(&object)?.top_instance()?;
+        let instance = self.instances.get(&instance_id)?;
+        self.definitions.get(&instance.definition_id)
     }
 
     /// Adds a characteristic modifier to `target`.
@@ -935,6 +976,14 @@ impl GameState {
                     Zone::Inkwell => EventKind::InkedCard,
                     _ => EventKind::CardLeftPlay,
                 };
+                // A play's event provenance names the in-play object created
+                // for the card, so triggers match event-time data even after
+                // the card later leaves play.
+                let event_source = if *destination == Zone::Play {
+                    self.object_for_instance(*instance_id)
+                } else {
+                    None
+                };
                 // A card entering play is controlled by its new controller at
                 // event time; departures keep the pre-move controller for
                 // last-known information.
@@ -944,7 +993,7 @@ impl GameState {
                 };
                 let event_id = self.record_event(
                     kind,
-                    None,
+                    event_source,
                     EventCause::Command,
                     event_controller,
                     affected,
