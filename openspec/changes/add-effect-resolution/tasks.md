@@ -10,9 +10,9 @@
 
 ## 1. Continuation core
 
-- [ ] 1.1 Implement explicit resolution steps for effect work, nested actions, payments, choices, bag barriers, game-state checkpoints, and duration checkpoints, and verify deep nested effects terminate deterministically.
-- [ ] 1.2 Implement ordered clause execution that continues independent clauses after a no-effect or failed clause, and verify dependent clauses consume actual outcomes.
-- [ ] 1.3 Add typed failure outcomes for unpayable costs, unavailable mandatory choices, declined options, and unsupported capabilities, and verify unsupported behavior fails loudly.
+- [x] 1.1 Implement explicit resolution steps for effect work, nested actions, payments, choices, bag barriers, game-state checkpoints, and duration checkpoints, and verify deep nested effects terminate deterministically.
+- [x] 1.2 Implement ordered clause execution that continues independent clauses after a no-effect or failed clause, and verify dependent clauses consume actual outcomes.
+- [x] 1.3 Add typed failure outcomes for unpayable costs, unavailable mandatory choices, declined options, and unsupported capabilities, and verify unsupported behavior fails loudly.
 
 ## 2. Choices and nested actions
 

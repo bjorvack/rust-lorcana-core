@@ -114,6 +114,16 @@ impl Quantity {
             Self::Between { min, .. } => min == 0,
         }
     }
+
+    /// The smallest selection size this quantity accepts.
+    #[must_use]
+    pub const fn min_needed(self) -> u32 {
+        match self {
+            Self::Exactly(n) | Self::AtLeast(n) => n,
+            Self::UpTo(_) | Self::AnyNumber | Self::AllMatching => 0,
+            Self::Between { min, .. } => min,
+        }
+    }
 }
 
 /// How a name comparison is performed.

@@ -442,6 +442,16 @@ impl Resolver {
             }
             EffectExpr::ChooseOne { modes, bind_mode, chooser } => {
                 let _ = chooser;
+                if modes.is_empty() {
+                    // A mandatory choice with no legal candidates resolves
+                    // that portion with no effect (CR 6.1.5.2).
+                    self.failures.push(super::step::RecordedFailure {
+                        kind: super::step::FailureKind::UnavailableMandatoryChoice,
+                        controller: cursor.context.controller,
+                        reason: "the mode choice offers no modes",
+                    });
+                    return Ok(ClauseFlow::Continue);
+                }
                 let continuation = Self::sub_cursor_parked(cursor, modes);
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
                     request: ChoiceRequest::Mode {
@@ -454,6 +464,19 @@ impl Resolver {
             }
             EffectExpr::ChooseModes { modes, quantity, chooser } => {
                 let _ = chooser;
+                // The quantity constrains the selection, not the option
+                // count: a choice is satisfiable when enough options exist
+                // to reach the minimum.
+                let satisfiable =
+                    u32::try_from(modes.len()).is_ok_and(|count| quantity.min_needed() <= count);
+                if !satisfiable {
+                    self.failures.push(super::step::RecordedFailure {
+                        kind: super::step::FailureKind::UnavailableMandatoryChoice,
+                        controller: cursor.context.controller,
+                        reason: "the mode count cannot satisfy the quantity",
+                    });
+                    return Ok(ClauseFlow::Continue);
+                }
                 let continuation = Self::sub_cursor_parked(cursor, modes);
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
                     request: ChoiceRequest::Modes {
@@ -1763,6 +1786,102 @@ mod tests {
         assert_eq!(
             state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
             5
+        );
+    }
+
+    #[test]
+    fn a_clause_without_legal_targets_does_not_stop_independent_clauses() {
+        let (mut state, object) = play_state();
+        // The binding holds a card that is not in play, so the exert clause
+        // has no legal target and affects nothing.
+        let mut context = context_for(object);
+        let gone = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(2))
+            .expect("create vanished card");
+        state
+            .place_card(gone, Zone::Hand, PlayerId::new(2), Visibility::FaceDown, None)
+            .expect("deal to hand");
+        let mut resolver = Resolver::for_effect(gain(1), context);
+        resolver.context.bind_cards(BindingId::new("gone").expect("valid"), [gone]);
+
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Exert {
+                target: ObjectRef::Binding(BindingId::new("gone").expect("valid")),
+                bind: None,
+            },
+            gain(3),
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.context.bind_cards(BindingId::new("gone").expect("valid"), [gone]);
+        let _ = &mut context;
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(lore(&state, PlayerId::new(1)), 3, "the later clause still resolved");
+        assert_eq!(resolver.failures(), []);
+    }
+
+    #[test]
+    fn dependent_clauses_consume_the_earlier_clause_actual_outcome() {
+        let (mut state, object) = play_state();
+        // Put 1 damage, then gain lore equal to the damage actually present
+        // afterward: the second clause reads the first clause's ledger.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::PutDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                bind: Some(BindingId::new("dealt").expect("valid")),
+            },
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::ActualOutcome {
+                    effect: EffectStepId::new(0),
+                    metric: OutcomeMetric::AmountGained,
+                }),
+                bind: None,
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(lore(&state, PlayerId::new(1)), 2, "the dependent clause used the outcome");
+        assert_eq!(state.objects.get(&object).expect("object").damage, 2);
+    }
+
+    #[test]
+    fn a_declined_optional_clause_does_not_stop_independent_clauses() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Optional { effect: Box::new(gain(5)), bind_outcome: None },
+            gain(1),
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+        resolver.submit_optional(OptionalAnswer::Declined).expect("decline");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(lore(&state, PlayerId::new(1)), 1, "only the independent clause resolved");
+        assert_eq!(resolver.failures()[0].kind, super::super::step::FailureKind::DeclinedOption);
+    }
+
+    #[test]
+    fn an_unavailable_mandatory_choice_resolves_with_no_effect() {
+        let (mut state, object) = play_state();
+        // Exactly two modes must be selected, but only one mode is offered.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::ChooseModes {
+                modes: vec![gain(1)],
+                quantity: Quantity::Exactly(2),
+                chooser: Chooser::Controller,
+            },
+            gain(1),
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(lore(&state, PlayerId::new(1)), 1, "the impossible choice had no effect");
+        assert_eq!(
+            resolver.failures()[0].kind,
+            super::super::step::FailureKind::UnavailableMandatoryChoice
         );
     }
 }
