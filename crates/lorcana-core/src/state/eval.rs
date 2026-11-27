@@ -455,7 +455,7 @@ impl GameState {
                 let context = scope.resolution_ctx()?;
                 let crate::expression::values::GroupRef::Binding(name) = group.as_ref() else {
                     return Err(GameStateError::UnsupportedValue(
-                        "player-set groups have no card projection",
+                        "player-set groups have no countable objects",
                     ));
                 };
                 match context.binding(name) {
@@ -468,11 +468,12 @@ impl GameState {
                         Ok(i64::try_from(parts.len())
                             .map_err(|_| GameStateError::IntegerOverflow)?)
                     }
-                    Some(Binding::Value(_) | Binding::Players(_)) | None => {
+                    Some(Binding::Value(_) | Binding::Players(_)) => {
                         Err(GameStateError::UnsupportedValue(
                             "binding does not hold a group of objects",
                         ))
                     }
+                    None => Err(GameStateError::UnsupportedValue("unknown binding")),
                 }
             }
         }
@@ -951,7 +952,6 @@ mod tests {
     use crate::expression::values::{EffectStepId, GroupRef};
     use crate::schema::{CardKind, CardName, Ink, InkSet};
     use crate::state::context::{EffectOutcome, PerPlayerPart, UsageKey};
-    use crate::state::id::EffectInstanceId;
     use crate::state::player::Player;
     use crate::state::zone::Visibility;
 
@@ -1151,7 +1151,10 @@ mod tests {
     fn once_per_turn_usage_receipts_survive_until_the_turn_advances() {
         let player = Player::new(PlayerId::new(1));
         let mut state = GameState::new(0, &[player]).expect("valid state");
-        let key = UsageKey::Effect(EffectInstanceId::new(1));
+        // An ability key: receipts are lifecycle-bound, and effect receipts
+        // are swept with their generated effect, so the turn-tracking
+        // mechanics are exercised through the ability keying.
+        let key = UsageKey::Ability(crate::state::id::AbilityInstanceId::new(1));
 
         assert!(!state.usage_used_this_turn(key));
         state.mark_usage_used(key);

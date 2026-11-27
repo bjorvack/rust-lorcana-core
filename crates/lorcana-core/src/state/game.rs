@@ -907,6 +907,12 @@ impl GameState {
             }
         }
         self.generated_effects.retain(|id, _| alive.contains(id));
+        // A removed effect can never resolve again, so its usage receipt is
+        // dead weight. Receipts for live effects stay: they are the
+        // historical record `usage_turn` queries.
+        self.usage_receipts.retain(
+            |key, _| !matches!(key, super::context::UsageKey::Effect(id) if !alive.contains(id)),
+        );
         Ok(())
     }
 
@@ -2002,8 +2008,13 @@ impl GameState {
 
     /// The player whose turn `turn_number` is, derived from turn order and
     /// the 1-based turn counter.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `turn_number` is 0; turns are 1-based.
     #[must_use]
     pub fn turn_active_player(&self, turn_number: u32) -> PlayerId {
+        assert!(turn_number > 0, "turn numbers are 1-based");
         let players = self.players.all();
         let offset = u64::from(turn_number - 1);
         let index =
@@ -2496,6 +2507,28 @@ mod tests {
             );
         }
         assert!(state.generated_effects.is_empty());
+    }
+
+    #[test]
+    fn expiring_a_generated_effect_sweeps_its_usage_receipt() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+
+        let effect = state
+            .create_generated_effect(None, PlayerId::new(1), Duration::ThisTurn, None, None)
+            .expect("create effect");
+        let key = crate::state::context::UsageKey::Effect(effect);
+        state.mark_usage_used(key);
+        assert_eq!(state.usage_turn(key), Some(1));
+
+        state.advance_turn().expect("turn boundary sweeps the effect");
+        assert!(state.generated_effects.is_empty(), "the effect expired");
+        assert_eq!(
+            state.usage_turn(key),
+            None,
+            "a dead effect's receipt can never matter again and is swept with it",
+        );
     }
 
     #[test]

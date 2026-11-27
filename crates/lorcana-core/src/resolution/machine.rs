@@ -4668,6 +4668,71 @@ mod trigger_and_bag_tests {
         assert_eq!(state.zones.bag(PlayerId::new(2)).expect("bag"), []);
     }
 
+    #[test]
+    fn a_player_resolves_their_own_bag_abilities_in_any_order() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-bag",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(1),
+        ));
+        // Two pending abilities for the same player, distinguishable by
+        // their lore gain: the chooser may resolve either first.
+        for amount in [1, 2] {
+            let ability = crate::expression::ability::TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::ThisCardPlayed,
+                guard: None,
+                resolution_condition: None,
+                effect: gain(amount),
+                usage_policy: UsagePolicy::Unlimited,
+            };
+            let entry = crate::state::BagEntry::new(
+                state.next_effect_id().expect("id"),
+                crate::state::QueuedPayload::Ability(Box::new(ability)),
+                EffectContext::for_controller(PlayerId::new(1)),
+            );
+            state.zones.add_to_bag(entry, PlayerId::new(1)).expect("queue");
+        }
+
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        let mut resolver = Resolver::for_effect(gain(0), context);
+
+        let outcome = resolver.run(&mut state).expect("suspends");
+        let ResolutionOutcome::AwaitingChoice(pending) = outcome else {
+            panic!("expected a bag choice, got {outcome:?}");
+        };
+        let ChoiceRequest::BagAbility { entries } = pending.request else {
+            panic!("expected a bag choice, got {:?}", pending.request);
+        };
+        assert_eq!(entries.len(), 2, "both abilities are offered");
+
+        // The second-listed entry first: free ordering means the choice is
+        // not positional, and both abilities still resolve exactly once.
+        resolver.submit_bag_ability(entries[1]).expect("resolve the second first");
+        resolver.run(&mut state).expect("first resolution runs");
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            2,
+            "the chosen ability's effect resolved, not the first-listed one's",
+        );
+
+        let outcome = resolver.run(&mut state).expect("suspends for the remaining ability");
+        let ResolutionOutcome::AwaitingChoice(pending) = outcome else {
+            panic!("expected a bag choice, got {outcome:?}");
+        };
+        let ChoiceRequest::BagAbility { entries } = pending.request else {
+            panic!("expected a bag choice, got {:?}", pending.request);
+        };
+        assert_eq!(entries.len(), 1, "only the unchosen ability remains");
+        resolver.submit_bag_ability(entries[0]).expect("resolve the rest");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 3);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "the scenario builds a full definition, a bag entry, and a multi-step flow"
