@@ -7,7 +7,16 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::expression::ability::TriggeredAbility;
 use crate::expression::cost::{CostExpr, ShiftTargetRequirement};
+use crate::expression::effects::{
+    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
+};
+use crate::expression::values::{
+    BindingId, CardQuery, CardSelection, Characteristic, Chooser, Distinctness, Duration,
+    InvalidBindingId, KindFilter, PlayerRef, Quantity, ReferenceExpr, SelectionVisibility,
+    TriggerExpr, UsagePolicy, ValueExpr, Zone,
+};
 
 /// A keyword instance as configured on a card definition.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -90,16 +99,6 @@ impl Keyword {
     }
 }
 
-use crate::expression::ability::TriggeredAbility;
-use crate::expression::effects::{
-    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
-};
-use crate::expression::values::{
-    BindingId, CardQuery, CardSelection, Characteristic, Chooser, Distinctness, Duration,
-    InvalidBindingId, KindFilter, PlayerRef, Quantity, ReferenceExpr, SelectionVisibility,
-    TriggerExpr, UsagePolicy, ValueExpr, Zone,
-};
-
 /// The triggered ability [`Keyword::Support`] represents (CR 8.13.1):
 /// whenever this character quests, its controller may add this character's
 /// current strength to another chosen character's strength this turn.
@@ -120,6 +119,21 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
     })
 }
 
+/// Whether `triggered` is the engine-synthesized Support ability, used to
+/// replace a still-live quest carrier so each quest queues exactly one
+/// Support trigger (CR 8.13.1).
+#[must_use]
+pub fn is_support_trigger(triggered: &TriggeredAbility) -> bool {
+    let Ok(effect) = support_quest_effect() else { return false };
+    triggered.id.is_none()
+        && triggered.trigger
+            == TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::ThisCard)) }
+        && triggered.guard.is_none()
+        && triggered.resolution_condition.is_none()
+        && triggered.usage_policy == UsagePolicy::Unlimited
+        && triggered.effect == effect
+}
+
 /// The Support resolution: optionally choose another character and add the
 /// questing character's strength to it for the rest of the turn. The amount
 /// is evaluated once at resolution and stored (CR 8.13.1).
@@ -131,7 +145,9 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                 selection: Box::new(CardSelection {
                     query: CardQuery {
                         zone: Zone::Play,
-                        owner: PlayerRef::You,
+                        // "another chosen character" (CR 8.13.1): the pool
+                        // is every character in play, any controller.
+                        owner: PlayerRef::Any,
                         card_type: KindFilter::Character,
                         classifications: None,
                         name: None,
@@ -141,7 +157,6 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                         stat: None,
                         group: None,
                         filter_group: None,
-                        // "another chosen character" (CR 8.13.1).
                         exclude: Some(Box::new(ReferenceExpr::Source)),
                     },
                     quantity: Quantity::Exactly(1),

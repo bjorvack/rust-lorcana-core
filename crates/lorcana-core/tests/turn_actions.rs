@@ -1645,10 +1645,11 @@ fn rush_does_not_override_the_ready_requirement() {
 
 #[test]
 fn support_adds_resolved_strength_to_another_character_until_the_turn_ends() {
-    let (p1, _p2) = player_ids();
+    let (p1, p2) = player_ids();
     let (mut machine, f) = machine();
     let (_, supporter) = arrange_in_play(&mut machine, p1, &f.supporter);
     let (ally_card, ally) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (opponent_card, _) = arrange_in_play(&mut machine, p2, &f.bully);
 
     machine.submit(TurnCommand::Quest { object: supporter }).expect("quest");
     // The Support trigger waits in the bag with the quest triggers
@@ -1666,7 +1667,11 @@ fn support_adds_resolved_strength_to_another_character_until_the_turn_ends() {
     else {
         panic!("expected the target choice");
     };
-    assert_eq!(candidates, vec![ally_card], "the questing character is not a candidate");
+    // "another chosen character" (CR 8.13.1): any character in play except
+    // the questing one, opposing characters included.
+    assert_eq!(candidates.len(), 2);
+    assert!(candidates.contains(&ally_card));
+    assert!(candidates.contains(&opponent_card));
 
     machine.submit_cards(&[ally_card]).expect("choose the ally");
     let boosted =
@@ -1810,4 +1815,35 @@ fn ward_does_not_block_its_controller() {
         "the controller's Ward character received the modifier"
     );
     let _ = p2;
+}
+
+#[test]
+fn a_second_quest_in_one_turn_queues_exactly_one_support_trigger() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, supporter) = arrange_in_play(&mut machine, p1, &f.supporter);
+    let (_, _ally) = arrange_in_play(&mut machine, p1, &f.quester);
+
+    // First quest resolves its Support trigger (declined).
+    machine.submit(TurnCommand::Quest { object: supporter }).expect("quest");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve support trigger");
+    machine.submit_optional(OptionalAnswer::Declined).expect("decline");
+
+    // Readied by an effect, the character quests again the same turn. The
+    // still-live first carrier must not fire a second trigger for the new
+    // quest event (CR 8.13.1).
+    machine.state_mut().ready_object(supporter).expect("ready");
+    machine.submit(TurnCommand::Quest { object: supporter }).expect("second quest");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve support trigger");
+    machine.submit_optional(OptionalAnswer::Declined).expect("decline");
+
+    assert!(
+        machine.pending_choice().is_none(),
+        "no further choice waits after the second quest's Support trigger"
+    );
+    assert!(
+        machine.state().zones.bag_is_empty(p1).expect("bag"),
+        "exactly one Support trigger queued for the second quest"
+    );
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 2, "both quests gained lore");
 }

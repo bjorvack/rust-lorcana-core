@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 
 use crate::expression::ability::AbilityId;
 use crate::expression::cost::CostExpr;
-use crate::expression::keyword::KeywordKind;
+use crate::expression::keyword::{is_support_trigger, KeywordKind};
 use crate::expression::values::{Duration, EventKind, PaymentPurpose, UsagePolicy, Zone};
 use crate::resolution::{
     OptionalAnswer, PendingChoice, ResolutionError, ResolutionOutcome, Resolver,
@@ -1042,7 +1042,15 @@ impl TurnMachine {
         // CR 8.13.1: Support is a triggered ability that fires whenever
         // this character quests. The synthesized floating trigger carries
         // it and resolves through the bag with the quest's other triggers.
+        // A still-live carrier from an earlier quest this turn (the
+        // character was readied by an effect) would match the new quest
+        // event again, so replace it: each quest queues exactly one
+        // Support trigger.
         if candidate.has_keyword(object, KeywordKind::Support)? {
+            candidate.generated_effects.retain(|_, effect| {
+                !(effect.source == Some(object)
+                    && effect.trigger.as_ref().is_some_and(is_support_trigger))
+            });
             let support =
                 crate::expression::keyword::support_triggered_ability().map_err(|_| {
                     GameStateError::UnsupportedValue("the Support ability binding is invalid")
@@ -1128,6 +1136,13 @@ impl TurnMachine {
                 || !object.is_in_play()
                 || object.ready
             {
+                continue;
+            }
+            // Only characters can be challenged, so a keyword on any other
+            // kind is not a legal target and cannot satisfy the limiter
+            // (CR 4.6.1, CR 4.6.4.2).
+            let Some(definition) = self.state.definition_of_object(object_id) else { continue };
+            if !matches!(definition.kind, CardKind::Character { .. }) {
                 continue;
             }
             if !self.state.has_keyword(object_id, KeywordKind::Bodyguard)? {

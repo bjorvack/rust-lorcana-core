@@ -19,7 +19,7 @@ pub struct KeywordGrant {
     pub target: ObjectInstanceId,
     /// The typed keyword instance.
     pub keyword: Keyword,
-    /// The object whose presence keeps an
+    /// The object whose presence keeps a
     /// [`Duration::IndefiniteWhileSourceInPlay`] grant alive.
     pub source: Option<ObjectInstanceId>,
     /// How long the grant lasts.
