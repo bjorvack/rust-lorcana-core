@@ -431,5 +431,4 @@ Implementation decisions that refine the semantics above:
   with no effect is `1`, resolved is `2`, so later clauses can read the
   outcome through a value comparison.
 - Reference-derived name matching covers `AnyNameOf` (a bound card's
-  any-name set) and names bound by naming effects, both evaluated against
-  the any-name sets of loaded definitions.
+  any-name set), evaluated against the any-name sets of loaded definitions.

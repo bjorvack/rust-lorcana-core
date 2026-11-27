@@ -161,11 +161,8 @@ impl Resolver {
     #[must_use]
     pub fn pending_choice(&self) -> Option<PendingChoice> {
         match self.pending.front() {
-            Some(ResolutionStep::Choice { request, answer: None, continuation, .. }) => {
-                Some(PendingChoice {
-                    request: request.clone(),
-                    chooser: continuation.context.controller,
-                })
+            Some(ResolutionStep::Choice { request, answer: None, chooser, .. }) => {
+                Some(PendingChoice { request: request.clone(), chooser: *chooser })
             }
             _ => None,
         }
@@ -538,18 +535,23 @@ impl Resolver {
                     }
                 }
             }
-            ResolutionStep::Choice { request, answer, mut continuation, bind_outcome, action } => {
+            ResolutionStep::Choice {
+                request,
+                answer,
+                mut continuation,
+                bind_outcome,
+                action,
+                chooser,
+            } => {
                 let Some(answer) = answer else {
-                    let pending = PendingChoice {
-                        request: request.clone(),
-                        chooser: continuation.context.controller,
-                    };
+                    let pending = PendingChoice { request: request.clone(), chooser };
                     self.pending.push_front(ResolutionStep::Choice {
                         request,
                         answer: None,
                         continuation,
                         bind_outcome,
                         action,
+                        chooser,
                     });
                     return Ok(StepResume::Suspend(ResolutionOutcome::AwaitingChoice(pending)));
                 };
@@ -558,6 +560,7 @@ impl Resolver {
                     &mut continuation,
                     bind_outcome.clone(),
                     action.as_ref(),
+                    chooser,
                     state,
                 )? {
                     ChoiceFlow::Ran => self.run_cursor_work(continuation, state),
@@ -581,9 +584,7 @@ impl Resolver {
             ResolutionStep::BagResolution { player, effect_id } => {
                 self.run_bag_resolution(player, effect_id, state)
             }
-            ResolutionStep::BagFinish { usage_key, policy, .. } => {
-                Ok(self.run_bag_finish(usage_key, policy, state))
-            }
+            ResolutionStep::BagFinish { .. } => Ok(self.run_bag_finish()),
             ResolutionStep::GameStateCheck => {
                 self.run_game_state_check(state)?;
                 Ok(StepResume::Continue)
@@ -604,6 +605,16 @@ impl Resolver {
         let schedules_check = cursor.schedules_check;
         match self.run_cursor(&mut cursor, state)? {
             CursorFlow::Finished => {
+                // A bag ability's receipt is spent as its work completes —
+                // before nested actions or a bag pass it schedules could
+                // offer the same ability again (CR 6.1.13.2).
+                if let Some((key, policy)) = cursor.usage_completion {
+                    match policy {
+                        UsagePolicy::OncePerTurn => state.mark_usage_used(key),
+                        UsagePolicy::OncePerResolution => self.context.mark_receipt_used(key),
+                        UsagePolicy::Unlimited => {}
+                    }
+                }
                 self.flush_completed_work(schedules_check);
                 Ok(StepResume::Continue)
             }
@@ -632,6 +643,9 @@ impl Resolver {
         }
         if schedules_check {
             self.pending.push_front(ResolutionStep::GameStateCheck);
+            // Expiry runs ahead of the check so state-based results see the
+            // post-expiry state (CR 1.8.1 checkpoint ordering).
+            self.pending.push_front(ResolutionStep::DurationCheckpoint);
         }
     }
 
@@ -706,12 +720,14 @@ impl Resolver {
                         // remaining work.
                         let _ = cursor.take_current_clause();
                         let continuation = Self::sub_cursor(cursor, Vec::new());
+                        let chooser = continuation.context.controller;
                         return Ok(CursorFlow::Yielded(Box::new(ResolutionStep::Choice {
                             request: ChoiceRequest::Replacement { options: candidates },
                             answer: None,
                             continuation,
                             bind_outcome: None,
                             action: None,
+                            chooser,
                         })));
                     }
                 }
@@ -838,16 +854,18 @@ impl Resolver {
                         events_before: state.event_log.len(),
                     });
                 }
+                let chooser = context.controller;
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
                     request: ChoiceRequest::Optional,
                     answer: None,
                     continuation,
                     bind_outcome,
                     action: None,
+                    chooser,
                 })))
             }
             EffectExpr::ChooseOne { modes, bind_mode, chooser } => {
-                let _ = chooser;
+                let chooser = Self::resolve_chooser(chooser, &context, state)?;
                 if modes.is_empty() {
                     // A mandatory choice with no legal candidates resolves
                     // that portion with no effect (CR 6.1.5.2).
@@ -859,18 +877,18 @@ impl Resolver {
                     return Ok(ClauseFlow::Continue);
                 }
                 let continuation = Self::sub_cursor_parked(cursor, modes);
+                let mode_count = continuation_mode_count(&continuation);
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
-                    request: ChoiceRequest::Mode {
-                        mode_count: continuation_mode_count(&continuation),
-                    },
+                    request: ChoiceRequest::Mode { mode_count },
                     answer: None,
                     continuation,
                     bind_outcome: bind_mode,
                     action: None,
+                    chooser,
                 })))
             }
             EffectExpr::ChooseModes { modes, quantity, chooser } => {
-                let _ = chooser;
+                let chooser = Self::resolve_chooser(chooser, &context, state)?;
                 // The quantity constrains the selection, not the option
                 // count: a choice is satisfiable when enough options exist
                 // to reach the minimum.
@@ -885,15 +903,14 @@ impl Resolver {
                     return Ok(ClauseFlow::Continue);
                 }
                 let continuation = Self::sub_cursor_parked(cursor, modes);
+                let mode_count = continuation_mode_count(&continuation);
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
-                    request: ChoiceRequest::Modes {
-                        mode_count: continuation_mode_count(&continuation),
-                        quantity,
-                    },
+                    request: ChoiceRequest::Modes { mode_count, quantity },
                     answer: None,
                     continuation,
                     bind_outcome: None,
                     action: None,
+                    chooser,
                 })))
             }
             EffectExpr::PayThen { cost, effect, bind_payment } => {
@@ -916,8 +933,16 @@ impl Resolver {
                 cursor.push_per_player_frame(scope, phased, per_player_bind);
                 Ok(ClauseFlow::Pushed)
             }
-            EffectExpr::ApplyModifier { target, characteristic, amount, operation, .. } => {
-                self.apply_modifier(&target, characteristic, &amount, operation, &context, state)?;
+            EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration } => {
+                self.apply_modifier(
+                    &target,
+                    characteristic,
+                    &amount,
+                    operation,
+                    &duration,
+                    &context,
+                    state,
+                )?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::GrantAbility { target, ability, duration } => {
@@ -1122,8 +1147,14 @@ impl Resolver {
                 for _ in 0..wanted {
                     match state.draw_from_deck(target_player)? {
                         Some(card) => {
-                            Self::record_event(state, EventKind::CardDrawn, &context, &[], &[])?;
-                            let _ = card;
+                            Self::record_event_parts(
+                                state,
+                                EventKind::CardDrawn,
+                                context.source,
+                                &context,
+                                vec![card],
+                                &[],
+                            )?;
                             drawn = drawn.saturating_add(1);
                         }
                         None => break,
@@ -1231,7 +1262,13 @@ impl Resolver {
             context: cursor.top_context(),
             from_replacement: false,
         });
-        EffectCursor::with_frames(frames, cursor.context, cursor.executed, cursor.schedules_check)
+        EffectCursor::with_frames(
+            frames,
+            cursor.context,
+            cursor.executed,
+            cursor.schedules_check,
+            cursor.usage_completion,
+        )
     }
 
     /// Builds a continuation whose top frame holds the full option list,
@@ -1252,6 +1289,7 @@ impl Resolver {
         continuation: &mut EffectCursor,
         bind_outcome: Option<BindingId>,
         action: Option<&SelectionAction>,
+        chooser: PlayerId,
         state: &mut GameState,
     ) -> Result<ChoiceFlow, ResolutionError> {
         match answer {
@@ -1284,6 +1322,7 @@ impl Resolver {
                                 continuation: continuation.clone(),
                                 bind_outcome: None,
                                 action: action.cloned(),
+                                chooser,
                             };
                             self.pending.push_front(requeued);
                             return Ok(ChoiceFlow::Requeued);
@@ -1359,11 +1398,12 @@ impl Resolver {
                 Ok(ChoiceFlow::Ran)
             }
             ChoiceAnswer::BagAbility(effect_id) => {
-                // The bag process resolves the selected ability; the
-                // continuation is empty, so nothing else runs here.
+                // The continuation is empty by construction: running it
+                // would count as completed work and flush nested actions
+                // ahead of the very resolution the player just chose.
                 let player = continuation.context.controller;
                 self.pending.push_front(ResolutionStep::BagResolution { player, effect_id });
-                Ok(ChoiceFlow::Ran)
+                Ok(ChoiceFlow::Requeued)
             }
             ChoiceAnswer::Replacement(replacement_id) => {
                 // The chosen replacement rewrites this node: its clause
@@ -1466,6 +1506,24 @@ impl Resolver {
             }
             return Ok(());
         }
+        // A non-empty candidate list can still be unsatisfiable: fewer
+        // candidates than the quantity's minimum means no legal answer
+        // exists, so the mandatory selection resolves with no effect (CR
+        // 6.1.5.2) rather than deadlocking on an impossible choice.
+        let satisfiable = u32::try_from(candidates.len())
+            .is_ok_and(|count| selection.quantity.min_needed() <= count);
+        if !satisfiable {
+            self.failures.push(super::step::RecordedFailure {
+                kind: super::step::FailureKind::UnavailableMandatoryChoice,
+                controller: context.controller,
+                reason: "the candidate count cannot satisfy the quantity",
+            });
+            if let Some(name) = bind {
+                self.context.bind_cards(name, std::iter::empty());
+            }
+            return Ok(());
+        }
+        let chooser = Self::resolve_chooser(selection.chooser, &context, state)?;
         let continuation = Self::sub_cursor(cursor, Vec::new());
         self.pending.push_front(ResolutionStep::Choice {
             request: ChoiceRequest::Cards { candidates, quantity: selection.quantity },
@@ -1473,6 +1531,7 @@ impl Resolver {
             continuation,
             bind_outcome: bind,
             action,
+            chooser,
         });
         Ok(())
     }
@@ -1603,6 +1662,7 @@ impl Resolver {
         for id in expired_effects {
             state.generated_effects.remove(&id);
         }
+        state.expire_replacements()?;
         Ok(())
     }
 
@@ -1756,6 +1816,12 @@ impl Resolver {
                 .cloned()
                 .collect();
             for effect in generated {
+                // Expiry is swept at turn boundaries and duration
+                // checkpoints, but phase-granular durations can lapse in
+                // between: a dead trigger must not queue work.
+                if state.is_generated_effect_expired(&effect)? {
+                    continue;
+                }
                 let Some(triggered) = effect.trigger.clone() else { continue };
                 let source = effect.source;
                 if !event_matches_trigger(&event, &triggered.trigger, source) {
@@ -1861,6 +1927,7 @@ impl Resolver {
             continuation: EffectCursor::new(EffectExpr::Sequence(Vec::new()), chooser_context),
             bind_outcome: None,
             action: None,
+            chooser: player,
         });
         Ok(StepResume::Suspend(ResolutionOutcome::AwaitingChoice(PendingChoice {
             request: ChoiceRequest::BagAbility { entries },
@@ -1931,15 +1998,10 @@ impl Resolver {
             }
         }
 
-        let effect_id_for_finish = effect_id;
-        self.pending.push_front(ResolutionStep::BagFinish {
-            player,
-            usage_key,
-            policy: ability.usage_policy,
-        });
+        self.pending.push_front(ResolutionStep::BagFinish { player });
         let mut cursor = EffectCursor::new(ability.effect.clone(), context);
         cursor.schedules_check = false;
-        let _ = effect_id_for_finish;
+        cursor.usage_completion = usage_key.map(|key| (key, ability.usage_policy));
         self.pending.push_front(ResolutionStep::Effect { cursor });
         Ok(StepResume::Continue)
     }
@@ -1951,23 +2013,11 @@ impl Resolver {
         self.pending.push_front(ResolutionStep::GameStateCheck);
     }
 
-    /// Consumes a resolved bag ability's usage receipt, runs the
-    /// game-state check, and continues the bag process.
-    fn run_bag_finish(
-        &mut self,
-        usage_key: Option<crate::state::UsageKey>,
-        policy: UsagePolicy,
-        state: &mut GameState,
-    ) -> StepResume {
-        // The effect work completed: full resolution succeeded, which is
-        // what consumes usage receipts.
-        if let Some(key) = usage_key {
-            match policy {
-                UsagePolicy::OncePerTurn => state.mark_usage_used(key),
-                UsagePolicy::OncePerResolution => self.context.mark_receipt_used(key),
-                UsagePolicy::Unlimited => {}
-            }
-        }
+    /// Continues the bag process after a resolved ability: a game-state
+    /// check, then the next bag pass. The usage receipt was consumed when
+    /// the ability's work completed, before any work that completion
+    /// scheduled.
+    fn run_bag_finish(&mut self) -> StepResume {
         self.continue_bag_process();
         StepResume::Continue
     }
@@ -2003,12 +2053,14 @@ impl Resolver {
 
     /// Applies a characteristic modifier to the referenced objects.
     #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_arguments)]
     fn apply_modifier(
         &mut self,
         target: &ObjectRef,
         characteristic: ModifierCharacteristic,
         amount: &ValueTiming,
         operation: crate::expression::effects::ModifierOperation,
+        duration: &Duration,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
@@ -2063,7 +2115,7 @@ impl Resolver {
                 amount_expr.clone(),
                 timing,
                 None,
-                Duration::IndefiniteWhileSourceInPlay,
+                duration.clone(),
                 crate::state::ApplicationMode::AppliedAtResolution,
                 None,
             )?;
@@ -2168,9 +2220,19 @@ impl Resolver {
             }
         }
         if total > 0 {
-            Self::record_event(state, EventKind::DamageDealt, context, objects, &[])?;
+            let affected_cards: Vec<CardInstanceId> =
+                Self::top_cards_of(objects, state).into_iter().collect();
+            // An explicit damage source is the event's provenance; absent
+            // one, the effect's own source is responsible for the damage.
+            Self::record_event_parts(
+                state,
+                EventKind::DamageDealt,
+                source.or(context.source),
+                context,
+                affected_cards,
+                &[],
+            )?;
         }
-        let _ = source;
         Ok(total)
     }
 
@@ -2361,6 +2423,28 @@ impl Resolver {
         }
     }
 
+    /// Resolves who must answer a choice. Random selection needs the seeded
+    /// RNG wired into resolution, which does not exist yet, so it fails
+    /// loudly rather than silently falling back to the controller.
+    fn resolve_chooser(
+        chooser: Chooser,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<PlayerId, ResolutionError> {
+        match chooser {
+            Chooser::Controller => Ok(context.controller),
+            Chooser::TriggeringPlayer => {
+                context.triggering_player.ok_or(ResolutionError::Unsupported(
+                    "a triggering-player choice requires a triggering player",
+                ))
+            }
+            Chooser::Specific(player) => Self::resolve_player(player, context, state),
+            Chooser::Random => Err(ResolutionError::Unsupported(
+                "random choices are not wired into the resolution machine yet",
+            )),
+        }
+    }
+
     /// Resolves the players a per-player scope iterates, in turn order.
     fn resolve_scope(
         scope: PerPlayerScope,
@@ -2468,10 +2552,23 @@ impl Resolver {
                 state.objects.get(object).and_then(crate::state::stack::Object::top_instance)
             })
             .collect();
+        Self::record_event_parts(state, kind, context.source, context, affected_cards, players)
+    }
+
+    /// Records an event with explicit provenance, for paths whose source or
+    /// affected cards do not come from in-play objects.
+    fn record_event_parts(
+        state: &mut GameState,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        context: &EffectContext,
+        affected_cards: Vec<CardInstanceId>,
+        players: &[PlayerId],
+    ) -> Result<(), ResolutionError> {
         let controller = context.iterated_player.unwrap_or(context.controller);
         state.record_event(
             kind,
-            context.source,
+            source,
             EventCause::Ability,
             controller,
             affected_cards,
@@ -3111,6 +3208,12 @@ mod tests {
             state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
             5
         );
+        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(
+            state.modifiers.values().next().expect("the modifier").duration,
+            Duration::ThisTurn,
+            "the effect's duration reaches the modifier rather than hardcoding source-indefinite"
+        );
     }
 
     #[test]
@@ -3385,6 +3488,73 @@ mod tests {
             .expect("evaluate");
         assert_eq!(count, 1);
     }
+
+    #[test]
+    fn deal_damage_records_the_damage_source_as_provenance() {
+        let (mut state, object) = play_state();
+        let other = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                other,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let other_object = state.object_for_instance(other).expect("object");
+
+        let effect = EffectExpr::DealDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(1))),
+            source: Some(Box::new(ReferenceExpr::Binding(
+                BindingId::new("damage_source").expect("valid"),
+            ))),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.context.bind_cards(BindingId::new("damage_source").expect("valid"), [other]);
+        resolver.run(&mut state).expect("resolves");
+
+        let event = state
+            .event_log
+            .iter()
+            .find(|event| event.kind == EventKind::DamageDealt)
+            .expect("a damage event");
+        assert_eq!(
+            event.source,
+            Some(other_object),
+            "the explicit damage source is the event's provenance, not the effect's source"
+        );
+    }
+
+    #[test]
+    fn drawn_cards_are_recorded_on_the_draw_event() {
+        let (mut state, object) = play_state();
+        let deck_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(deck_card, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deck");
+
+        let effect = EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::Fixed(1)),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        let event = state
+            .event_log
+            .iter()
+            .find(|event| event.kind == EventKind::CardDrawn)
+            .expect("a draw event");
+        assert_eq!(event.affected_cards, vec![deck_card], "the drawn card is provenance");
+    }
 }
 
 #[cfg(test)]
@@ -3544,6 +3714,80 @@ mod choice_validation_tests {
                 assert_eq!(cards, &std::collections::BTreeSet::from([legal]));
             }
             other => panic!("expected the selection binding, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn choices_are_attributed_to_their_resolved_chooser() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ChooseOne {
+            modes: vec![select_effect(play_query(), Quantity::Exactly(1), "chosen")],
+            bind_mode: None,
+            chooser: Chooser::Specific(PlayerRef::Opponent),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+        assert_eq!(
+            resolver.pending_choice().expect("pending").chooser,
+            PlayerId::new(2),
+            "the opponent is the choosing player"
+        );
+    }
+
+    #[test]
+    fn triggering_player_choices_use_the_triggering_player() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ChooseOne {
+            modes: vec![select_effect(play_query(), Quantity::Exactly(1), "chosen")],
+            bind_mode: None,
+            chooser: Chooser::TriggeringPlayer,
+        };
+        let mut context = context_for(object);
+        context.triggering_player = Some(PlayerId::new(2));
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("suspends");
+        assert_eq!(resolver.pending_choice().expect("pending").chooser, PlayerId::new(2));
+
+        // Without a triggering player the same effect fails loudly.
+        let effect = EffectExpr::ChooseOne {
+            modes: vec![select_effect(play_query(), Quantity::Exactly(1), "chosen")],
+            bind_mode: None,
+            chooser: Chooser::TriggeringPlayer,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_)),));
+    }
+
+    #[test]
+    fn random_choices_fail_loudly_until_the_rng_is_wired() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ChooseOne {
+            modes: vec![select_effect(play_query(), Quantity::Exactly(1), "chosen")],
+            bind_mode: None,
+            chooser: Chooser::Random,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn a_mandatory_selection_with_too_few_candidates_resolves_with_no_effect() {
+        let (mut state, object) = play_state();
+        // Exactly one character is in play, so Exactly(2) can never be
+        // satisfied: the resolution must not suspend on an impossible choice.
+        let effect = select_effect(play_query(), Quantity::Exactly(2), "chosen");
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves without suspending");
+
+        assert_eq!(resolver.failures().len(), 1);
+        assert_eq!(
+            resolver.failures()[0].kind,
+            super::super::step::FailureKind::UnavailableMandatoryChoice
+        );
+        assert!(resolver.pending_choice().is_none(), "no impossible choice is offered");
+        match resolver.context().binding(&BindingId::new("chosen").expect("valid")) {
+            Some(Binding::Cards(cards)) => assert!(cards.is_empty()),
+            other => panic!("expected an empty selection binding, got {other:?}"),
         }
     }
 
@@ -3752,6 +3996,7 @@ mod choice_validation_tests {
             ),
             bind_outcome: Some(BindingId::new("named").expect("valid")),
             action: None,
+            chooser: PlayerId::new(1),
         });
 
         assert!(matches!(
@@ -3799,6 +4044,7 @@ mod choice_validation_tests {
             ),
             bind_outcome: None,
             action: None,
+            chooser: PlayerId::new(1),
         });
         let other = state
             .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
@@ -3833,6 +4079,7 @@ mod choice_validation_tests {
             ),
             bind_outcome: None,
             action: None,
+            chooser: PlayerId::new(1),
         });
         assert!(matches!(
             resolver.submit_bag_ability(crate::state::EffectInstanceId::new(9)),
@@ -4086,6 +4333,75 @@ mod trigger_and_bag_tests {
     }
 
     #[test]
+    fn once_per_resolution_is_spent_before_nested_work_and_later_bag_passes() {
+        let def = definition_with_trigger(
+            "test-once-resolution",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::OncePerResolution,
+            gain(1),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+
+        // A second entry of the same ability waits in the bag, so the pass
+        // after the first resolution could offer it again.
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        context.usage_key = Some(crate::state::UsageKey::Ability(
+            state.ability_instances.keys().next().copied().expect("ability"),
+        ));
+        let ability = crate::expression::ability::TriggeredAbility {
+            id: Some(AbilityId::new("on_play").expect("valid")),
+            trigger: TriggerExpr::ThisCardPlayed,
+            guard: None,
+            resolution_condition: None,
+            effect: gain(1),
+            usage_policy: UsagePolicy::OncePerResolution,
+        };
+        let second = crate::state::BagEntry::new(
+            state.next_effect_id().expect("id"),
+            crate::state::QueuedPayload::Ability(Box::new(ability)),
+            context,
+        );
+        state.zones.add_to_bag(second, PlayerId::new(1)).expect("queue");
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 2);
+
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        let first_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        resolver.submit_bag_ability(first_id).expect("choose the first");
+        // A nested action announced inside the resolution interleaves
+        // between the ability's effect and the rest of the bag process.
+        resolver.schedule_nested_action(gain(0), context_for(object));
+        resolver.run(&mut state).expect("the nested work and barrier suspend again");
+
+        // The second entry resolves with no effect: the receipt was spent
+        // when the first resolution's work completed, before the nested
+        // action and this bag pass.
+        let outcome = resolver.run(&mut state).expect("suspends at the next pass");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        let second_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        resolver.submit_bag_ability(second_id).expect("choose the second");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            1,
+            "the ability resolved exactly once in this resolution"
+        );
+        assert!(
+            resolver
+                .failures()
+                .iter()
+                .any(|failure| failure.kind == super::super::step::FailureKind::UsageExhausted),
+            "the second attempt is an explicit no-effect outcome"
+        );
+    }
+
+    #[test]
     fn floating_triggers_stay_active_outside_their_source_and_join_later() {
         let (mut state, _held, _object) = hand_state(definition_with_trigger(
             "test-floating",
@@ -4129,6 +4445,59 @@ mod trigger_and_bag_tests {
         creator.run(&mut state).expect("completes");
         assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 2);
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    #[test]
+    fn an_expired_floating_trigger_does_not_queue() {
+        let (mut state, held, object) = hand_state(definition_with_trigger(
+            "test-expiring",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        // A floating trigger that ends once any turn advances. The turn
+        // boundary sweep runs before the TurnAdvanced event is recorded, so
+        // the effect survives in state even though it has since expired.
+        let trigger_effect = EffectExpr::CreateTrigger {
+            trigger: TriggerExpr::ThisCardPlayed,
+            effect: Box::new(gain(2)),
+            duration: Duration::UntilEvent(Box::new(
+                crate::expression::values::EventQuery::CountEvents {
+                    kind: EventKind::TurnAdvanced,
+                    owner: PlayerRef::Any,
+                    this_turn: false,
+                },
+            )),
+        };
+        // A source-less floating trigger watches any play.
+        let mut creator =
+            Resolver::for_effect(trigger_effect, EffectContext::for_controller(PlayerId::new(1)));
+        creator.run(&mut state).expect("creates the floating trigger");
+        assert_eq!(state.generated_effects.len(), 1);
+
+        state.advance_turn().expect("advance");
+        assert_eq!(
+            state.generated_effects.len(),
+            1,
+            "the boundary sweep predates the expiry event, so the dead trigger is still present"
+        );
+
+        // A play after expiry must not queue the dead trigger. The played
+        // card's own ability legitimately queues keyed by its ability
+        // instance; the floating trigger would key by the generated effect.
+        play_held(&mut state, held);
+        run_noop(&mut state, object);
+        let floating_entries = state
+            .zones
+            .bag(PlayerId::new(1))
+            .expect("bag")
+            .iter()
+            .filter(|entry| {
+                matches!(entry.context.usage_key, Some(crate::state::UsageKey::Effect(_)))
+            })
+            .count();
+        assert_eq!(floating_entries, 0, "the expired floating trigger queued work");
     }
 
     #[test]
@@ -4498,6 +4867,55 @@ mod duration_and_replacement_tests {
         resolver.run(&mut state).expect("resolves");
         assert_eq!(state.modifiers.len(), 1);
         assert_eq!(state.generated_effects.len(), 1);
+    }
+
+    #[test]
+    fn duration_checkpoints_sweep_effects_once_their_event_occurs() {
+        let (mut state, object) = play_state();
+        let duration = || {
+            Duration::UntilEvent(Box::new(EventQuery::DidControllerPlayKindThisTurn {
+                kind: crate::expression::values::KindFilter::Character,
+            }))
+        };
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                crate::state::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::AmountTiming::Continuous,
+                None,
+                duration(),
+                crate::state::ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add modifier");
+        state
+            .create_generated_effect(Some(object), PlayerId::new(1), duration(), None)
+            .expect("create effect");
+
+        // The event occurs: player 1 plays a character.
+        let played = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(played, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .apply_command(&crate::state::Command::MoveCard {
+                instance_id: played,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("play");
+
+        // The resolution's duration checkpoint sweeps both.
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert_eq!(state.modifiers.len(), 0, "the expired modifier is swept");
+        assert_eq!(state.generated_effects.len(), 0, "the expired generated effect is swept");
     }
 
     #[test]

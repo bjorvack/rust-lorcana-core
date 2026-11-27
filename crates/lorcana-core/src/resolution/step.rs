@@ -4,7 +4,7 @@ use crate::expression::cost::CostExpr;
 use crate::expression::effects::EffectExpr;
 use std::collections::BTreeMap;
 
-use crate::expression::values::{BindingId, Quantity};
+use crate::expression::values::{BindingId, Quantity, UsagePolicy};
 
 use crate::expression::values::Zone;
 use crate::state::queue::EffectContext;
@@ -79,6 +79,11 @@ pub struct EffectCursor {
     pub(crate) executed: u32,
     /// Whether completing this work schedules a game-state check.
     pub(crate) schedules_check: bool,
+    /// The usage receipt successful completion of this work consumes, for
+    /// abilities resolving from the bag. Consumption happens when the work
+    /// finishes — before any nested actions or bag passes it schedules —
+    /// so the ability cannot resolve again within its own resolution.
+    pub(crate) usage_completion: Option<(crate::state::UsageKey, UsagePolicy)>,
 }
 
 impl EffectCursor {
@@ -103,6 +108,7 @@ impl EffectCursor {
             context,
             executed: 0,
             schedules_check: false,
+            usage_completion: None,
         }
     }
 
@@ -114,8 +120,9 @@ impl EffectCursor {
         context: EffectContext,
         executed: u32,
         schedules_check: bool,
+        usage_completion: Option<(crate::state::UsageKey, UsagePolicy)>,
     ) -> Self {
-        Self { frames, context, executed, schedules_check }
+        Self { frames, context, executed, schedules_check, usage_completion }
     }
 
     /// The context the top frame's clauses resolve against.
@@ -425,6 +432,8 @@ pub enum ResolutionStep {
         bind_outcome: Option<BindingId>,
         /// What a resolved card selection does with the answered cards.
         action: Option<SelectionAction>,
+        /// The player who must answer.
+        chooser: crate::state::PlayerId,
     },
     /// The boundary where nested actions resolve before older bag triggers,
     /// and where the bag process starts.
@@ -438,21 +447,17 @@ pub enum ResolutionStep {
         /// The bag entry the work came from.
         effect_id: crate::state::EffectInstanceId,
     },
-    /// The post-resolution work of one bag ability: consume the usage
-    /// receipt after a successful full resolution, run the game-state
-    /// check, and continue the bag process.
+    /// The post-resolution work of one bag ability: run the game-state
+    /// check and continue the bag process. The usage receipt was consumed
+    /// when the ability's work completed.
     BagFinish {
         /// The player whose ability resolved.
         player: crate::state::PlayerId,
-        /// The ability's usage key, consumed by successful full resolution.
-        usage_key: Option<crate::state::UsageKey>,
-        /// How often the ability may resolve.
-        policy: crate::expression::values::UsagePolicy,
     },
     /// An official game-state-check checkpoint; the fixpoint lands with the
     /// bag work (change task 3.1).
     GameStateCheck,
-    /// A duration-expiry checkpoint; typed expiry lands with the duration
-    /// work (change task 4.1).
+    /// A duration-expiry checkpoint, scheduled at root-effect completion
+    /// ahead of the game-state check so expiry consequences are caught.
     DurationCheckpoint,
 }

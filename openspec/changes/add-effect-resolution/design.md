@@ -34,6 +34,8 @@ Represent effect, nested-action, payment, choice, bag-barrier, game-state, and d
 
 At each official checkpoint, find conditions, apply all results, queue resulting triggers, and repeat until stable. This prevents transient lethal damage from banishing early and preserves simultaneous causation.
 
+Duration expiry runs as a checkpoint scheduled at root-effect completion, ahead of the game-state check, so post-expiry state drives state-based results and any resulting triggers queue through the check's normal scan. The end-of-turn interleaving (end-of-turn triggers resolving before the expiry sweep) belongs to the turn machine, which does not exist yet; until then the state layer sweeps turn-relative durations at the turn boundary.
+
 *Alternative:* run checks after every mutation. Rejected because internal intermediate states would become visible and trigger timing would be wrong.
 
 ### Bag is per-player and unordered

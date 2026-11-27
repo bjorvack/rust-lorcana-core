@@ -643,7 +643,9 @@ impl GameState {
     ///
     /// # Errors
     ///
-    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    /// Returns [`GameStateError::UnsupportedValue`] for durations whose
+    /// expiry driver is not modeled (`While`, `UntilConsumed`), or
+    /// [`GameStateError::Id`] when identifiers are exhausted.
     pub fn create_generated_effect(
         &mut self,
         source: Option<ObjectInstanceId>,
@@ -651,6 +653,14 @@ impl GameState {
         duration: Duration,
         trigger: Option<TriggeredAbility>,
     ) -> Result<EffectInstanceId, GameStateError> {
+        if matches!(duration, Duration::While(_) | Duration::UntilConsumed) {
+            // Neither expiry driver exists: condition evaluation and
+            // consumption tracking are not modeled for generated effects,
+            // so creating one would silently never expire.
+            return Err(GameStateError::UnsupportedValue(
+                "duration is not yet modeled for generated effects",
+            ));
+        }
         let id = self.effect_id_gen.next_id()?;
         let effect = GeneratedEffect {
             id,
@@ -2442,6 +2452,25 @@ mod tests {
 
         assert!(!state.ability_instances.contains_key(&ability));
         assert!(state.generated_effects.contains_key(&effect));
+    }
+
+    #[test]
+    fn generated_effects_reject_durations_without_an_expiry_driver() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+
+        for duration in
+            [Duration::UntilConsumed, Duration::While(Box::new(ConditionExpr::All(Vec::new())))]
+        {
+            assert!(
+                matches!(
+                    state.create_generated_effect(None, PlayerId::new(1), duration, None),
+                    Err(GameStateError::UnsupportedValue(_))
+                ),
+                "a generated effect without an expiry driver must fail loudly"
+            );
+        }
+        assert!(state.generated_effects.is_empty());
     }
 
     #[test]

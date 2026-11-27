@@ -180,24 +180,6 @@ impl ResolutionContext {
         }
     }
 
-    /// Removes `cards` from a bound card group, producing "the rest" for
-    /// later clauses.
-    ///
-    /// Returns the number of cards removed, or `None` when `name` is not
-    /// bound as a card group.
-    pub fn remove_from_cards(
-        &mut self,
-        name: &BindingId,
-        cards: impl IntoIterator<Item = CardInstanceId>,
-    ) -> Option<usize> {
-        let Some(Binding::Cards(group)) = self.bindings.get_mut(name) else { return None };
-        let before = group.len();
-        for card in cards {
-            group.remove(&card);
-        }
-        Some(before - group.len())
-    }
-
     /// The binding under `name`, if any.
     #[must_use]
     pub fn binding(&self, name: &BindingId) -> Option<&Binding> {
@@ -270,28 +252,6 @@ mod tests {
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[&PlayerId::new(2)].value, 1);
         assert_eq!(parts[&PlayerId::new(1)].value, 0, "zero loss contributes zero, not absence");
-    }
-
-    #[test]
-    fn remainder_removal_tracks_removed_count() {
-        let mut context = ResolutionContext::new();
-        context.bind_cards(
-            binding("looked_at"),
-            [CardInstanceId::new(1), CardInstanceId::new(2), CardInstanceId::new(3)],
-        );
-
-        let removed = context.remove_from_cards(&binding("looked_at"), [CardInstanceId::new(2)]);
-        assert_eq!(removed, Some(1));
-
-        match context.binding(&binding("looked_at")) {
-            Some(Binding::Cards(cards)) => {
-                assert_eq!(
-                    cards,
-                    &BTreeSet::from([CardInstanceId::new(1), CardInstanceId::new(3)])
-                );
-            }
-            other => panic!("expected a card group, got {other:?}"),
-        }
     }
 
     #[test]
