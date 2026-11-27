@@ -133,16 +133,22 @@ pub enum PaymentOperation {
     DiscardCard {
         /// The card to discard.
         instance: CardInstanceId,
+        /// The zone the card was planned from; commit verifies it again.
+        from: Zone,
     },
     /// Move a card (or its whole stack) to its owner's discard pile.
     BanishCard {
         /// The card to banish.
         instance: CardInstanceId,
+        /// The zone the card was planned from; commit verifies it again.
+        from: Zone,
     },
     /// Move a card to a destination zone as the cost demands.
     MoveCard {
         /// The card to move.
         instance: CardInstanceId,
+        /// The zone the card was planned from; commit verifies it again.
+        from: Zone,
         /// The destination zone.
         destination: Zone,
         /// The owner of the destination zone.
@@ -695,8 +701,12 @@ fn plan_card_action(
                     .ok_or(GameStateError::UnknownCard(instance))?;
                 PaymentOperation::ExertObject { object }
             }
-            CardAction::Discard => PaymentOperation::DiscardCard { instance },
-            CardAction::Banish => PaymentOperation::BanishCard { instance },
+            CardAction::Discard => {
+                PaymentOperation::DiscardCard { instance, from: selection.query.zone }
+            }
+            CardAction::Banish => {
+                PaymentOperation::BanishCard { instance, from: selection.query.zone }
+            }
             CardAction::Move { destination, placement } => {
                 if placement == Placement::Bottom {
                     return Err(GameStateError::UnsupportedValue(
@@ -707,6 +717,7 @@ fn plan_card_action(
                 let visibility = destination_visibility(destination)?;
                 PaymentOperation::MoveCard {
                     instance,
+                    from: selection.query.zone,
                     destination,
                     zone_owner,
                     visibility,
@@ -917,13 +928,7 @@ pub fn plan_payment(
     };
     let quoted_tree =
         state.quote_cost(cost, ctx.controller, ctx.source_object, source_instance, definition)?;
-    let declared_tree = state.quote_declared_cost(
-        cost,
-        ctx.controller,
-        ctx.source_object,
-        source_instance,
-        definition,
-    )?;
+    let declared_tree = state.quote_declared_cost(cost, ctx.controller, ctx.source_object)?;
 
     let mut reservations = Reservations::default();
     let (branch, node) = match (&declared_tree, &quoted_tree) {
@@ -1005,13 +1010,20 @@ fn validate_operation(
                 ));
             }
         }
-        PaymentOperation::DiscardCard { instance }
-        | PaymentOperation::BanishCard { instance }
-        | PaymentOperation::MoveCard { instance, .. } => {
+        PaymentOperation::DiscardCard { instance, from }
+        | PaymentOperation::BanishCard { instance, from }
+        | PaymentOperation::MoveCard { instance, from, .. } => {
             let card =
                 state.instances.get(instance).ok_or(GameStateError::UnknownCard(*instance))?;
-            if card.location.is_none() {
-                return Err(GameStateError::NotInZone(*instance));
+            // The card must still be where the planner selected it from;
+            // a card that moved between planning and committing would
+            // otherwise be paid from its new location (CR 1.7.6).
+            match card.location {
+                Some(location) if location.zone == *from => {}
+                Some(_) => {
+                    return Err(GameStateError::InvalidMove("card is not in its planned zone"))
+                }
+                None => return Err(GameStateError::NotInZone(*instance)),
             }
         }
         PaymentOperation::LoseLore { player, .. } => {
@@ -1029,7 +1041,8 @@ fn move_transition(
     operation: &PaymentOperation,
 ) -> Result<Option<ZoneTransition>, GameStateError> {
     match operation {
-        PaymentOperation::DiscardCard { instance } | PaymentOperation::BanishCard { instance } => {
+        PaymentOperation::DiscardCard { instance, .. }
+        | PaymentOperation::BanishCard { instance, .. } => {
             let owner = card_owner(state, *instance)?;
             Ok(Some(ZoneTransition::MoveCard {
                 instance_id: *instance,
@@ -1045,6 +1058,7 @@ fn move_transition(
             zone_owner,
             visibility,
             controller,
+            ..
         } => Ok(Some(ZoneTransition::MoveCard {
             instance_id: *instance,
             destination: *destination,
@@ -1083,8 +1097,8 @@ fn affected_card_instances(state: &GameState, plan: &PaymentPlan) -> Vec<CardIns
                 }
             }
             // Moving a card in play moves its whole stack.
-            PaymentOperation::DiscardCard { instance }
-            | PaymentOperation::BanishCard { instance }
+            PaymentOperation::DiscardCard { instance, .. }
+            | PaymentOperation::BanishCard { instance, .. }
             | PaymentOperation::MoveCard { instance, .. } => {
                 if let Some(object_id) = state.object_for_instance(*instance) {
                     if let Some(object) = state.objects.get(&object_id) {
@@ -1138,9 +1152,18 @@ pub fn commit_payment(
     let mut candidate = state.clone();
     let id = candidate.next_payment_id()?;
 
+    // Affected cards are read before any mutation: after the moves applied,
+    // a moved stack could no longer be expanded to its full card list. Only
+    // the event emission itself must run after the mutations succeed.
+    let affected = affected_card_instances(state, plan);
+
+    // Card moves are validated against the pre-move state and applied as one
+    // atomic batch; the remaining operations validate and apply sequentially
+    // afterwards.
     let mut batch = ZoneTransitionBatch::new();
     for operation in &plan.operations {
         if let Some(transition) = move_transition(&candidate, operation)? {
+            validate_operation(&candidate, operation, ctx)?;
             batch.push(transition);
         }
     }
@@ -1163,7 +1186,7 @@ pub fn commit_payment(
         ctx.source_object,
         ctx.cause,
         plan.controller,
-        affected_card_instances(&candidate, plan),
+        affected,
         affected_players(plan),
         None,
         None,
@@ -1177,34 +1200,38 @@ pub fn commit_payment(
     Ok(record)
 }
 
-/// Validates and applies the plan's non-move operations to `candidate`.
+/// Applies the plan's non-move operations to `candidate`.
 ///
-/// Each operation is validated against the state left by the previous one,
-/// so sequential operations on the same resource fail loudly instead of
-/// overdrawing it.
+/// Moves were already validated against the pre-move state and applied by
+/// the batch; each remaining operation is validated against the state left
+/// by the previous one, so sequential operations on the same resource fail
+/// loudly instead of overdrawing it.
 fn apply_operations(
     candidate: &mut GameState,
     plan: &PaymentPlan,
     ctx: &PaymentContext,
 ) -> Result<(), GameStateError> {
     for operation in &plan.operations {
-        validate_operation(candidate, operation, ctx)?;
         match operation {
-            PaymentOperation::ExertInk { instance } => {
-                candidate.set_ink_ready_in_place(*instance, false)?;
-            }
-            PaymentOperation::RemoveInkDropCounters { player, count } => {
-                candidate.remove_ink_drop_counters_in_place(*player, *count)?;
-            }
-            PaymentOperation::ExertObject { object } => {
-                candidate.set_object_ready_in_place(*object, false)?;
-            }
-            PaymentOperation::LoseLore { player, amount } => {
-                candidate.remove_lore_in_place(*player, *amount)?;
-            }
             PaymentOperation::DiscardCard { .. }
             | PaymentOperation::BanishCard { .. }
             | PaymentOperation::MoveCard { .. } => {}
+            PaymentOperation::ExertInk { instance } => {
+                validate_operation(candidate, operation, ctx)?;
+                candidate.set_ink_ready_in_place(*instance, false)?;
+            }
+            PaymentOperation::RemoveInkDropCounters { player, count } => {
+                validate_operation(candidate, operation, ctx)?;
+                candidate.remove_ink_drop_counters_in_place(*player, *count)?;
+            }
+            PaymentOperation::ExertObject { object } => {
+                validate_operation(candidate, operation, ctx)?;
+                candidate.set_object_ready_in_place(*object, false)?;
+            }
+            PaymentOperation::LoseLore { player, amount } => {
+                validate_operation(candidate, operation, ctx)?;
+                candidate.remove_lore_in_place(*player, *amount)?;
+            }
         }
     }
     Ok(())
@@ -1245,8 +1272,8 @@ fn record_from_plan(
         .operations
         .iter()
         .filter_map(|operation| match operation {
-            PaymentOperation::DiscardCard { instance }
-            | PaymentOperation::BanishCard { instance }
+            PaymentOperation::DiscardCard { instance, .. }
+            | PaymentOperation::BanishCard { instance, .. }
             | PaymentOperation::MoveCard { instance, .. } => Some(*instance),
             _ => None,
         })
@@ -2349,6 +2376,64 @@ mod tests {
     }
 
     #[test]
+    fn commit_rechecks_the_zone_cards_were_planned_from() -> TestResult {
+        // A card that moves between planning and committing is not paid from
+        // its new location; the whole payment is undone (CR 1.7.6).
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let _ink_card = inkwell_card(&mut state, "test-bear".parse().expect("id"));
+        let card = hand_card(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        let plan = plan_payment(&state, &discard_cost(1), &ctx, &mut DeterministicChoices)?;
+        // The planned hand card was moved to play before committing.
+        state.move_card(
+            card,
+            Zone::Play,
+            PlayerId::new(1),
+            Visibility::FaceUp,
+            Some(PlayerId::new(1)),
+        )?;
+        let before = state.clone();
+
+        assert!(matches!(
+            commit_payment(&mut state, &plan, &ctx),
+            Err(GameStateError::InvalidMove("card is not in its planned zone"))
+        ));
+        assert_eq!(state, before);
+        Ok(())
+    }
+
+    #[test]
+    fn affected_cards_record_the_whole_stack_moved_by_the_payment() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let _ink_card = inkwell_card(&mut state, "test-bear".parse().expect("id"));
+        let (bottom, object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        // A second card is shifted on top, so the object is a two-card stack.
+        let shifter = hand_card(&mut state, "test-bear".parse().expect("id"));
+        state.shift_card_onto_object(object, shifter, Visibility::FaceUp, PlayerId::new(1))?;
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        let record = pay_cost(&mut state, &banish_cost(1), &ctx, &mut DeterministicChoices)?;
+
+        let event = state.event_log.last().expect("event");
+        assert!(event.affected_cards.contains(&bottom));
+        assert!(event.affected_cards.contains(&shifter));
+        assert_eq!(record.selected_cards, vec![shifter]);
+        Ok(())
+    }
+
+    #[test]
     fn one_payment_cannot_satisfy_two_obligations() {
         // Each payment applies to only one cost (CR 1.5.3).
         let mut state = two_players();
@@ -2634,13 +2719,7 @@ mod tests {
             Some(card),
             state.definition(&"test-bear".parse().expect("id")),
         )?;
-        let declared = state.quote_declared_cost(
-            &ink(3),
-            PlayerId::new(1),
-            None,
-            Some(card),
-            state.definition(&"test-bear".parse().expect("id")),
-        )?;
+        let declared = state.quote_declared_cost(&ink(3), PlayerId::new(1), None)?;
         assert_eq!(quoted, QuotedCost::Ink(2));
         assert_eq!(declared, QuotedCost::Ink(3));
         Ok(())

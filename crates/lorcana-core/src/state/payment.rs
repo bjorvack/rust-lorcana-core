@@ -120,54 +120,7 @@ pub enum QuotedCost {
     },
 }
 
-impl QuotedCost {
-    /// The total quoted ink across all leaves.
-    #[must_use]
-    pub fn ink_total(&self) -> u32 {
-        match self {
-            Self::Ink(amount) => *amount,
-            Self::All(children) | Self::OneOf(children) => {
-                children.iter().fold(0u32, |sum, child| sum.saturating_add(child.ink_total()))
-            }
-            _ => 0,
-        }
-    }
-
-    /// Flattens nested `All` nodes into a flat leaf list.
-    ///
-    /// `OneOf` branches must be selected by the planner before flattening;
-    /// encountering one here is an error.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GameStateError::UnsupportedValue`] when a `OneOf` node is
-    /// encountered, because branch selection must happen first.
-    pub fn flatten_all(&self) -> Result<Vec<&Self>, GameStateError> {
-        fn flatten<'a>(
-            node: &'a QuotedCost,
-            out: &mut Vec<&'a QuotedCost>,
-        ) -> Result<(), GameStateError> {
-            match node {
-                QuotedCost::All(children) => {
-                    for child in children {
-                        flatten(child, out)?;
-                    }
-                    Ok(())
-                }
-                QuotedCost::OneOf(_) => Err(GameStateError::UnsupportedValue(
-                    "one-of branch must be selected before flattening",
-                )),
-                leaf => {
-                    out.push(leaf);
-                    Ok(())
-                }
-            }
-        }
-        let mut out = Vec::new();
-        flatten(self, &mut out)?;
-        Ok(out)
-    }
-}
+impl QuotedCost {}
 
 impl GameState {
     /// Quotes `cost` for `controller` paying with `source_instance` as the
@@ -176,10 +129,12 @@ impl GameState {
     /// Amounts are evaluated from their value expressions; the quoted ink is
     /// then adjusted by every applicable payment modifier, floored at zero,
     /// and never rewrites the declared cost (CR 1.5.4, CR 4.3.2.3). `OneOf`
-    /// branches are quoted as independent alternatives, each receiving the
-    /// full adjustment. Costs that are not tied to a card play pass
-    /// `None` for both `source_instance` and `definition` and receive no
-    /// modifier adjustment.
+    /// branches — at any depth — are quoted as independent alternatives,
+    /// each receiving the adjustment that remains at that depth after
+    /// earlier leaves consumed their share, because only one branch is ever
+    /// paid. Costs that are not tied to a card
+    /// play pass `None` for both `source_instance` and `definition` and
+    /// receive no modifier adjustment.
     ///
     /// # Errors
     ///
@@ -196,8 +151,7 @@ impl GameState {
         source_instance: Option<CardInstanceId>,
         definition: Option<&CardDefinition>,
     ) -> Result<QuotedCost, GameStateError> {
-        let quoted =
-            self.quote_declared_cost(cost, controller, source, source_instance, definition)?;
+        let quoted = self.quote_declared_cost(cost, controller, source)?;
         let Some(definition) = definition else { return Ok(quoted) };
         let Some(source_instance) = source_instance else { return Ok(quoted) };
         let reduction: i64 = self
@@ -221,10 +175,7 @@ impl GameState {
         cost: &CostExpr,
         controller: PlayerId,
         source: Option<ObjectInstanceId>,
-        source_instance: Option<CardInstanceId>,
-        definition: Option<&CardDefinition>,
     ) -> Result<QuotedCost, GameStateError> {
-        let _ = (source_instance, definition);
         if let Err(shape) = cost.validate_shape() {
             return Err(GameStateError::InvalidMove(shape.message()));
         }
@@ -312,10 +263,12 @@ fn adjust_ink_leaves(node: QuotedCost, remaining: &mut i64) -> QuotedCost {
         QuotedCost::All(children) => QuotedCost::All(
             children.into_iter().map(|child| adjust_ink_leaves(child, remaining)).collect(),
         ),
-        // Branch selection happens before leaf adjustment at this depth;
-        // nested one-of nodes are reached only through the branch entry in
-        // [`apply_ink_adjustment`].
-        QuotedCost::OneOf(children) => QuotedCost::OneOf(children),
+        // Nested branches are independent alternatives and each receives the
+        // full adjustment reached at this depth; none of them consumes from
+        // `remaining`, because only one branch will ever be paid.
+        QuotedCost::OneOf(children) => QuotedCost::OneOf(
+            children.into_iter().map(|child| apply_ink_adjustment(child, *remaining)).collect(),
+        ),
         other => other,
     }
 }
@@ -558,26 +511,37 @@ mod tests {
     }
 
     #[test]
-    fn flatten_all_flattens_nested_sets_and_rejects_unselected_branches() {
+    fn nested_one_of_branches_receive_the_remaining_adjustment() {
+        // A OneOf nested inside All is reached by the leaf walker. Earlier
+        // leaves consume the adjustment first; each branch is an independent
+        // alternative receiving whatever remains at that depth, because only
+        // one branch is ever paid (CR 1.5.4).
         let nested = QuotedCost::All(vec![
-            QuotedCost::All(vec![QuotedCost::Ink(1), QuotedCost::Ink(1)]),
-            QuotedCost::None,
+            QuotedCost::Ink(1),
+            QuotedCost::OneOf(vec![QuotedCost::Ink(3), QuotedCost::Ink(1)]),
         ]);
-        let flat = nested.flatten_all().expect("flatten");
-        assert_eq!(flat, vec![&QuotedCost::Ink(1), &QuotedCost::Ink(1), &QuotedCost::None]);
+        let quoted = apply_ink_adjustment(nested, -2);
+        assert_eq!(
+            quoted,
+            QuotedCost::All(vec![
+                QuotedCost::Ink(0),
+                QuotedCost::OneOf(vec![QuotedCost::Ink(2), QuotedCost::Ink(0)])
+            ])
+        );
 
-        assert!(QuotedCost::OneOf(vec![QuotedCost::Ink(1)]).flatten_all().is_err());
-    }
-
-    #[test]
-    fn ink_total_sums_all_leaves() {
+        // A reduction larger than everything floors at zero without going
+        // negative.
         let nested = QuotedCost::All(vec![
             QuotedCost::Ink(2),
             QuotedCost::OneOf(vec![QuotedCost::Ink(3), QuotedCost::Ink(1)]),
         ]);
-        // Naive leaf sum (unselected branches included); the planner computes
-        // totals after branch selection in task 2.x.
-        assert_eq!(nested.ink_total(), 6);
-        assert_eq!(QuotedCost::None.ink_total(), 0);
+        let quoted = apply_ink_adjustment(nested, -5);
+        assert_eq!(
+            quoted,
+            QuotedCost::All(vec![
+                QuotedCost::Ink(0),
+                QuotedCost::OneOf(vec![QuotedCost::Ink(0), QuotedCost::Ink(0)])
+            ])
+        );
     }
 }
