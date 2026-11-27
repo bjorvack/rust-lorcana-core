@@ -11,17 +11,20 @@
 use std::collections::VecDeque;
 
 use crate::expression::ability::TriggeredAbility;
-use crate::expression::cost::CostExpr;
+use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::effects::{
-    AmountSpec, EffectExpr, ModifierCharacteristic, ObjectRef, ObjectTarget, OptionalOutcome,
-    PerPlayerScope, RevealSource, ValueTiming,
+    AmountSpec, DestinationOwner, EffectExpr, ModifierCharacteristic, ObjectRef, ObjectTarget,
+    OptionalOutcome, PerPlayerScope, RevealSource, ValueTiming,
 };
 use crate::expression::values::{
-    BindingId, Characteristic, ConditionExpr, Duration, EffectStepId, EventKind, PaymentPurpose,
-    PlayerRef, Quantity, ReferenceExpr, SelectionVisibility, UsagePolicy, ValueExpr, Zone,
+    BindingId, Characteristic, Chooser, ConditionExpr, Duration, EffectStepId, EventKind,
+    PaymentPurpose, PlayerRef, Quantity, ReferenceExpr, SelectionVisibility, UsagePolicy,
+    ValueExpr, Zone,
 };
 use crate::state::events::EventCause;
-use crate::state::planner::{pay_cost, DeterministicChoices, PaymentContext, PaymentRecord};
+use crate::state::planner::{
+    pay_cost, DeterministicChoices, PaymentChoices, PaymentContext, PaymentRecord,
+};
 use crate::state::queue::EffectContext;
 use crate::state::EvalScope;
 use crate::state::{
@@ -32,7 +35,7 @@ use crate::state::{
 use super::error::ResolutionError;
 use super::step::{
     ChoiceAnswer, ChoiceRequest, EffectCursor, EffectFrame, FrameOutcomeBinding, OptionalAnswer,
-    PendingChoice, ResolutionOutcome, ResolutionStep,
+    PendingChoice, PendingPayment, ResolutionOutcome, ResolutionStep, SelectionAction,
 };
 
 /// Bounds that keep resolution terminating.
@@ -74,7 +77,10 @@ enum CursorFlow {
 
 /// What applying a submitted choice did.
 enum ChoiceFlow {
+    /// The choice resolved; the continuation runs.
     Ran,
+    /// The choice requeued follow-up work that owns the continuation.
+    Requeued,
     Declined,
 }
 
@@ -212,6 +218,185 @@ impl Resolver {
         )
     }
 
+    /// The payment currently waiting for a cost-branch submission, if any.
+    #[must_use]
+    pub fn pending_payment(&self) -> Option<PendingPayment> {
+        match self.pending.front() {
+            Some(ResolutionStep::Payment { cost, continuation, branch: None, .. }) => {
+                Some(PendingPayment { cost: cost.clone(), payer: continuation.context.controller })
+            }
+            _ => None,
+        }
+    }
+
+    /// Submits the [`CostExpr::OneOf`] branch to pay.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no payment is pending, the cost has
+    /// no branches, or the index is out of range.
+    pub fn submit_cost_branch(&mut self, index: usize) -> Result<(), ResolutionError> {
+        let Some(ResolutionStep::Payment { cost, branch: slot, .. }) = self.pending.front_mut()
+        else {
+            return Err(ResolutionError::NoPendingChoice);
+        };
+        let CostExpr::OneOf(branches) = &**cost else {
+            return Err(ResolutionError::ChoiceMismatch {
+                pending: Box::new(ChoiceRequest::CostBranch { branch_count: 0 }),
+            });
+        };
+        if index >= branches.len() {
+            return Err(ResolutionError::IllegalChoice { reason: "branch index out of range" });
+        }
+        if slot.is_some() {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "the pending payment already has a branch",
+            });
+        }
+        *slot = Some(index);
+        Ok(())
+    }
+
+    /// Submits the cards chosen for a pending card selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no card selection is pending, a card
+    /// is outside the offered candidates, the count violates the quantity,
+    /// or duplicates are submitted for a distinct selection.
+    pub fn submit_cards(&mut self, cards: &[CardInstanceId]) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::Cards { candidates, quantity } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        if cards.iter().any(|card| !candidates.contains(card)) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "a submitted card is not among the offered candidates",
+            });
+        }
+        let unique = cards.iter().collect::<std::collections::BTreeSet<_>>();
+        if unique.len() != cards.len() {
+            return Err(ResolutionError::IllegalChoice { reason: "duplicate card submission" });
+        }
+        if !quantity_allows(quantity, cards.len()) {
+            return Err(ResolutionError::IllegalChoice { reason: "count violates the quantity" });
+        }
+        self.submit(
+            &ChoiceRequest::Cards { candidates, quantity },
+            ChoiceAnswer::Cards(cards.to_vec()),
+        )
+    }
+
+    /// Submits the players chosen for a pending player selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no player selection is pending, a
+    /// player is outside the offered candidates, or the count violates the
+    /// quantity.
+    pub fn submit_players(&mut self, players: &[PlayerId]) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::Players { candidates, quantity } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        if players.iter().any(|player| !candidates.contains(player)) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "a submitted player is not among the offered candidates",
+            });
+        }
+        if !quantity_allows(quantity, players.len()) {
+            return Err(ResolutionError::IllegalChoice { reason: "count violates the quantity" });
+        }
+        self.submit(
+            &ChoiceRequest::Players { candidates, quantity },
+            ChoiceAnswer::Players(players.to_vec()),
+        )
+    }
+
+    /// Submits the named card name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no naming choice is pending or the
+    /// name is not part of any loaded definition's namespace.
+    pub fn submit_name(&mut self, name: &str, state: &GameState) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        if !matches!(pending.request, ChoiceRequest::Name) {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        }
+        if !state.known_card_name(name) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "the named card is not in the loaded card namespace",
+            });
+        }
+        self.submit(&ChoiceRequest::Name, ChoiceAnswer::Name(name.to_owned()))
+    }
+
+    /// Submits the ordering of the offered cards, from the bottom of the
+    /// group to the top.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no ordering choice is pending or the
+    /// submission is not a permutation of the offered cards.
+    pub fn submit_ordering(&mut self, order: &[CardInstanceId]) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::Ordering { cards } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        let mut sorted_submitted = order.to_vec();
+        sorted_submitted.sort();
+        let mut sorted_offered = cards.clone();
+        sorted_offered.sort();
+        if sorted_submitted != sorted_offered {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "the submitted order is not a permutation of the offered cards",
+            });
+        }
+        self.submit(&ChoiceRequest::Ordering { cards }, ChoiceAnswer::Ordering(order.to_vec()))
+    }
+
+    /// Submits which cards to mulligan.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no mulligan choice is pending or a
+    /// submitted card is not in the offered hand.
+    pub fn submit_mulligan(&mut self, cards: &[CardInstanceId]) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::Mulligan { hand } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        if cards.iter().any(|card| !hand.contains(card)) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "a submitted card is not in the offered hand",
+            });
+        }
+        self.submit(&ChoiceRequest::Mulligan { hand }, ChoiceAnswer::Mulligan(cards.to_vec()))
+    }
+
+    /// Submits which pending bag ability to resolve.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolutionError`] when no bag-ability choice is pending or
+    /// the entry is not among the offered ones.
+    pub fn submit_bag_ability(
+        &mut self,
+        effect_id: crate::state::EffectInstanceId,
+    ) -> Result<(), ResolutionError> {
+        let pending = self.pending_choice().ok_or(ResolutionError::NoPendingChoice)?;
+        let ChoiceRequest::BagAbility { entries } = pending.request else {
+            return Err(ResolutionError::ChoiceMismatch { pending: Box::new(pending.request) });
+        };
+        if !entries.contains(&effect_id) {
+            return Err(ResolutionError::IllegalChoice {
+                reason: "the selected ability is not among the offered bag entries",
+            });
+        }
+        self.submit(&ChoiceRequest::BagAbility { entries }, ChoiceAnswer::BagAbility(effect_id))
+    }
+
     fn submit(
         &mut self,
         expected: &ChoiceRequest,
@@ -271,8 +456,29 @@ impl Resolver {
                 cursor.schedules_check = false;
                 self.run_cursor_work(cursor, state)
             }
-            ResolutionStep::Payment { cost, bind_payment, continuation } => {
-                match Self::pay_for_effect(&cost, &continuation.context, state)? {
+            ResolutionStep::Payment { cost, bind_payment, continuation, branch } => {
+                // An interactive OneOf cost waits for a branch submission
+                // before the planner runs.
+                if branch.is_none() {
+                    if let CostExpr::OneOf(branches) = &*cost {
+                        if branches.len() > 1 {
+                            let pending = PendingPayment {
+                                cost: cost.clone(),
+                                payer: continuation.context.controller,
+                            };
+                            self.pending.push_front(ResolutionStep::Payment {
+                                cost,
+                                bind_payment,
+                                continuation,
+                                branch: None,
+                            });
+                            return Ok(StepResume::Suspend(ResolutionOutcome::AwaitingPayment(
+                                pending,
+                            )));
+                        }
+                    }
+                }
+                match Self::pay_for_effect(&cost, &continuation.context, state, branch)? {
                     PaymentFlow::Paid(record) => {
                         if let Some(name) = bind_payment {
                             let paid: Vec<CardInstanceId> = record.paid_ink_cards.clone();
@@ -295,7 +501,7 @@ impl Resolver {
                     }
                 }
             }
-            ResolutionStep::Choice { request, answer, mut continuation, bind_outcome } => {
+            ResolutionStep::Choice { request, answer, mut continuation, bind_outcome, action } => {
                 let Some(answer) = answer else {
                     let pending = PendingChoice {
                         request: request.clone(),
@@ -306,11 +512,19 @@ impl Resolver {
                         answer: None,
                         continuation,
                         bind_outcome,
+                        action,
                     });
                     return Ok(StepResume::Suspend(ResolutionOutcome::AwaitingChoice(pending)));
                 };
-                match self.apply_choice(answer, &mut continuation, bind_outcome.clone())? {
+                match self.apply_choice(
+                    answer,
+                    &mut continuation,
+                    bind_outcome.clone(),
+                    action.as_ref(),
+                    state,
+                )? {
                     ChoiceFlow::Ran => self.run_cursor_work(continuation, state),
+                    ChoiceFlow::Requeued => Ok(StepResume::Continue),
                     ChoiceFlow::Declined => {
                         if let Some(name) = bind_outcome {
                             self.context
@@ -548,6 +762,7 @@ impl Resolver {
                     answer: None,
                     continuation,
                     bind_outcome,
+                    action: None,
                 })))
             }
             EffectExpr::ChooseOne { modes, bind_mode, chooser } => {
@@ -570,6 +785,7 @@ impl Resolver {
                     answer: None,
                     continuation,
                     bind_outcome: bind_mode,
+                    action: None,
                 })))
             }
             EffectExpr::ChooseModes { modes, quantity, chooser } => {
@@ -596,6 +812,7 @@ impl Resolver {
                     answer: None,
                     continuation,
                     bind_outcome: None,
+                    action: None,
                 })))
             }
             EffectExpr::PayThen { cost, effect, bind_payment } => {
@@ -604,6 +821,7 @@ impl Resolver {
                     cost,
                     bind_payment,
                     continuation,
+                    branch: None,
                 })))
             }
             EffectExpr::ForEachPlayer { players, effect, per_player_bind } => {
@@ -645,11 +863,41 @@ impl Resolver {
             EffectExpr::CreateReplacement { .. } => Err(ResolutionError::Unsupported(
                 "replacement application lands with the replacement work (task 4.2)",
             )),
-            EffectExpr::Select { .. }
-            | EffectExpr::MoveCards { .. }
-            | EffectExpr::Discard { .. } => Err(ResolutionError::Unsupported(
-                "card selections resolve with the choice work (task 2.1)",
-            )),
+            EffectExpr::Select { selection, bind } => {
+                self.card_selection_step(&selection, Some(bind), None, cursor, state)?;
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::MoveCards {
+                selection,
+                destination,
+                placement,
+                destination_owner,
+                bind,
+            } => {
+                self.card_selection_step(
+                    &selection,
+                    bind,
+                    Some(SelectionAction::Move {
+                        destination,
+                        placement,
+                        destination_owner,
+                        reveal: false,
+                    }),
+                    cursor,
+                    state,
+                )?;
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::Discard { selection, bind } => {
+                self.card_selection_step(
+                    &selection,
+                    bind,
+                    Some(SelectionAction::Discard),
+                    cursor,
+                    state,
+                )?;
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::Exert { target, bind } => {
                 let objects = self.resolve_objects(&target, &context, state)?;
                 let mut affected = Vec::new();
@@ -695,11 +943,20 @@ impl Resolver {
                     }
                     None => None,
                 };
-                self.damage_step(&target, &amount, source_object, bind, step_id, &context, state)?;
+                self.damage_step(
+                    &target,
+                    &amount,
+                    source_object,
+                    bind,
+                    step_id,
+                    cursor,
+                    &context,
+                    state,
+                )?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::PutDamage { target, amount, bind } => {
-                self.damage_step(&target, &amount, None, bind, step_id, &context, state)?;
+                self.damage_step(&target, &amount, None, bind, step_id, cursor, &context, state)?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::RemoveDamage { target, amount, bind } => {
@@ -829,10 +1086,32 @@ impl Resolver {
                 self.bind_cards(bind, revealed.iter().copied());
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::LookAt { .. } | EffectExpr::Search { .. } => {
-                Err(ResolutionError::Unsupported(
-                    "look-at and search resolve with the choice work (task 2.1)",
-                ))
+            EffectExpr::LookAt { from, quantity, chooser: _, bind } => {
+                let looked = Self::look_at_cards(&from, quantity, &self.context, &context, state)?;
+                self.bind_cards(Some(bind), looked.iter().copied());
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::Search { from, query, quantity, reveal, destination, placement, bind } => {
+                // Only zone searches are supported; the source names the
+                // zone and the queried owner.
+                let ZoneSource { zone, owner } = search_source(&from)?;
+                let mut selection = crate::expression::values::CardSelection {
+                    query: *query,
+                    quantity,
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::PrivateToChooser,
+                    distinct_by: crate::expression::values::Distinctness::CardInstance,
+                };
+                selection.query.zone = zone;
+                selection.query.owner = owner;
+                let action = SelectionAction::Move {
+                    destination,
+                    placement,
+                    destination_owner: DestinationOwner::EffectController,
+                    reveal,
+                };
+                self.card_selection_step(&selection, bind, Some(action), cursor, state)?;
+                Ok(ClauseFlow::Continue)
             }
             EffectExpr::Shuffle { zone, owner } => {
                 if zone != Zone::Deck {
@@ -883,15 +1162,127 @@ impl Resolver {
     }
 
     /// Applies a submitted choice to its continuation.
+    #[allow(clippy::too_many_lines)]
     fn apply_choice(
         &mut self,
         answer: ChoiceAnswer,
         continuation: &mut EffectCursor,
         bind_outcome: Option<BindingId>,
+        action: Option<&SelectionAction>,
+        state: &mut GameState,
     ) -> Result<ChoiceFlow, ResolutionError> {
         match answer {
             ChoiceAnswer::Optional(OptionalAnswer::Declined) => Ok(ChoiceFlow::Declined),
             ChoiceAnswer::Optional(OptionalAnswer::Accepted) => Ok(ChoiceFlow::Ran),
+            ChoiceAnswer::Cards(cards) => {
+                if let Some(name) = bind_outcome {
+                    let selected: Vec<CardInstanceId> = cards.clone();
+                    self.context.bind_cards(name, selected);
+                }
+                match action {
+                    None => Ok(ChoiceFlow::Ran),
+                    Some(SelectionAction::Discard) => {
+                        let context = continuation.top_context();
+                        Self::discard_cards(&cards, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::Move {
+                        destination,
+                        placement,
+                        destination_owner,
+                        reveal,
+                    }) => {
+                        // Multi-card deck moves wait for the owner's ordering
+                        // choice before the cards land.
+                        if *destination == Zone::Deck && cards.len() > 1 {
+                            let requeued = ResolutionStep::Choice {
+                                request: ChoiceRequest::Ordering { cards },
+                                answer: None,
+                                continuation: continuation.clone(),
+                                bind_outcome: None,
+                                action: action.cloned(),
+                            };
+                            self.pending.push_front(requeued);
+                            return Ok(ChoiceFlow::Requeued);
+                        }
+                        let context = continuation.top_context();
+                        Self::move_cards(
+                            &cards,
+                            *destination,
+                            *placement,
+                            *destination_owner,
+                            *reveal,
+                            &context,
+                            state,
+                        )?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::Damage { amount, source }) => {
+                        let context = continuation.top_context();
+                        let mut objects = Vec::new();
+                        for card in &cards {
+                            if let Some(object) = state.object_for_instance(*card) {
+                                if !objects.contains(&object) {
+                                    objects.push(object);
+                                }
+                            }
+                        }
+                        Self::apply_damage(&objects, *amount, *source, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                }
+            }
+            ChoiceAnswer::Ordering(order) => {
+                let Some(SelectionAction::Move {
+                    destination,
+                    placement,
+                    destination_owner,
+                    reveal,
+                }) = action
+                else {
+                    return Err(ResolutionError::IllegalChoice {
+                        reason: "the pending ordering choice has no move to apply",
+                    });
+                };
+                let context = continuation.top_context();
+                Self::move_cards(
+                    &order,
+                    *destination,
+                    *placement,
+                    *destination_owner,
+                    *reveal,
+                    &context,
+                    state,
+                )?;
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::Name(name) => {
+                // The cost-produced name binds for later name-matching
+                // queries; a name choice with no binding is still validated.
+                if let Some(binding) = bind_outcome {
+                    self.context.bind_name(binding, name);
+                }
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::Players(players) => {
+                if let Some(binding) = bind_outcome {
+                    self.context.bind_players(binding, players);
+                }
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::Mulligan(_) => {
+                // The mulligan process applies the answer once the setup
+                // stage lands; the choice itself validates legality.
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::BagAbility(_) => {
+                // The bag process resolves the selected ability once the bag
+                // work lands (task 3.2).
+                Ok(ChoiceFlow::Ran)
+            }
+            ChoiceAnswer::CostBranch(_) => Err(ResolutionError::IllegalChoice {
+                reason: "cost branches are submitted through submit_cost_branch",
+            }),
             ChoiceAnswer::Mode(index) => {
                 let Some(EffectFrame::Sequence { clauses, next, .. }) =
                     continuation.frames.last_mut()
@@ -948,11 +1339,154 @@ impl Resolver {
         }
     }
 
+    /// Enumerates a selection's candidates and yields the choice step that
+    /// resolves them, or resolves immediately when no choice is possible.
+    ///
+    /// A mandatory selection with no legal candidate records an
+    /// unavailable-choice failure and binds nothing; an optional one with no
+    /// candidates binds an empty group without suspending.
+    fn card_selection_step(
+        &mut self,
+        selection: &crate::expression::values::CardSelection,
+        bind: Option<BindingId>,
+        action: Option<SelectionAction>,
+        cursor: &mut EffectCursor,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let context = cursor.top_context();
+        let scope = EvalScope::state_only(context.source, context.source, context.controller)
+            .with_resolution(&self.context);
+        let candidates = state.matching_cards(&selection.query, &scope)?;
+        if candidates.is_empty() {
+            if selection.quantity.allows_zero() {
+                if let Some(name) = bind {
+                    self.context.bind_cards(name, std::iter::empty());
+                }
+                return Ok(());
+            }
+            self.failures.push(super::step::RecordedFailure {
+                kind: super::step::FailureKind::UnavailableMandatoryChoice,
+                controller: context.controller,
+                reason: "the mandatory selection has no legal candidate",
+            });
+            if let Some(name) = bind {
+                self.context.bind_cards(name, std::iter::empty());
+            }
+            return Ok(());
+        }
+        let continuation = Self::sub_cursor(cursor, Vec::new());
+        self.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::Cards { candidates, quantity: selection.quantity },
+            answer: None,
+            continuation,
+            bind_outcome: bind,
+            action,
+        });
+        Ok(())
+    }
+
+    /// Moves the answered cards to the destination zone, recording events.
+    #[allow(clippy::too_many_arguments)]
+    fn move_cards(
+        cards: &[CardInstanceId],
+        destination: Zone,
+        placement: Placement,
+        destination_owner: DestinationOwner,
+        reveal: bool,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let visibility = match destination {
+            Zone::Play | Zone::Discard => Visibility::FaceUp,
+            Zone::Hand | Zone::Deck | Zone::Inkwell => Visibility::FaceDown,
+            Zone::Bag => {
+                return Err(ResolutionError::Unsupported(
+                    "cards never move into the bag; the bag holds resolving effects",
+                ));
+            }
+        };
+        let visibility = if reveal { Visibility::Revealed } else { visibility };
+        // Bottom placement lands the group underneath the existing contents,
+        // in the submitted order from bottom to top.
+        if destination == Zone::Deck && placement == Placement::Bottom {
+            let mut bottom_first: Vec<CardInstanceId> = cards.to_vec();
+            bottom_first.reverse();
+            for card in bottom_first {
+                Self::move_one_card(
+                    card,
+                    destination,
+                    destination_owner,
+                    visibility,
+                    context,
+                    state,
+                )?;
+                let owner = state.instances.get(&card).map(|instance| instance.owner).ok_or(
+                    ResolutionError::State(crate::state::GameStateError::UnknownCard(card)),
+                )?;
+                state.zones.move_to_deck_bottom(card, owner).map_err(ResolutionError::from)?;
+            }
+            return Ok(());
+        }
+        for card in cards {
+            Self::move_one_card(*card, destination, destination_owner, visibility, context, state)?;
+        }
+        Ok(())
+    }
+
+    /// Moves one card, resolving the destination owner and recording the
+    /// zone-change event.
+    #[allow(clippy::too_many_arguments)]
+    fn move_one_card(
+        card: CardInstanceId,
+        destination: Zone,
+        destination_owner: DestinationOwner,
+        visibility: Visibility,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let Some(instance) = state.instances.get(&card) else {
+            return Err(ResolutionError::State(crate::state::GameStateError::UnknownCard(card)));
+        };
+        let origin = instance.location;
+        let owner = match destination_owner {
+            DestinationOwner::EffectController => context.controller,
+            DestinationOwner::CardOwner => instance.owner,
+            DestinationOwner::IteratedPlayer => {
+                context.iterated_player.unwrap_or(context.controller)
+            }
+        };
+        let controller = if destination == Zone::Play { Some(context.controller) } else { None };
+        state.move_card(card, destination, owner, visibility, controller)?;
+        let kind = match (origin.map(|l| l.zone), destination) {
+            (Some(Zone::Play), _) => EventKind::CardLeftPlay,
+            (_, Zone::Play) => EventKind::PlayedCard,
+            _ => EventKind::CardMoved,
+        };
+        Self::record_card_event(state, kind, context, &[card])?;
+        Ok(())
+    }
+
+    /// Discards the answered cards to their owners' discard piles.
+    fn discard_cards(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for card in cards {
+            let Some(instance) = state.instances.get(card) else { continue };
+            let owner = instance.owner;
+            state.move_card(*card, Zone::Discard, owner, Visibility::FaceUp, None)?;
+            Self::record_card_event(state, EventKind::CardDiscarded, context, &[*card])?;
+        }
+        Ok(())
+    }
+
     /// Attempts a pay-then cost through the payment planner.
     fn pay_for_effect(
         cost: &CostExpr,
         context: &EffectContext,
         state: &mut GameState,
+        branch: Option<usize>,
     ) -> Result<PaymentFlow, ResolutionError> {
         let ctx = PaymentContext::for_effect(
             PaymentPurpose::EffectCost,
@@ -960,7 +1494,11 @@ impl Resolver {
             context.source,
             EventCause::Ability,
         );
-        match pay_cost(state, cost, &ctx, &mut DeterministicChoices) {
+        let mut choices: Box<dyn PaymentChoices> = match branch {
+            Some(index) => Box::new(FixedBranchChoice::new(index)),
+            None => Box::new(DeterministicChoices),
+        };
+        match pay_cost(state, cost, &ctx, choices.as_mut()) {
             Ok(record) => Ok(PaymentFlow::Paid(Box::new(record))),
             // A cost the player cannot pay is a recorded outcome, not a
             // machine failure (CR 6.1.5.1). Cost shapes the planner cannot
@@ -1081,9 +1619,27 @@ impl Resolver {
         source: Option<ObjectInstanceId>,
         bind: Option<BindingId>,
         step_id: EffectStepId,
+        cursor: &mut EffectCursor,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
+        if let ObjectTarget::Select(selection) = target {
+            let AmountSpec::Exactly(expr) = amount else {
+                return Err(ResolutionError::Unsupported(
+                    "up-to damage amounts need the choice work (task 2.1)",
+                ));
+            };
+            let evaluated = self.evaluate_value(expr, context, state)?;
+            let amount = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+            self.card_selection_step(
+                selection,
+                bind,
+                Some(SelectionAction::Damage { amount, source }),
+                cursor,
+                state,
+            )?;
+            return Ok(());
+        }
         let objects = self.resolve_object_target(target, context, state)?;
         let AmountSpec::Exactly(expr) = amount else {
             return Err(ResolutionError::Unsupported(
@@ -1092,19 +1648,7 @@ impl Resolver {
         };
         let evaluated = self.evaluate_value(expr, context, state)?;
         let damage = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
-        let mut total: u32 = 0;
-        for object in &objects {
-            let Some(game_object) = state.objects.get_mut(object) else { continue };
-            let before = game_object.damage;
-            game_object.damage = before.saturating_add(damage);
-            if game_object.damage > before {
-                total += game_object.damage - before;
-            }
-        }
-        if total > 0 {
-            Self::record_event(state, EventKind::DamageDealt, context, &objects, &[])?;
-        }
-        let _ = source;
+        let total = Self::apply_damage(&objects, damage, source, context, state)?;
         let affected_cards = Self::top_cards_of(&objects, state);
         self.record_outcome(step_id, |outcome| {
             outcome.amount_gained = i64::from(total);
@@ -1112,6 +1656,31 @@ impl Resolver {
         });
         self.bind_value(bind, i64::from(total));
         Ok(())
+    }
+
+    /// Applies `amount` damage to each object, returning the total actually
+    /// dealt, with one provenance-bearing event for the batch.
+    fn apply_damage(
+        objects: &[ObjectInstanceId],
+        amount: u32,
+        source: Option<ObjectInstanceId>,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<u32, ResolutionError> {
+        let mut total: u32 = 0;
+        for object in objects {
+            let Some(game_object) = state.objects.get_mut(object) else { continue };
+            let before = game_object.damage;
+            game_object.damage = before.saturating_add(amount);
+            if game_object.damage > before {
+                total += game_object.damage - before;
+            }
+        }
+        if total > 0 {
+            Self::record_event(state, EventKind::DamageDealt, context, objects, &[])?;
+        }
+        let _ = source;
+        Ok(total)
     }
 
     /// Removes up to the valued amount of damage from the given objects,
@@ -1149,6 +1718,50 @@ impl Resolver {
             Self::record_event(state, EventKind::DamageRemoved, context, &damaged_objects, &[])?;
         }
         Ok(removed_total)
+    }
+
+    /// Looks at cards from a source, privately known to the chooser, and
+    /// returns them for binding.
+    fn look_at_cards(
+        from: &RevealSource,
+        quantity: Quantity,
+        resolution: &ResolutionContext,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<Vec<CardInstanceId>, ResolutionError> {
+        // Both bounded quantities look at up to the counted cards.
+        let wanted = match quantity {
+            Quantity::Exactly(n) | Quantity::UpTo(n) => usize::try_from(n).unwrap_or(usize::MAX),
+            _ => usize::MAX,
+        };
+        let mut cards: Vec<CardInstanceId> = match from {
+            RevealSource::TopOfDeck { count, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let deck = state.zones.cards_in_zone(Zone::Deck, owner_player)?;
+                let count = usize::try_from(*count).unwrap_or(usize::MAX).min(deck.len());
+                deck[deck.len() - count..].to_vec()
+            }
+            RevealSource::Group(name) => match resolution.binding(name) {
+                Some(Binding::Cards(cards)) => cards.iter().copied().collect(),
+                _ => return Err(ResolutionError::UnknownBinding(name.clone())),
+            },
+            RevealSource::Zone { zone, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                state
+                    .zones
+                    .cards_in_zone(*zone, owner_player)?
+                    .iter()
+                    .rev()
+                    .copied()
+                    .take(wanted)
+                    .collect()
+            }
+        };
+        cards.truncate(wanted);
+        for card in &cards {
+            state.set_visibility(*card, Visibility::PrivatelyKnown(context.controller))?;
+        }
+        Ok(cards)
     }
 
     /// Reveals cards from a zone, the top of a deck, or a bound group.
@@ -1324,6 +1937,31 @@ impl Resolver {
         self.context.record_outcome(step_id, outcome);
     }
 
+    /// Records one provenance-bearing event whose affected cards are known
+    /// directly, such as a card move.
+    fn record_card_event(
+        state: &mut GameState,
+        kind: EventKind,
+        context: &EffectContext,
+        cards: &[CardInstanceId],
+    ) -> Result<(), ResolutionError> {
+        let controller = context.iterated_player.unwrap_or(context.controller);
+        state.record_event(
+            kind,
+            context.source,
+            EventCause::Ability,
+            controller,
+            cards.to_vec(),
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )?;
+        Ok(())
+    }
+
     /// Records one provenance-bearing event for a primitive execution.
     fn record_event(
         state: &mut GameState,
@@ -1440,13 +2078,47 @@ fn optional_outcome_code(outcome: OptionalOutcome) -> i64 {
     }
 }
 
+/// A payment-choices implementation that pays the branch a player chose.
+struct FixedBranchChoice {
+    branch: usize,
+}
+
+impl FixedBranchChoice {
+    const fn new(branch: usize) -> Self {
+        Self { branch }
+    }
+}
+
+impl PaymentChoices for FixedBranchChoice {
+    fn choose_branch(&mut self, _branches: usize) -> Option<usize> {
+        Some(self.branch)
+    }
+}
+
+/// The zone and owner a search source refers to.
+struct ZoneSource {
+    zone: Zone,
+    owner: PlayerRef,
+}
+
+/// Extracts the searched zone from a reveal source; only zones are
+/// searchable.
+fn search_source(from: &RevealSource) -> Result<ZoneSource, ResolutionError> {
+    match from {
+        RevealSource::Zone { zone, owner } => Ok(ZoneSource { zone: *zone, owner: *owner }),
+        RevealSource::TopOfDeck { owner, .. } => Ok(ZoneSource { zone: Zone::Deck, owner: *owner }),
+        RevealSource::Group(_) => Err(ResolutionError::Unsupported(
+            "searching a bound group is not supported; search a zone instead",
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::expression::effects::{ModifierCharacteristic, PerPlayerScope};
     use crate::expression::values::{
-        Chooser, ComparisonOp, Distinctness, GroupRef, OutcomeMetric, Predicate, Projection,
-        SelectionVisibility, TriggerExpr,
+        Chooser, ComparisonOp, GroupRef, OutcomeMetric, Predicate, Projection, TriggerExpr,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::queue::BagEntry;
@@ -1880,30 +2552,12 @@ mod tests {
     #[test]
     fn unsupported_capabilities_fail_instead_of_becoming_no_ops() {
         let (mut state, object) = play_state();
-        // Card selections resolve with the choice work (task 2.1); until
-        // then reaching one must fail loudly.
-        let effect = EffectExpr::Discard {
-            selection: Box::new(crate::expression::values::CardSelection {
-                query: crate::expression::values::CardQuery {
-                    zone: Zone::Hand,
-                    owner: PlayerRef::You,
-                    card_type: crate::expression::values::KindFilter::Any,
-                    classifications: None,
-                    name: None,
-                    inks: None,
-                    state: None,
-                    stack_position: None,
-                    stat: None,
-                    group: None,
-                    filter_group: None,
-                    exclude: None,
-                },
-                quantity: Quantity::Exactly(1),
-                chooser: Chooser::Controller,
-                visibility: SelectionVisibility::Public,
-                distinct_by: Distinctness::CardInstance,
-            }),
-            bind: None,
+        // Replacement application lands with the replacement work (task
+        // 4.2); reaching one must fail loudly, not resolve as a no-op.
+        let effect = EffectExpr::CreateReplacement {
+            applies_to: ConditionExpr::All(Vec::new()),
+            effect: Box::new(gain(1)),
+            duration: Duration::ThisTurn,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         let result = resolver.run(&mut state);
@@ -2208,5 +2862,460 @@ mod tests {
             )
             .expect("evaluate");
         assert_eq!(count, 1);
+    }
+}
+
+#[cfg(test)]
+mod choice_validation_tests {
+    //! Self-contained coverage for the validated choice vocabulary. This
+    //! module does not share helpers with `tests` so it can be read on its
+    //! own.
+
+    use super::*;
+    use crate::expression::values::{
+        CardQuery, CardSelection, Distinctness, KindFilter, SelectionVisibility,
+    };
+    use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::state::Player;
+
+    fn character(id: &str, cost: u8) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.replace('-', " "), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn play_state() -> (GameState, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character("test-bear", 3);
+        let id = def.id.clone();
+        state.add_definition(def);
+        let card = state.create_instance(id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+        for _ in 0..4 {
+            let ink = state
+                .create_instance(
+                    "test-bear".parse::<CardDefinitionId>().expect("id"),
+                    PlayerId::new(1),
+                )
+                .expect("create ink");
+            state
+                .place_card(ink, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("ink");
+        }
+        (state, object)
+    }
+
+    fn context_for(object: ObjectInstanceId) -> EffectContext {
+        let mut context = EffectContext::for_controller(PlayerId::new(1));
+        context.source = Some(object);
+        context
+    }
+
+    fn select_effect(query: CardQuery, quantity: Quantity, bind: &str) -> EffectExpr {
+        EffectExpr::Select {
+            selection: Box::new(CardSelection {
+                query,
+                quantity,
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            bind: BindingId::new(bind).expect("valid"),
+        }
+    }
+
+    fn play_query() -> CardQuery {
+        CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        }
+    }
+
+    fn hand_query() -> CardQuery {
+        CardQuery {
+            zone: Zone::Hand,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Any,
+            classifications: None,
+            name: None,
+            inks: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        }
+    }
+
+    #[test]
+    fn card_selections_offer_only_legal_candidates() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let effect = select_effect(play_query(), Quantity::Exactly(1), "chosen");
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+
+        let pending = resolver.pending_choice().expect("pending");
+        let ChoiceRequest::Cards { candidates, quantity } = pending.request else {
+            panic!("a card choice is pending");
+        };
+        assert_eq!(quantity, Quantity::Exactly(1));
+        assert_eq!(candidates.len(), 1, "only the in-play character is offered");
+        assert_ne!(candidates[0], hand_card, "the hand card is not a candidate");
+
+        assert!(matches!(
+            resolver.submit_cards(&[hand_card]),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert!(matches!(resolver.submit_cards(&[]), Err(ResolutionError::IllegalChoice { .. })));
+        assert!(matches!(resolver.submit_mode(0), Err(ResolutionError::ChoiceMismatch { .. })));
+
+        let legal = candidates[0];
+        resolver.submit_cards(&[legal]).expect("legal submission");
+        resolver.run(&mut state).expect("completes");
+        match resolver.context().binding(&BindingId::new("chosen").expect("valid")) {
+            Some(Binding::Cards(cards)) => {
+                assert_eq!(cards, &std::collections::BTreeSet::from([legal]));
+            }
+            other => panic!("expected the selection binding, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_mandatory_selection_without_candidates_resolves_with_no_effect() {
+        let (mut state, object) = play_state();
+        let effect = select_effect(hand_query(), Quantity::Exactly(1), "chosen");
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves without suspending");
+
+        assert_eq!(resolver.failures().len(), 1);
+        assert_eq!(
+            resolver.failures()[0].kind,
+            super::super::step::FailureKind::UnavailableMandatoryChoice
+        );
+        match resolver.context().binding(&BindingId::new("chosen").expect("valid")) {
+            Some(Binding::Cards(cards)) => assert!(cards.is_empty()),
+            other => panic!("expected an empty binding, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn move_cards_applies_the_answered_selection() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let effect = EffectExpr::MoveCards {
+            selection: Box::new(CardSelection {
+                query: hand_query(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            destination: Zone::Discard,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            bind: Some(BindingId::new("moved").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+        resolver.submit_cards(&[hand_card]).expect("submit");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(
+            state.zones.cards_in_zone(Zone::Discard, PlayerId::new(1)).expect("discard"),
+            &[hand_card]
+        );
+        assert_eq!(
+            state.zones.cards_in_zone(Zone::Hand, PlayerId::new(1)).expect("hand"),
+            [] as [CardInstanceId; 0]
+        );
+        assert!(state.event_log.iter().any(|event| event.affected_cards.contains(&hand_card)));
+    }
+
+    #[test]
+    fn multi_card_deck_moves_wait_for_the_owner_ordering_choice() {
+        let (mut state, object) = play_state();
+        let first = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        for card in [first, second] {
+            state
+                .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("deal");
+        }
+
+        let effect = EffectExpr::MoveCards {
+            selection: Box::new(CardSelection {
+                query: hand_query(),
+                quantity: Quantity::Exactly(2),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            destination: Zone::Deck,
+            placement: Placement::Bottom,
+            destination_owner: DestinationOwner::CardOwner,
+            bind: Some(BindingId::new("moved").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+        resolver.submit_cards(&[first, second]).expect("select both");
+        resolver.run(&mut state).expect("requeues the ordering choice");
+
+        match resolver.pending_choice().expect("ordering pending").request {
+            ChoiceRequest::Ordering { ref cards } => assert_eq!(cards.len(), 2),
+            other => panic!("expected an ordering choice, got {other:?}"),
+        }
+        assert!(matches!(
+            resolver.submit_ordering(&[first]),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+
+        resolver.submit_ordering(&[second, first]).expect("order bottom to top");
+        resolver.run(&mut state).expect("completes");
+        let deck = state.zones.cards_in_zone(Zone::Deck, PlayerId::new(1)).expect("deck");
+        assert_eq!(deck, &[second, first], "the submitted order is preserved");
+    }
+
+    #[test]
+    fn damage_selections_apply_to_the_answered_objects() {
+        let (mut state, object) = play_state();
+        let other = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                other,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let other_object = state.object_for_instance(other).expect("object");
+
+        let effect = EffectExpr::PutDamage {
+            target: ObjectTarget::Select(Box::new(CardSelection {
+                query: play_query(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            })),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+            bind: Some(BindingId::new("hit").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends");
+        resolver.submit_cards(&[other]).expect("select");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(state.objects.get(&other_object).expect("object").damage, 2);
+        assert_eq!(state.objects.get(&object).expect("object").damage, 0);
+    }
+
+    #[test]
+    fn cost_branch_choices_drive_one_of_payments() {
+        let (mut state, object) = play_state();
+        let cost = CostExpr::OneOf(vec![
+            CostExpr::Ink(ValueExpr::Fixed(1)),
+            CostExpr::Ink(ValueExpr::Fixed(3)),
+        ]);
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::PayThen {
+                cost: Box::new(cost),
+                effect: Box::new(EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(4)),
+                    bind: None,
+                }),
+                bind_payment: None,
+            },
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        let outcome = resolver.run(&mut state).expect("suspends for the branch");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingPayment(_)));
+
+        assert!(matches!(
+            resolver.submit_cost_branch(5),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        resolver.submit_cost_branch(0).expect("pay the cheap branch");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 5);
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("ink"), 3);
+    }
+
+    #[test]
+    fn name_choices_validate_against_the_loaded_namespace() {
+        let (mut state, object) = play_state();
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(0)),
+                bind: None,
+            },
+            context_for(object),
+        );
+        // A naming decision parked directly: the naming primitives land
+        // with full card content, but validation is the choice layer's job.
+        resolver.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::Name,
+            answer: None,
+            continuation: EffectCursor::new(
+                EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(0)),
+                    bind: None,
+                },
+                context_for(object),
+            ),
+            bind_outcome: Some(BindingId::new("named").expect("valid")),
+            action: None,
+        });
+
+        assert!(matches!(
+            resolver.submit_name("Not A Card", &state),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        resolver.submit_name("test bear", &state).expect("a loaded name");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(
+            resolver.context().name_binding(&BindingId::new("named").expect("valid")),
+            Some("test bear")
+        );
+    }
+
+    #[test]
+    fn bag_ability_and_mulligan_choices_reject_foreign_options() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let foreign = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let _ = foreign;
+
+        // Mulligan: only cards in the offered hand are legal.
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(0)),
+                bind: None,
+            },
+            context_for(object),
+        );
+        resolver.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::Mulligan { hand: vec![hand_card] },
+            answer: None,
+            continuation: EffectCursor::new(
+                EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(0)),
+                    bind: None,
+                },
+                context_for(object),
+            ),
+            bind_outcome: None,
+            action: None,
+        });
+        let other = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        assert!(matches!(
+            resolver.submit_mulligan(&[other]),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert!(resolver.submit_mulligan(&[hand_card]).is_ok());
+
+        // Bag ability: only the offered entries are legal.
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(0)),
+                bind: None,
+            },
+            context_for(object),
+        );
+        resolver.pending.push_front(ResolutionStep::Choice {
+            request: ChoiceRequest::BagAbility {
+                entries: vec![crate::state::EffectInstanceId::new(1)],
+            },
+            answer: None,
+            continuation: EffectCursor::new(
+                EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(0)),
+                    bind: None,
+                },
+                context_for(object),
+            ),
+            bind_outcome: None,
+            action: None,
+        });
+        assert!(matches!(
+            resolver.submit_bag_ability(crate::state::EffectInstanceId::new(9)),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert!(resolver.submit_bag_ability(crate::state::EffectInstanceId::new(1)).is_ok());
     }
 }

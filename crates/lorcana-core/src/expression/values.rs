@@ -350,6 +350,8 @@ pub enum EventKind {
     Banished,
     /// A card left play.
     CardLeftPlay,
+    /// A card moved between zones without leaving or entering play.
+    CardMoved,
     /// The active player or turn advanced.
     TurnAdvanced,
     /// A payment was applied; provenance identifies purpose and resources.

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use crate::expression::values::{BindingId, Quantity};
 
+use crate::expression::values::Zone;
 use crate::state::queue::EffectContext;
 
 /// One frame of effect work. Sequence frames advance through their clauses;
@@ -209,6 +210,43 @@ pub enum ChoiceRequest {
         /// How many modes may be selected.
         quantity: Quantity,
     },
+    /// Select cards from the offered candidates.
+    Cards {
+        /// The legal candidates, computed from the selection's query.
+        candidates: Vec<crate::state::CardInstanceId>,
+        /// How many to select.
+        quantity: Quantity,
+    },
+    /// Select players from the offered candidates.
+    Players {
+        /// The legal candidates.
+        candidates: Vec<crate::state::PlayerId>,
+        /// How many to select.
+        quantity: Quantity,
+    },
+    /// Name a card from the loaded definitions' namespaces.
+    Name,
+    /// Select one [`CostExpr::OneOf`] branch by index.
+    CostBranch {
+        /// The number of declared branches.
+        branch_count: usize,
+    },
+    /// Select one of the chooser's own pending bag abilities.
+    BagAbility {
+        /// The pending bag entries offered, by effect instance.
+        entries: Vec<crate::state::EffectInstanceId>,
+    },
+    /// Submit an ordering of the given cards, listed from the bottom of the
+    /// group to the top.
+    Ordering {
+        /// The cards to order.
+        cards: Vec<crate::state::CardInstanceId>,
+    },
+    /// Decide which cards to mulligan from the offered hand.
+    Mulligan {
+        /// The hand to decide over.
+        hand: Vec<crate::state::CardInstanceId>,
+    },
 }
 
 /// The answer to a pending choice.
@@ -220,6 +258,46 @@ pub enum ChoiceAnswer {
     Mode(usize),
     /// The selected mode indices, in selection order.
     Modes(Vec<usize>),
+    /// The selected cards.
+    Cards(Vec<crate::state::CardInstanceId>),
+    /// The selected players.
+    Players(Vec<crate::state::PlayerId>),
+    /// The named card name.
+    Name(String),
+    /// The selected branch index.
+    CostBranch(usize),
+    /// The selected bag entry, by effect instance.
+    BagAbility(crate::state::EffectInstanceId),
+    /// The submitted order, a permutation of the offered cards listed from
+    /// the bottom of the group to the top.
+    Ordering(Vec<crate::state::CardInstanceId>),
+    /// The cards to mulligan, a subset of the offered hand.
+    Mulligan(Vec<crate::state::CardInstanceId>),
+}
+
+/// What a resolved card selection does with the answered cards.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SelectionAction {
+    /// Move the answered cards to a destination zone.
+    Move {
+        /// Where they go.
+        destination: Zone,
+        /// Where in the destination they land.
+        placement: crate::expression::cost::Placement,
+        /// Whose destination zone cards land in.
+        destination_owner: crate::expression::effects::DestinationOwner,
+        /// Whether the move is publicly revealed.
+        reveal: bool,
+    },
+    /// Discard the answered cards from their current zone.
+    Discard,
+    /// Put damage on the answered objects.
+    Damage {
+        /// How much damage each selected object takes.
+        amount: u32,
+        /// The damage source, when one exists.
+        source: Option<crate::state::ObjectInstanceId>,
+    },
 }
 
 /// Whether a player accepted an optional clause.
@@ -306,6 +384,8 @@ pub enum ResolutionStep {
         bind_payment: Option<BindingId>,
         /// The work that continues after the payment resolves.
         continuation: EffectCursor,
+        /// The chosen [`CostExpr::OneOf`] branch, when one was submitted.
+        branch: Option<usize>,
     },
     /// A player decision; the parked work continues after the answer.
     Choice {
@@ -315,8 +395,11 @@ pub enum ResolutionStep {
         answer: Option<ChoiceAnswer>,
         /// The work that continues after the choice resolves.
         continuation: EffectCursor,
-        /// Binds an optional clause's outcome or a selected mode index.
+        /// Binds an optional clause's outcome, a selected mode index, or a
+        /// card selection.
         bind_outcome: Option<BindingId>,
+        /// What a resolved card selection does with the answered cards.
+        action: Option<SelectionAction>,
     },
     /// The boundary where nested actions resolve before older bag triggers.
     BagBarrier,

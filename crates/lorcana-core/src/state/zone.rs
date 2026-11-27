@@ -208,6 +208,25 @@ impl ZoneState {
         self.per_player.get(&player).ok_or(ZoneError::UnknownPlayer)
     }
 
+    /// Moves a card already in the deck to the bottom, keeping its position
+    /// relative to other cards.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ZoneError::UnknownPlayer`] when the player has no zones, or
+    /// [`ZoneError::CardNotInZone`] when the card is not in the deck.
+    pub fn move_to_deck_bottom(
+        &mut self,
+        card: CardInstanceId,
+        owner: PlayerId,
+    ) -> Result<(), ZoneError> {
+        let zones = self.per_player.get_mut(&owner).ok_or(ZoneError::UnknownPlayer)?;
+        let index = zones.deck.iter().position(|&id| id == card).ok_or(ZoneError::CardNotInZone)?;
+        zones.deck.remove(index);
+        zones.deck.insert(0, card);
+        Ok(())
+    }
+
     /// Shuffles `owner`'s deck with the provided RNG.
     ///
     /// Zone order convention: the end of a zone's `Vec` is the top of the

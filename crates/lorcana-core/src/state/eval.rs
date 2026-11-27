@@ -340,7 +340,7 @@ impl GameState {
                 }
                 Ok(contributions)
             }
-            Binding::Value(_) => {
+            Binding::Value(_) | Binding::Players(_) => {
                 Err(GameStateError::UnsupportedValue("binding does not hold a group of objects"))
             }
         }
@@ -487,15 +487,32 @@ impl GameState {
                         Ok(i64::try_from(parts.len())
                             .map_err(|_| GameStateError::IntegerOverflow)?)
                     }
-                    Some(Binding::Value(_)) | None => Err(GameStateError::UnsupportedValue(
-                        "binding does not hold a group of objects",
-                    )),
+                    Some(Binding::Value(_) | Binding::Players(_)) | None => {
+                        Err(GameStateError::UnsupportedValue(
+                            "binding does not hold a group of objects",
+                        ))
+                    }
                 }
             }
         }
     }
 
     fn count_query(&self, query: &CardQuery, scope: &EvalScope<'_>) -> Result<i64, GameStateError> {
+        let cards = self.matching_cards(query, scope)?;
+        i64::try_from(cards.len()).map_err(|_| GameStateError::IntegerOverflow)
+    }
+
+    /// The cards matching `query`, in a deterministic order: in-play objects
+    /// by object identifier, other zones by card instance identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a filter cannot be evaluated.
+    pub fn matching_cards(
+        &self,
+        query: &CardQuery,
+        scope: &EvalScope<'_>,
+    ) -> Result<Vec<CardInstanceId>, GameStateError> {
         if let Some(group) = &query.filter_group {
             if query.stack_position.is_some() {
                 return Err(GameStateError::UnsupportedValue(
@@ -508,13 +525,13 @@ impl GameState {
                     "filter_group requires a bound card group",
                 ));
             };
-            let mut count: i64 = 0;
+            let mut matched = Vec::new();
             for &card in cards {
                 if self.card_matches_query(card, None, query, scope)? {
-                    count += 1;
+                    matched.push(card);
                 }
             }
-            return Ok(count);
+            return Ok(matched);
         }
         let controller = scope.controller;
         let owners: Vec<PlayerId> = match query.owner {
@@ -527,6 +544,7 @@ impl GameState {
                 ))
             }
         };
+        let mut matched = Vec::new();
         match query.zone {
             Zone::Play => {
                 // Only the top card of an in-play object counts; facedown objects
@@ -537,7 +555,6 @@ impl GameState {
                     query.stack_position,
                     Some(crate::expression::values::StackPosition::Underneath)
                 );
-                let mut count: i64 = 0;
                 for object in self.objects.values() {
                     if !owners.contains(&object.controller) {
                         continue;
@@ -550,7 +567,7 @@ impl GameState {
                                 query,
                                 scope,
                             )? {
-                                count += 1;
+                                matched.push(entry.instance_id);
                             }
                         }
                     } else {
@@ -564,36 +581,34 @@ impl GameState {
                                 query,
                                 scope,
                             )? {
-                                count += 1;
+                                matched.push(top.instance_id);
                             }
                         }
                     }
                 }
-                Ok(count)
             }
             Zone::Bag => Err(GameStateError::UnsupportedValue(
                 "cards never occupy the bag zone; the bag holds resolving effects",
-            )),
+            ))?,
             _ => {
                 if query.stack_position.is_some() {
                     return Err(GameStateError::UnsupportedValue(
                         "stack positions only exist in the play zone",
                     ));
                 }
-                let mut count: i64 = 0;
                 for owner in owners {
                     for (&card, instance) in &self.instances {
                         if instance.location != Some(ZoneLocation { zone: query.zone, owner }) {
                             continue;
                         }
                         if self.card_matches_query(card, None, query, scope)? {
-                            count += 1;
+                            matched.push(card);
                         }
                     }
                 }
-                Ok(count)
             }
         }
+        Ok(matched)
     }
 
     /// Whether one candidate card satisfies every filter in the query.

@@ -1977,6 +1977,13 @@ impl GameState {
         self.set_visibility(instance_id, visibility)
     }
 
+    /// Whether `name` is part of any loaded definition's namespace: a main
+    /// name or an additional matching name.
+    #[must_use]
+    pub fn known_card_name(&self, name: &str) -> bool {
+        self.definitions.values().any(|definition| definition.name.matches_any_name(name))
+    }
+
     /// Marks a usage receipt as used, recording the current turn.
     ///
     /// Called by the resolver after a successful full resolution consumed

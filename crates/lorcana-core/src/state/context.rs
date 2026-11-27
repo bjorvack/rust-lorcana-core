@@ -38,6 +38,8 @@ pub enum Binding {
     /// A per-player group: each participating player's part of the outcome
     /// collected by per-player iteration.
     PerPlayer(BTreeMap<PlayerId, PerPlayerPart>),
+    /// A set of bound players, such as a player selection.
+    Players(BTreeSet<PlayerId>),
 }
 
 /// One player's part of a per-player binding group.
@@ -100,6 +102,8 @@ impl EffectOutcome {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ResolutionContext {
     bindings: BTreeMap<BindingId, Binding>,
+    /// Bound card names, such as a cost-produced name later queries read.
+    names: BTreeMap<BindingId, String>,
     outcomes: BTreeMap<EffectStepId, EffectOutcome>,
     used_receipts: BTreeSet<UsageKey>,
 }
@@ -110,9 +114,26 @@ impl ResolutionContext {
     pub const fn new() -> Self {
         Self {
             bindings: BTreeMap::new(),
+            names: BTreeMap::new(),
             outcomes: BTreeMap::new(),
             used_receipts: BTreeSet::new(),
         }
+    }
+
+    /// Binds a card name under `name`, for later name-matching queries.
+    pub fn bind_name(&mut self, name: BindingId, card_name: String) {
+        self.names.insert(name, card_name);
+    }
+
+    /// The card name bound under `name`, if any.
+    #[must_use]
+    pub fn name_binding(&self, name: &BindingId) -> Option<&str> {
+        self.names.get(name).map(String::as_str)
+    }
+
+    /// Binds players under `name`, replacing any previous binding.
+    pub fn bind_players(&mut self, name: BindingId, players: impl IntoIterator<Item = PlayerId>) {
+        self.bindings.insert(name, Binding::Players(players.into_iter().collect()));
     }
 
     /// Binds a scalar value under `name`.
