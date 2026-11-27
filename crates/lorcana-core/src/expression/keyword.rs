@@ -34,8 +34,136 @@ pub enum Keyword {
     Singer(u32),
     /// When this character quests, add its strength to another character.
     Support,
-    /// Opponents must pay an additional cost to target this character.
+    /// Your opponents can't choose this card when resolving an effect.
     Ward,
+}
+
+/// The keyword family of an instance, ignoring parameters.
+///
+/// Duplicate grants of a non-valued keyword deduplicate by this identity
+/// (CR 8.1.2); valued keywords such as Challenger keep every instance.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum KeywordKind {
+    /// See [`Keyword::Bodyguard`].
+    Bodyguard,
+    /// See [`Keyword::Challenger`].
+    Challenger,
+    /// See [`Keyword::Evasive`].
+    Evasive,
+    /// See [`Keyword::Reckless`].
+    Reckless,
+    /// See [`Keyword::Rush`].
+    Rush,
+    /// See [`Keyword::Shift`].
+    Shift,
+    /// See [`Keyword::Singer`].
+    Singer,
+    /// See [`Keyword::Support`].
+    Support,
+    /// See [`Keyword::Ward`].
+    Ward,
+}
+
+impl Keyword {
+    /// The keyword's family, ignoring parameters such as Challenger's bonus
+    /// or Shift's cost.
+    #[must_use]
+    pub const fn kind(&self) -> KeywordKind {
+        match self {
+            Self::Bodyguard => KeywordKind::Bodyguard,
+            Self::Challenger(_) => KeywordKind::Challenger,
+            Self::Evasive => KeywordKind::Evasive,
+            Self::Reckless => KeywordKind::Reckless,
+            Self::Rush => KeywordKind::Rush,
+            Self::Shift { .. } => KeywordKind::Shift,
+            Self::Singer(_) => KeywordKind::Singer,
+            Self::Support => KeywordKind::Support,
+            Self::Ward => KeywordKind::Ward,
+        }
+    }
+
+    /// Whether duplicate instances each apply separately. Only `+N`-style
+    /// keywords stack; every other duplicate grant is deduplicated (CR 8.1.2).
+    #[must_use]
+    pub const fn is_valued(&self) -> bool {
+        matches!(self, Self::Challenger(_))
+    }
+}
+
+use crate::expression::ability::TriggeredAbility;
+use crate::expression::effects::{
+    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
+};
+use crate::expression::values::{
+    BindingId, CardQuery, CardSelection, Characteristic, Chooser, Distinctness, Duration,
+    InvalidBindingId, KindFilter, PlayerRef, Quantity, ReferenceExpr, SelectionVisibility,
+    TriggerExpr, UsagePolicy, ValueExpr, Zone,
+};
+
+/// The triggered ability [`Keyword::Support`] represents (CR 8.13.1):
+/// whenever this character quests, its controller may add this character's
+/// current strength to another chosen character's strength this turn.
+///
+/// # Errors
+///
+/// Returns [`InvalidBindingId`] when the internal binding name is invalid,
+/// which cannot happen for the constant this builder uses; the fallible
+/// constructor keeps the builder total without panicking.
+pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId> {
+    Ok(TriggeredAbility {
+        id: None,
+        trigger: TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::ThisCard)) },
+        guard: None,
+        resolution_condition: None,
+        effect: support_quest_effect()?,
+        usage_policy: UsagePolicy::Unlimited,
+    })
+}
+
+/// The Support resolution: optionally choose another character and add the
+/// questing character's strength to it for the rest of the turn. The amount
+/// is evaluated once at resolution and stored (CR 8.13.1).
+fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
+    let supported = BindingId::new("supported")?;
+    Ok(EffectExpr::Optional {
+        effect: Box::new(EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query: CardQuery {
+                        zone: Zone::Play,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        // "another chosen character" (CR 8.13.1).
+                        exclude: Some(Box::new(ReferenceExpr::Source)),
+                    },
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: supported.clone(),
+            },
+            EffectExpr::ApplyModifier {
+                target: ObjectRef::Binding(supported),
+                characteristic: ModifierCharacteristic::Strength,
+                amount: ValueTiming::Resolved(Box::new(ValueExpr::Stat {
+                    characteristic: Characteristic::Strength,
+                    of: Box::new(ReferenceExpr::Source),
+                })),
+                operation: ModifierOperation::Add,
+                duration: Duration::ThisTurn,
+            },
+        ])),
+        bind_outcome: None,
+    })
 }
 
 #[cfg(test)]
@@ -45,10 +173,26 @@ mod tests {
     #[test]
     fn shift_keyword_carries_cost_and_target_requirement() {
         let shift = Keyword::Shift {
-            cost: Box::new(CostExpr::Ink(crate::expression::values::ValueExpr::Fixed(2))),
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
             target_requirement: ShiftTargetRequirement::SameName,
         };
         assert!(matches!(shift, Keyword::Shift { .. }));
         assert_ne!(shift, Keyword::Rush);
+    }
+
+    #[test]
+    fn keyword_kinds_identify_the_family_and_valued_keywords_stack() {
+        let shift = Keyword::Shift {
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+            target_requirement: ShiftTargetRequirement::SameName,
+        };
+        assert_eq!(Keyword::Bodyguard.kind(), KeywordKind::Bodyguard);
+        assert_eq!(shift.kind(), KeywordKind::Shift);
+        assert_eq!(Keyword::Challenger(2).kind(), KeywordKind::Challenger);
+        assert_ne!(Keyword::Evasive.kind(), KeywordKind::Ward);
+
+        assert!(Keyword::Challenger(2).is_valued());
+        assert!(!shift.is_valued());
+        assert!(!Keyword::Singer(3).is_valued());
     }
 }

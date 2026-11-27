@@ -1542,6 +1542,31 @@ pub fn effective_singing_cost(definition: &CardDefinition) -> u32 {
     cost
 }
 
+/// The effective singing cost of an in-play object: its printed Singer
+/// value when configured (CR 8.1.2: the printed keyword outlasts any
+/// grant), otherwise an active granted Singer value, otherwise the printed
+/// ink cost.
+///
+/// # Errors
+///
+/// Returns [`GameStateError`] when a grant duration cannot be evaluated.
+pub fn effective_singing_cost_of(
+    state: &GameState,
+    object: ObjectInstanceId,
+) -> Result<u32, GameStateError> {
+    if let Some(definition) = state.definition_of_object(object) {
+        if definition.keywords.iter().any(|keyword| matches!(keyword, Keyword::Singer(_))) {
+            return Ok(effective_singing_cost(definition));
+        }
+    }
+    for grant in state.active_keyword_grants(object)? {
+        if let Keyword::Singer(value) = &grant.keyword {
+            return Ok(*value);
+        }
+    }
+    state.definition_of_object(object).map_or(Ok(0), |definition| Ok(u32::from(definition.cost)))
+}
+
 /// The characters of `controller` that can sing a song of `song_cost`:
 /// ready, dry, and counting as a high enough cost (CR 5.4.4.2, CR 3.2.2.1).
 ///
@@ -1566,10 +1591,10 @@ pub fn singing_candidates(
         if !state.kind_matches(&top.definition_id, KindFilter::Character) {
             continue;
         }
-        let Some(definition) = state.definition(&top.definition_id) else { continue };
-        if effective_singing_cost(definition) >= song_cost {
-            candidates.push(object_id);
+        if effective_singing_cost_of(state, object_id)? < song_cost {
+            continue;
         }
+        candidates.push(object_id);
     }
     Ok(candidates)
 }
@@ -2905,6 +2930,40 @@ mod tests {
         let (_, singer) = in_play(&mut state, "test-bear".parse().expect("id"));
         let record = sing_song(&mut state, PlayerId::new(1), song_card, &mut DeterministicChoices)?;
         assert_eq!(record.exerted_objects, vec![singer]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_granted_singer_sings_while_the_grant_lasts() -> TestResult {
+        // A granted Singer N counts as cost N only while the grant is active
+        // (CR 8.11.1); without it the character sings as its printed ink
+        // cost, too low for this song.
+        let mut state = two_players();
+        load(&mut state, song("test-song", 4));
+        load(&mut state, character("test-bear", 2));
+        let (_, singer) = in_play(&mut state, "test-bear".parse().expect("id"));
+        assert_eq!(
+            singing_candidates(&state, PlayerId::new(1), 4)?,
+            Vec::<ObjectInstanceId>::new()
+        );
+
+        state.grant_keyword(
+            singer,
+            Keyword::Singer(5),
+            None,
+            crate::expression::values::Duration::ThisTurn,
+            PlayerId::new(1),
+            None,
+        )?;
+        assert_eq!(effective_singing_cost_of(&state, singer)?, 5);
+        assert_eq!(singing_candidates(&state, PlayerId::new(1), 4)?, vec![singer]);
+
+        state.advance_turn()?;
+        assert_eq!(
+            singing_candidates(&state, PlayerId::new(1), 4)?,
+            Vec::<ObjectInstanceId>::new(),
+            "the expired grant no longer lets the character sing"
+        );
         Ok(())
     }
 

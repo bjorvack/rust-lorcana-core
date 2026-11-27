@@ -1,0 +1,17 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "invalid-keyword-parameter",
+        name: CardName(name: "Invalid", also_named: []),
+        inks: [Steel],
+        cost: 2,
+        inkable: true,
+        kind: Character(version: "Keyword Parameter", strength: 2, willpower: 3, lore: 1),
+        classifications: [],
+        text: "",
+        keywords: [Challenger(0)],
+    ),
+    printings: [
+        Printing(set: 1, collector_number: "098", rarity: Common, language: "en"),
+    ],
+)

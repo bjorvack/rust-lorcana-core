@@ -10,6 +10,7 @@ use std::fmt;
 use crate::expression::ability::AbilityId;
 use crate::expression::ability::TriggeredAbility;
 use crate::expression::effects::EffectExpr;
+use crate::expression::keyword::Keyword;
 use crate::expression::values::{
     Characteristic, ConditionExpr, Duration, EventKind, ValueExpr, Zone,
 };
@@ -19,9 +20,10 @@ use super::events::{
     CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
 };
 use super::id::{
-    AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdGenerator, ModifierId,
-    ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
+    AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdGenerator, KeywordGrantId,
+    ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
+use super::keyword::KeywordGrant;
 use super::modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
 use super::payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
 use super::player::{Player, PlayerOrder, PlayerOrderError};
@@ -279,6 +281,8 @@ pub struct GameState {
     pub replacements: BTreeMap<EffectInstanceId, ReplacementEffect>,
     /// Active characteristic modifiers.
     pub modifiers: BTreeMap<ModifierId, Modifier>,
+    /// Keywords granted to in-play objects by effects.
+    pub keyword_grants: BTreeMap<KeywordGrantId, KeywordGrant>,
     /// Exerted ink cards; absent means the inkwell card is ready.
     pub exerted_ink: BTreeSet<CardInstanceId>,
     /// Ink drop counters held in each player's inkwell.
@@ -306,6 +310,7 @@ pub struct GameState {
     effect_id_gen: IdGenerator<EffectInstanceId>,
     event_id_gen: IdGenerator<EventId>,
     modifier_id_gen: IdGenerator<ModifierId>,
+    keyword_grant_id_gen: IdGenerator<KeywordGrantId>,
     payment_id_gen: IdGenerator<PaymentId>,
     payment_modifier_id_gen: IdGenerator<PaymentModifierId>,
 }
@@ -335,6 +340,7 @@ impl GameState {
             generated_effects: BTreeMap::new(),
             replacements: BTreeMap::new(),
             modifiers: BTreeMap::new(),
+            keyword_grants: BTreeMap::new(),
             exerted_ink: BTreeSet::new(),
             ink_drop_counters: BTreeMap::new(),
             payment_modifiers: BTreeMap::new(),
@@ -350,6 +356,7 @@ impl GameState {
             effect_id_gen: IdGenerator::new(),
             event_id_gen: IdGenerator::new(),
             modifier_id_gen: IdGenerator::new(),
+            keyword_grant_id_gen: IdGenerator::new(),
             payment_id_gen: IdGenerator::new(),
             payment_modifier_id_gen: IdGenerator::new(),
         })
@@ -473,7 +480,7 @@ impl GameState {
 
             let object = self.take_object_for_instance(instance_id)?;
             self.cleanup_object_abilities(&object);
-            self.cleanup_object_modifiers(object.id);
+            self.cleanup_object_gained_effects(object.id);
         } else {
             self.zones.remove_card_from_zone(instance_id, current.zone, current.owner)?;
             if current.zone == Zone::Inkwell {
@@ -588,10 +595,12 @@ impl GameState {
         }
     }
 
-    /// Removes all modifiers targeting an object that left play. Gained
-    /// effects do not survive the end of an in-play lifetime.
-    fn cleanup_object_modifiers(&mut self, object_id: ObjectInstanceId) {
+    /// Removes all modifiers and granted keywords targeting an object that
+    /// left play. Gained effects do not survive the end of an in-play
+    /// lifetime.
+    fn cleanup_object_gained_effects(&mut self, object_id: ObjectInstanceId) {
         self.modifiers.retain(|_, modifier| modifier.target != object_id);
+        self.keyword_grants.retain(|_, grant| grant.target != object_id);
     }
 
     /// Finds the ability instance for `ability_id` on `source`, creating it
@@ -845,6 +854,80 @@ impl GameState {
         Ok(id)
     }
 
+    /// Grants a keyword instance to an in-play object.
+    ///
+    /// Duplicate grants of a non-valued keyword do not stack (CR 8.1.2):
+    /// every grant is recorded, the keyword applies while any active grant
+    /// covers it, and the longer duration therefore controls expiry. Valued
+    /// keywords such as Challenger keep every instance, each contributing
+    /// its own parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when `target` is not in
+    /// play, [`GameStateError::UnsupportedValue`] for
+    /// [`Duration::UntilConsumed`], [`GameStateError::UnknownEvent`] when
+    /// `generation_event` is not in the event log, or
+    /// [`GameStateError::Id`] when identifiers are exhausted.
+    #[allow(clippy::too_many_arguments)]
+    pub fn grant_keyword(
+        &mut self,
+        target: ObjectInstanceId,
+        keyword: Keyword,
+        source: Option<ObjectInstanceId>,
+        duration: Duration,
+        controller: PlayerId,
+        generation_event: Option<EventId>,
+    ) -> Result<KeywordGrantId, GameStateError> {
+        if !self.objects.contains_key(&target) {
+            return Err(GameStateError::UnknownObject(target));
+        }
+        if duration == Duration::UntilConsumed {
+            // Consumption tracking belongs to the payment layer; a keyword
+            // grant has no use count to exhaust.
+            return Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for keyword grants",
+            ));
+        }
+        if let Some(event_id) = generation_event {
+            if !self.event_log.iter().any(|event| event.id == event_id) {
+                return Err(GameStateError::UnknownEvent(event_id));
+            }
+        }
+        // CR 8.1.2: a non-valued keyword does not stack. When a duplicate
+        // grant applies, the longer-duration instance applies and the other
+        // ceases to exist; equal durations keep the incumbent grant.
+        if !keyword.is_valued() {
+            let incumbent = self.keyword_grants.values().find_map(|grant| {
+                (grant.target == target && grant.keyword.kind() == keyword.kind())
+                    .then_some((grant.id, grant.duration.clone()))
+            });
+            if let Some((incumbent_id, incumbent_duration)) = incumbent {
+                if super::keyword::duration_outlasts(&duration, &incumbent_duration) {
+                    self.keyword_grants.remove(&incumbent_id);
+                } else {
+                    return Ok(incumbent_id);
+                }
+            }
+        }
+        let id = self.keyword_grant_id_gen.next_id()?;
+        self.keyword_grants.insert(
+            id,
+            KeywordGrant {
+                id,
+                target,
+                keyword,
+                source,
+                duration,
+                controller,
+                created_turn: self.turn.number,
+                created_sequence: self.event_sequence,
+                generation_event,
+            },
+        );
+        Ok(id)
+    }
+
     /// Whether a generated effect's duration has ended.
     ///
     /// # Errors
@@ -980,6 +1063,24 @@ impl GameState {
         Ok(())
     }
 
+    /// Removes keyword grants whose durations have ended at the turn
+    /// boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// grant set is left unchanged.
+    pub fn expire_keyword_grants(&mut self) -> Result<(), GameStateError> {
+        let mut alive = BTreeSet::new();
+        for grant in self.keyword_grants.values() {
+            if !self.is_keyword_grant_expired(grant)? {
+                alive.insert(grant.id);
+            }
+        }
+        self.keyword_grants.retain(|id, _| alive.contains(id));
+        Ok(())
+    }
+
     /// Applies `command` atomically and returns the event identifiers produced.
     ///
     /// The state is cloned before any mutation so a validation or event-recording
@@ -1018,6 +1119,7 @@ impl GameState {
         self.turn.number += 1;
         self.turn.phase = TurnPhase::StartOfTurn;
         self.expire_modifiers()?;
+        self.expire_keyword_grants()?;
         self.expire_payment_modifiers()?;
         self.expire_generated_effects()?;
         self.expire_replacements()?;
@@ -1394,7 +1496,7 @@ impl GameState {
             self.objects.remove(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
         self.zones.remove_from_play(object_id)?;
         self.cleanup_object_abilities(&object);
-        self.cleanup_object_modifiers(object_id);
+        self.cleanup_object_gained_effects(object_id);
 
         for entry in object.stack.entries() {
             let instance_id = entry.instance_id;
@@ -1462,7 +1564,7 @@ impl GameState {
                 self.objects.remove(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
             self.zones.remove_from_play(object_id)?;
             self.cleanup_object_abilities(&removed);
-            self.cleanup_object_modifiers(object_id);
+            self.cleanup_object_gained_effects(object_id);
         }
 
         let instance =
@@ -2788,6 +2890,7 @@ mod tests {
         assert_eq!(state.instances.get(&top).expect("top instance").controller, PlayerId::new(2));
     }
 
+    use crate::expression::keyword::KeywordKind;
     use crate::schema::{CardName, Ink, InkSet};
 
     fn character_definition(id: &str, strength: i32, willpower: i32, lore: i32) -> CardDefinition {
@@ -3887,6 +3990,187 @@ mod tests {
         let result =
             state.shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(99));
         assert!(matches!(result, Err(GameStateError::UnknownPlayer(_))));
+    }
+
+    #[test]
+    fn keyword_grants_reject_unknown_targets_and_consumption_durations() {
+        let (mut state, first, _) = two_player_play_state();
+
+        let unknown = state.grant_keyword(
+            ObjectInstanceId::new(999),
+            Keyword::Evasive,
+            None,
+            Duration::ThisTurn,
+            PlayerId::new(1),
+            None,
+        );
+        assert!(matches!(unknown, Err(GameStateError::UnknownObject(_))));
+
+        let consumed = state.grant_keyword(
+            first,
+            Keyword::Evasive,
+            None,
+            Duration::UntilConsumed,
+            PlayerId::new(1),
+            None,
+        );
+        assert!(matches!(consumed, Err(GameStateError::UnsupportedValue(_))));
+        assert!(state.keyword_grants.is_empty());
+    }
+
+    #[test]
+    fn granted_keywords_expire_at_the_turn_boundary() {
+        let (mut state, first, _) = two_player_play_state();
+        state
+            .grant_keyword(
+                first,
+                Keyword::Evasive,
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant");
+
+        assert!(state.has_keyword(first, KeywordKind::Evasive).expect("query"));
+        state.expire_keyword_grants().expect("expire");
+        assert!(
+            state.has_keyword(first, KeywordKind::Evasive).expect("query"),
+            "a ThisTurn grant stays active through its turn"
+        );
+
+        state.advance_turn().expect("advance");
+        assert!(!state.has_keyword(first, KeywordKind::Evasive).expect("query"));
+        assert_eq!(
+            state.active_keyword_grants(first).expect("grants"),
+            Vec::<&KeywordGrant>::new()
+        );
+    }
+
+    #[test]
+    fn duplicate_non_numeric_grants_do_not_stack_and_the_longer_duration_controls_expiry() {
+        let (mut state, first, second) = two_player_play_state();
+        // Two Evasive grants: the first ends this turn, the second lasts
+        // while the other character (the granting effect's source) stays in
+        // play. CR 8.1.2: the longer duration applies, the other ceases to
+        // exist.
+        let short = state
+            .grant_keyword(
+                first,
+                Keyword::Evasive,
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("short grant");
+        let long = state
+            .grant_keyword(
+                first,
+                Keyword::Evasive,
+                Some(second),
+                Duration::IndefiniteWhileSourceInPlay,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("long grant");
+        assert_ne!(short, long, "the longer grant replaced the shorter one");
+        assert_eq!(state.active_keyword_grants(first).expect("grants").len(), 1);
+
+        state.advance_turn().expect("advance");
+        assert!(state.has_keyword(first, KeywordKind::Evasive).expect("query"));
+        assert_eq!(state.active_keyword_grants(first).expect("grants").len(), 1);
+
+        // When the longer grant's source leaves play, the keyword ends.
+        state
+            .move_object(second, Zone::Discard, PlayerId::new(2), Visibility::FaceUp)
+            .expect("remove source");
+        assert!(!state.objects.contains_key(&second));
+        assert!(!state.has_keyword(first, KeywordKind::Evasive).expect("query"));
+    }
+
+    #[test]
+    fn a_shorter_duplicate_grant_ceases_to_exist() {
+        let (mut state, first, second) = two_player_play_state();
+        let indefinite = state
+            .grant_keyword(
+                first,
+                Keyword::Evasive,
+                Some(second),
+                Duration::IndefiniteWhileSourceInPlay,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("indefinite grant");
+        let short = state
+            .grant_keyword(
+                first,
+                Keyword::Evasive,
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("short grant");
+
+        assert_eq!(short, indefinite, "the shorter duplicate kept the incumbent");
+        assert_eq!(state.active_keyword_grants(first).expect("grants").len(), 1);
+
+        state.advance_turn().expect("advance");
+        assert!(
+            state.has_keyword(first, KeywordKind::Evasive).expect("query"),
+            "the shorter grant did not shorten the keyword's lifetime"
+        );
+    }
+
+    #[test]
+    fn challenger_bonuses_stack_across_configured_and_granted_instances() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let mut def = character_definition("test-lion", 3, 4, 1);
+        def.keywords = vec![Keyword::Challenger(2)];
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        state
+            .grant_keyword(
+                object,
+                Keyword::Challenger(3),
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant three");
+        state
+            .grant_keyword(
+                object,
+                Keyword::Challenger(1),
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant one");
+
+        assert_eq!(state.challenger_bonus(object).expect("bonus"), 6);
+
+        state.advance_turn().expect("advance");
+        assert_eq!(
+            state.challenger_bonus(object).expect("bonus"),
+            3,
+            "the configured +2 and the indefinite +1 remain"
+        );
     }
 
     #[test]

@@ -386,14 +386,23 @@ the effect resolves and before the bag drains (CR 4.3.3.2, CR 6.7.1.2).
 
 Questing is a declare → limit checks → exert → gain lore → bag process; the
 quest records a `CharacterQuested` event after the lore event, so lore is
-gained before quest triggers resolve (CR 4.5.2). A challenge commits its
-declaration (exertion plus a `ChallengeDeclared` event), resolves
-declaration triggers through a bag barrier, then calculates damage —
-negative strength counts as zero — applies both participants' damage
-simultaneously, and runs the game-state check and bag barrier before the
-challenge ends (CR 4.6). A participant removed before the damage step ends
-the challenge without damage; readying a challenger does not remove it
-(CR 4.6.4.4, CR 4.6.9).
+gained before quest triggers resolve (CR 4.5.2). A character with Support
+queues a synthesized floating trigger carrying the quest event, which
+resolves through the bag (CR 8.13.1). A challenge commits its
+declaration (exertion plus a `ChallengeDeclared` event), validates the
+keyword limiters — Evasive (CR 8.6.1) and the Bodyguard must-challenge
+limiter (CR 8.3.3) against the declared pair, Rush overriding only the
+drying restriction (CR 8.9.1) — resolves declaration triggers through a bag
+barrier, then calculates damage — negative strength counts as zero, the
+challenger's Challenger bonus applies only here (CR 8.5.1) — applies both
+participants' damage simultaneously, and runs the game-state check and bag
+barrier before the challenge ends (CR 4.6). A participant removed before
+the damage step ends the challenge without damage; readying a challenger
+does not remove it (CR 4.6.4.4, CR 4.6.9). Reckless blocks questing
+(CR 8.7.2) and blocks declaring the end of the turn while a ready Reckless
+character has a legal opposing character to challenge (CR 8.7.3). Effect
+target choices exclude opponent-controlled characters with Ward
+(CR 8.15.1).
 
 Movement and locations have no runtime yet: playing a location and moving a
 character are rejected with stable unsupported-action diagnostics instead

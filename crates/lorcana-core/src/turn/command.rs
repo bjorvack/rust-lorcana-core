@@ -175,6 +175,12 @@ impl std::fmt::Display for ActionRejection {
                 write!(f, "the answer does not match the pending request: {reason}")
             }
             RejectionKind::NoPendingAnswer => f.write_str("no answer is pending"),
+            RejectionKind::RecklessChallengeRequired { object } => {
+                write!(
+                    f,
+                    "object {object} is ready with Reckless and a legal challenge target exists"
+                )
+            }
         }
     }
 }
@@ -260,4 +266,10 @@ pub enum RejectionKind {
     },
     /// No answer is pending at all.
     NoPendingAnswer,
+    /// A ready Reckless character with a legal challenge target blocks the
+    /// end of the turn (CR 8.7.3).
+    RecklessChallengeRequired {
+        /// The Reckless character that must challenge first.
+        object: ObjectInstanceId,
+    },
 }

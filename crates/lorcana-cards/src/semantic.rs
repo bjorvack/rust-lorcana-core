@@ -753,6 +753,15 @@ fn walk_effect(
                 check_characteristic(path, context, *characteristic, diagnostics);
             }
         }
+        EffectExpr::GrantKeyword { target, .. } => {
+            if references_this_definition(target) && !context.is_character() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::CharacterOnlyOperation,
+                    path,
+                    "only characters can receive a granted keyword",
+                ));
+            }
+        }
         EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. }
             if references_this_definition(target) && !context.has_ready_state() =>
         {
