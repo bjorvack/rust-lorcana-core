@@ -146,6 +146,22 @@ keywords with their printed values) and the manual-encoding worklist
 errata per card); abilities, effects, and play options are always encoded by
 hand in behavior-family batches.
 
+The encoding workflow is tool-assisted but human-gated:
+
+- The worklist marks machine-drafted RON snippets for templatable ability
+  and effect text as `draft:`. A regression test parses every draft block
+  through the real effect and ability types, so a draft that no longer
+  matches the schema fails CI. Drafts never advance matrix status;
+  `Pending` → `Authored` requires verified official text and behavior
+  tests (task 5.2).
+- `lorcana-cli` is the development entry point: `show` inspects one
+  definition, `triage` lists outstanding cards by behavior family,
+  `gaps` reports unencoded or untested cards, and `primitives` prints the
+  effect, trigger, cost, and play-option vocabulary as example RON
+  generated from typed sample values.
+- Text-pattern matching exists only in offline tooling; the engine never
+  parses card text at runtime.
+
 ## Set 1 golden cases
 
 The first card-content batch should prove the AST on Set 1 examples such as:

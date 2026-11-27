@@ -52,6 +52,10 @@ Use the documented Set 1 golden cases and representative integration scenarios�
 
 *Alternative:* only unit-test each primitive. Rejected because many Set 1 errors arise from interaction timing rather than primitive behavior.
 
+### Encoding tooling: drafted snippets and the development CLI
+
+The triage worklist gains machine-drafted RON snippets: the generator pattern-matches templatable ability and effect text offline and emits ready-to-paste AST blocks, each validated by a test that parses every draft through the real serde types. Drafts never advance matrix status; `Pending` → `Authored` stays a human decision backed by behavior tests. `lorcana-cli` grows `show`, `triage`, `gaps`, and `primitives` subcommands; `primitives` renders example RON from typed sample values so the primitive catalog cannot drift from the schema. Text-pattern matching stays in offline tooling only — the engine never parses text.
+
 ## Risks / Trade-offs
 
 - [Official text interpretation mistakes] → Verify every non-vanilla card against current official text and record divergent interpretations before implementation.

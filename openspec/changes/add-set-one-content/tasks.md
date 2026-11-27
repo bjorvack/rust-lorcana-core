@@ -38,6 +38,12 @@
 - [ ] 6.2 Review the supported-rules and coverage matrices for unexplained gaps or untested non-vanilla abilities, and resolve every finding.
 - [ ] 6.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
 
+## 7. Encoding tooling
+
+- [ ] 7.1 Add draft-snippet generation for templatable abilities and effects to the triage worklist, and verify every draft block parses through the real effect and ability types in a regression test.
+- [ ] 7.2 Add `lorcana-cli` subcommands `show`, `triage`, `gaps`, and `primitives`, and verify `primitives` output is generated from typed sample values rather than hand-written RON.
+- [ ] 7.3 Record the tooling workflow in `docs/set-01-scope.md` and verify the full quality gate passes.
+
 ## Workflow follow-up
 
 - Archive the change after Set 1 completion criteria are reviewed and satisfied.
