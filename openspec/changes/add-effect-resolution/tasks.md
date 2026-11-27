@@ -29,9 +29,9 @@
 
 ## 4. Durations and replacements
 
-- [ ] 4.1 Implement typed duration expiry at official checkpoints, including end-of-turn ordering and expiry-trigger queueing.
-- [ ] 4.2 Implement pre-event replacement application with self-replacement first, affected-player choice, one application per event, duplicate non-stacking, and node-scoped partial replacement that rewrites only the targeted effect or event node, and verify no post-event undo is used.
-- [ ] 4.3 Add integration tests proving modified events produce correct history, triggers, and last-known information.
+- [x] 4.1 Implement typed duration expiry at official checkpoints, including end-of-turn ordering and expiry-trigger queueing.
+- [x] 4.2 Implement pre-event replacement application with self-replacement first, affected-player choice, one application per event, duplicate non-stacking, and node-scoped partial replacement that rewrites only the targeted effect or event node, and verify no post-event undo is used.
+- [x] 4.3 Add integration tests proving modified events produce correct history, triggers, and last-known information.
 
 ## 5. Determinism and quality gate
 

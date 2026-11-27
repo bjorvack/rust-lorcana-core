@@ -218,9 +218,17 @@ Official checkpoints are defined by [CR 1.8.1](https://lorcana.gg/rules/comprehe
 
 This prevents transient lethal damage from incorrectly banishing a character and preserves causation when several cards leave play simultaneously.
 
+The implementation scans only events committed since the last check (a
+scan watermark on the resolver), evaluates trigger guards at queue time,
+and applies all lethal-damage results found in a pass together before
+repeating. Play events carry the created in-play object as event-time
+provenance, so trigger matching does not depend on where the card is when
+the check runs. State-based conditions currently cover lethal damage
+(damage at or above effective willpower banishes).
+
 ## Resolution machine
 
-The engine should use explicit continuations rather than unrestricted recursion:
+The engine uses explicit continuations rather than unrestricted recursion:
 
 ```text
 ResolutionStep
@@ -234,6 +242,29 @@ ResolutionStep
 ```
 
 Triggers wait until the enclosing turn action or effect is complete. A nested action’s effect resolves after its parent effect but before older bag triggers. See [CR 6.7.8](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-8).
+
+The implementation is a suspension-based queue in `resolution/`:
+
+- Effect work advances one clause at a time over a heap frame stack
+  (`EffectCursor`), so nested sequences push frames instead of call depth.
+  A root-level sequence is flattened so `EffectStepId` positions match
+  written clause positions.
+- A `PayThen` yields a payment step; the payment runs through the payment
+  planner, binds its used resources, and an unpayable cost records a typed
+  `UnpayableCost` failure that skips only the dependent clause.
+- Choice clauses (optional, modes, card selections, bag abilities, cost
+  branches, orderings) park the pending step at the front of the queue and
+  return to the caller; submitting a typed answer continues exactly where
+  the resolution stopped. Illegal answers are rejected without touching
+  state.
+- Every clause executes through the replacement pipeline before it occurs,
+  so rewrites are pre-event rewrites of the proposed node, never post-event
+  undos.
+- Root-effect completion schedules, in order: a game-state check, any
+  nested actions waited for, and the bag barrier.
+- Resolution is bounded: a step limit and a frame-depth limit turn loops
+  and runaway nesting into typed errors, so every resolution terminates
+  deterministically.
 
 ## Bag
 
@@ -249,6 +280,17 @@ Official rules [CR 7.7](https://lorcana.gg/rules/comprehensive-rules/#r-7-7) def
 6. Continue until the bag is empty.
 
 The bag should be per-player and unordered from the engine’s perspective. The current resolver chooses which of their own abilities to resolve.
+
+The implementation stores the bag as a per-player list in zone state whose
+order the resolver treats as insignificant when selecting. At a barrier the
+next player in turn order, starting from the active player, chooses one of
+their own abilities through a validated bag-ability choice; the ability
+resolves fully, a game-state check runs, and the same player continues
+while they still have abilities before the bag passes in turn order.
+Triggers queued while the bag drains join later passes. Each ability’s
+usage receipt is checked and consumed at its resolution, and a spent
+receipt resolves as an explicit `UsageExhausted` outcome rather than not
+triggering.
 
 ## Turn and checkpoint model
 
@@ -278,6 +320,16 @@ The state substrate maps this onto the turn boundary: `ThisTurn` modifiers
 stay active through the whole end-of-turn phase so triggers can still read
 them, and they are removed when the turn actually advances. The ordering of
 steps 1–4 within the phase belongs to the turn machine, not the state layer.
+
+Duration evaluation is a distinct predicate from current application: a
+`DuringNextTurn` modifier applies nothing between its creation and its
+target turn without having ended, so expiry checks the duration's end
+rather than the current contribution. At the state layer's phase
+granularity, an `UntilStartOfNextTurn` effect stays active through the
+whole Start-of-Turn Phase of the target turn — the Comprehensive Rules end
+it inside that phase ([CR 3.2.1.3](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-1-3)),
+and step-level granularity arrives with the turn machine. Zone order
+convention: the end of a zone's list is the top of the deck.
 
 ## Turn actions
 
@@ -386,6 +438,14 @@ Required behavior:
 - Partial replacement can rewrite one node without discarding the rest of the effect.
 
 See [Intense Research](https://disneylorcana.com/en/news/2026/10/disney-lorcana-tcg-set-release-notes-hyperia-city/) for a partial replacement example.
+
+The implementation stores replacements typed on game state and runs every
+clause through the replacement pipeline before it executes, so rewrites are
+pre-event rewrites of the proposed node. With the current node scoping an
+instance rewrites exactly one node — the rewriting clause executes in place
+of the proposed one and sibling clauses continue as originally defined —
+and event-shape predicates that let one instance rewrite every matching
+event extend with richer event descriptions.
 
 ## Multiplayer
 
