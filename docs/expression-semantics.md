@@ -324,6 +324,14 @@ Official rules [CR 6.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-2) cov
 
 “Once per turn” checks successful full resolution, not merely whether the trigger entered the bag. See the Port Authority discussion in the [Hyperia City set notes](https://disneylorcana.com/en/news/2026/10/disney-lorcana-tcg-set-release-notes-hyperia-city/).
 
+The implementation evaluates guards when the trigger is queued and
+resolution conditions when it resolves, and never consumes a receipt by
+queueing. Once-per-turn receipts live on game state (keyed per ability
+instance or per generated trigger, observable by state checks); once-per-
+resolution receipts live in the resolution context. An exhausted receipt
+resolves as an explicit, observable no-effect outcome, distinct from not
+triggering and from a declined option.
+
 ## Durations
 
 Use typed durations:
@@ -339,6 +347,8 @@ UntilEvent(event)
 ```
 
 Duration expiry has official ordering. See [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4) and [CR 6.1.13](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-13).
+
+An `UntilEvent` duration watermarks at the generating event when one is recorded, and at creation otherwise — consistently for modifiers and generated effects. Only events strictly after the watermark end the duration, so the generating event itself never ends the effect it created.
 
 A generated effect may outlive the card that generated it. For example, a floating trigger or duration modifier is an `EffectInstance`, not merely a field on the source card.
 
@@ -409,3 +419,18 @@ If a case requires card-specific Rust logic, the expression model is not ready.
 ## Proven vocabulary extensions
 
 Writing the golden cases surfaced eight general primitive extensions that the vocabulary needs before implementation: phased per-player resolution, reference-derived name matching, conditional value sources, node-scoped partial replacement, observable usage exhaustion, per-player binding groups, private-zone look events, and announced-card zone re-derivation. Each is specified in [Vocabulary gaps and required primitive extensions](golden-expression-matrix.md#vocabulary-gaps-and-required-primitive-extensions) and carried as a normative requirement of its owning capability spec — `expression-language` for G1, G2, G4, G5, and G8, `effect-resolution` for G1 execution and G3, `runtime-state` for G6, and `turn-actions` for G7.
+
+Implementation decisions that refine the semantics above:
+
+- `EffectStepId` counts clauses in execution order (depth-first, written
+  order); a root-level sequence is flattened so written positions match.
+- Per-player binding groups collect one part per player whose value is what
+  that player's clauses recorded; a player affected by zero contributes
+  zero, not an absence. `Sum` and `CountDistinct` aggregate per player: the
+  projection over the player's affected cards, or the player's bound scalar
+  when they affected none.
+- An optional clause's outcome binds as a value: declined is `0`, chosen
+  with no effect is `1`, resolved is `2`, so later clauses can read the
+  outcome through a value comparison.
+- Reference-derived name matching covers `AnyNameOf` (a bound card's
+  any-name set), evaluated against the any-name sets of loaded definitions.

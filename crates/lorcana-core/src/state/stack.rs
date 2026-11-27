@@ -113,6 +113,11 @@ impl CardStack {
     pub fn entries(&self) -> &[StackEntry] {
         &self.entries
     }
+
+    /// All entries from bottom to top, mutable.
+    pub fn entries_mut(&mut self) -> &mut [StackEntry] {
+        &mut self.entries
+    }
 }
 
 /// An error manipulating a stack.

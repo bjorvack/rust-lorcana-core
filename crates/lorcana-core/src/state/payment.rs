@@ -60,6 +60,10 @@ pub struct PaymentModifier {
     pub duration: Duration,
     /// The turn in which the modifier was created.
     pub created_turn: u32,
+    /// The event sequence position when the modifier was created; with
+    /// [`PaymentModifier::created_turn`] it forms the creation watermark used
+    /// by `UntilEvent` durations.
+    pub created_sequence: u32,
 }
 
 /// The payment a recorded event belongs to.
@@ -189,7 +193,10 @@ impl GameState {
         source: Option<ObjectInstanceId>,
     ) -> Result<QuotedCost, GameStateError> {
         let amount_of = |value: &ValueExpr| -> Result<u32, GameStateError> {
-            let evaluated = self.evaluate_value_with(value, source, None, controller, &[])?;
+            let evaluated = self.evaluate_value_with(
+                value,
+                &super::eval::EvalScope::state_only(source, None, controller),
+            )?;
             u32::try_from(evaluated).map_err(|_| {
                 GameStateError::UnsupportedValue("cost amount is not a non-negative u32")
             })

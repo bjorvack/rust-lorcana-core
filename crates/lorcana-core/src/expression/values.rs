@@ -114,15 +114,29 @@ impl Quantity {
             Self::Between { min, .. } => min == 0,
         }
     }
+
+    /// The smallest selection size this quantity accepts.
+    #[must_use]
+    pub const fn min_needed(self) -> u32 {
+        match self {
+            Self::Exactly(n) | Self::AtLeast(n) => n,
+            Self::UpTo(_) | Self::AnyNumber | Self::AllMatching => 0,
+            Self::Between { min, .. } => min,
+        }
+    }
 }
 
 /// How a name comparison is performed.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum NameMatchMode {
     /// Compare the main printed name and ignore version.
     PrintedName,
     /// Match against the main name plus all additional matching names.
     AnyName,
+    /// Reference-derived any-name matching: a card matches when its any-name
+    /// set intersects the any-name set of the referenced card, covering
+    /// dual-named cards. The filter's `name` field is unused in this mode.
+    AnyNameOf(Box<ReferenceExpr>),
 }
 
 /// A stable, author-chosen identifier for a bound value or group.
@@ -336,10 +350,29 @@ pub enum EventKind {
     Banished,
     /// A card left play.
     CardLeftPlay,
+    /// A card moved between zones without leaving or entering play.
+    CardMoved,
     /// The active player or turn advanced.
     TurnAdvanced,
     /// A payment was applied; provenance identifies purpose and resources.
     PaymentApplied,
+    /// A player gained lore.
+    LoreGained,
+    /// A player lost lore.
+    LoreLost,
+    /// A player drew a card from their deck.
+    CardDrawn,
+    /// A card was discarded from a hand.
+    CardDiscarded,
+    /// An object took damage; provenance identifies the source when one
+    /// exists.
+    DamageDealt,
+    /// Damage was removed from an object.
+    DamageRemoved,
+    /// An in-play object was exerted.
+    ObjectExerted,
+    /// An exerted in-play object was readied.
+    ObjectReadied,
 }
 
 /// The kind of resource used for a payment.
@@ -543,7 +576,7 @@ pub struct CardQuery {
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NameFilter {
-    /// The name to match.
+    /// The name to match; unused when `mode` is [`NameMatchMode::AnyNameOf`].
     pub name: String,
     /// How names are compared.
     pub mode: NameMatchMode,
