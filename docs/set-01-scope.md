@@ -162,6 +162,25 @@ The encoding workflow is tool-assisted but human-gated:
 - Text-pattern matching exists only in offline tooling; the engine never
   parses card text at runtime.
 
+Templates are wording-keyed and set-agnostic: they match normalized
+mechanics text, never set-specific data, so a template written for Set 1
+carries into later sets unchanged (later sets reuse the same effect
+wording and add keywords additively). Template extension is
+coverage-driven — the generator reports unmatched text clusters — and
+each template keeps an example fixture so it stays tested even when no
+current card matches it.
+
+The generation write model is append-only: once a card file exists, the
+generator may add missing printing entries but never rewrites the
+definition. Reviewed mechanics and recorded interpretations are
+immutable; later-set reprints become additional printings and errata
+create revision definitions instead of silently merging text. Cards of
+unsupported kinds (locations) and cards using unimplemented vocabulary
+(unknown keywords) are excluded from generation and reported, never
+drafted. Multi-set parameterization of the generator is deferred until a
+second set is encoded; the append-only rule is honored by construction
+from the start.
+
 ## Set 1 golden cases
 
 The first card-content batch should prove the AST on Set 1 examples such as:

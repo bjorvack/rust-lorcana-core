@@ -19,6 +19,7 @@ By this point the engine should support the expression vocabulary, state primiti
 - Implement later-set mechanics merely because a card text pattern resembles one.
 - Build a full game client, AI, networking, or deck-construction tool.
 - Treat line coverage as a completion metric.
+- Parameterize the generator for multi-set generation and implement the merge-aware writer; Set 1 generates standalone while honoring the write-model rule by construction.
 
 ## Decisions
 
@@ -55,6 +56,12 @@ Use the documented Set 1 golden cases and representative integration scenarios�
 ### Encoding tooling: drafted snippets and the development CLI
 
 The triage worklist gains machine-drafted RON snippets: the generator pattern-matches templatable ability and effect text offline and emits ready-to-paste AST blocks, each validated by a test that parses every draft through the real serde types. Drafts never advance matrix status; `Pending` → `Authored` stays a human decision backed by behavior tests. `lorcana-cli` grows `show`, `triage`, `gaps`, and `primitives` subcommands; `primitives` renders example RON from typed sample values so the primitive catalog cannot drift from the schema. Text-pattern matching stays in offline tooling only — the engine never parses text.
+
+### Templates are wording-keyed and the write model is append-only
+
+Templates match normalized mechanics wording, never set-specific data, so one template carries across sets; Set 1 patterns already match Set 2 card texts unchanged, and keyword templates carry forward because later sets reuse the Set 1 keywords additively. Templates live in one module with no set coupling, keep per-template example fixtures so they stay tested even when no current card matches, and the generator reports unmatched skeleton clusters so the next template is coverage-driven.
+
+The generator's write model is append-only: an existing card file may gain missing printing entries, but a definition is never rewritten. Reviewed mechanics and interpretations are immutable; later-set reprints become additional printings, and errata follow the revision-definition rule instead of silently merging text. Cards of kinds the engine does not support (locations) and cards using vocabulary the engine has not implemented (unknown keywords) are excluded from generation and reported, never drafted. Multi-set parameterization of the generator is deferred until a second set is encoded; the write-model rule is honored by construction from the start.
 
 ## Risks / Trade-offs
 

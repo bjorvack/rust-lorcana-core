@@ -48,3 +48,5 @@
 
 - Archive the change after Set 1 completion criteria are reviewed and satisfied.
 - Plan later-set work only as additive vocabulary and runtime capabilities.
+- Parameterize the generator per set (set number, source URLs, expected counts, name overrides) and implement the merge-aware writer: create missing card files, append missing printings to existing files, never rewrite existing definitions.
+- Extend the template module additively for later sets, relying on wording-keyed patterns and the unmatched-skeleton coverage report; gate new keywords and card kinds on engine support.
