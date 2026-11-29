@@ -30,6 +30,31 @@ pub enum EventCause {
     Rule,
 }
 
+/// A participant's role in a challenge: the challenging character or the
+/// character being challenged (CR 4.6.1).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum ChallengeRole {
+    /// The character declared as challenging.
+    Challenger,
+    /// The character being challenged.
+    Defender,
+}
+
+/// Provenance of challenge damage a victim took since the last game state
+/// check, and of a banishment that damage caused (CR 1.8.1.4). Objects
+/// carry this as a mark while the damage window is open; the banishment
+/// event copies it so triggers can distinguish challenge banishment from
+/// effect banishment and identify both participants.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ChallengeDamageMark {
+    /// The character whose challenge damage the victim took; when the
+    /// victim is banished in the window, this is the character the victim
+    /// is considered banished by.
+    pub banisher: ObjectInstanceId,
+    /// The victim's role in the challenge.
+    pub victim_role: ChallengeRole,
+}
+
 /// One committed game occurrence.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EventRecord {
@@ -57,6 +82,9 @@ pub struct EventRecord {
     pub effect: Option<EffectInstanceId>,
     /// Payment provenance when the event was caused by a cost.
     pub payment: Option<PaymentProvenance>,
+    /// Challenge provenance when the event is a banishment caused by
+    /// challenge damage (CR 1.8.1.4); empty for every other event.
+    pub challenge: Option<ChallengeDamageMark>,
     /// The turn number when the event happened.
     pub turn_number: u32,
     /// The sequence number within the turn.

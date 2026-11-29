@@ -627,6 +627,33 @@ impl GameState {
         self.create_ability_instance(source, ability_id, controller)
     }
 
+    /// Finds or creates the ability instance for a leaves-play trigger
+    /// whose source object has just left play. The object identity still
+    /// keys usage receipts even though the object itself is gone, which is
+    /// what CR 1.8.2 leaves-play checks require.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn leaves_play_ability_instance(
+        &mut self,
+        source: ObjectInstanceId,
+        ability_id: AbilityId,
+        controller: PlayerId,
+    ) -> Result<AbilityInstanceId, GameStateError> {
+        if let Some((&existing, _)) = self
+            .ability_instances
+            .iter()
+            .find(|(_, instance)| instance.source == source && instance.ability_id == ability_id)
+        {
+            return Ok(existing);
+        }
+        let id = self.ability_id_gen.next_id()?;
+        let instance = AbilityInstance { id, source, ability_id, controller };
+        self.ability_instances.insert(id, instance);
+        Ok(id)
+    }
+
     /// Creates an ability instance on an in-play object.
     ///
     /// # Errors
@@ -1421,6 +1448,66 @@ impl GameState {
         effect: Option<EffectInstanceId>,
         payment: Option<PaymentProvenance>,
     ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            affected_players,
+            origin,
+            destination,
+            ability,
+            effect,
+            payment,
+            None,
+        )
+    }
+
+    /// Records an event carrying challenge provenance, for banishments
+    /// attributed to challenge damage (CR 1.8.1.4).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_event_with_challenge(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        challenge: Option<crate::state::events::ChallengeDamageMark>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            challenge,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_event_parts(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        affected_players: Vec<PlayerId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        ability: Option<AbilityId>,
+        effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
+        challenge: Option<crate::state::events::ChallengeDamageMark>,
+    ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.event_sequence += 1;
         let event = EventRecord {
@@ -1436,6 +1523,7 @@ impl GameState {
             ability,
             effect,
             payment,
+            challenge,
             turn_number: self.turn.number,
             sequence: self.event_sequence,
         };
@@ -3645,6 +3733,7 @@ mod tests {
 
     fn card_query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
         CardQuery {
+            keyword: None,
             zone,
             owner,
             card_type,
@@ -4734,6 +4823,7 @@ mod tests {
                 used_ink_cards: true,
                 used_ink_drop_counters: false,
             }),
+            challenge: None,
             turn_number: 1,
             sequence: 1,
         });
@@ -4756,6 +4846,7 @@ mod tests {
                 used_ink_cards: false,
                 used_ink_drop_counters: true,
             }),
+            challenge: None,
             turn_number: 1,
             sequence: 2,
         });

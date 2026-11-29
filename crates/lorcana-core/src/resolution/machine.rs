@@ -111,6 +111,15 @@ pub struct Resolver {
     failures: Vec<super::step::RecordedFailure>,
 }
 
+#[derive(Clone, Copy)]
+struct TriggerWatcher<'a> {
+    object_id: ObjectInstanceId,
+    controller: PlayerId,
+    source_top: Option<CardInstanceId>,
+    definition: &'a crate::schema::CardDefinition,
+    source_left_play: bool,
+}
+
 impl Resolver {
     /// Builds a resolver that resolves `effect` as top-level work.
     #[must_use]
@@ -869,7 +878,10 @@ impl Resolver {
             if let Some(name) = bind {
                 self.context.bind_per_player_group(name, parts);
             }
-            return true;
+            // Completing the iteration does not complete any parent
+            // sequence that follows it; only an empty frame stack means
+            // the whole cursor is finished.
+            return cursor.frames.is_empty();
         }
 
         // Start the next player's phase clauses as a child sequence whose
@@ -1566,6 +1578,65 @@ impl Resolver {
         }
     }
 
+    /// Applies an automatic selection's action without offering a subset
+    /// choice. Deck moves still suspend for the required ordering decision.
+    fn apply_immediate_selection_action(
+        cards: Vec<CardInstanceId>,
+        action: Option<SelectionAction>,
+        cursor: &mut EffectCursor,
+        chooser: PlayerId,
+        state: &mut GameState,
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
+        let Some(action) = action else { return Ok(None) };
+        match action {
+            SelectionAction::Discard => {
+                let context = cursor.top_context();
+                Self::discard_cards(&cards, &context, state)?;
+            }
+            SelectionAction::Damage { amount, source } => {
+                let context = cursor.top_context();
+                let mut objects = Vec::new();
+                for card in &cards {
+                    if let Some(object) = state.object_for_instance(*card) {
+                        if !objects.contains(&object) {
+                            objects.push(object);
+                        }
+                    }
+                }
+                Self::apply_damage(&objects, amount, source, &context, state)?;
+            }
+            SelectionAction::Move { destination, placement, destination_owner, reveal } => {
+                if destination == Zone::Deck && cards.len() > 1 {
+                    let continuation = Self::sub_cursor(cursor, Vec::new());
+                    return Ok(Some(ResolutionStep::Choice {
+                        request: ChoiceRequest::Ordering { cards },
+                        answer: None,
+                        continuation,
+                        bind_outcome: None,
+                        action: Some(SelectionAction::Move {
+                            destination,
+                            placement,
+                            destination_owner,
+                            reveal,
+                        }),
+                        chooser,
+                    }));
+                }
+                let context = cursor.top_context();
+                Self::move_cards(
+                    &cards,
+                    destination,
+                    placement,
+                    destination_owner,
+                    reveal,
+                    &context,
+                    state,
+                )?;
+            }
+        }
+        Ok(None)
+    }
+
     /// Enumerates a selection's candidates and yields the choice step that
     /// resolves them, or resolves immediately when no choice is possible.
     ///
@@ -1592,18 +1663,20 @@ impl Resolver {
         // resolving an effect. The Ward character's controller choosing it
         // is not blocked, and effects that do not choose still affect it
         // (CR 8.15.2), so only this choice seam filters.
+        let player_chooses = !matches!(selection.quantity, Quantity::AllMatching);
         let mut candidates = Vec::new();
         for card in state.matching_cards(&selection.query, &scope)? {
-            let warded_against_chooser = match state.object_for_instance(card) {
-                Some(object_id) => {
-                    let opponent_owns = state
-                        .objects
-                        .get(&object_id)
-                        .is_some_and(|object| object.controller != chooser);
-                    opponent_owns && state.has_keyword(object_id, KeywordKind::Ward)?
-                }
-                None => false,
-            };
+            let warded_against_chooser = player_chooses
+                && match state.object_for_instance(card) {
+                    Some(object_id) => {
+                        let opponent_owns = state
+                            .objects
+                            .get(&object_id)
+                            .is_some_and(|object| object.controller != chooser);
+                        opponent_owns && state.has_keyword(object_id, KeywordKind::Ward)?
+                    }
+                    None => false,
+                };
             if !warded_against_chooser {
                 candidates.push(card);
             }
@@ -1642,6 +1715,15 @@ impl Resolver {
             }
             return Ok(None);
         }
+        if matches!(selection.quantity, Quantity::AllMatching) {
+            if let Some(name) = bind {
+                self.context.bind_cards(name, candidates.iter().copied());
+            }
+            return Self::apply_immediate_selection_action(
+                candidates, action, cursor, chooser, state,
+            );
+        }
+
         let continuation = Self::sub_cursor(cursor, Vec::new());
         Ok(Some(ResolutionStep::Choice {
             request: ChoiceRequest::Cards { candidates, quantity: selection.quantity },
@@ -1853,9 +1935,16 @@ impl Resolver {
             let queued = self.queue_triggers_for_new_events(state)?;
             let applied = Self::apply_state_conditions(state)?;
             if !queued && !applied {
-                return Ok(());
+                break;
             }
         }
+        // CR 1.8.1.4: damage attributes a banishment only since the last
+        // game state check, so the attribution window closes when this
+        // check completes.
+        for object in state.objects.values_mut() {
+            object.challenge_damage = None;
+        }
+        Ok(())
     }
 
     /// Queues triggered abilities for events committed since the last
@@ -1865,114 +1954,216 @@ impl Resolver {
         &mut self,
         state: &mut GameState,
     ) -> Result<bool, ResolutionError> {
-        let mut queued = false;
+        let mut events = Vec::new();
         while self.scanned_events < state.event_log.len() {
-            let event = state.event_log[self.scanned_events].clone();
+            events.push(state.event_log[self.scanned_events].clone());
             self.scanned_events += 1;
-
-            // Card abilities on in-play objects: the scan reads the
-            // object's top card definition, so a card's abilities work
-            // without a separate registration step. Usage receipts key by
-            // a stable ability instance per object and ability.
-            let object_ids: Vec<ObjectInstanceId> = state.objects.keys().copied().collect();
-            for object_id in object_ids {
-                let Some(object) = state.objects.get(&object_id) else { continue };
-                if !object.is_in_play() {
-                    continue;
-                }
-                let controller = object.controller;
-                let Some(definition) = state.definition_of_object(object_id) else {
-                    continue;
-                };
-                let definition = definition.clone();
-                let triggered_abilities: Vec<TriggeredAbility> = definition
-                    .abilities
-                    .iter()
-                    .filter_map(|ability| match ability {
-                        crate::expression::ability::AbilityExpr::Triggered(triggered) => {
-                            Some((**triggered).clone())
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                let source_top = object.top_instance();
-                for triggered in triggered_abilities {
-                    let Some(ability_id) = &triggered.id else { continue };
-                    if !event_matches_trigger(
-                        &event,
-                        &triggered.trigger,
-                        Some(object_id),
-                        source_top,
-                    ) {
-                        continue;
-                    }
-                    let instance_id =
-                        state.ability_instance_for(object_id, ability_id.clone(), controller)?;
-                    let context = EffectContext {
-                        source: Some(object_id),
-                        controller,
-                        triggering_card: event.affected_cards.first().copied(),
-                        triggering_player: Some(event.controller),
-                        generation_event: Some(event.id),
-                        iterated_player: None,
-                        usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
-                    };
-                    if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
-                        continue;
-                    }
-                    let entry = crate::state::BagEntry::new(
-                        next_bag_entry_id(state)?,
-                        crate::state::QueuedPayload::Ability(Box::new(triggered)),
-                        context,
-                    );
-                    state.zones.add_to_bag(entry, controller).map_err(ResolutionError::from)?;
-                    queued = true;
-                }
+        }
+        // CR 1.8.2 leaves-play checks: objects banished in this batch still
+        // scan every simultaneous event, not only their own banishment —
+        // a banisher dying in the same damage step still sees the
+        // banishment it caused.
+        let mut banished_watchers = Vec::new();
+        for event in &events {
+            if event.kind != EventKind::CharacterBanishedInChallenge {
+                continue;
             }
-
-            // Floating and delayed triggers carried by generated effects;
-            // they stay active outside their source card's presence in play.
-            let generated: Vec<_> = state
-                .generated_effects
-                .values()
-                .filter(|effect| effect.trigger.is_some())
-                .cloned()
-                .collect();
-            for effect in generated {
-                // Expiry is swept at turn boundaries and duration
-                // checkpoints, but phase-granular durations can lapse in
-                // between: a dead trigger must not queue work.
-                if state.is_generated_effect_expired(&effect)? {
-                    continue;
-                }
-                let Some(triggered) = effect.trigger.clone() else { continue };
-                let source = effect.source;
-                let source_top = source
-                    .and_then(|object| state.objects.get(&object))
-                    .and_then(crate::state::stack::Object::top_instance);
-                if !event_matches_trigger(&event, &triggered.trigger, source, source_top) {
-                    continue;
-                }
-                let context = EffectContext {
-                    source,
-                    controller: effect.controller,
-                    triggering_card: event.affected_cards.first().copied(),
-                    triggering_player: Some(event.controller),
-                    generation_event: Some(event.id),
-                    iterated_player: None,
-                    usage_key: Some(crate::state::UsageKey::Effect(effect.id)),
-                };
-                if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
-                    continue;
-                }
-                let entry = crate::state::BagEntry::new(
-                    next_bag_entry_id(state)?,
-                    crate::state::QueuedPayload::Ability(Box::new(triggered)),
-                    context,
-                );
-                state.zones.add_to_bag(entry, effect.controller).map_err(ResolutionError::from)?;
-                queued = true;
+            let (Some(object), Some(card)) = (event.source, event.affected_cards.first()) else {
+                continue;
+            };
+            let Some(instance) = state.instances.get(card) else { continue };
+            let Some(definition) = state.definition(&instance.definition_id) else { continue };
+            banished_watchers.push((object, event.controller, *card, definition.clone()));
+        }
+        let mut queued = false;
+        for event in &events {
+            queued = self.queue_object_triggers(state, event)? || queued;
+            for (object, controller, card, definition) in &banished_watchers {
+                queued = self.queue_watcher_triggers(
+                    state,
+                    event,
+                    TriggerWatcher {
+                        object_id: *object,
+                        controller: *controller,
+                        source_top: Some(*card),
+                        definition,
+                        source_left_play: true,
+                    },
+                )? || queued;
             }
+            queued = self.queue_generated_triggers(state, event)? || queued;
+        }
+        Ok(queued)
+    }
+
+    /// Queues one event's triggers from card abilities on in-play objects:
+    /// the scan reads the object's top card definition, so a card's
+    /// abilities work without a separate registration step. Usage receipts
+    /// key by a stable ability instance per object and ability.
+    fn queue_object_triggers(
+        &mut self,
+        state: &mut GameState,
+        event: &crate::state::events::EventRecord,
+    ) -> Result<bool, ResolutionError> {
+        let mut queued = false;
+        let object_ids: Vec<ObjectInstanceId> = state.objects.keys().copied().collect();
+        for object_id in object_ids {
+            let Some(object) = state.objects.get(&object_id) else { continue };
+            if !object.is_in_play() {
+                continue;
+            }
+            let controller = object.controller;
+            let source_top = object.top_instance();
+            let Some(definition) = state.definition_of_object(object_id) else {
+                continue;
+            };
+            let definition = definition.clone();
+            queued = self.queue_watcher_triggers(
+                state,
+                event,
+                TriggerWatcher {
+                    object_id,
+                    controller,
+                    source_top,
+                    definition: &definition,
+                    source_left_play: false,
+                },
+            )? || queued;
+        }
+        Ok(queued)
+    }
+
+    /// Queues one event's triggers from one watcher object's triggered
+    /// abilities, evaluating match, guard, and usage identity the same way
+    /// whether the watcher is in play or a banished victim read through
+    /// event provenance.
+    fn queue_watcher_triggers(
+        &mut self,
+        state: &mut GameState,
+        event: &crate::state::events::EventRecord,
+        watcher: TriggerWatcher<'_>,
+    ) -> Result<bool, ResolutionError> {
+        let object_id = watcher.object_id;
+        let controller = watcher.controller;
+        let source_top = watcher.source_top;
+        let mut queued = false;
+        let triggered_abilities: Vec<(usize, TriggeredAbility)> = watcher
+            .definition
+            .abilities
+            .iter()
+            .enumerate()
+            .filter_map(|(index, ability)| match ability {
+                crate::expression::ability::AbilityExpr::Triggered(triggered) => {
+                    Some((index, (**triggered).clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        for (ability_index, triggered) in triggered_abilities {
+            // Card data may omit optional local IDs. A positional ID is
+            // stable for the loaded definition and keeps usage receipts
+            // distinct without silently dropping the ability.
+            let ability_id = match &triggered.id {
+                Some(id) => id.clone(),
+                None => crate::expression::ability::AbilityId::new(&format!(
+                    "triggered_{ability_index}"
+                ))
+                .map_err(|_| ResolutionError::Unsupported("cannot create positional ability id"))?,
+            };
+            if !event_matches_trigger(
+                state,
+                event,
+                &triggered.trigger,
+                Some(object_id),
+                source_top,
+                controller,
+            )? {
+                continue;
+            }
+            let instance_id = if watcher.source_left_play {
+                state.leaves_play_ability_instance(object_id, ability_id, controller)?
+            } else {
+                state.ability_instance_for(object_id, ability_id, controller)?
+            };
+            let context = EffectContext {
+                source: Some(object_id),
+                controller,
+                triggering_card: event.affected_cards.first().copied(),
+                triggering_player: Some(event.controller),
+                generation_event: Some(event.id),
+                iterated_player: None,
+                usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
+            };
+            if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+                continue;
+            }
+            let entry = crate::state::BagEntry::new(
+                next_bag_entry_id(state)?,
+                crate::state::QueuedPayload::Ability(Box::new(triggered)),
+                context,
+            );
+            state.zones.add_to_bag(entry, controller).map_err(ResolutionError::from)?;
+            queued = true;
+        }
+        Ok(queued)
+    }
+
+    /// Queues one event's floating and delayed triggers carried by
+    /// generated effects; they stay active outside their source card's
+    /// presence in play.
+    fn queue_generated_triggers(
+        &mut self,
+        state: &mut GameState,
+        event: &crate::state::events::EventRecord,
+    ) -> Result<bool, ResolutionError> {
+        let mut queued = false;
+        let generated: Vec<_> = state
+            .generated_effects
+            .values()
+            .filter(|effect| effect.trigger.is_some())
+            .cloned()
+            .collect();
+        for effect in generated {
+            // Expiry is swept at turn boundaries and duration
+            // checkpoints, but phase-granular durations can lapse in
+            // between: a dead trigger must not queue work.
+            if state.is_generated_effect_expired(&effect)? {
+                continue;
+            }
+            let Some(triggered) = effect.trigger.clone() else { continue };
+            let source = effect.source;
+            let source_top = source
+                .and_then(|object| state.objects.get(&object))
+                .and_then(crate::state::stack::Object::top_instance);
+            if !event_matches_trigger(
+                state,
+                event,
+                &triggered.trigger,
+                source,
+                source_top,
+                effect.controller,
+            )? {
+                continue;
+            }
+            let context = EffectContext {
+                source,
+                controller: effect.controller,
+                triggering_card: event.affected_cards.first().copied(),
+                triggering_player: Some(event.controller),
+                generation_event: Some(event.id),
+                iterated_player: None,
+                usage_key: Some(crate::state::UsageKey::Effect(effect.id)),
+            };
+            if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+                continue;
+            }
+            let entry = crate::state::BagEntry::new(
+                next_bag_entry_id(state)?,
+                crate::state::QueuedPayload::Ability(Box::new(triggered)),
+                context,
+            );
+            state.zones.add_to_bag(entry, effect.controller).map_err(ResolutionError::from)?;
+            queued = true;
         }
         Ok(queued)
     }
@@ -1997,19 +2188,34 @@ impl Resolver {
             return Ok(false);
         }
         // All results found in this check apply together, preserving
-        // simultaneous causation.
+        // simultaneous causation. Victim provenance is captured before the
+        // move because leaving play dissolves the object.
         for object_id in lethal {
-            let Some(top) =
-                state.objects.get(&object_id).and_then(crate::state::stack::Object::top_instance)
-            else {
-                continue;
-            };
+            let Some(object) = state.objects.get(&object_id) else { continue };
+            let victim_controller = object.controller;
+            let challenge_damage = object.challenge_damage;
+            let Some(top) = object.top_instance() else { continue };
             let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
                 continue;
             };
             if state.move_object(object_id, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
-                let context = EffectContext::for_controller(state.players.active());
-                Self::record_event(state, EventKind::Banished, &context, &[object_id], &[])?;
+                // CR 1.8.1.4: a victim of damage taken from a character in
+                // a challenge since the last check is banished in the
+                // challenge, provenance-distinct from any other banishment.
+                state
+                    .record_event_with_challenge(
+                        if challenge_damage.is_some() {
+                            EventKind::CharacterBanishedInChallenge
+                        } else {
+                            EventKind::Banished
+                        },
+                        Some(object_id),
+                        EventCause::Rule,
+                        victim_controller,
+                        vec![top],
+                        challenge_damage,
+                    )
+                    .map_err(ResolutionError::from)?;
             }
         }
         Ok(true)
@@ -2558,6 +2764,24 @@ impl Resolver {
                     }
                 }
             }
+            ObjectRef::TriggeringChallengeBanisher => {
+                let Some(event_id) = context.generation_event else {
+                    return Err(ResolutionError::Unsupported(
+                        "a challenge-banisher reference requires a triggering event",
+                    ));
+                };
+                let Some(event) = state.event_log.iter().find(|event| event.id == event_id) else {
+                    return Err(ResolutionError::Unsupported(
+                        "a challenge-banisher reference cannot find its triggering event",
+                    ));
+                };
+                let Some(provenance) = &event.challenge else {
+                    return Err(ResolutionError::Unsupported(
+                        "a challenge-banisher reference requires challenge provenance",
+                    ));
+                };
+                push(provenance.banisher, &mut objects);
+            }
         }
         Ok(objects)
     }
@@ -2824,52 +3048,118 @@ fn optional_outcome_code(outcome: OptionalOutcome) -> i64 {
 /// Whether an event satisfies a trigger expression. `CharacterQuested` and
 /// `ChallengeDeclared` match the events the turn actions record; turn
 /// boundaries match the phase-start events the turn machine records.
+/// `controller` is the watching ability's controller: player-relative
+/// scopes such as "whenever you play" resolve against it.
 fn event_matches_trigger(
+    state: &GameState,
     event: &crate::state::events::EventRecord,
     trigger: &crate::expression::values::TriggerExpr,
     source: Option<ObjectInstanceId>,
     source_top: Option<CardInstanceId>,
-) -> bool {
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
     use crate::expression::values::{ReferenceExpr, TriggerExpr};
     match trigger {
         TriggerExpr::ThisCardPlayed => {
             if event.kind != EventKind::PlayedCard {
-                return false;
+                return Ok(false);
             }
             match source {
                 // A source-less floating trigger watches any play.
-                None => event.source.is_some(),
-                Some(source) => event.source == Some(source),
+                None => Ok(event.source.is_some()),
+                Some(source) => Ok(event.source == Some(source)),
             }
+        }
+        TriggerExpr::CardPlayed { kind, player } => {
+            if event.kind != EventKind::PlayedCard {
+                return Ok(false);
+            }
+            let actor_matches = match player {
+                PlayerRef::You => event.controller == controller,
+                PlayerRef::Opponent => state
+                    .players
+                    .opponents_of(controller)
+                    .map_err(ResolutionError::from)?
+                    .contains(&event.controller),
+                PlayerRef::Any => true,
+                PlayerRef::Iterated => {
+                    return Err(ResolutionError::Unsupported(
+                        "iterated player references are not valid in play trigger scopes",
+                    ));
+                }
+            };
+            if !actor_matches {
+                return Ok(false);
+            }
+            // The kind reads event provenance: instances keep their
+            // definition after leaving play, so an action still matches
+            // once it has moved to the discard.
+            Ok(event.affected_cards.iter().any(|card| {
+                state
+                    .instances
+                    .get(card)
+                    .is_some_and(|instance| state.kind_matches(&instance.definition_id, *kind))
+            }))
         }
         TriggerExpr::CharacterQuested { card } => {
             if event.kind != EventKind::CharacterQuested {
-                return false;
+                return Ok(false);
             }
             // A card filter narrows the quest to the referenced card, such
             // as the source itself; without one, any quest matches.
             match card {
                 Some(reference) => match reference.as_ref() {
-                    ReferenceExpr::ThisCard => event.source == source && source.is_some(),
-                    _ => false,
+                    ReferenceExpr::ThisCard => Ok(event.source == source && source.is_some()),
+                    _ => Ok(false),
                 },
-                None => true,
+                None => Ok(true),
             }
         }
         TriggerExpr::ChallengeDeclared => {
             if event.kind != EventKind::ChallengeDeclared {
-                return false;
+                return Ok(false);
             }
             match source {
-                None => true,
-                Some(object) => {
-                    event.source == Some(object)
-                        || source_top.is_some_and(|top| event.affected_cards.contains(&top))
-                }
+                None => Ok(true),
+                Some(object) => Ok(event.source == Some(object)
+                    || source_top.is_some_and(|top| event.affected_cards.contains(&top))),
             }
         }
-        TriggerExpr::StartOfTurn => event.kind == EventKind::StartOfTurnStarted,
-        TriggerExpr::EndOfTurn => event.kind == EventKind::EndOfTurnStarted,
+        TriggerExpr::CharacterBanishedInChallenge { participation } => {
+            use crate::expression::values::ChallengeParticipation;
+            use crate::state::events::ChallengeRole;
+            if event.kind != EventKind::CharacterBanishedInChallenge {
+                return Ok(false);
+            }
+            let Some(provenance) = &event.challenge else {
+                return Err(ResolutionError::Unsupported(
+                    "a challenge banishment event without challenge provenance",
+                ));
+            };
+            // The watcher object is the event-matching subject: victim
+            // participations key on the event's banished object, the
+            // banisher participation on the recorded banisher.
+            let watcher = source;
+            Ok(match participation {
+                ChallengeParticipation::Banisher => watcher == Some(provenance.banisher),
+                ChallengeParticipation::Victim => event.source == watcher && watcher.is_some(),
+                ChallengeParticipation::ChallengerVictim => {
+                    event.source == watcher
+                        && watcher.is_some()
+                        && provenance.victim_role == ChallengeRole::Challenger
+                }
+                ChallengeParticipation::DefenderVictim => {
+                    event.source == watcher
+                        && watcher.is_some()
+                        && provenance.victim_role == ChallengeRole::Defender
+                }
+                ChallengeParticipation::AnotherControlledVictim => {
+                    event.controller == controller && event.source != watcher
+                }
+            })
+        }
+        TriggerExpr::StartOfTurn => Ok(event.kind == EventKind::StartOfTurnStarted),
+        TriggerExpr::EndOfTurn => Ok(event.kind == EventKind::EndOfTurnStarted),
     }
 }
 
@@ -3847,6 +4137,7 @@ mod choice_validation_tests {
 
     fn play_query() -> CardQuery {
         CardQuery {
+            keyword: None,
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
@@ -3864,6 +4155,7 @@ mod choice_validation_tests {
 
     fn hand_query() -> CardQuery {
         CardQuery {
+            keyword: None,
             zone: Zone::Hand,
             owner: PlayerRef::You,
             card_type: KindFilter::Any,
@@ -4048,6 +4340,95 @@ mod choice_validation_tests {
             [] as [CardInstanceId; 0]
         );
         assert!(state.event_log.iter().any(|event| event.affected_cards.contains(&hand_card)));
+    }
+
+    #[test]
+    fn all_matching_moves_resolve_without_a_subset_choice() {
+        let (mut state, object) = play_state();
+        let first = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        for card in [first, second] {
+            state
+                .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("deal");
+        }
+
+        let effect = EffectExpr::MoveCards {
+            selection: Box::new(CardSelection {
+                query: hand_query(),
+                quantity: Quantity::AllMatching,
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            destination: Zone::Discard,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            bind: Some(BindingId::new("moved").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("all matches resolve automatically");
+
+        assert!(resolver.pending_choice().is_none(), "all-matching is not a subset choice");
+        assert_eq!(
+            state.zones.cards_in_zone(Zone::Discard, PlayerId::new(1)).expect("discard"),
+            &[first, second]
+        );
+        match resolver.context().binding(&BindingId::new("moved").expect("valid")) {
+            Some(Binding::Cards(cards)) => {
+                assert_eq!(cards, &std::collections::BTreeSet::from([first, second]));
+            }
+            other => panic!("expected the moved binding, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn all_matching_deck_moves_skip_subset_selection_but_keep_ordering() {
+        let (mut state, object) = play_state();
+        let first = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        for card in [first, second] {
+            state
+                .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("deal");
+        }
+
+        let effect = EffectExpr::MoveCards {
+            selection: Box::new(CardSelection {
+                query: hand_query(),
+                quantity: Quantity::AllMatching,
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            destination: Zone::Deck,
+            placement: Placement::Bottom,
+            destination_owner: DestinationOwner::CardOwner,
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("automatic selection reaches ordering");
+
+        match resolver.pending_choice().expect("ordering pending").request {
+            ChoiceRequest::Ordering { ref cards } => {
+                assert_eq!(cards, &vec![first, second]);
+            }
+            other => panic!("expected only the ordering choice, got {other:?}"),
+        }
+        resolver.submit_ordering(&[second, first]).expect("order bottom to top");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(
+            state.zones.cards_in_zone(Zone::Deck, PlayerId::new(1)).expect("deck"),
+            &[second, first]
+        );
     }
 
     #[test]
@@ -4497,6 +4878,36 @@ mod trigger_and_bag_tests {
         resolver.run(&mut state).expect("completes");
         assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 5);
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    #[test]
+    fn controller_is_active_guards_during_your_turn_triggers() {
+        let guard = Some(ConditionExpr::Predicate(Predicate::ControllerIsActive));
+        let def = definition_with_trigger(
+            "test-active-turn",
+            guard.clone(),
+            None,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def.clone());
+        play_held(&mut state, held);
+        run_noop(&mut state, object);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the controller is active on their own turn"
+        );
+
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        state.advance_turn().expect("the opponent's turn begins");
+        run_noop(&mut state, object);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag"),
+            &[],
+            "the trigger does not queue during an opponent's turn"
+        );
     }
 
     #[test]
@@ -4993,6 +5404,7 @@ mod trigger_and_bag_tests {
                 EffectExpr::MoveCards {
                     selection: Box::new(CardSelection {
                         query: CardQuery {
+                            keyword: None,
                             zone: Zone::Hand,
                             owner: PlayerRef::You,
                             card_type: KindFilter::Any,

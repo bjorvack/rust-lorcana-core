@@ -76,6 +76,7 @@ Important distinctions:
 - Two separate instances of “chosen” are independent selections and may allow the same object.
 - “Any number of characters with total cost 6 or more” has an aggregate constraint.
 - “Exactly 4 items named X” is equality, not “at least four”.
+- `AllMatching` is automatic, not a player-facing subset choice: every matching candidate is selected. Ward's choice protection does not filter it because nothing is chosen, although multi-card deck moves still ask only for the required ordering.
 
 ### Names
 
@@ -301,10 +302,74 @@ A static ability should be represented as:
 
 ```text
 StaticAbility
-├── condition: ConditionExpr
+├── condition: ConditionExpr?
 ├── duration: Duration
-└── effect: RuleModifier
+└── modifier: StaticModifier
+    ├── Characteristic { target, characteristic, operation, amount }
+    ├── GrantKeyword { target, keyword }
+    └── Prevent { target, permission }
 ```
+
+`StaticModifier::Prevent` is continuous prevention: while the ability
+applies, matching cards cannot take the denied `Permission` action
+(questing, or exerting to sing songs). Prevention supersedes rules and
+effects that allow the action (CR 1.2.2) and is checked at the legality
+seam — quest limiters at declaration (CR 4.5.1.2), singing candidacy for
+the alternate cost (CR 5.4.4.2) — rather than as a numeric value. It is
+monotonic: one matching source suffices, so no stacking or duration
+comparison applies. Singing is a distinct permission from questing because
+the Singer keyword frames exert-to-sing as the character's own capability
+(CR 8.11.1). Continuous statics apply immediately, including to cards
+entering play later, and end the moment the source leaves the Play zone
+(CR 6.4.2.3); query-time evaluation inherits all three properties.
+
+`Predicate::SourceState` encodes wordings such as "while this character is
+exerted". The source identity comes from the evaluation scope, never from
+a name match, so duplicate copies of one card each read their own state.
+
+`CardQuery::keyword` filters by keyword possession and shares one meaning
+across static targets, selections, and count queries. In play it reads the
+effective keyword set — printed keywords, active effect-created grants,
+and continuous static grants — because the rules treat a gained keyword as
+something the card has (CR 8.1.2, CR 8.2.2); outside play only printed
+keywords can match because grants never apply there (CR 6.4.2.3). Keyword
+evaluation is depth-capped like characteristic evaluation: acyclic
+cross-static chains ("grant Reckless to characters with Evasive" reading
+Evasive another static granted) evaluate normally, while a cyclic encoding
+fails loudly rather than recursing forever or silently dropping the
+filter. Termination for acyclic chains is structural: a static's target is
+evaluated only when it grants the queried kind, so unrelated grants never
+re-enter the question being answered.
+
+`StaticModifier::GrantKeyword` is the continuous form of a keyword grant:
+unlike an effect-created `GrantKeyword` instance it carries no runtime
+identity or duration of its own — it exists exactly while its source is in
+play and its condition holds, so expiry and leaves-play cleanup never apply
+to it. It feeds the same `has_keyword` / valued-keyword query paths as
+configured keywords and effect grants, so keyword-driven legality (Evasive,
+Ward, Reckless, Rush, Bodyguard) reacts to it without a parallel system.
+Non-valued keyword duplicates deduplicate at query time; valued instances
+such as Challenger stack across copies (CR 8.1.2).
+
+The modifier target is typed rather than name-shaped:
+`StaticTarget::Source` encodes “this character” as the source object
+itself, so two copies of the same card in play never buff each other
+through it; `StaticTarget::Query` is a zone query re-evaluated
+continuously, and combined with `exclude: Source` it encodes “your other
+characters”. Printed statics evaluate at query time: each copy applies
+exactly once, an opponent's objects are outside a `You` owner scope, and
+the modifier ceases the moment its source leaves play because only
+in-play sources are scanned.
+
+Because evaluation happens at query time, count-derived amounts (“+1
+strength for each card in your hand”) and conditional application
+(“while you have a Captain character in play”) recalculate immediately
+when the underlying state changes — no event or manual refresh is
+involved. Amounts, conditions, and target filters may read other
+characteristics; that re-entry is depth-capped, so a cyclic encoding
+fails loudly as an evaluation error rather than recursing forever,
+while acyclic indirection — counting characters filtered by a
+characteristic the static does not modify — evaluates normally.
 
 ## Trigger semantics
 
@@ -331,6 +396,46 @@ instance or per generated trigger, observable by state checks); once-per-
 resolution receipts live in the resolution context. An exhausted receipt
 resolves as an explicit, observable no-effect outcome, distinct from not
 triggering and from a declined option.
+
+Play-kind triggers — “whenever you play a character”, “whenever you play
+an item”, “whenever you play a song” — are typed event predicates:
+`TriggerExpr::CardPlayed { kind, player }` matches a `PlayedCard` event
+when the playing player satisfies `player` relative to the watching
+ability's controller and the played card carries the filtered kind. The
+kind reads event provenance rather than the card's current zone, so an
+action still matches after it leaves the Play zone for the discard.
+Songs are actions, so the `Action` filter includes them while the `Song`
+filter narrows to songs only.
+
+Challenge-banish triggers — “whenever this character banishes another
+character in a challenge”, “when this character is banished in a
+challenge” — are typed event predicates too:
+`TriggerExpr::CharacterBanishedInChallenge { participation }` matches a
+`CharacterBanishedInChallenge` event, which the game-state check records
+when a banished object took damage from a character in a challenge since
+the last check ([CR 1.8.1.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-8-1-4)).
+The event carries that attribution as provenance: the banished victim as
+the event source, plus a challenge mark naming the banisher and the
+victim's challenge role, so victim-side triggers still match even though
+the victim object leaves play before the trigger scan runs, and even
+when the banisher itself is banished in the same simultaneous damage.
+The participation selects who the watching ability must be: the
+`Banisher`, the `Victim` (optionally narrowed to the challenger or
+defender side), or `AnotherControlledVictim` for “another of your
+characters” wordings. Banishments with no challenge attribution in the
+window — effect damage, direct banishments — record a plain `Banished`
+event and never match.
+
+`ObjectRef::TriggeringChallengeBanisher` reads that event provenance when
+a triggered ability resolves, targeting the object whose challenge damage
+banished the victim. It encodes both “banish the challenging character”
+(on a defender victim) and “banish the challenged character” (on a
+challenger victim); using it outside challenge-banish trigger resolution
+fails loudly rather than targeting an arbitrary object.
+
+`Predicate::ControllerIsActive` encodes “during your turn” in guards and
+resolution conditions. It compares the active player with the resolving
+ability's controller; negating it covers opponent-turn conditions.
 
 ## Durations
 

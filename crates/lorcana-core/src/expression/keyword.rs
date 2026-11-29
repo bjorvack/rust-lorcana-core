@@ -51,7 +51,7 @@ pub enum Keyword {
 ///
 /// Duplicate grants of a non-valued keyword deduplicate by this identity
 /// (CR 8.1.2); valued keywords such as Challenger keep every instance.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum KeywordKind {
     /// See [`Keyword::Bodyguard`].
     Bodyguard,
@@ -144,6 +144,7 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
             EffectExpr::Select {
                 selection: Box::new(CardSelection {
                     query: CardQuery {
+                        keyword: None,
                         zone: Zone::Play,
                         // "another chosen character" (CR 8.13.1): the pool
                         // is every character in play, any controller.

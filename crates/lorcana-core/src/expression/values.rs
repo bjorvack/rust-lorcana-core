@@ -526,6 +526,15 @@ pub enum Predicate {
     },
     /// The event query matches the recorded history.
     EventMatches(Box<EventQuery>),
+    /// The controller of the evaluated ability or effect is the active
+    /// player, encoding "during your turn"; negation encodes an opponent's
+    /// turn.
+    ControllerIsActive,
+    /// The source object itself currently matches the state filter,
+    /// encoding wordings such as "while this character is exerted". The
+    /// source identity comes from the evaluation scope, so duplicate copies
+    /// of the same card each read their own state and never each other's.
+    SourceState(StateFilter),
 }
 
 /// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
@@ -561,6 +570,12 @@ pub struct CardQuery {
     /// Inks the card's ink set must contain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inks: Option<InkSet>,
+    /// A required keyword. In play this reads the effective keyword set —
+    /// printed keywords plus active effect-created grants and continuous
+    /// static grants (CR 8.1.2, CR 8.2.2); outside play only printed
+    /// keywords can match because grants never apply there (CR 6.4.2.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyword: Option<crate::expression::keyword::KeywordKind>,
     /// A required card state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<StateFilter>,
@@ -775,12 +790,60 @@ pub enum UsagePolicy {
     OncePerResolution,
 }
 
+/// How the source object must participate in a challenge-caused
+/// banishment for [`TriggerExpr::CharacterBanishedInChallenge`] to match.
+/// Official rule [CR 1.8.1.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-8-1-4)
+/// attributes a damage banishment to a character whose damage the victim
+/// took in a challenge since the last game state check.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ChallengeParticipation {
+    /// The source's own challenge damage banished the victim: "whenever
+    /// this character banishes another character in a challenge".
+    Banisher,
+    /// The source itself was the banished victim, in either role: "when
+    /// this character is banished in a challenge".
+    Victim,
+    /// The source itself was the banished victim and was the challenging
+    /// character: "when this character challenges and is banished".
+    ChallengerVictim,
+    /// The source itself was the banished victim and was the challenged
+    /// character: "when this character is challenged and banished".
+    DefenderVictim,
+    /// Another character controlled by the source's controller was
+    /// banished: "whenever one of your other characters is banished in a
+    /// challenge".
+    AnotherControlledVictim,
+}
+
 /// When an ability triggers. Independent trigger conditions are separate
 /// `TriggerExpr` values, not one compound predicate.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum TriggerExpr {
     /// The card carrying the ability was played.
     ThisCardPlayed,
+    /// A character was banished as a result of damage taken from a
+    /// character in a challenge, provenance-distinct from effect
+    /// banishment (CR 1.8.1.4). Victim participations match even though
+    /// the source object leaves play: the scan reads the banished card's
+    /// abilities through the event's provenance.
+    CharacterBanishedInChallenge {
+        /// How the source object must participate in the banishment.
+        participation: ChallengeParticipation,
+    },
+    /// A card of the filtered kind was played by the scoped player,
+    /// encoding "whenever you play a character/item/action" wordings.
+    /// The played card's kind reads event provenance, not its current
+    /// zone, so an action still matches after moving to the discard.
+    CardPlayed {
+        /// Which card kinds count; songs are actions, so
+        /// [`KindFilter::Action`] includes them while [`KindFilter::Song`]
+        /// narrows to songs only.
+        kind: KindFilter,
+        /// Whose play counts, relative to the trigger's controller.
+        /// [`PlayerRef::Iterated`] is never valid here: triggers match
+        /// events outside per-player iteration.
+        player: PlayerRef,
+    },
     /// A character quested; the card reference filters which quest counts,
     /// such as the source itself.
     CharacterQuested {
@@ -867,6 +930,7 @@ mod tests {
     fn serde_json_from_ron_shape_only() -> CardSelection {
         CardSelection {
             query: CardQuery {
+                keyword: None,
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,

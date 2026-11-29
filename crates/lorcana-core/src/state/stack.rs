@@ -152,6 +152,10 @@ pub struct Object {
     pub drying: bool,
     /// Damage currently on the object.
     pub damage: u32,
+    /// Challenge damage taken since the last game state check (CR 1.8.1.4);
+    /// cleared when a check completes, so only in-window damage attributes
+    /// a later banishment to the challenge.
+    pub challenge_damage: Option<crate::state::events::ChallengeDamageMark>,
     /// Ability instances currently on this object. Removed when the object
     /// leaves play; generated effects outlive the object.
     pub abilities: Vec<AbilityInstanceId>,
@@ -168,6 +172,7 @@ impl Object {
             ready,
             drying: false,
             damage: 0,
+            challenge_damage: None,
             abilities: Vec::new(),
         }
     }

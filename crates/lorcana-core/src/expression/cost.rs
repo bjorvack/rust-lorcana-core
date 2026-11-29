@@ -78,10 +78,18 @@ pub enum CostExpr {
     Ink(ValueExpr),
     /// Exert the selected cards.
     Exert(Box<CardSelection>),
+    /// Exert the object whose ability or effect is being paid for.
+    ///
+    /// Activated abilities print this as the exert symbol before the dash;
+    /// unlike a selection, it can only ever refer to the source object and
+    /// therefore cannot be satisfied by another copy of the same card.
+    ExertSource,
     /// Discard the selected cards.
     Discard(Box<CardSelection>),
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
+    /// Banish the object whose ability or effect is being paid for.
+    BanishSource,
     /// Move the selected cards to a destination zone.
     MoveCards {
         /// Which cards.
@@ -191,7 +199,11 @@ impl CostExpr {
     /// Returns the first [`CostShapeError`] found, in depth-first order.
     pub fn validate_shape(&self) -> Result<(), CostShapeError> {
         match self {
-            CostExpr::None | CostExpr::Banish(_) | CostExpr::MoveCards { .. } => Ok(()),
+            CostExpr::None
+            | CostExpr::ExertSource
+            | CostExpr::Banish(_)
+            | CostExpr::BanishSource
+            | CostExpr::MoveCards { .. } => Ok(()),
             CostExpr::All(children) | CostExpr::OneOf(children) => {
                 if children.is_empty() {
                     return Err(CostShapeError::EmptySet);
@@ -235,8 +247,10 @@ fn is_identity_claiming(leaf: &CostExpr) -> bool {
     matches!(
         leaf,
         CostExpr::Exert(_)
+            | CostExpr::ExertSource
             | CostExpr::Discard(_)
             | CostExpr::Banish(_)
+            | CostExpr::BanishSource
             | CostExpr::MoveCards { .. }
             | CostExpr::RemoveCounters(_)
     )
@@ -293,6 +307,7 @@ mod tests {
     fn selection(zone: Zone) -> CardSelection {
         CardSelection {
             query: crate::expression::values::CardQuery {
+                keyword: None,
                 zone,
                 owner: PlayerRef::You,
                 card_type: KindFilter::Any,
@@ -356,6 +371,16 @@ mod tests {
             CostExpr::Exert(Box::new(selection(Zone::Play))),
             CostExpr::Exert(Box::new(selection(Zone::Play))),
         ]);
+        assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
+    }
+
+    #[test]
+    fn repeated_source_exert_is_a_duplicate() {
+        assert_eq!(CostExpr::ExertSource.validate_shape(), Ok(()));
+        assert_eq!(CostExpr::BanishSource.validate_shape(), Ok(()));
+        let cost = CostExpr::All(vec![CostExpr::ExertSource, CostExpr::ExertSource]);
+        assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
+        let cost = CostExpr::All(vec![CostExpr::BanishSource, CostExpr::BanishSource]);
         assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
     }
 

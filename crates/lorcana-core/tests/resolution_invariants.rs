@@ -205,6 +205,7 @@ fn identical_resolutions_replay_identically() {
             EffectExpr::MoveCards {
                 selection: Box::new(CardSelection {
                     query: CardQuery {
+                        keyword: None,
                         zone: Zone::Hand,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Any,

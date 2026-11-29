@@ -25,6 +25,9 @@ pub enum ObjectRef {
     Binding(BindingId),
     /// Each player's part of a per-player bound group.
     PerPlayer(BindingId),
+    /// The object whose challenge damage banished the victim in the event
+    /// that triggered this ability.
+    TriggeringChallengeBanisher,
 }
 
 /// How much of something an operation applies: exactly the value, or up to

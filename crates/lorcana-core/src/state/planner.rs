@@ -773,6 +773,8 @@ fn plan_node(
         QuotedCost::Exert(selection) => {
             plan_leaf(state, selection, CardAction::Exert, ctx, choices, reservations)?
         }
+        QuotedCost::ExertSource => plan_source_exert(state, ctx, reservations)?,
+        QuotedCost::BanishSource => plan_source_banish(state, ctx, reservations)?,
         QuotedCost::Discard(selection) => {
             plan_leaf(state, selection, CardAction::Discard, ctx, choices, reservations)?
         }
@@ -855,6 +857,65 @@ fn plan_one_of(
         }
     }
     Err(GameStateError::InvalidMove("no payable branch"))
+}
+
+/// Plans the exertion of the object whose cost is being paid.
+///
+/// The source object is an identity-claiming resource just like a selected
+/// card: its top card is reserved so the same object cannot satisfy two
+/// exert obligations in one composite payment.
+fn plan_source_exert(
+    state: &GameState,
+    ctx: &PaymentContext,
+    reservations: &mut Reservations,
+) -> Result<NodePlan, GameStateError> {
+    let object = ctx
+        .source_object
+        .ok_or(GameStateError::InvalidMove("source-exert cost has no source object"))?;
+    let current = state.objects.get(&object).ok_or(GameStateError::UnknownObject(object))?;
+    if !current.ready {
+        return Err(GameStateError::InvalidMove("object is not ready"));
+    }
+    if ctx.exert_eligibility == ExertEligibility::ReadyAndDry && current.drying {
+        return Err(GameStateError::InvalidMove(
+            "character is drying and cannot exert for this payment",
+        ));
+    }
+    if let Some(instance) = current.top_instance() {
+        if !reservations.claimed_cards.insert(instance) {
+            return Err(GameStateError::InvalidMove(
+                "source object is already reserved by another cost obligation",
+            ));
+        }
+    }
+    Ok(NodePlan {
+        operations: vec![PaymentOperation::ExertObject { object }],
+        declared_ink: 0,
+        quoted_ink: 0,
+    })
+}
+
+/// Plans banishing the object whose cost is being paid.
+fn plan_source_banish(
+    state: &GameState,
+    ctx: &PaymentContext,
+    reservations: &mut Reservations,
+) -> Result<NodePlan, GameStateError> {
+    let object = ctx
+        .source_object
+        .ok_or(GameStateError::InvalidMove("source-banish cost has no source object"))?;
+    let current = state.objects.get(&object).ok_or(GameStateError::UnknownObject(object))?;
+    let instance = current.top_instance().ok_or(GameStateError::UnknownObject(object))?;
+    if !reservations.claimed_cards.insert(instance) {
+        return Err(GameStateError::InvalidMove(
+            "source object is already reserved by another cost obligation",
+        ));
+    }
+    Ok(NodePlan {
+        operations: vec![PaymentOperation::BanishCard { instance, from: Zone::Play }],
+        declared_ink: 0,
+        quoted_ink: 0,
+    })
 }
 
 /// Plans a card-selection leaf.
@@ -1591,6 +1652,11 @@ pub fn singing_candidates(
         if !state.kind_matches(&top.definition_id, KindFilter::Character) {
             continue;
         }
+        // CR 1.2.2: a prevention static denying exert-to-sing supersedes
+        // the singing capability, however high the character counts.
+        if state.prevention_applies(object_id, crate::expression::ability::Permission::SingSongs)? {
+            continue;
+        }
         if effective_singing_cost_of(state, object_id)? < song_cost {
             continue;
         }
@@ -1630,6 +1696,7 @@ pub fn plan_singing(
         .collect();
     let selection = CardSelection {
         query: CardQuery {
+            keyword: None,
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
@@ -1813,11 +1880,11 @@ pub fn pay_shift(
 #[must_use]
 pub fn free_ability_cost(cost: &CostExpr) -> CostExpr {
     match cost {
-        CostExpr::Exert(_) => cost.clone(),
+        CostExpr::Exert(_) | CostExpr::ExertSource => cost.clone(),
         CostExpr::All(children) => {
             let exerted: Vec<CostExpr> = children
                 .iter()
-                .filter(|child| matches!(child, CostExpr::Exert(_)))
+                .filter(|child| matches!(child, CostExpr::Exert(_) | CostExpr::ExertSource))
                 .cloned()
                 .collect();
             match exerted.len() {
@@ -1966,6 +2033,7 @@ mod tests {
 
     fn query(zone: Zone, kind: KindFilter) -> CardQuery {
         CardQuery {
+            keyword: None,
             zone,
             owner: PlayerRef::You,
             card_type: kind,
@@ -2996,6 +3064,91 @@ mod tests {
         let plan = plan_payment(&state, &exert_cost(1), &effect_ctx, &mut DeterministicChoices)?;
         assert_eq!(plan.operations, vec![PaymentOperation::ExertObject { object }]);
         Ok(())
+    }
+
+    #[test]
+    fn source_exert_cost_uses_only_the_source_object() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        load(&mut state, character("test-cub", 3));
+        let (_, source) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let (_, other) = in_play(&mut state, "test-cub".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::ActivateAbility,
+            PlayerId::new(1),
+            Some(source),
+            EventCause::Ability,
+        );
+
+        let plan = plan_payment(&state, &CostExpr::ExertSource, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(plan.operations, vec![PaymentOperation::ExertObject { object: source }]);
+        assert!(!plan.operations.contains(&PaymentOperation::ExertObject { object: other }));
+        let record = commit_payment(&mut state, &plan, &ctx)?;
+        assert_eq!(record.exerted_objects, vec![source]);
+        assert!(!state.objects.get(&source).expect("source").ready);
+        assert!(state.objects.get(&other).expect("other").ready);
+        Ok(())
+    }
+
+    #[test]
+    fn source_exert_cost_requires_a_ready_source() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let (_, source) = in_play(&mut state, "test-bear".parse().expect("id"));
+        state.exert_object(source)?;
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::ActivateAbility,
+            PlayerId::new(1),
+            Some(source),
+            EventCause::Ability,
+        );
+        assert!(
+            plan_payment(&state, &CostExpr::ExertSource, &ctx, &mut DeterministicChoices).is_err()
+        );
+
+        let without_source = PaymentContext::for_effect(
+            PaymentPurpose::ActivateAbility,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        assert!(plan_payment(
+            &state,
+            &CostExpr::ExertSource,
+            &without_source,
+            &mut DeterministicChoices
+        )
+        .is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn source_banish_cost_moves_the_source_object_to_discard() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let (instance, source) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::ActivateAbility,
+            PlayerId::new(1),
+            Some(source),
+            EventCause::Ability,
+        );
+
+        let plan = plan_payment(&state, &CostExpr::BanishSource, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::BanishCard { instance, from: Zone::Play }]
+        );
+        commit_payment(&mut state, &plan, &ctx)?;
+        assert!(!state.objects.contains_key(&source));
+        assert!(state.zones.cards_in_zone(Zone::Discard, PlayerId::new(1))?.contains(&instance));
+        Ok(())
+    }
+
+    #[test]
+    fn free_ability_cost_keeps_source_exert() {
+        let cost = CostExpr::All(vec![ink(2), CostExpr::ExertSource]);
+        assert_eq!(free_ability_cost(&cost), CostExpr::ExertSource);
     }
 
     #[test]

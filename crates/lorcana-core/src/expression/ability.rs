@@ -83,18 +83,71 @@ pub struct ActivatedAbility {
     pub effect: EffectExpr,
 }
 
+/// What a static modifier applies to. Source-aware targeting is typed so
+/// "this character" never degrades into a name query that would match
+/// duplicate copies of the source card.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum StaticTarget {
+    /// A zone-scanning query, re-evaluated continuously; combined with an
+    /// `exclude` reference it encodes wordings such as "your other
+    /// characters".
+    Query(Box<CardQuery>),
+    /// The source object itself, encoding "this character". Two copies of
+    /// the same card in play never affect each other through this target.
+    Source,
+}
+
+/// A game action a prevention static denies. Prevention supersedes rules
+/// and effects that allow the action (CR 1.2.2), so the denial is a typed
+/// primitive rather than a numeric permission value: any active prevention
+/// matching the action and target makes the action illegal.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum Permission {
+    /// Questing as a turn action; checked with the other quest limiters at
+    /// declaration (CR 4.5.1.2).
+    Quest,
+    /// Exerting to sing a song as the song's alternate cost (CR 5.4.4.2);
+    /// distinct from questing because the Singer keyword frames it as the
+    /// character's own capability (CR 8.11.1).
+    SingSongs,
+}
+
 /// The continuous modifier a static ability applies.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StaticModifier {
-    /// Which cards the modifier applies to.
-    pub target_query: Box<CardQuery>,
-    /// Which characteristic or rule changes.
-    pub characteristic: ModifierCharacteristic,
-    /// How the amount combines with the current value.
-    pub operation: ModifierOperation,
-    /// The continuously recalculated amount.
-    pub amount: Box<ValueExpr>,
+pub enum StaticModifier {
+    /// A numeric characteristic modification, continuously recalculated.
+    Characteristic {
+        /// Which cards the modifier applies to.
+        target: StaticTarget,
+        /// Which characteristic or rule changes.
+        characteristic: ModifierCharacteristic,
+        /// How the amount combines with the current value.
+        operation: ModifierOperation,
+        /// The continuously recalculated amount.
+        amount: Box<ValueExpr>,
+    },
+    /// A continuous keyword grant. Unlike effect-created
+    /// [`crate::expression::effects::EffectExpr::GrantKeyword`] instances it
+    /// carries no runtime identity: it exists exactly while its source is in
+    /// play and its condition holds, and duplicate copies deduplicate by
+    /// keyword kind or stack for valued keywords (CR 8.1.2) at query time.
+    GrantKeyword {
+        /// Which cards receive the keyword.
+        target: StaticTarget,
+        /// The granted keyword instance.
+        keyword: crate::expression::keyword::Keyword,
+    },
+    /// A continuous prevention: while the ability applies, matching cards
+    /// cannot take the denied action. Like a keyword grant this carries no
+    /// runtime identity of its own; it exists exactly while the source is in
+    /// play and the condition holds (CR 6.4.2.3).
+    Prevent {
+        /// Which cards are prevented.
+        target: StaticTarget,
+        /// The denied action.
+        permission: Permission,
+    },
 }
 
 /// An ability that applies while its condition holds, recalculated from

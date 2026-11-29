@@ -100,10 +100,14 @@ pub enum QuotedCost {
     Ink(u32),
     /// Exert the selected cards.
     Exert(Box<CardSelection>),
+    /// Exert the object whose ability or effect is being paid for.
+    ExertSource,
     /// Discard the selected cards.
     Discard(Box<CardSelection>),
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
+    /// Banish the object whose ability or effect is being paid for.
+    BanishSource,
     /// Move the selected cards to a destination zone.
     MoveCards {
         /// Which cards.
@@ -217,8 +221,10 @@ impl GameState {
             )),
             CostExpr::Ink(value) => Ok(QuotedCost::Ink(amount_of(value)?)),
             CostExpr::Exert(selection) => Ok(QuotedCost::Exert(selection.clone())),
+            CostExpr::ExertSource => Ok(QuotedCost::ExertSource),
             CostExpr::Discard(selection) => Ok(QuotedCost::Discard(selection.clone())),
             CostExpr::Banish(selection) => Ok(QuotedCost::Banish(selection.clone())),
+            CostExpr::BanishSource => Ok(QuotedCost::BanishSource),
             CostExpr::MoveCards { cards, destination, placement } => Ok(QuotedCost::MoveCards {
                 cards: cards.clone(),
                 destination: *destination,
@@ -315,6 +321,7 @@ mod tests {
 
     fn query(zone: Zone, kind: KindFilter) -> CardQuery {
         CardQuery {
+            keyword: None,
             zone,
             owner: PlayerRef::You,
             card_type: kind,

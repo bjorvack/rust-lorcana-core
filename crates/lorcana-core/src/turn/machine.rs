@@ -978,6 +978,14 @@ impl TurnMachine {
                 RejectionKind::CharacterNotAvailable { reason: "character is drying" }.into()
             );
         }
+        // CR 4.5.1.2 with CR 1.2.2: continuous prevention statics are
+        // quest limiters checked at declaration, superseding permission.
+        if self.state.prevention_applies(object, crate::expression::ability::Permission::Quest)? {
+            return Err(RejectionKind::CharacterNotAvailable {
+                reason: "a prevention effect keeps this character from questing",
+            }
+            .into());
+        }
         // CR 8.7.2: a Reckless character can't quest.
         if self.state.has_keyword(object, KeywordKind::Reckless)? {
             return Err(RejectionKind::CharacterNotAvailable {
@@ -1364,17 +1372,35 @@ impl TurnMachine {
                         .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
                 };
                 let defender_damage = strength_of(&self.state, defender)?;
-                // CR 4.6.6.2: all damage is dealt simultaneously.
+                // CR 4.6.6.2: all damage is dealt simultaneously. The
+                // victim carries a mark of the challenge damage so the
+                // following game state check can attribute a banishment
+                // to the challenge (CR 1.8.1.4).
                 let mut candidate = self.state.clone();
-                for (_attacker, victim, amount) in [
-                    (challenger, defender, challenger_damage),
-                    (defender, challenger, defender_damage),
+                for (attacker, victim, amount, victim_role) in [
+                    (
+                        challenger,
+                        defender,
+                        challenger_damage,
+                        crate::state::events::ChallengeRole::Defender,
+                    ),
+                    (
+                        defender,
+                        challenger,
+                        defender_damage,
+                        crate::state::events::ChallengeRole::Challenger,
+                    ),
                 ] {
                     if amount == 0 {
                         continue;
                     }
                     if let Some(victim_object) = candidate.objects.get_mut(&victim) {
                         victim_object.damage = victim_object.damage.saturating_add(amount);
+                        victim_object.challenge_damage =
+                            Some(crate::state::events::ChallengeDamageMark {
+                                banisher: attacker,
+                                victim_role,
+                            });
                     }
                 }
                 for (attacker, victim, amount) in [

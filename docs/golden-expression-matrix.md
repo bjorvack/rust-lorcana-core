@@ -295,7 +295,7 @@ The singer set comes from the payment record, not from a fresh board query, so t
 ```text
 ActivatedAbility {
     cost: All([
-        Exert(ThisCard),
+        ExertSource,
         Reveal { from: Hand(Controller),
                  constraint: SharedName { quantity: Exactly(2) },
                  bind: "revealed" },

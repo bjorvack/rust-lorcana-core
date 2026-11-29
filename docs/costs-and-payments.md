@@ -14,8 +14,10 @@ enum CostExpr {
 
     Ink(ValueExpr),
     Exert(Selection),
+    ExertSource,
     Discard(Selection),
     Banish(Selection),
+    BanishSource,
     MoveCards {
         cards: Selection,
         destination: Zone,
@@ -30,6 +32,11 @@ enum CostExpr {
 ```
 
 The atomic variants will grow as official mechanics require them. The algebra cannot predict a wholly new atomic payment mechanic; it can only compose known payment operations.
+
+`ExertSource` and `BanishSource` are source-referencing leaves for activated
+abilities such as item exert costs and “banish this item” costs. They are not
+selections: another copy of the same card can never satisfy them, and the
+planner resolves them from the payment context's source object.
 
 ### Paying ink
 
@@ -53,8 +60,8 @@ For example:
 ```ron
 cost: All([
     Ink(Fixed(1)),
-    Exert(ThisCard),
-    Banish(ThisCard),
+    ExertSource,
+    BanishSource,
 ])
 ```
 
@@ -70,7 +77,7 @@ Official rule [CR 4.3.2.4](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2
 cost: OneOf([
     All([
         Ink(Fixed(2)),
-        Exert(ThisCard),
+        ExertSource,
     ]),
     Discard(Cards(
         query: CardQuery(
@@ -293,4 +300,4 @@ Lore totals now live on `GameState` (`lore`, `lore_of`, `gain_lore`), so a `Lose
 
 ### Singing and Shift
 
-`singing_candidates` returns the controller's ready, dry characters whose effective singing cost meets the song's cost; `effective_singing_cost` implements Singer N counting as cost N only while singing (CR 8.11.1), and the state-aware `effective_singing_cost_of` prefers a printed Singer over an active granted Singer before falling back to the printed ink cost. "Counts as +N to sing songs" effects are not modeled yet. `shift_targets` enforces the keyword's target requirement (same-name for Set 1), and the Shift cost — ink or not — is planned through the shared algebra. Free ability use strips every obligation except exert from the ability cost (CR 1.5.5.4).
+`singing_candidates` returns the controller's ready, dry characters whose effective singing cost meets the song's cost; `effective_singing_cost` implements Singer N counting as cost N only while singing (CR 8.11.1), and the state-aware `effective_singing_cost_of` prefers a printed Singer over an active granted Singer before falling back to the printed ink cost. "Counts as +N to sing songs" effects are not modeled yet. `shift_targets` enforces the keyword's target requirement (same-name for Set 1), and the Shift cost — ink or not — is planned through the shared algebra. Free ability use strips every obligation except exert from the ability cost (CR 1.5.5.4); both selected exerts and `ExertSource` are retained.
