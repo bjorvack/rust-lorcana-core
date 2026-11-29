@@ -1,0 +1,334 @@
+//! Behavior tests for encoded Set 1 cards using the real catalog data.
+
+#![expect(clippy::expect_used, reason = "integration fixtures stay loud by design")]
+#![expect(clippy::panic, reason = "test-shape mismatches stay loud by design")]
+
+mod support;
+
+use support::{
+    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, BehaviorScenario,
+    ChoiceScript, EventExpectation, ObjectArrangement,
+};
+
+use lorcana_core::expression::values::EventKind;
+use lorcana_core::schema::CardDefinitionId;
+use lorcana_core::state::{PlayerId, Visibility, Zone};
+use lorcana_core::turn::{TurnCommand, TurnMachine};
+
+#[test]
+fn ursula_power_hungry_lore_loss_drives_optional_draw() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("ursula", p1, "ursula-power-hungry")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 7)
+        .lore(p2, 1)
+        .script([ChoiceScript::bag_from_source("ursula"), ChoiceScript::accept()])
+        .begin_behavior()
+        .play_card("ursula");
+
+    scenario
+        .expect_lore(p2, 0)
+        .expect_zone_count(Zone::Hand, p1, 1)
+        .expect_in_play("ursula", p1)
+        .expect_behavior_event(EventExpectation::new().kind(EventKind::CardDrawn));
+}
+
+#[test]
+fn friends_on_the_other_side_draws_two_cards() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("friends", p1, "friends-on-the-other-side")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .play_card("friends");
+
+    scenario
+        .expect_zone_count(Zone::Hand, p1, 2)
+        .expect_in_zone("friends", Zone::Discard, p1)
+        .expect_event_order(&[EventKind::PlayedCard, EventKind::CardDrawn, EventKind::CardDrawn]);
+}
+
+#[test]
+fn jafar_keeper_of_secrets_strength_tracks_hand_size_continuously() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let jafar: CardDefinitionId = "jafar-keeper-of-secrets".parse().expect("jafar id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let object = arrange_in_play(&mut machine, p1, &jafar);
+    let strength = |machine: &TurnMachine| {
+        machine
+            .state()
+            .effective_characteristic(
+                object,
+                lorcana_core::expression::values::Characteristic::Strength,
+            )
+            .expect("strength")
+    };
+
+    // Setup deals an opening hand; clear it so the count is controlled.
+    let opening: Vec<_> =
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").to_vec();
+    for card in opening {
+        machine
+            .state_mut()
+            .move_card(card, Zone::Discard, p1, Visibility::FaceUp, None)
+            .expect("clear hand");
+    }
+    assert_eq!(strength(&machine), 0, "printed zero with an empty hand");
+
+    let dealt = (0..3).map(|_| deal_to_hand(&mut machine, p1, &filler)).collect::<Vec<_>>();
+    assert_eq!(strength(&machine), 3, "+1 per card in hand, no refresh event");
+    machine
+        .state_mut()
+        .move_card(dealt[0], Zone::Discard, p1, Visibility::FaceUp, None)
+        .expect("discard one");
+    assert_eq!(strength(&machine), 2, "the count drops immediately");
+}
+
+#[test]
+fn hades_king_of_olympus_counts_other_villains_once_each() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario.card_in_play("first", p1, "hades-king-of-olympus");
+    scenario.expect_characteristic(
+        "first",
+        lorcana_core::expression::values::Characteristic::Lore,
+        1,
+    );
+
+    scenario.card_in_play("second", p1, "hades-king-of-olympus");
+    scenario
+        .expect_characteristic("first", lorcana_core::expression::values::Characteristic::Lore, 2)
+        .expect_characteristic("second", lorcana_core::expression::values::Characteristic::Lore, 2);
+
+    scenario.card_in_play("opposing", p2, "ursula-power-hungry");
+    scenario.expect_characteristic(
+        "first",
+        lorcana_core::expression::values::Characteristic::Lore,
+        2,
+    );
+
+    scenario.card_in_play("friendly", p1, "ursula-power-hungry");
+    scenario.expect_characteristic(
+        "first",
+        lorcana_core::expression::values::Characteristic::Lore,
+        3,
+    );
+    let friendly = scenario.object("friendly");
+    scenario
+        .machine_mut()
+        .state_mut()
+        .move_object(friendly, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("banish ursula");
+    scenario.expect_characteristic(
+        "first",
+        lorcana_core::expression::values::Characteristic::Lore,
+        2,
+    );
+}
+
+#[test]
+fn starkey_hooks_henchman_gains_lore_only_while_a_captain_is_in_play() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let starkey: CardDefinitionId = "starkey-hooks-henchman".parse().expect("starkey id");
+    let hook: CardDefinitionId = "captain-hook-forceful-duelist".parse().expect("hook id");
+    let mut machine = machine_with_catalog(&registry);
+    let object = arrange_in_play(&mut machine, p1, &starkey);
+    let lore = |machine: &TurnMachine| {
+        machine
+            .state()
+            .effective_characteristic(
+                object,
+                lorcana_core::expression::values::Characteristic::Lore,
+            )
+            .expect("lore")
+    };
+    assert_eq!(lore(&machine), 1, "printed lore with no Captain");
+
+    arrange_in_play(&mut machine, p2, &hook);
+    assert_eq!(lore(&machine), 1, "an opponent's Captain does not satisfy the condition");
+
+    let friendly = arrange_in_play(&mut machine, p1, &hook);
+    assert_eq!(lore(&machine), 2, "your Captain turns the bonus on immediately");
+    machine
+        .state_mut()
+        .move_object(friendly, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("banish hook");
+    assert_eq!(lore(&machine), 1, "and losing the Captain turns it off again");
+}
+
+use lorcana_core::expression::keyword::KeywordKind;
+
+fn has_keyword(
+    machine: &TurnMachine,
+    object: lorcana_core::state::ObjectInstanceId,
+    kind: KeywordKind,
+) -> bool {
+    machine.state().has_keyword(object, kind).expect("keyword query")
+}
+
+#[test]
+fn aurora_dreaming_guardian_grants_ward_to_other_characters_only() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let aurora: CardDefinitionId = "aurora-dreaming-guardian".parse().expect("aurora id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let aurora_object = arrange_in_play(&mut machine, p1, &aurora);
+    let ally = arrange_in_play(&mut machine, p1, &filler);
+
+    assert!(has_keyword(&machine, ally, KeywordKind::Ward), "the ally gains Ward");
+    assert!(!has_keyword(&machine, aurora_object, KeywordKind::Ward), "Aurora excludes herself");
+
+    machine
+        .state_mut()
+        .move_object(aurora_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("banish aurora");
+    assert!(!has_keyword(&machine, ally, KeywordKind::Ward), "Ward ceases with its source");
+}
+
+#[test]
+fn pascal_gains_evasive_only_with_another_character_in_play() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let pascal: CardDefinitionId = "pascal-rapunzels-companion".parse().expect("pascal id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let pascal_object = arrange_in_play(&mut machine, p1, &pascal);
+
+    assert!(!has_keyword(&machine, pascal_object, KeywordKind::Evasive), "alone, no Evasive");
+    let ally = arrange_in_play(&mut machine, p1, &filler);
+    assert!(has_keyword(&machine, pascal_object, KeywordKind::Evasive), "an ally switches it on");
+    assert!(!has_keyword(&machine, ally, KeywordKind::Evasive), "the ally itself is unaffected");
+    machine
+        .state_mut()
+        .move_object(ally, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("banish ally");
+    assert!(!has_keyword(&machine, pascal_object, KeywordKind::Evasive), "alone again, off");
+}
+
+#[test]
+fn robin_hood_gains_evasive_only_during_the_controllers_turn() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let robin: CardDefinitionId = "robin-hood-unrivaled-archer".parse().expect("robin id");
+    let mut machine = machine_with_catalog(&registry);
+    let object = arrange_in_play(&mut machine, p1, &robin);
+
+    assert_eq!(machine.state().turn.active_player, p1, "fixture sanity");
+    assert!(has_keyword(&machine, object, KeywordKind::Evasive), "on during the controller's turn");
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+    assert!(!has_keyword(&machine, object, KeywordKind::Evasive), "off during the opponent's turn");
+}
+
+#[test]
+fn flotsam_and_jetsam_grant_each_other_across_names() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let flotsam: CardDefinitionId = "flotsam-ursulas-spy".parse().expect("flotsam id");
+    let jetsam: CardDefinitionId = "jetsam-ursulas-spy".parse().expect("jetsam id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let flotsam_object = arrange_in_play(&mut machine, p1, &flotsam);
+    let jetsam_object = arrange_in_play(&mut machine, p1, &jetsam);
+    let ally = arrange_in_play(&mut machine, p1, &filler);
+
+    assert!(has_keyword(&machine, jetsam_object, KeywordKind::Rush), "Flotsam grants Jetsam Rush");
+    assert!(
+        has_keyword(&machine, flotsam_object, KeywordKind::Evasive),
+        "Jetsam grants Flotsam Evasive"
+    );
+    // Flotsam carries printed Rush and Jetsam printed Evasive; the grants are
+    // scoped by printed name, so an unrelated ally gains neither.
+    assert!(!has_keyword(&machine, ally, KeywordKind::Rush), "an unrelated ally is untouched");
+    assert!(!has_keyword(&machine, ally, KeywordKind::Evasive), "an unrelated ally is untouched");
+
+    // A second copy of Jetsam does not double up the boolean grant, and the
+    // name-scoped grant still reaches the first Jetsam only.
+    let second_jetsam = arrange_in_play(&mut machine, p1, &jetsam);
+    assert!(has_keyword(&machine, jetsam_object, KeywordKind::Rush), "still exactly granted");
+    assert!(has_keyword(&machine, second_jetsam, KeywordKind::Rush), "every Jetsam benefits");
+}
+
+#[test]
+fn mother_gothel_prevents_opposing_quests_only_while_exerted() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("gothel", p1, "mother-gothel-selfish-manipulator")
+        .arrange_object("gothel", ObjectArrangement::new().exerted().dry())
+        .card_in_play("opposing", p2, "abu-mischievous-monkey")
+        .arrange_object("opposing", ObjectArrangement::new().ready().dry())
+        .active_player(p2)
+        .begin_behavior();
+
+    let opposing = scenario.object("opposing");
+    scenario.expect_command_rejected(TurnCommand::Quest { object: opposing });
+
+    scenario.arrange_object("gothel", ObjectArrangement::new().ready());
+    scenario.quest("opposing").expect_object_state("opposing", false, false, 0);
+}
+
+#[test]
+fn ariel_on_human_legs_cannot_sing_but_can_quest() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let ariel: CardDefinitionId = "ariel-on-human-legs".parse().expect("ariel id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let ariel_object = arrange_in_play(&mut machine, p1, &ariel);
+    machine.state_mut().ready_object(ariel_object).expect("ready ariel");
+    machine.state_mut().objects.get_mut(&ariel_object).expect("object").drying = false;
+    let plain = arrange_in_play(&mut machine, p1, &filler);
+    machine.state_mut().ready_object(plain).expect("ready filler");
+    machine.state_mut().objects.get_mut(&plain).expect("object").drying = false;
+
+    // Ariel costs 3: high enough for cheap songs, ready, and dry — yet never
+    // a singing candidate, while an unaffected character is.
+    let candidates = lorcana_core::state::planner::singing_candidates(machine.state(), p1, 2)
+        .expect("candidates");
+    assert!(!candidates.contains(&ariel_object), "Ariel cannot exert to sing");
+    assert!(candidates.contains(&plain), "the unaffected character still sings");
+
+    // The prevention is scoped to singing: questing stays legal.
+    machine.submit(TurnCommand::Quest { object: ariel_object }).expect("ariel can still quest");
+}
+
+#[test]
+fn captain_hook_ruthless_pirate_makes_evasive_opponents_reckless_while_exerted() {
+    let registry = load_registry();
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let hook: CardDefinitionId = "captain-hook-ruthless-pirate".parse().expect("hook id");
+    let jetsam: CardDefinitionId = "jetsam-ursulas-spy".parse().expect("evasive id");
+    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
+    let mut machine = machine_with_catalog(&registry);
+    let hook_object = arrange_in_play(&mut machine, p1, &hook);
+    // Jetsam carries printed Evasive; the filler does not.
+    let evasive_object = arrange_in_play(&mut machine, p2, &jetsam);
+    let plain_object = arrange_in_play(&mut machine, p2, &filler);
+    machine.state_mut().exert_object(hook_object).expect("exert hook");
+
+    assert!(
+        has_keyword(&machine, evasive_object, KeywordKind::Reckless),
+        "the Evasive opposing character gains Reckless"
+    );
+    assert!(
+        !has_keyword(&machine, plain_object, KeywordKind::Reckless),
+        "the non-Evasive opposing character does not"
+    );
+
+    machine.state_mut().ready_object(hook_object).expect("ready hook");
+    assert!(
+        !has_keyword(&machine, evasive_object, KeywordKind::Reckless),
+        "the grant lifts the moment Hook readies"
+    );
+}

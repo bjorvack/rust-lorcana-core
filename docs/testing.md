@@ -146,6 +146,61 @@ For complex cards, tests should assert:
 - payment context,
 - player decisions.
 
+Catalog-backed tests should use the reusable scenario harness in
+`crates/lorcana-cards/tests/support/` rather than repeating setup machinery. A
+`BehaviorScenario` loads the real Set 1 catalog, completes setup, normalizes the
+opening hands back into the decks, and then arranges only labeled test-relevant
+state:
+
+```rust
+let mut scenario = BehaviorScenario::new();
+scenario
+    .card_in_play("gothel", p1(), "mother-gothel-selfish-manipulator")
+    .arrange_object("gothel", ObjectArrangement::new().exerted().dry())
+    .card_in_play("opposing", p2(), "abu-mischievous-monkey")
+    .arrange_object("opposing", ObjectArrangement::new().ready().dry())
+    .active_player(p2())
+    .cards_in_inkwell(p1(), "abu-mischievous-monkey", 3)
+    .lore(p2(), 1)
+    .begin_behavior();
+```
+
+Labels identify cards and in-play objects in later commands, choice scripts, and
+assertions. Arrangement can place cards in hand, deck, discard, inkwell, or play
+and can explicitly set readiness, drying state, damage, lore, and active player.
+Unknown card definitions, duplicate labels, unknown players, and impossible zone
+arrangements fail during setup with the label or arrangement in the diagnostic.
+
+Direct arrangement is setup noise, not behavior evidence. Call `begin_behavior()`
+after arrangement; event assertions inspect only events after that watermark.
+Use `machine_mut()` only for bespoke interactions the harness does not model;
+do not treat direct mutation during behavior as a substitute for the public
+command seam.
+
+
+Behavior drivers use ordinary engine seams: `play_card`, `activate_ability`,
+`quest`, `challenge`, and `end_turn` submit `TurnCommand`s, then pump resolution
+until the machine is idle. Meaningful resolution answers are explicit
+`ChoiceScript`s: optional accept/decline, labeled cards, all candidates, players,
+single or multiple modes, cost branches, ordering, replacement selection, and
+bag entries matched by source label. The pump fails when a choice is unscripted,
+when a script has the wrong kind or names a non-candidate, when a bag source is
+ambiguous or absent, or when scripts remain unused. Payment planner decisions
+are currently deterministic inside the engine rather than exposed as interactive
+turn choices; arrange unambiguous ink or assert payment provenance instead of
+inventing a separate payment-script model.
+
+Assertions are semantic and focused. Prefer `expect_in_zone`,
+`expect_zone_count`, `expect_in_play`, `expect_object_state`, `expect_lore`,
+`expect_characteristic`, `expect_keyword`, `expect_behavior_event`, and
+`expect_event_order` over equality of raw `GameState`. Raw state contains
+instance allocation, setup residue, visibility internals, and ordering details
+that are irrelevant to most card behavior. Full-state equality remains useful
+for one purpose: `expect_command_rejected` compares the complete state before
+and after a rejected command to prove the validation seam changed nothing.
+Complex timing interactions may still use bespoke `TurnMachine` access when the
+harness would hide the interaction being tested.
+
 ### 8. Golden expression matrix
 
 Before expanding runtime behavior, validate the AST against high-risk official interactions. The completed matrix lives in [`golden-expression-matrix.md`](golden-expression-matrix.md).
