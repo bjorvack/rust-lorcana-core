@@ -42,4 +42,4 @@ That must pass:
 - all workspace tests
 - rustdoc build with warnings denied
 
-Add or update tests for changed behavior and bug fixes. A bug fix without a regression test is incomplete. Follow the review checklist in [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
+Add or update tests for changed behavior and bug fixes. When a bug is found, always capture it with a regression test; where practical, write the failing test before the fix. A bug fix without a regression test is incomplete. Follow the review checklist in [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
