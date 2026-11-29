@@ -9,6 +9,12 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 1 or more can {E} to sing this song for free.)\nLook at the top 3 cards of your deck. Put them back on the top of your deck in any order.",
+        effects: [
+            Sequence([LookAt(from: TopOfDeck(count: 3, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController)]),
+        ],
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "065", rarity: Uncommon, language: "en"),

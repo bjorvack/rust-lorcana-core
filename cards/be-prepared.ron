@@ -9,6 +9,12 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters.",
+        effects: [
+            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]),
+        ],
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "128", rarity: Rare, language: "en"),

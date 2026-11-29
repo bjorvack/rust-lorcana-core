@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Of Motunui", strength: 1, willpower: 6, lore: 3),
         classifications: ["Storyborn", "Hero", "Princess"],
         text: "WE CAN FIX IT Whenever this character quests, you may ready your other Princess characters. They can't quest for the rest of this turn.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Princess"]), exclude: Some(Source)), quantity: AllMatching), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "014", rarity: Rare, language: "en"),

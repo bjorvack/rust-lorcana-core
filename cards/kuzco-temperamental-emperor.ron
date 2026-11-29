@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "King"],
         text: "Ward (Opponents can't choose this character except to challenge.)\nNO TOUCHY! When this character is challenged and banished, you may banish the challenging character.",
         keywords: [Ward],
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "084", rarity: Rare, language: "en"),

@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Dreamborn", "Hero", "Musketeer"],
         text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nALL FOR ONE Your other Musketeer characters get +1 {S}.",
         keywords: [Bodyguard],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Musketeer"]), exclude: Some(Source))), characteristic: Strength, operation: Add, amount: Fixed(1)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "186", rarity: Rare, language: "en"),

@@ -9,6 +9,12 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 5 or more can {E} to sing this song for free.)\nEach player discards their hand and draws 7 cards.",
+        effects: [
+            PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching, chooser: Specific(Iterated))), Draw(player: Iterated, count: Fixed(7))]),
+        ],
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "195", rarity: SuperRare, language: "en"),

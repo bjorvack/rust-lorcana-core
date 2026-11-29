@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Sorceress", strength: 2, willpower: 2, lore: 1),
         classifications: ["Storyborn", "Villain", "Sorcerer"],
         text: "CAST MY SPELL! When you play this character, you may draw a card.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "049", rarity: Common, language: "en"),

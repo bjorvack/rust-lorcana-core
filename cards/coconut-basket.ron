@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "CONSIDER THE COCONUT Whenever you play a character, you may remove up to 2 damage from chosen character.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CardPlayed(kind: Character, player: You), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "166", rarity: Uncommon, language: "en"),

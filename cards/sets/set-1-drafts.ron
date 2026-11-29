@@ -13,7 +13,17 @@ DraftCatalog(
             DraftClause(
                 text: "Each player discards their hand and draws 7 cards.",
                 target: Effects,
-                ron: "PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching)), Draw(player: Iterated, count: Fixed(7))])",
+                ron: "PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching, chooser: Specific(Iterated))), Draw(player: Iterated, count: Fixed(7))])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "aladdin-heroic-outlaw",
+            clauses: [
+            DraftClause(
+                text: "During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Sequence([GainLore(player: You, amount: Fixed(2)), ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(2)))]), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))",
             ),
             ],
         ),
@@ -23,7 +33,37 @@ DraftCatalog(
             DraftClause(
                 text: "When you play this character, each opponent loses 1 lore.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ariel-on-human-legs",
+            clauses: [
+            DraftClause(
+                text: "This character can't ⟳ to sing songs.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Prevent(target: Source, permission: SingSongs)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ariel-spectacular-singer",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, look at the top 4 cards of your deck. You may reveal a song card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([LookAt(from: TopOfDeck(count: 4, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Song, filter_group: Some(\"looked\")), quantity: UpTo(1), visibility: PrivateToChooser), bind: \"taken\"), Reveal(from: Group(\"taken\"), visibility: Public), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"taken\")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\"), group: Some(GroupFilter(group: \"taken\", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ariel-whoseit-collector",
+            clauses: [
+            DraftClause(
+                text: "Whenever you play an item, you may ready this character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Ready(target: Source), bind_outcome: None)))",
             ),
             ],
         ),
@@ -33,7 +73,27 @@ DraftCatalog(
             DraftClause(
                 text: "When you play this character, chosen character gets -2 ¤ this turn.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "aurora-dreaming-guardian",
+            clauses: [
+            DraftClause(
+                text: "Your other characters gain Ward. (Opponents can't choose them except to challenge.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))), keyword: Ward)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "be-our-guest",
+            clauses: [
+            DraftClause(
+                text: "Look at the top 4 cards of your deck. You may reveal a\ncharacter card and put it into your hand. Put the rest\non the bottom of your deck in any order.",
+                target: Effects,
+                ron: "Sequence([LookAt(from: TopOfDeck(count: 4, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Character, filter_group: Some(\"looked\")), quantity: UpTo(1), visibility: PrivateToChooser), bind: \"taken\"), Reveal(from: Group(\"taken\"), visibility: Public), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"taken\")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\"), group: Some(GroupFilter(group: \"taken\", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])",
             ),
             ],
         ),
@@ -43,7 +103,7 @@ DraftCatalog(
             DraftClause(
                 text: "Banish all characters.",
                 target: Effects,
-                ron: "Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching)))",
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))])",
             ),
             ],
         ),
@@ -53,7 +113,7 @@ DraftCatalog(
             DraftClause(
                 text: "When you play this character, you may banish chosen item.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)))), bind_outcome: None)))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))]), bind_outcome: None)))",
             ),
             ],
         ),
@@ -68,12 +128,32 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "beasts-mirror",
+            clauses: [
+            DraftClause(
+                text: "If you have no cards in your hand, draw a card.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"show_me\", cost: All([ExertSource, Ink(Fixed(3))]), effect: If(condition: Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any))), op: Equal, right: Fixed(0))), then_effect: Draw(player: You, count: Fixed(1)), else_effect: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "belle-strange-but-special",
+            clauses: [
+            DraftClause(
+                text: "While you have 10 or more cards in your inkwell, this character gets +4 ◊.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(4)), condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Inkwell, owner: You, card_type: Any))), op: GreaterOrEqual, right: Fixed(10))))))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "break",
             clauses: [
             DraftClause(
                 text: "Banish chosen item.",
                 target: Effects,
-                ron: "Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1))))",
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))])",
             ),
             ],
         ),
@@ -88,12 +168,62 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "captain-hook-ruthless-pirate",
+            clauses: [
+            DraftClause(
+                text: "While this character is exerted, opposing characters with Evasive gain Reckless. (They can't quest and must challenge if able.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: Opponent, card_type: Character, keyword: Some(Evasive))), keyword: Reckless), condition: Some(Predicate(SourceState(Exerted)))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "cheshire-cat-not-all-there",
+            clauses: [
+            DraftClause(
+                text: "When this character is challenged and banished, banish the challenging character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Banish(target: Referenced(TriggeringChallengeBanisher))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "cinderella-gentle-and-kind",
+            clauses: [
+            DraftClause(
+                text: "Remove up to 3 damage from chosen Princess character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"a_wonderful_dream\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some([\"Princess\"])), quantity: Exactly(1)), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(3)))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "coconut-basket",
+            clauses: [
+            DraftClause(
+                text: "Whenever you play a character, you may remove up to 2 damage from chosen character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CardPlayed(kind: Character, player: You), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "control-your-temper",
             clauses: [
             DraftClause(
                 text: "Chosen character gets -2 ¤ this turn.",
                 target: Effects,
-                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])",
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "cruella-de-vil-miserable-as-usual",
+            clauses: [
+            DraftClause(
+                text: "When this character is challenged and banished, you may return chosen character to their player's hand.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
             ),
             ],
         ),
@@ -108,6 +238,26 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "develop-your-brain",
+            clauses: [
+            DraftClause(
+                text: "Look at the top 2 cards of your deck. Put one into your\nhand and the other on the bottom of the deck.",
+                target: Effects,
+                ron: "Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: UpTo(1), visibility: PrivateToChooser), bind: \"taken\"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"taken\")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\"), group: Some(GroupFilter(group: \"taken\", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "dinglehopper",
+            clauses: [
+            DraftClause(
+                text: "Remove up to 1 damage from chosen character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"straighten_hair\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(1)))])))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "do-it-again",
             clauses: [
             DraftClause(
@@ -118,12 +268,52 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "donald-duck-musketeer",
+            clauses: [
+            DraftClause(
+                text: "During your turn, your Musketeer characters gain Evasive. (They can challenge characters with Evasive.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Musketeer\"]))), keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "dr-facilier-remarkable-gentleman",
+            clauses: [
+            DraftClause(
+                text: "Whenever you play a song, you may look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: Exactly(1), visibility: PrivateToChooser), bind: \"top_card\"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"top_card\")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\"), group: Some(GroupFilter(group: \"top_card\", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "dragon-fire",
             clauses: [
             DraftClause(
                 text: "Banish chosen character.",
                 target: Effects,
-                ron: "Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))))",
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "elsa-snow-queen",
+            clauses: [
+            DraftClause(
+                text: "Exert chosen opposing character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"freeze\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), Exert(target: Binding(\"chosen\"))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "eye-of-the-fates",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gets +1 ◊ this turn.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"see_the_future\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Lore, amount: Resolved(Fixed(1)), operation: Add, duration: ThisTurn)])))",
             ),
             ],
         ),
@@ -144,6 +334,26 @@ DraftCatalog(
                 text: "Deal 2 damage to chosen character.",
                 target: Effects,
                 ron: "DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "fishbone-quill",
+            clauses: [
+            DraftClause(
+                text: "Put any card from your hand into your inkwell facedown.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"go_ahead_and_sign\", cost: ExertSource, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "flotsam-ursulas-spy",
+            clauses: [
+            DraftClause(
+                text: "Your characters named Jetsam gain Rush.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: \"Jetsam\", mode: PrintedName)))), keyword: Rush)))",
             ),
             ],
         ),
@@ -178,12 +388,42 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "goofy-musketeer",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may remove up to 2 damage from each of your Musketeer characters.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Musketeer\"])), quantity: AllMatching), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "grab-your-sword",
             clauses: [
             DraftClause(
                 text: "Deal 2 damage to each opposing character.",
                 target: Effects,
                 ron: "DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(2)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "hades-infernal-schemer",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may put chosen opposing character into their player's inkwell facedown.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "hades-king-of-olympus",
+            clauses: [
+            DraftClause(
+                text: "This character gets +1 ◊ for each other Villain character you have in play.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Villain\"]), exclude: Some(Source)))))))",
             ),
             ],
         ),
@@ -248,6 +488,51 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "jafar-keeper-of-secrets",
+            clauses: [
+            DraftClause(
+                text: "This character gets +1 ¤ for each card in your hand.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Strength, operation: Add, amount: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any))))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "jasmine-queen-of-agrabah",
+            clauses: [
+            DraftClause(
+                text: "When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))",
+            ),
+            DraftClause(
+                text: "When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "jetsam-ursulas-spy",
+            clauses: [
+            DraftClause(
+                text: "Your characters named Flotsam gain Evasive.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: \"Flotsam\", mode: PrintedName)))), keyword: Evasive)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "kuzco-temperamental-emperor",
+            clauses: [
+            DraftClause(
+                text: "When this character is challenged and banished, you may banish the challenging character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "lady-tremaine-wicked-stepmother",
             clauses: [
             DraftClause(
@@ -268,12 +553,22 @@ DraftCatalog(
             ],
         ),
         CardDraft(
-            id: "let-it-go",
+            id: "magic-golden-flower",
             clauses: [
             DraftClause(
-                text: "Put chosen character into their player's inkwell facedown and\nexerted.",
-                target: Effects,
-                ron: "MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)",
+                text: "Remove up to 3 damage from chosen character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"healing_pollen\", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(3)))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "magic-mirror",
+            clauses: [
+            DraftClause(
+                text: "Draw a card.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"speak\", cost: All([ExertSource, Ink(Fixed(4))]), effect: Draw(player: You, count: Fixed(1))))",
             ),
             ],
         ),
@@ -283,7 +578,7 @@ DraftCatalog(
             DraftClause(
                 text: "When you play this character, you may banish chosen character.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)))), bind_outcome: None)))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))]), bind_outcome: None)))",
             ),
             ],
         ),
@@ -298,12 +593,22 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "maurice-world-famous-inventor",
+            clauses: [
+            DraftClause(
+                text: "Whenever you play an item, you may draw a card.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "maximus-relentless-pursuer",
             clauses: [
             DraftClause(
                 text: "When you play this character, chosen character gets -2 ¤ this turn.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])))",
             ),
             ],
         ),
@@ -318,12 +623,42 @@ DraftCatalog(
             ],
         ),
         CardDraft(
-            id: "mickey-mouse-detective",
+            id: "mickey-mouse-musketeer",
             clauses: [
             DraftClause(
-                text: "When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.",
+                text: "Your other Musketeer characters get +1 ¤.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Musketeer\"]), exclude: Some(Source))), characteristic: Strength, operation: Add, amount: Fixed(1))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "moana-chosen-by-the-ocean",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may banish chosen character named Te Kā.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: \"Te Kā\", mode: AnyName))), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "moana-of-motunui",
+            clauses: [
+            DraftClause(
+                text: "Whenever this character quests, you may ready your other Princess characters. They can't quest for the rest of this turn.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Princess\"]), exclude: Some(Source)), quantity: AllMatching), bind: \"chosen\"), Ready(target: Binding(\"chosen\")), ApplyModifier(target: Binding(\"chosen\"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "mother-gothel-selfish-manipulator",
+            clauses: [
+            DraftClause(
+                text: "While this character is exerted, opposing characters can't quest.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Prevent(target: Query(CardQuery(zone: Play, owner: Opponent, card_type: Character)), permission: Quest), condition: Some(Predicate(SourceState(Exerted)))))",
             ),
             ],
         ),
@@ -338,22 +673,52 @@ DraftCatalog(
             ],
         ),
         CardDraft(
-            id: "one-jump-ahead",
-            clauses: [
-            DraftClause(
-                text: "Put the top card of your deck into your inkwell facedown and\nexerted.",
-                target: Effects,
-                ron: "MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)",
-            ),
-            ],
-        ),
-        CardDraft(
             id: "part-of-your-world",
             clauses: [
             DraftClause(
                 text: "Return a character card from your discard to your hand.",
                 target: Effects,
                 ron: "MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "pascal-rapunzels-companion",
+            clauses: [
+            DraftClause(
+                text: "While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "plasma-blaster",
+            clauses: [
+            DraftClause(
+                text: "Deal 1 damage to chosen character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"quick_shot\", cost: All([ExertSource, Ink(Fixed(2))]), effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1)))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "poisoned-apple",
+            clauses: [
+            DraftClause(
+                text: "Exert chosen character. If a Princess character is chosen, banish her instead.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"take_a_bite\", cost: All([Ink(Fixed(1)), BanishSource]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), If(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some([\"Princess\"]), filter_group: Some(\"chosen\")))), then_effect: Banish(target: Referenced(Binding(\"chosen\"))), else_effect: Some(Exert(target: Binding(\"chosen\"))))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "prince-phillip-dragonslayer",
+            clauses: [
+            DraftClause(
+                text: "When this character challenges and is banished, you may banish the challenged character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: ChallengerVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None)))",
             ),
             ],
         ),
@@ -368,12 +733,102 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "rapunzel-gifted-with-healing",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), RemoveDamage(target: Referenced(Binding(\"chosen\")), amount: UpTo(Fixed(3)), bind: Some(\"damage_removed\")), Draw(player: You, count: ActualOutcome(effect: 1, metric: AmountRemoved))])))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "rapunzel-letting-down-her-hair",
             clauses: [
             DraftClause(
                 text: "When you play this character, each opponent loses 1 lore.",
                 target: Abilities,
-                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))",
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "reflection",
+            clauses: [
+            DraftClause(
+                text: "Look at the top 3 cards of your deck. Put them back on the\ntop of your deck in any order.",
+                target: Effects,
+                ron: "Sequence([LookAt(from: TopOfDeck(count: 3, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "robin-hood-unrivaled-archer",
+            clauses: [
+            DraftClause(
+                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "scar-mastermind",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, chosen opposing character gets -5 ¤ this turn.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Fixed(5)), operation: Subtract, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "scepter-of-arendelle",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gains Support this turn. (Whenever they quest, you may add their ¤ to another chosen character's ¤ this turn.)",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"command\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Support, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "shield-of-virtue",
+            clauses: [
+            DraftClause(
+                text: "Ready chosen character. They can't quest for the rest of this turn.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"fireproof\", cost: All([ExertSource, Ink(Fixed(3))]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), Ready(target: Binding(\"chosen\")), ApplyModifier(target: Binding(\"chosen\"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "simba-future-king",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, you may draw a card, then choose and discard a card.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))]), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "simba-returned-king",
+            clauses: [
+            DraftClause(
+                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "simba-rightful-heir",
+            clauses: [
+            DraftClause(
+                text: "During your turn, whenever this character banishes another character in a challenge, you gain 1 lore.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(1)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))",
             ),
             ],
         ),
@@ -398,12 +853,102 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "starkey-hooks-henchman",
+            clauses: [
+            DraftClause(
+                text: "While you have a Captain character in play, this character gets +1 ◊.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(1)), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some([\"Captain\"])))))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "stitch-carefree-surfer",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, if you have 2 or more other characters in play, you may draw 2 cards.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(2)), bind_outcome: None), guard: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2)))), resolution_condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2))))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "stolen-scimitar",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gets +1 ¤ this turn. If a character named Aladdin is chosen, he gets +2 ¤ instead.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"slash\", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: \"Aladdin\", mode: AnyName)), filter_group: Some(\"chosen\")))), then_value: Fixed(2), else_value: Fixed(1))), operation: Add, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "sudden-chill",
+            clauses: [
+            DraftClause(
+                text: "Each opponent chooses and discards a card.",
+                target: Effects,
+                ron: "ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(1), chooser: Specific(Iterated), visibility: PrivateToChooser)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "sword-of-truth",
+            clauses: [
+            DraftClause(
+                text: "Banish chosen Villain character.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"final_enchantment\", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some([\"Villain\"])), quantity: Exactly(1)), bind: \"chosen\"), Banish(target: Referenced(Binding(\"chosen\")))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "tamatoa-so-shiny",
+            clauses: [
+            DraftClause(
+                text: "When you play this character and whenever he quests, you may return an item card from your discard to your hand.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
+            ),
+            DraftClause(
+                text: "When you play this character and whenever he quests, you may return an item card from your discard to your hand.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))",
+            ),
+            DraftClause(
+                text: "This character gets +1 ◊ for each item you have in play.",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Item))))))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "tangle",
             clauses: [
             DraftClause(
                 text: "Each opponent loses 1 lore.",
                 target: Effects,
-                ron: "LoseLore(player: Opponent, amount: Fixed(1))",
+                ron: "ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "te-k-heartless",
+            clauses: [
+            DraftClause(
+                text: "During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(2)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "the-queen-wicked-and-vain",
+            clauses: [
+            DraftClause(
+                text: "Draw a card.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"i_summon_thee\", cost: ExertSource, effect: Draw(player: You, count: Fixed(1))))",
             ),
             ],
         ),
@@ -425,6 +970,11 @@ DraftCatalog(
                 target: Abilities,
                 ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(1)))))",
             ),
+            DraftClause(
+                text: "During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen opposing character.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2))), bind_outcome: None), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))",
+            ),
             ],
         ),
         CardDraft(
@@ -438,12 +988,102 @@ DraftCatalog(
             ],
         ),
         CardDraft(
+            id: "tinker-bell-peter-pans-ally",
+            clauses: [
+            DraftClause(
+                text: "Your characters named Peter Pan gain Challenger +1. (They get +1 ¤ while challenging.)",
+                target: Abilities,
+                ron: "Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: \"Peter Pan\", mode: PrintedName)))), keyword: Challenger(1))))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "tinker-bell-tiny-tactician",
+            clauses: [
+            DraftClause(
+                text: "Draw a card, then choose and discard a card.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"battle_plans\", cost: ExertSource, effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ursula-power-hungry",
+            clauses: [
+            DraftClause(
+                text: "When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)), per_player_bind: Some(\"lore_lost\")), Optional(effect: Draw(player: You, count: Sum(projection: Cost, group: Binding(\"lore_lost\"))), bind_outcome: None)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ursulas-cauldron",
+            clauses: [
+            DraftClause(
+                text: "Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"peer_into_the_depths\", cost: ExertSource, effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: Exactly(1), visibility: PrivateToChooser), bind: \"top_card\"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"top_card\")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\"), group: Some(GroupFilter(group: \"top_card\", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "ursulas-shell-necklace",
+            clauses: [
+            DraftClause(
+                text: "Whenever you play a song, you may pay 1 ⬡ to draw a card.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: PayThen(cost: Ink(Fixed(1)), effect: Draw(player: You, count: Fixed(1))), bind_outcome: None)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "vicious-betrayal",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gets +2 ¤ this turn. If a Villain\ncharacter is chosen, they get +3 ¤ instead.",
+                target: Effects,
+                ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), ApplyModifier(target: Binding(\"chosen\"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some([\"Villain\"]), filter_group: Some(\"chosen\")))), then_value: Fixed(3), else_value: Fixed(2))), operation: Add, duration: ThisTurn)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "white-rabbits-pocket-watch",
+            clauses: [
+            DraftClause(
+                text: "Chosen character gains Rush this turn. (They can challenge the turn they're played.)",
+                target: Abilities,
+                ron: "Activated(ActivatedAbility(id: \"i_m_late\", cost: All([ExertSource, Ink(Fixed(1))]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Rush, duration: ThisTurn)])))",
+            ),
+            ],
+        ),
+        CardDraft(
             id: "work-together",
             clauses: [
             DraftClause(
                 text: "Chosen character gains Support this turn. (Whenever\nthey quest, you may add their ¤ to another chosen\ncharacter's ¤ this turn.)",
                 target: Effects,
                 ron: "Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: \"chosen\"), GrantKeyword(target: Binding(\"chosen\"), keyword: Support, duration: ThisTurn)])",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "you-have-forgotten-me",
+            clauses: [
+            DraftClause(
+                text: "Each opponent chooses and discards 2 cards.",
+                target: Effects,
+                ron: "ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(2), chooser: Specific(Iterated), visibility: PrivateToChooser)))",
+            ),
+            ],
+        ),
+        CardDraft(
+            id: "yzma-alchemist",
+            clauses: [
+            DraftClause(
+                text: "Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
+                target: Abilities,
+                ron: "Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([LookAt(from: TopOfDeck(count: 1, owner: You), quantity: AllMatching, chooser: Controller, bind: \"looked\"), ChooseOne(modes: [MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some(\"looked\")), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)], chooser: Controller)])))",
             ),
             ],
         ),

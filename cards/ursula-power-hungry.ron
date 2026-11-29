@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Power Hungry", strength: 2, willpower: 8, lore: 3),
         classifications: ["Storyborn", "Villain", "Sorcerer"],
         text: "IT'S TOO EASY! When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)), per_player_bind: Some("lore_lost")), Optional(effect: Draw(player: You, count: Sum(projection: Cost, group: Binding("lore_lost"))), bind_outcome: None)]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "059", rarity: Legendary, language: "en"),

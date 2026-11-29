@@ -24,7 +24,10 @@ Usage: scripts/generate-set-one-catalog.py [--snapshot PATH] [--abilities PATH]
 """
 import argparse
 import json
+import re
 import sys
+
+sys.dont_write_bytecode = True
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -100,6 +103,28 @@ def pad(collector_number: str) -> str:
     return collector_number.zfill(3)
 
 
+
+def behavior_family(source: dict, text: str) -> str:
+    """Broad behavior-family label for matrix triage, not a rules identity."""
+    mechanics = "\n".join(
+        [*(source.get("effects") or []), *((a.get("effect") or a.get("fullText") or "") for a in source.get("abilities") or [])]
+    ).lower()
+    labels = []
+    for label, needles in [
+        ("Damage", ["deal ", "damage to"]),
+        ("Healing", ["remove up to", "remove 1 damage", "remove 2 damage", "remove 3 damage"]),
+        ("Draw/discard", ["draw ", "discard"]),
+        ("Banish", ["banish"]),
+        ("Movement", ["return ", "move ", "put "] ),
+        ("Stats", ["gets +", "gets -"]),
+        ("Keyword grant", ["gains rush", "gains evasive", "gains reckless", "gains support", "gains ward", "gains bodyguard"]),
+        ("Ready/exert", ["ready ", "exert "] ),
+        ("Lore", ["lore"]),
+    ]:
+        if any(needle in mechanics for needle in needles) and label not in labels:
+            labels.append(label)
+    return " + ".join(labels) if labels else "Unclassified"
+
 def mechanics_projection(card: dict) -> tuple:
     """The mechanics-relevant fields of a LorcanaJSON card, ignoring OCR
     line-wrap noise in fullText that differs between printings."""
@@ -158,6 +183,34 @@ def keyword_ron(card: dict) -> str:
 def keyword_names(card: dict) -> list[str]:
     return [a["keyword"] for a in card.get("abilities") or [] if a["type"] == "keyword"]
 
+
+
+def mechanics_fully_templated(card: dict) -> bool:
+    """Whether every non-keyword mechanic in the research projection has a
+    draftable encoding. Song static text is the sing play option, not a
+    continuous ability."""
+    for effect in card.get("effects") or []:
+        if templates.draft_effect(effect) is None:
+            return False
+    for ability in card.get("abilities") or []:
+        ability_type = ability["type"]
+        if ability_type == "keyword":
+            continue
+        if ability_type == "static" and "sing this song" in (ability.get("effect") or ""):
+            continue
+        if ability_type == "triggered":
+            text = ability.get("effect") or ability.get("fullText") or ""
+            if not templates.draft_ability_clauses(text):
+                return False
+        elif ability_type == "activated":
+            if templates.draft_activated(ability) is None:
+                return False
+        elif ability_type == "static":
+            if templates.draft_static(ability) is None:
+                return False
+        else:
+            return False
+    return True
 
 def has_non_keyword_mechanics(card: dict) -> bool:
     abilities = card.get("abilities") or []
@@ -236,6 +289,14 @@ def main() -> None:
         if source is not None and keyword_names(source):
             keywords_line = f"        keywords: [{keyword_ron(source)}],\n"
 
+        play_options_line = ""
+        if kind == "Action(song: true)":
+            play_options_line = (
+                "        play_options: [\n"
+                "            PlayOption(kind: Sing, cost: None),\n"
+                "        ],\n"
+            )
+
         printings_sorted = sorted(printings, key=lambda p: int(p["collector_number"]))
         printing_lines = ",\n".join(
             f'        Printing(set: 1, collector_number: "{pad(p["collector_number"])}", '
@@ -255,22 +316,34 @@ def main() -> None:
         kind: {kind},
         classifications: [{classifications_str}],
         text: {ron_str(text)},
-{keywords_line}    ),
+{keywords_line}{play_options_line}    ),
     printings: [
 {printing_lines},
     ],
 )
 """
-        (CARDS_DIR / f"{card_id}.ron").write_text(body)
+        card_path = CARDS_DIR / f"{card_id}.ron"
+        if not card_path.exists():
+            card_path.write_text(body)
 
-        family = (
-            "Vanilla"
-            if not text.strip()
-            else ("Keywords: " + ", ".join(keyword_names(source)) if keyword_names(source) else "Unclassified")
-        )
+        if not text.strip():
+            family = "Vanilla"
+        elif source is not None and not has_non_keyword_mechanics(source) and keyword_names(source):
+            family = "Keywords: " + ", ".join(keyword_names(source))
+        elif source is not None:
+            family = behavior_family(source, text)
+        else:
+            family = "Unclassified"
+
+        existing_text = card_path.read_text() if card_path.exists() else body
+        has_encoded_mechanics = re.search(
+            r"^        (?:abilities|effects): \[", existing_text, re.MULTILINE
+        ) is not None
         if not text.strip():
             status = "Encoded"
-        elif source is not None and not has_non_keyword_mechanics(source):
+        elif (has_encoded_mechanics and source is not None and mechanics_fully_templated(source)) or (
+            source is not None and not has_non_keyword_mechanics(source)
+        ):
             status = "Authored"
         else:
             status = "Pending"
@@ -360,19 +433,26 @@ DraftCatalog(
 
 
 def draft_clauses(source: dict) -> list[dict]:
-    """Every templatable clause of one card: action effects and triggered
-    abilities. Activated and static abilities have no templates yet."""
+    """Every templatable clause of one card: action effects, triggered
+    abilities, and activated abilities whose costs use supported atoms."""
     clauses = []
     for effect in source.get("effects") or []:
         ron = templates.draft_effect(effect)
         if ron is not None:
             clauses.append({"text": effect, "target": "Effects", "ron": ron})
     for ability in source.get("abilities") or []:
-        if ability["type"] != "triggered":
-            continue
         effect_text = ability.get("effect") or ability.get("fullText") or ""
-        ron = templates.draft_ability(effect_text)
-        if ron is not None:
+        ron = None
+        rendered = []
+        if ability["type"] == "triggered":
+            rendered = templates.draft_ability_clauses(effect_text)
+        elif ability["type"] == "activated":
+            activated = templates.draft_activated(ability)
+            rendered = [activated] if activated is not None else []
+        elif ability["type"] == "static":
+            static = templates.draft_static(ability)
+            rendered = [static] if static is not None else []
+        for ron in rendered:
             clauses.append({"text": effect_text, "target": "Abilities", "ron": ron})
     return clauses
 

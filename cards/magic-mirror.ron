@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "SPEAK! {E}, 4 {I} — Draw a card.",
+        abilities: [
+            Activated(ActivatedAbility(id: "speak", cost: All([ExertSource, Ink(Fixed(4))]), effect: Draw(player: You, count: Fixed(1)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "066", rarity: Rare, language: "en"),

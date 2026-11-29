@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 2 or more can {E} to sing this song for free.)\nPut the top card of your deck into your inkwell facedown and exerted.",
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "164", rarity: Uncommon, language: "en"),

@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Heartless", strength: 5, willpower: 5, lore: 2),
         classifications: ["Dreamborn", "Villain", "Deity"],
         text: "SEEK THE HEART During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(2)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "192", rarity: Legendary, language: "en"),

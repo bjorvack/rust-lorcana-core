@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Deal 2 damage to chosen damaged character.",
+        effects: [
+            DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, state: Some(Damaged)), quantity: Exactly(1))), amount: Exactly(Fixed(2))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "096", rarity: Common, language: "en"),

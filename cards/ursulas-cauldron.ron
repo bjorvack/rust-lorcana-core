@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "PEER INTO THE DEPTHS {E} — Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
+        abilities: [
+            Activated(ActivatedAbility(id: "peer_into_the_depths", cost: ExertSource, effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: Exactly(1), visibility: PrivateToChooser), bind: "top_card"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("top_card")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "top_card", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "067", rarity: Uncommon, language: "en"),

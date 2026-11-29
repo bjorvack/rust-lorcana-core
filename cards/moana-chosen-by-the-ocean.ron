@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Chosen by the Ocean", strength: 2, willpower: 6, lore: 2),
         classifications: ["Storyborn", "Hero", "Princess"],
         text: "THIS IS NOT WHO YOU ARE When you play this character, you may banish chosen character named Te Kā.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: "Te Kā", mode: AnyName))), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "117", rarity: Uncommon, language: "en"),

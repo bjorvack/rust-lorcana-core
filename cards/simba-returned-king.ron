@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "Hero", "King"],
         text: "Challenger +4 (While challenging, this character gets +4 {S}.)\nPOUNCE During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
         keywords: [Challenger(4)],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "189", rarity: Rare, language: "en"),

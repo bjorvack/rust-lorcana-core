@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Not All There", strength: 0, willpower: 3, lore: 2),
         classifications: ["Storyborn"],
         text: "LOSE SOMETHING? When this character is challenged and banished, banish the challenging character.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Banish(target: Referenced(TriggeringChallengeBanisher)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "071", rarity: Uncommon, language: "en"),

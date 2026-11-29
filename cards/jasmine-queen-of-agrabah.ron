@@ -10,6 +10,10 @@ CardFile(
         classifications: ["Floodborn", "Hero", "Princess", "Queen"],
         text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)\nCARETAKER When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.",
         keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName)],
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None))),
+            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "149", rarity: Rare, language: "en"),

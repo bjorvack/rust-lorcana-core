@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Rapunzel's Companion", strength: 1, willpower: 1, lore: 1),
         classifications: ["Storyborn", "Ally"],
         text: "CAMOUFLAGE While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)",
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "053", rarity: Uncommon, language: "en"),

@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of the deck.",
+        effects: [
+            Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "161", rarity: Common, language: "en"),

@@ -327,6 +327,7 @@ fn binding(name: &str) -> Result<BindingId, String> {
 
 fn query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
     CardQuery {
+        keyword: None,
         zone,
         owner,
         card_type,
@@ -552,6 +553,13 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
             },
         ),
         (
+            "Banish (the triggering challenge banisher)",
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
+                bind: None,
+            },
+        ),
+        (
             "Reveal",
             EffectExpr::Reveal {
                 from: RevealSource::TopOfDeck { count: 2, owner: PlayerRef::You },
@@ -622,24 +630,27 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                 id: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
-                modifier: StaticModifier {
-                    target_query: Box::new(CardQuery {
-                        zone: Zone::Play,
-                        owner: PlayerRef::You,
-                        card_type: KindFilter::Character,
-                        classifications: None,
-                        name: Some(NameFilter {
-                            name: "Sample".to_owned(),
-                            mode: NameMatchMode::PrintedName,
-                        }),
-                        inks: None,
-                        state: None,
-                        stack_position: None,
-                        stat: None,
-                        group: None,
-                        filter_group: None,
-                        exclude: None,
-                    }),
+                modifier: StaticModifier::Characteristic {
+                    target: lorcana_core::expression::ability::StaticTarget::Query(Box::new(
+                        CardQuery {
+                            keyword: None,
+                            zone: Zone::Play,
+                            owner: PlayerRef::You,
+                            card_type: KindFilter::Character,
+                            classifications: None,
+                            name: Some(NameFilter {
+                                name: "Sample".to_owned(),
+                                mode: NameMatchMode::PrintedName,
+                            }),
+                            inks: None,
+                            state: None,
+                            stack_position: None,
+                            stat: None,
+                            group: None,
+                            filter_group: None,
+                            exclude: None,
+                        },
+                    )),
                     characteristic: ModifierCharacteristic::Strength,
                     operation: ModifierOperation::Add,
                     amount: fixed(1),
@@ -772,10 +783,31 @@ fn play_option_samples() -> Vec<(&'static str, PlayOption)> {
 fn trigger_samples() -> Vec<(&'static str, TriggerExpr)> {
     vec![
         ("ThisCardPlayed", TriggerExpr::ThisCardPlayed),
+        (
+            "CardPlayed (your characters)",
+            TriggerExpr::CardPlayed { kind: KindFilter::Character, player: PlayerRef::You },
+        ),
+        (
+            "CardPlayed (any player's items)",
+            TriggerExpr::CardPlayed { kind: KindFilter::Item, player: PlayerRef::Any },
+        ),
         ("CharacterQuested (any character)", TriggerExpr::CharacterQuested { card: None }),
         (
             "CharacterQuested (the source)",
             TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)) },
+        ),
+        (
+            "CharacterBanishedInChallenge (the banisher)",
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation: lorcana_core::expression::values::ChallengeParticipation::Banisher,
+            },
+        ),
+        (
+            "CharacterBanishedInChallenge (a controlled victim)",
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation:
+                    lorcana_core::expression::values::ChallengeParticipation::AnotherControlledVictim,
+            },
         ),
     ]
 }

@@ -1,8 +1,8 @@
 ## A Whole New World
 
 - id: `a-whole-new-world`
-- status: Pending
-- draft (Effects): `PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching)), Draw(player: Iterated, count: Fixed(7))])`
+- status: Authored
+- draft (Effects): `PhasedForEachPlayer(players: All, phases: [Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: AllMatching, chooser: Specific(Iterated))), Draw(player: Iterated, count: Fixed(7))])`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Each player discards their hand and draws 7 cards.
@@ -12,8 +12,9 @@ A: The active player resolves first, so that player would lose the game.
 ## Aladdin – Heroic Outlaw
 
 - id: `aladdin-heroic-outlaw`
-- status: Pending
+- status: Authored
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Sequence([GainLore(player: You, amount: Fixed(2)), ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(2)))]), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): DARING EXPLOIT — During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore.
 
 ## Aladdin – Prince Ali
@@ -25,8 +26,8 @@ A: The active player resolves first, so that player would lose the game.
 ## Aladdin – Street Rat
 
 - id: `aladdin-street-rat`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))))`
 - ability (triggered): IMPROVISE — When you play this character, each opponent loses 1 lore.
 
 ## Anna – Heir to Arendelle
@@ -40,40 +41,45 @@ A: Yes, the chosen character will stay exerted by Anna's effect.
 ## Ariel – On Human Legs
 
 - id: `ariel-on-human-legs`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Prevent(target: Source, permission: SingSongs)))`
 - ability (static): VOICELESS — This character can't ⟳ to sing songs.
 
 ## Ariel – Spectacular Singer
 
 - id: `ariel-spectacular-singer`
-- status: Pending
+- status: Authored
 - keywords: Singer (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([LookAt(from: TopOfDeck(count: 4, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Song, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), Reveal(from: Group("taken"), visibility: Public), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])))`
 - ability (triggered): MUSICAL DEBUT — When you play this character, look at the top 4 cards of your deck. You may reveal a song card and put it into your hand. Put the rest on the bottom of your deck in any order.
 
 ## Ariel – Whoseit Collector
 
 - id: `ariel-whoseit-collector`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Ready(target: Source), bind_outcome: None)))`
 - ability (triggered): LOOK AT THIS STUFF — Whenever you play an item, you may ready this character.
 
 ## Aurora – Briar Rose
 
 - id: `aurora-briar-rose`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])))`
 - ability (triggered): DISARMING BEAUTY — When you play this character, chosen character gets -2 ¤ this turn.
 
 ## Aurora – Dreaming Guardian
 
 - id: `aurora-dreaming-guardian`
-- status: Pending
+- status: Authored
 - keywords: Shift (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))), keyword: Ward)))`
 - ability (static): PROTECTIVE EMBRACE — Your other characters gain Ward. (Opponents can't choose them except to challenge.)
 
 ## Be Our Guest
 
 - id: `be-our-guest`
-- status: Pending
+- status: Authored
+- draft (Effects): `Sequence([LookAt(from: TopOfDeck(count: 4, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Character, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), Reveal(from: Group("taken"), visibility: Public), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])`
 - ability (static): static — A character with cost 2 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Look at the top 4 cards of your deck. You may reveal a
@@ -83,8 +89,8 @@ on the bottom of your deck in any order.
 ## Be Prepared
 
 - id: `be-prepared`
-- status: Pending
-- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching)))`
+- status: Authored
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))])`
 - ability (static): static — A character with cost 7 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Banish all characters.
@@ -92,14 +98,14 @@ on the bottom of your deck in any order.
 ## Beast – Hardheaded
 
 - id: `beast-hardheaded`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)))), bind_outcome: None)))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]), bind_outcome: None)))`
 - ability (triggered): BREAK — When you play this character, you may banish chosen item.
 
 ## Beast – Wolfsbane
 
 - id: `beast-wolfsbane`
-- status: Pending
+- status: Authored
 - keywords: Rush (authored)
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character, state: Some(Damaged)), quantity: AllMatching), bind: "exerted"), Exert(target: Binding("exerted"))])))`
 - ability (triggered): ROAR — When you play this character, exert all opposing damaged characters.
@@ -107,7 +113,8 @@ on the bottom of your deck in any order.
 ## Beast's Mirror
 
 - id: `beasts-mirror`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "show_me", cost: All([ExertSource, Ink(Fixed(3))]), effect: If(condition: Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any))), op: Equal, right: Fixed(0))), then_effect: Draw(player: You, count: Fixed(1)), else_effect: None)))`
 - ability (activated): SHOW ME — If you have no cards in your hand, draw a card.
 
 ## Befuddle
@@ -132,6 +139,7 @@ Return chosen character or item with cost 2 or less to their player's hand.
 
 - id: `belle-strange-but-special`
 - status: Pending
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(4)), condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Inkwell, owner: You, card_type: Any))), op: GreaterOrEqual, right: Fixed(10))))))`
 - ability (static): READ A BOOK — During your turn, you may ink an additional card.
 - ability (static): MY FAVORITE PART! — While you have 10 or more cards in your inkwell, this character gets +4 ◊.
 - official clarification: Q: When I use Belle - Strange but Special's Read a Book ability, can I place any card into my inkwell or does it need to have the inkwell icon?
@@ -140,14 +148,14 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 ## Break
 
 - id: `break`
-- status: Pending
-- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1))))`
+- status: Authored
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))])`
 - effect: Banish chosen item.
 
 ## Captain Hook – Captain of the Jolly Roger
 
 - id: `captain-hook-captain-of-the-jolly-roger`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action, name: Some(NameFilter(name: "Fire the Cannons!", mode: PrintedName))), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DOUBLE THE POWDER! — When you play this character, you may return an action card named Fire the Cannons! from your discard to your hand.
 
@@ -160,8 +168,9 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 ## Captain Hook – Ruthless Pirate
 
 - id: `captain-hook-ruthless-pirate`
-- status: Pending
+- status: Authored
 - keywords: Rush (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: Opponent, card_type: Character, keyword: Some(Evasive))), keyword: Reckless), condition: Some(Predicate(SourceState(Exerted)))))`
 - ability (static): YOU COWARD! — While this character is exerted, opposing characters with Evasive gain Reckless. (They can't quest and must challenge if able.)
 
 ## Captain Hook – Thinking a Happy Thought
@@ -174,7 +183,8 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 ## Cheshire Cat – Not All There
 
 - id: `cheshire-cat-not-all-there`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Banish(target: Referenced(TriggeringChallengeBanisher))))`
 - ability (triggered): LOSE SOMETHING? — When this character is challenged and banished, banish the challenging character.
 - official clarification: Q: Are abilities on characters that occur when they're banished in a challenge considered to happen during the challenge?
 A: Abilities on characters that occur when they are banished in a challenge happen during that challenge.
@@ -192,33 +202,36 @@ The correct wording is "another chosen character's ¤."
 ## Cinderella – Gentle and Kind
 
 - id: `cinderella-gentle-and-kind`
-- status: Pending
+- status: Authored
 - keywords: Singer (authored)
+- draft (Abilities): `Activated(ActivatedAbility(id: "a_wonderful_dream", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Princess"])), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))])))`
 - ability (activated): A WONDERFUL DREAM — Remove up to 3 damage from chosen Princess character.
 
 ## Coconut Basket
 
 - id: `coconut-basket`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Character, player: You), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))`
 - ability (triggered): CONSIDER THE COCONUT — Whenever you play a character, you may remove up to 2 damage from chosen character.
 
 ## Control Your Temper!
 
 - id: `control-your-temper`
-- status: Pending
-- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])`
+- status: Authored
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])`
 - effect: Chosen character gets -2 ¤ this turn.
 
 ## Cruella De Vil – Miserable as Usual
 
 - id: `cruella-de-vil-miserable-as-usual`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): YOU'LL BE SORRY! — When this character is challenged and banished, you may return chosen character to their player's hand.
 
 ## Cut to the Chase
 
 - id: `cut-to-the-chase`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Rush, duration: ThisTurn)])`
 - effect: Chosen character gains Rush this turn. (They can
 challenge the turn they're played.)
@@ -226,7 +239,8 @@ challenge the turn they're played.)
 ## Develop Your Brain
 
 - id: `develop-your-brain`
-- status: Pending
+- status: Authored
+- draft (Effects): `Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])`
 - effect: Look at the top 2 cards of your deck. Put one into your
 hand and the other on the bottom of the deck.
 - official clarification: Q: What happens if a card tells me to perform an action and I can't do everything it tells me to do?
@@ -236,21 +250,23 @@ Example: Develop Your Brain says "Look at the top 2 cards of your deck. Put one 
 ## Dinglehopper
 
 - id: `dinglehopper`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "straighten_hair", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(1)))])))`
 - ability (activated): STRAIGHTEN HAIR — Remove up to 1 damage from chosen character.
 
 ## Do It Again!
 
 - id: `do-it-again`
-- status: Pending
+- status: Authored
 - draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - effect: Return an action card from your discard to your hand.
 
 ## Donald Duck – Musketeer
 
 - id: `donald-duck-musketeer`
-- status: Pending
+- status: Authored
 - keywords: Bodyguard (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Musketeer"]))), keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))`
 - ability (static): STAY ALERT! — During your turn, your Musketeer characters gain Evasive. (They can challenge characters with Evasive.)
 
 ## Donald Duck – Strutting His Stuff
@@ -277,7 +293,8 @@ A. No. Because the stack of cards all go to your discard pile first and become s
 ## Dr. Facilier – Remarkable Gentleman
 
 - id: `dr-facilier-remarkable-gentleman`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: Exactly(1), visibility: PrivateToChooser), bind: "top_card"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("top_card")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "top_card", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]), bind_outcome: None)))`
 - ability (triggered): DREAMS MADE REAL — Whenever you play a song, you may look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.
 - official clarification: Q: If I play the action Friends on the Other Side while I have Dr. Facilier - Remarkable Gentleman in play, will I draw the 2 cards from my deck before resolving his Dreams Made Real ability?
 A: Dr. Facilier's effect will not occur until after you fully resolve the text on Friends on the Other Side.
@@ -291,8 +308,8 @@ A: Dr. Facilier's effect will not occur until after you fully resolve the text o
 ## Dragon Fire
 
 - id: `dragon-fire`
-- status: Pending
-- draft (Effects): `Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))))`
+- status: Authored
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))])`
 - effect: Banish chosen character.
 
 ## Elsa – Ice Surfer
@@ -304,7 +321,8 @@ A: Dr. Facilier's effect will not occur until after you fully resolve the text o
 ## Elsa – Snow Queen
 
 - id: `elsa-snow-queen`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "freeze", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))])))`
 - ability (activated): FREEZE — Exert chosen opposing character.
 
 ## Elsa – Spirit of Winter
@@ -319,13 +337,14 @@ A: Characters exerted with the ability Deep Freeze can be readied by Fan the Fla
 ## Eye of the Fates
 
 - id: `eye-of-the-fates`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "see_the_future", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Lore, amount: Resolved(Fixed(1)), operation: Add, duration: ThisTurn)])))`
 - ability (activated): SEE THE FUTURE — Chosen character gets +1 ◊ this turn.
 
 ## Fan the Flames
 
 - id: `fan-the-flames`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])`
 - effect: Ready chosen character. They can't quest for the rest
 of this turn.
@@ -335,14 +354,15 @@ A: Characters exerted with the ability Deep Freeze can be readied by Fan the Fla
 ## Fire the Cannons!
 
 - id: `fire-the-cannons`
-- status: Pending
+- status: Authored
 - draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2)))`
 - effect: Deal 2 damage to chosen character.
 
 ## Fishbone Quill
 
 - id: `fishbone-quill`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "go_ahead_and_sign", cost: ExertSource, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)))`
 - ability (activated): GO AHEAD AND SIGN — Put any card from your hand into your inkwell facedown.
 - official clarification: Q: If I use the ability of Fishbone Quill to put a card from my hand into my inkwell, should I show my opponent the card I choose?
 A: No. If an ability lets you put any card into an inkwell (regardless of whether it has an inkwell icon), you don't show the card to opponents.
@@ -350,8 +370,9 @@ A: No. If an ability lets you put any card into an inkwell (regardless of whethe
 ## Flotsam – Ursula's Spy
 
 - id: `flotsam-ursulas-spy`
-- status: Pending
+- status: Authored
 - keywords: Rush (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Jetsam", mode: PrintedName)))), keyword: Rush)))`
 - ability (static): DEXTEROUS LUNGE — Your characters named Jetsam gain Rush.
 
 ## Flynn Rider – Charming Rogue
@@ -365,7 +386,7 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 ## Freeze
 
 - id: `freeze`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))])`
 - effect: Exert chosen opposing character.
 - official clarification: Q: If I use Freeze and choose to exert my opponent's The Queen - Wicked and Vain, will The Queen's exert ability I Summon Thee allow me to draw a card?
@@ -374,7 +395,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 ## Friends on the Other Side
 
 - id: `friends-on-the-other-side`
-- status: Pending
+- status: Authored
 - draft (Effects): `Draw(player: You, count: Fixed(2))`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
@@ -401,7 +422,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 ## Genie – On the Job
 
 - id: `genie-on-the-job`
-- status: Pending
+- status: Authored
 - keywords: Evasive (authored)
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DISAPPEAR — When you play this character, you may return chosen character to their player's hand.
@@ -422,14 +443,15 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 ## Goofy – Musketeer
 
 - id: `goofy-musketeer`
-- status: Pending
+- status: Authored
 - keywords: Bodyguard (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Musketeer"])), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))`
 - ability (triggered): AND TWO FOR TEA! — When you play this character, you may remove up to 2 damage from each of your Musketeer characters.
 
 ## Grab Your Sword
 
 - id: `grab-your-sword`
-- status: Pending
+- status: Authored
 - draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(2)))`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
@@ -447,27 +469,29 @@ Example: If you have Dr. Facilier - Agent Provocateur in play and your Gramma Ta
 ## Hades – Infernal Schemer
 
 - id: `hades-infernal-schemer`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): IS THERE A DOWNSIDE TO THIS? — When you play this character, you may put chosen opposing character into their player's inkwell facedown.
 
 ## Hades – King of Olympus
 
 - id: `hades-king-of-olympus`
-- status: Pending
+- status: Authored
 - keywords: Shift (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Villain"]), exclude: Some(Source)))))))`
 - ability (static): SINISTER PLOT — This character gets +1 ◊ for each other Villain character you have in play.
 
 ## Hades – Lord of the Underworld
 
 - id: `hades-lord-of-the-underworld`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)))`
 - ability (triggered): WELL OF SOULS — When you play this character, return a character card from your discard to your hand.
 
 ## Hakuna Matata
 
 - id: `hakuna-matata`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))])`
 - ability (static): static — A character with cost 4 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
@@ -476,21 +500,21 @@ Example: If you have Dr. Facilier - Agent Provocateur in play and your Gramma Ta
 ## Hans – Thirteenth in Line
 
 - id: `hans-thirteenth-in-line`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1))), bind_outcome: None)))`
 - ability (triggered): STAGE A LITTLE ACCIDENT — Whenever this character quests, you may deal 1 damage to chosen character.
 
 ## He's Got a Sword!
 
 - id: `hes-got-a-sword`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Add, duration: ThisTurn)])`
 - effect: Chosen character gets +2 ¤ this turn.
 
 ## Healing Glow
 
 - id: `healing-glow`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))])`
 - effect: Remove up to 2 damage from chosen character.
 
@@ -517,14 +541,15 @@ The correct wording is "another chosen character's ¤."
 ## If It's Not Baroque
 
 - id: `if-its-not-baroque`
-- status: Pending
+- status: Authored
 - draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - effect: Return an item card from your discard to your hand.
 
 ## Jafar – Keeper of Secrets
 
 - id: `jafar-keeper-of-secrets`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Strength, operation: Add, amount: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any))))))`
 - ability (static): HIDDEN WONDERS — This character gets +1 ¤ for each card in your hand.
 - official clarification: Q: I have 2 cards in my hand. My Jafar - Keeper of Secrets challenges an opposing Flynn Rider - Charming Rogue. When do I use Flynn Rider's Here Comes the Smolder ability? How much damage will Flynn Rider take from the challenge, considering Jafar's ability Hidden Wonders?
 A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon as he's chosen for an opposing character's challenge. This means the challenging player must discard a card before any damage from the challenge is dealt to either character. In this case, you'll have to discard 1 of your 2 cards, so you'll have 1 card left. Jafar - Keeper of Secret's ability increases his Strength by the amount equal to the number of cards in your hand, so Jafar will have 1 Strength when he deals damage to Flynn Rider.
@@ -538,8 +563,10 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 ## Jasmine – Queen of Agrabah
 
 - id: `jasmine-queen-of-agrabah`
-- status: Pending
+- status: Authored
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))`
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None)))`
 - ability (triggered): CARETAKER — When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.
 
 ## Jasper – Common Crook
@@ -551,8 +578,9 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 ## Jetsam – Ursula's Spy
 
 - id: `jetsam-ursulas-spy`
-- status: Pending
+- status: Authored
 - keywords: Evasive (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Flotsam", mode: PrintedName)))), keyword: Evasive)))`
 - ability (static): SINISTER SLITHER — Your characters named Flotsam gain Evasive.
 
 ## John Silver – Alien Pirate
@@ -570,14 +598,15 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 ## Kuzco – Temperamental Emperor
 
 - id: `kuzco-temperamental-emperor`
-- status: Pending
+- status: Authored
 - keywords: Ward (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None)))`
 - ability (triggered): NO TOUCHY! — When this character is challenged and banished, you may banish the challenging character.
 
 ## Lady Tremaine – Wicked Stepmother
 
 - id: `lady-tremaine-wicked-stepmother`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): DO IT AGAIN! — When you play this character, you may return an action card from your discard to your hand.
 
@@ -598,7 +627,7 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 ## LeFou – Instigator
 
 - id: `lefou-instigator`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])))`
 - ability (triggered): FAN THE FLAMES — When you play this character, ready chosen character. They can't quest for the rest of this turn.
 
@@ -606,7 +635,6 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `let-it-go`
 - status: Pending
-- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put chosen character into their player's inkwell facedown and
@@ -629,26 +657,28 @@ A: Your Magic Broom will cost 2 ⬡ less, 1 ⬡ for each copy of Mickey Mouse - 
 ## Magic Golden Flower
 
 - id: `magic-golden-flower`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "healing_pollen", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))])))`
 - ability (activated): HEALING POLLEN — Remove up to 3 damage from chosen character.
 
 ## Magic Mirror
 
 - id: `magic-mirror`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "speak", cost: All([ExertSource, Ink(Fixed(4))]), effect: Draw(player: You, count: Fixed(1))))`
 - ability (activated): SPEAK! — Draw a card.
 
 ## Maleficent – Monstrous Dragon
 
 - id: `maleficent-monstrous-dragon`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Banish(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)))), bind_outcome: None)))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]), bind_outcome: None)))`
 - ability (triggered): DRAGON FIRE — When you play this character, you may banish chosen character.
 
 ## Maleficent – Sorceress
 
 - id: `maleficent-sorceress`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): CAST MY SPELL! — When you play this character, you may draw a card.
 
@@ -672,6 +702,7 @@ If a player challenges and banishes Cheshire Cat with Marshmallow, the Cheshire 
 
 - id: `maurice-world-famous-inventor`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): GIVE IT A TRY — Whenever this character quests, you pay 2 ⬡ less for the next item you play this turn.
 - ability (triggered): IT WORKS! — Whenever you play an item, you may draw a card.
 
@@ -684,14 +715,14 @@ If a player challenges and banishes Cheshire Cat with Marshmallow, the Cheshire 
 ## Maximus – Relentless Pursuer
 
 - id: `maximus-relentless-pursuer`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(-2)), operation: Subtract, duration: ThisTurn)])))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)])))`
 - ability (triggered): HORSE KICK — When you play this character, chosen character gets -2 ¤ this turn.
 
 ## Megara – Pulling the Strings
 
 - id: `megara-pulling-the-strings`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Add, duration: ThisTurn)])))`
 - ability (triggered): WONDER BOY — When you play this character, chosen character gets +2 ¤ this turn.
 
@@ -720,7 +751,6 @@ The correct wording is "another chosen character's ¤."
 
 - id: `mickey-mouse-detective`
 - status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
 - ability (triggered): GET A CLUE — When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.
 - official clarification: Q: If a card from the top of the deck is put into my inkwell by an effect like Mickey Mouse - Detective's ability Got a Clue, can I check what that card is before it goes facedown?
 A: No. Cards put into an inkwell from any location where the card's information isn't known, such as the top of a deck, can't be looked at by either player.
@@ -728,8 +758,9 @@ A: No. Cards put into an inkwell from any location where the card's information 
 ## Mickey Mouse – Musketeer
 
 - id: `mickey-mouse-musketeer`
-- status: Pending
+- status: Authored
 - keywords: Bodyguard (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Musketeer"]), exclude: Some(Source))), characteristic: Strength, operation: Add, amount: Fixed(1))))`
 - ability (static): ALL FOR ONE — Your other Musketeer characters get +1 ¤.
 
 ## Mickey Mouse – Wayward Sorcerer
@@ -744,13 +775,15 @@ A: Your Magic Broom will cost 2 ⬡ less, 1 ⬡ for each copy of Mickey Mouse - 
 ## Moana – Chosen by the Ocean
 
 - id: `moana-chosen-by-the-ocean`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: "Te Kā", mode: AnyName))), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]), bind_outcome: None)))`
 - ability (triggered): THIS IS NOT WHO YOU ARE — When you play this character, you may banish chosen character named Te Kā.
 
 ## Moana – Of Motunui
 
 - id: `moana-of-motunui`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Princess"]), exclude: Some(Source)), quantity: AllMatching), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)]), bind_outcome: None)))`
 - ability (triggered): WE CAN FIX IT — Whenever this character quests, you may ready your other Princess characters. They can't quest for the rest of this turn.
 - official clarification: If Moana - Of Motunui quests, can I choose which princesses I ready? If I had Princesses already readied or I ready them with other effects later in the turn, can they quest that turn?
 A: If you choose to use Moana's We Can Fix It ability to ready your other Princess characters, you must ready all of them. If you quest with Moana - Of Motunui, no other Princesses can quest for the rest of your turn, regardless of whether you chose to ready them with her ability or they are readied later in the turn.
@@ -758,13 +791,14 @@ A: If you choose to use Moana's We Can Fix It ability to ready your other Prince
 ## Mother Gothel – Selfish Manipulator
 
 - id: `mother-gothel-selfish-manipulator`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Prevent(target: Query(CardQuery(zone: Play, owner: Opponent, card_type: Character)), permission: Quest), condition: Some(Predicate(SourceState(Exerted)))))`
 - ability (static): SKIP THE DRAMA, STAY WITH MAMA — While this character is exerted, opposing characters can't quest.
 
 ## Mother Knows Best
 
 - id: `mother-knows-best`
-- status: Pending
+- status: Authored
 - draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
@@ -786,7 +820,6 @@ A: If you choose to use Moana's We Can Fix It ability to ready your other Prince
 
 - id: `one-jump-ahead`
 - status: Pending
-- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 2 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put the top card of your deck into your inkwell facedown and
@@ -795,7 +828,7 @@ exerted.
 ## Part of Your World
 
 - id: `part-of-your-world`
-- status: Pending
+- status: Authored
 - draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner)`
 - ability (static): static — A character with cost 3 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
@@ -804,7 +837,8 @@ exerted.
 ## Pascal – Rapunzel's Companion
 
 - id: `pascal-rapunzels-companion`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))))))`
 - ability (static): CAMOUFLAGE — While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)
 
 ## Peter Pan – Fearless Fighter
@@ -830,13 +864,15 @@ The correct wording is "another chosen character's ¤."
 ## Plasma Blaster
 
 - id: `plasma-blaster`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "quick_shot", cost: All([ExertSource, Ink(Fixed(2))]), effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1)))))`
 - ability (activated): QUICK SHOT — Deal 1 damage to chosen character.
 
 ## Poisoned Apple
 
 - id: `poisoned-apple`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "take_a_bite", cost: All([Ink(Fixed(1)), BanishSource]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), If(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Princess"]), filter_group: Some("chosen")))), then_effect: Banish(target: Referenced(Binding("chosen"))), else_effect: Some(Exert(target: Binding("chosen"))))])))`
 - ability (activated): TAKE A BITE... — Exert chosen character. If a Princess character is chosen, banish her instead.
 
 ## Pongo – Ol' Rascal
@@ -854,7 +890,8 @@ The correct wording is "another chosen character's ¤."
 ## Prince Phillip – Dragonslayer
 
 - id: `prince-phillip-dragonslayer`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: ChallengerVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None)))`
 - ability (triggered): HEROISM — When this character challenges and is banished, you may banish the challenged character.
 
 ## Rafiki – Mysterious Sage
@@ -866,27 +903,29 @@ The correct wording is "another chosen character's ¤."
 ## Ransack
 
 - id: `ransack`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Draw(player: You, count: Fixed(2)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(2)))])`
 - effect: Draw 2 cards, then choose and discard 2 cards.
 
 ## Rapunzel – Gifted with Healing
 
 - id: `rapunzel-gifted-with-healing`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)), bind: Some("damage_removed")), Draw(player: You, count: ActualOutcome(effect: 1, metric: AmountRemoved))])))`
 - ability (triggered): GLEAM AND GLOW — When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way.
 
 ## Rapunzel – Letting Down Her Hair
 
 - id: `rapunzel-letting-down-her-hair`
-- status: Pending
-- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: LoseLore(player: Opponent, amount: Fixed(1))))`
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))))`
 - ability (triggered): TANGLE — When you play this character, each opponent loses 1 lore.
 
 ## Reflection
 
 - id: `reflection`
-- status: Pending
+- status: Authored
+- draft (Effects): `Sequence([LookAt(from: TopOfDeck(count: 3, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController)])`
 - ability (static): static — A character with cost 1 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Look at the top 3 cards of your deck. Put them back on the
@@ -896,13 +935,15 @@ top of your deck in any order.
 
 - id: `robin-hood-unrivaled-archer`
 - status: Pending
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): FEED THE POOR — When you play this character, if an opponent has more cards in their hand than you, draw a card.
 - ability (static): GOOD SHOT — During your turn, this character gains Evasive. (They can challenge characters with Evasive.)
 
 ## Scar – Mastermind
 
 - id: `scar-mastermind`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(5)), operation: Subtract, duration: ThisTurn)])))`
 - ability (triggered): INSIDIOUS PLOT — When you play this character, chosen opposing character gets -5 ¤ this turn.
 
 ## Scar – Shameless Firebrand
@@ -915,7 +956,8 @@ top of your deck in any order.
 ## Scepter of Arendelle
 
 - id: `scepter-of-arendelle`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "command", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Support, duration: ThisTurn)])))`
 - ability (activated): COMMAND — Chosen character gains Support this turn. (Whenever they quest, you may add their ¤ to another chosen character's ¤ this turn.)
 
 ## Sebastian – Court Composer
@@ -927,13 +969,15 @@ top of your deck in any order.
 ## Shield of Virtue
 
 - id: `shield-of-virtue`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "fireproof", cost: All([ExertSource, Ink(Fixed(3))]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)])))`
 - ability (activated): FIREPROOF — Ready chosen character. They can't quest for the rest of this turn.
 
 ## Simba – Future King
 
 - id: `simba-future-king`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))]), bind_outcome: None)))`
 - ability (triggered): GUESS WHAT? — When you play this character, you may draw a card, then choose and discard a card.
 
 ## Simba – Protective Cub
@@ -945,14 +989,16 @@ top of your deck in any order.
 ## Simba – Returned King
 
 - id: `simba-returned-king`
-- status: Pending
+- status: Authored
 - keywords: Challenger (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive))))`
 - ability (static): POUNCE — During your turn, this character gains Evasive. (They can challenge characters with Evasive.)
 
 ## Simba – Rightful Heir
 
 - id: `simba-rightful-heir`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(1)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): I KNOW WHAT I HAVE TO DO — During your turn, whenever this character banishes another character in a challenge, you gain 1 lore.
 - official clarification: Q: If I banish a shifted Floodborn card in a challenge while I have a card that lets me gain 1 lore when I banish a character, how much lore do I gain?
 A: No matter how many cards are in a shifted character's stack, they still count as a single character. Only the top card of a shifted character's stack is considered banished for the purpose of effects like this.
@@ -961,21 +1007,22 @@ Example: If you banish a shifted character with Simba - Rightful Heir, you still
 ## Smash
 
 - id: `smash`
-- status: Pending
+- status: Authored
 - draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(3)))`
 - effect: Deal 3 damage to chosen character.
 
 ## Stampede
 
 - id: `stampede`
-- status: Pending
+- status: Authored
 - draft (Effects): `DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, state: Some(Damaged)), quantity: Exactly(1))), amount: Exactly(Fixed(2)))`
 - effect: Deal 2 damage to chosen damaged character.
 
 ## Starkey – Hook's Henchman
 
 - id: `starkey-hooks-henchman`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(1)), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Captain"])))))))`
 - ability (static): AYE AYE, CAPTAIN — While you have a Captain character in play, this character gets +1 ◊.
 
 ## Steal from the Rich
@@ -988,7 +1035,8 @@ each opponent loses 1 lore.
 ## Stitch – Carefree Surfer
 
 - id: `stitch-carefree-surfer`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(2)), bind_outcome: None), guard: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2)))), resolution_condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2))))))`
 - ability (triggered): OHANA — When you play this character, if you have 2 or more other characters in play, you may draw 2 cards.
 
 ## Stitch – Rock Star
@@ -1003,13 +1051,15 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 ## Stolen Scimitar
 
 - id: `stolen-scimitar`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "slash", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: "Aladdin", mode: AnyName)), filter_group: Some("chosen")))), then_value: Fixed(2), else_value: Fixed(1))), operation: Add, duration: ThisTurn)])))`
 - ability (activated): SLASH — Chosen character gets +1 ¤ this turn. If a character named Aladdin is chosen, he gets +2 ¤ instead.
 
 ## Sudden Chill
 
 - id: `sudden-chill`
-- status: Pending
+- status: Authored
+- draft (Effects): `ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(1), chooser: Specific(Iterated), visibility: PrivateToChooser)))`
 - ability (static): static — A character with cost 2 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Each opponent chooses and discards a card.
@@ -1017,27 +1067,32 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 ## Sword of Truth
 
 - id: `sword-of-truth`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "final_enchantment", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Villain"])), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))])))`
 - ability (activated): FINAL ENCHANTMENT — Banish chosen Villain character.
 
 ## Tamatoa – So Shiny!
 
 - id: `tamatoa-so-shiny`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Item), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None)))`
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Item))))))`
 - ability (triggered): WHAT HAVE WE HERE? — When you play this character and whenever he quests, you may return an item card from your discard to your hand.
 - ability (static): GLAM — This character gets +1 ◊ for each item you have in play.
 
 ## Tangle
 
 - id: `tangle`
-- status: Pending
-- draft (Effects): `LoseLore(player: Opponent, amount: Fixed(1))`
+- status: Authored
+- draft (Effects): `ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)))`
 - effect: Each opponent loses 1 lore.
 
 ## Te Kā – Heartless
 
 - id: `te-k-heartless`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(2)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): SEEK THE HEART — During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.
 
 ## Te Kā – The Burning One
@@ -1056,7 +1111,8 @@ turn. (They can't quest and must challenge if able.)
 ## The Queen – Wicked and Vain
 
 - id: `the-queen-wicked-and-vain`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "i_summon_thee", cost: ExertSource, effect: Draw(player: You, count: Fixed(1))))`
 - ability (activated): I SUMMON THEE — Draw a card.
 - official clarification: Q: If I use Freeze and choose to exert my opponent's The Queen - Wicked and Vain, will The Queen's exert ability I Summon Thee allow me to draw a card?
 A: No. When an ability has a cost, the card's player must pay that cost in order to use the ability. If another effect exerts The Queen, you don't get to draw the card from I Summon Thee. Additionally, you won't be able to use that ability until The Queen is readied.
@@ -1070,23 +1126,24 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 ## Timon – Grub Rustler
 
 - id: `timon-grub-rustler`
-- status: Pending
+- status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(1)))]), bind_outcome: None)))`
 - ability (triggered): TASTES LIKE CHICKEN — When you play this character, you may remove up to 1 damage from chosen character.
 
 ## Tinker Bell – Giant Fairy
 
 - id: `tinker-bell-giant-fairy`
-- status: Pending
+- status: Authored
 - keywords: Shift (authored)
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(1)))))`
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2))), bind_outcome: None), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): ROCK THE BOAT — When you play this character, deal 1 damage to each opposing character.
 - ability (triggered): PUNY PIRATE! — During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen opposing character.
 
 ## Tinker Bell – Most Helpful
 
 - id: `tinker-bell-most-helpful`
-- status: Pending
+- status: Authored
 - keywords: Evasive (authored)
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Evasive, duration: ThisTurn)])))`
 - ability (triggered): PIXIE DUST — When you play this character, chosen character gains Evasive this turn.
@@ -1094,8 +1151,9 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 ## Tinker Bell – Peter Pan's Ally
 
 - id: `tinker-bell-peter-pans-ally`
-- status: Pending
+- status: Authored
 - keywords: Evasive (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Peter Pan", mode: PrintedName)))), keyword: Challenger(1))))`
 - ability (static): LOYAL AND DEVOTED — Your characters named Peter Pan gain Challenger +1. (They get +1 ¤ while challenging.)
 - official clarification: Challenger is additive, meaning you add up all numerical instances of it for a combined
 +N ¤ gain.
@@ -1104,25 +1162,29 @@ Example: If you have two of Tinker Bell - Peter Pan's Ally in play, each of them
 ## Tinker Bell – Tiny Tactician
 
 - id: `tinker-bell-tiny-tactician`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "battle_plans", cost: ExertSource, effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))])))`
 - ability (activated): BATTLE PLANS — Draw a card, then choose and discard a card.
 
 ## Ursula – Power Hungry
 
 - id: `ursula-power-hungry`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)), per_player_bind: Some("lore_lost")), Optional(effect: Draw(player: You, count: Sum(projection: Cost, group: Binding("lore_lost"))), bind_outcome: None)])))`
 - ability (triggered): IT'S TOO EASY! — When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.
 
 ## Ursula's Cauldron
 
 - id: `ursulas-cauldron`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "peer_into_the_depths", cost: ExertSource, effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: Exactly(1), visibility: PrivateToChooser), bind: "top_card"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("top_card")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "top_card", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)])))`
 - ability (activated): PEER INTO THE DEPTHS — Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.
 
 ## Ursula's Shell Necklace
 
 - id: `ursulas-shell-necklace`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: PayThen(cost: Ink(Fixed(1)), effect: Draw(player: You, count: Fixed(1))), bind_outcome: None)))`
 - ability (triggered): NOW, SING! — Whenever you play a song, you may pay 1 ⬡ to draw a card.
 - official clarification: Q: If one of my characters with a cost higher than 2 sings Be Our Guest while I have Ursula's Shell Necklace in play, can I apply the extra to pay the 1 ⬡ cost to use Ursula's Shell Necklace and draw a card?
 A: No. The ink cost to use Ursula's Shell Necklace must be paid independently from the cost of playing the song.
@@ -1130,20 +1192,22 @@ A: No. The ink cost to use Ursula's Shell Necklace must be paid independently fr
 ## Vicious Betrayal
 
 - id: `vicious-betrayal`
-- status: Pending
+- status: Authored
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Villain"]), filter_group: Some("chosen")))), then_value: Fixed(3), else_value: Fixed(2))), operation: Add, duration: ThisTurn)])`
 - effect: Chosen character gets +2 ¤ this turn. If a Villain
 character is chosen, they get +3 ¤ instead.
 
 ## White Rabbit's Pocket Watch
 
 - id: `white-rabbits-pocket-watch`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Activated(ActivatedAbility(id: "i_m_late", cost: All([ExertSource, Ink(Fixed(1))]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Rush, duration: ThisTurn)])))`
 - ability (activated): I'M LATE! — Chosen character gains Rush this turn. (They can challenge the turn they're played.)
 
 ## Work Together
 
 - id: `work-together`
-- status: Pending
+- status: Authored
 - draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Support, duration: ThisTurn)])`
 - effect: Chosen character gains Support this turn. (Whenever
 they quest, you may add their ¤ to another chosen
@@ -1156,13 +1220,15 @@ Kuzco: "This is my whole back!"
 ## You Have Forgotten Me
 
 - id: `you-have-forgotten-me`
-- status: Pending
+- status: Authored
+- draft (Effects): `ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(2), chooser: Specific(Iterated), visibility: PrivateToChooser)))`
 - effect: Each opponent chooses and discards 2 cards.
 
 ## Yzma – Alchemist
 
 - id: `yzma-alchemist`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([LookAt(from: TopOfDeck(count: 1, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), ChooseOne(modes: [MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)], chooser: Controller)])))`
 - ability (triggered): YOU'RE EXCUSED — Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.
 
 ## Zeus – God of Lightning

@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Unrivaled Archer", strength: 4, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Hero"],
         text: "FEED THE POOR When you play this character, if an opponent has more cards in their hand than you, draw a card.\nGOOD SHOT During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "157", rarity: SuperRare, language: "en"),

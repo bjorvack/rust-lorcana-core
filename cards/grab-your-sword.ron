@@ -9,6 +9,12 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 5 or more can {E} to sing this song for free.)\nDeal 2 damage to each opposing character.",
+        effects: [
+            DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(2))),
+        ],
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "198", rarity: Rare, language: "en"),

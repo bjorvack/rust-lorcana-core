@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Each opponent chooses and discards 2 cards.",
+        effects: [
+            ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(2), chooser: Specific(Iterated), visibility: PrivateToChooser))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "031", rarity: Uncommon, language: "en"),

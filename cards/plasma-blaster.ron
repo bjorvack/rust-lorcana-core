@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "QUICK SHOT {E}, 2 {I} — Deal 1 damage to chosen character.",
+        abilities: [
+            Activated(ActivatedAbility(id: "quick_shot", cost: All([ExertSource, Ink(Fixed(2))]), effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "204", rarity: Rare, language: "en"),

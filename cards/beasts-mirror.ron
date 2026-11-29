@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "SHOW ME {E}, 3 {I} — If you have no cards in your hand, draw a card.",
+        abilities: [
+            Activated(ActivatedAbility(id: "show_me", cost: All([ExertSource, Ink(Fixed(3))]), effect: If(condition: Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any))), op: Equal, right: Fixed(0))), then_effect: Draw(player: You, count: Fixed(1)), else_effect: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "201", rarity: Common, language: "en"),

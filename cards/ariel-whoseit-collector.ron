@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Whoseit Collector", strength: 3, willpower: 3, lore: 1),
         classifications: ["Storyborn", "Hero", "Princess"],
         text: "LOOK AT THIS STUFF Whenever you play an item, you may ready this character.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Ready(target: Source), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "137", rarity: Rare, language: "en"),

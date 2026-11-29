@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Thirteenth in Line", strength: 3, willpower: 3, lore: 2),
         classifications: ["Storyborn", "Villain", "Prince"],
         text: "STAGE A LITTLE ACCIDENT Whenever this character quests, you may deal 1 damage to chosen character.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1))), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "180", rarity: SuperRare, language: "en"),

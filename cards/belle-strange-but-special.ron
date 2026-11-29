@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Strange but Special", strength: 2, willpower: 4, lore: 1),
         classifications: ["Storyborn", "Hero", "Princess"],
         text: "READ A BOOK During your turn, you may put an additional card from your hand into your inkwell facedown.\nMY FAVORITE PART! While you have 10 or more cards in your inkwell, this character gets +4 {L}.",
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(4)), condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Inkwell, owner: You, card_type: Any))), op: GreaterOrEqual, right: Fixed(10)))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "142", rarity: Legendary, language: "en"),

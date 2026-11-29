@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Dragonslayer", strength: 3, willpower: 3, lore: 2),
         classifications: ["Storyborn", "Hero", "Prince"],
         text: "HEROISM When this character challenges and is banished, you may banish the challenged character.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: ChallengerVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "016", rarity: Uncommon, language: "en"),

@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "Villain", "Pirate", "Captain"],
         text: "Rush (This character can challenge the turn they're played.)\nYOU COWARD! While this character is exerted, opposing characters with Evasive gain Reckless. (They can't quest and must challenge if able.)",
         keywords: [Rush],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: Opponent, card_type: Character, keyword: Some(Evasive))), keyword: Reckless), condition: Some(Predicate(SourceState(Exerted))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "107", rarity: Rare, language: "en"),

@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Letting Down Her Hair", strength: 5, willpower: 4, lore: 2),
         classifications: ["Dreamborn", "Hero", "Princess"],
         text: "TANGLE When you play this character, each opponent loses 1 lore.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "121", rarity: Uncommon, language: "en"),

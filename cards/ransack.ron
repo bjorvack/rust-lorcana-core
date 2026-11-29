@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Draw 2 cards, then choose and discard 2 cards.",
+        effects: [
+            Sequence([Draw(player: You, count: Fixed(2)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(2)))]),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "199", rarity: Uncommon, language: "en"),

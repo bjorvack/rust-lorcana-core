@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Banish chosen item.",
+        effects: [
+            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "196", rarity: Common, language: "en"),

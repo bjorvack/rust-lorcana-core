@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Dreamborn", "Hero", "Prince"],
         text: "Rush (This character can challenge the turn they're played.)\nROAR When you play this character, exert all opposing damaged characters.",
         keywords: [Rush],
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character, state: Some(Damaged)), quantity: AllMatching), bind: "exerted"), Exert(target: Binding("exerted"))]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "070", rarity: Legendary, language: "en"),

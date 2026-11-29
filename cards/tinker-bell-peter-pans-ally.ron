@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "Ally", "Fairy"],
         text: "Evasive (Only characters with Evasive can challenge this character.)\nLOYAL AND DEVOTED Your characters named Peter Pan gain Challenger +1. (They get +1 {S} while challenging.)",
         keywords: [Evasive],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Peter Pan", mode: PrintedName)))), keyword: Challenger(1)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "058", rarity: Common, language: "en"),

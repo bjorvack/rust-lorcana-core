@@ -141,19 +141,20 @@ LorcanaJSON (official app data) by `scripts/generate-set-one-catalog.py` and
 verified by `crates/lorcana-cards/tests/set_one_catalog.rs`. Generated
 statistics, printings, and text are research data until the official-text
 review (task 5.2). The script emits typed keyword instances (the nine Set 1
-keywords with their printed values) and the manual-encoding worklist
+keywords with their printed values), song play options, and the manual-encoding worklist
 `cards/sets/set-1-triage.md` (typed abilities, effects, clarifications, and
-errata per card); abilities, effects, and play options are always encoded by
-hand in behavior-family batches.
+errata per card). High-confidence typed clauses can be auto-applied by
+`scripts/apply-set-one-drafts.py`; unsupported or ambiguous abilities still
+require hand encoding in behavior-family batches.
 
 The encoding workflow is tool-assisted but human-gated:
 
 - The worklist marks machine-drafted RON snippets for templatable ability
   and effect text as `draft:`. A regression test parses every draft block
   through the real effect and ability types, so a draft that no longer
-  matches the schema fails CI. Drafts never advance matrix status;
-  `Pending` → `Authored` requires verified official text and behavior
-  tests (task 5.2).
+  matches the schema fails CI. `Pending` → `Authored` means the typed
+  mechanics data is present; `Authored` → `Encoded` still requires verified
+  official text, linked behavior tests, and completion review (task 5.2).
 - `lorcana-cli` is the development entry point: `show` inspects one
   definition, `triage` lists outstanding cards by behavior family,
   `gaps` reports unencoded or untested cards, and `primitives` prints the

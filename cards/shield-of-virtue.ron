@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "FIREPROOF {E}, 3 {I} — Ready chosen character. They can't quest for the rest of this turn.",
+        abilities: [
+            Activated(ActivatedAbility(id: "fireproof", cost: All([ExertSource, Ink(Fixed(3))]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "135", rarity: Uncommon, language: "en"),

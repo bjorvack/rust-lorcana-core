@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Future King", strength: 1, willpower: 2, lore: 1),
         classifications: ["Storyborn", "Hero", "Prince"],
         text: "GUESS WHAT? When you play this character, you may draw a card, then choose and discard a card.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "188", rarity: Common, language: "en"),

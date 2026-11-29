@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Return an action card from your discard to your hand.",
+        effects: [
+            MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "094", rarity: Rare, language: "en"),

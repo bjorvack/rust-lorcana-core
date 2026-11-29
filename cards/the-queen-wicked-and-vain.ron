@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Wicked and Vain", strength: 4, willpower: 5, lore: 1),
         classifications: ["Storyborn", "Villain", "Queen"],
         text: "I SUMMON THEE {E} — Draw a card.",
+        abilities: [
+            Activated(ActivatedAbility(id: "i_summon_thee", cost: ExertSource, effect: Draw(player: You, count: Fixed(1)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "056", rarity: SuperRare, language: "en"),

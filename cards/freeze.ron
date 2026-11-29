@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Exert chosen opposing character.",
+        effects: [
+            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))]),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "063", rarity: Common, language: "en"),

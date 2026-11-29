@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Mastermind", strength: 5, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Villain"],
         text: "INSIDIOUS PLOT When you play this character, chosen opposing character gets -5 {S} this turn.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(5)), operation: Subtract, duration: ThisTurn)]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "158", rarity: Rare, language: "en"),

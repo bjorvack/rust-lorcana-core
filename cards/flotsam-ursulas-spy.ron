@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "Ally"],
         text: "Rush (This character can challenge the turn they're played.)\nDEXTEROUS LUNGE Your characters named Jetsam gain Rush.",
         keywords: [Rush],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Jetsam", mode: PrintedName)))), keyword: Rush))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "043", rarity: Rare, language: "en"),

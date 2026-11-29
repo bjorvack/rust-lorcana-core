@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Storyborn", "Ally"],
         text: "Evasive (Only characters with Evasive can challenge this character.)\nSINISTER SLITHER Your characters named Flotsam gain Evasive.",
         keywords: [Evasive],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Flotsam", mode: PrintedName)))), keyword: Evasive))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "046", rarity: Common, language: "en"),

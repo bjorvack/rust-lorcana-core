@@ -9,6 +9,12 @@ CardFile(
         kind: Action(song: true),
         classifications: [],
         text: "(A character with cost 3 or more can {E} to sing this song for free.)\nReturn chosen character to their player's hand.",
+        effects: [
+            MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner),
+        ],
+        play_options: [
+            PlayOption(kind: Sing, cost: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "095", rarity: Uncommon, language: "en"),

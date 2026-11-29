@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Floodborn", "Villain", "King", "Deity"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Hades.)\nSINISTER PLOT This character gets +1 {L} for each other Villain character you have in play.",
         keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Villain"]), exclude: Some(Source))))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "005", rarity: Rare, language: "en"),

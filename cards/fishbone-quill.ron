@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "GO AHEAD AND SIGN {E} — Put any card from your hand into your inkwell facedown.",
+        abilities: [
+            Activated(ActivatedAbility(id: "go_ahead_and_sign", cost: ExertSource, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "168", rarity: Rare, language: "en"),

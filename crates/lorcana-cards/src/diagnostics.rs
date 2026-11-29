@@ -67,6 +67,9 @@ pub enum DiagnosticCode {
     DuplicateCostObligation,
     /// A counter cost does not use an exact quantity.
     NonExactCounterQuantity,
+    /// A trigger predicate uses a player scope that cannot be resolved
+    /// when triggers match events, such as the iterated player.
+    InvalidTriggerScope,
 }
 
 impl DiagnosticCode {
@@ -102,6 +105,7 @@ impl DiagnosticCode {
             Self::CostSelectionZone => "cost-selection-zone",
             Self::DuplicateCostObligation => "duplicate-cost-obligation",
             Self::NonExactCounterQuantity => "non-exact-counter-quantity",
+            Self::InvalidTriggerScope => "invalid-trigger-scope",
         }
     }
 }

@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "FINAL ENCHANTMENT Banish this item — Banish chosen Villain character.",
+        abilities: [
+            Activated(ActivatedAbility(id: "final_enchantment", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Villain"])), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "136", rarity: Rare, language: "en"),

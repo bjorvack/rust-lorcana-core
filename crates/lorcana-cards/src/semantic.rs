@@ -10,7 +10,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use lorcana_core::expression::values::{BindingId, CardQuery, CardSelection, KindFilter};
+use lorcana_core::expression::values::{
+    BindingId, CardQuery, CardSelection, KindFilter, PlayerRef,
+};
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
     ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, ValueExpr,
@@ -344,7 +346,7 @@ fn read_object_ref(
         ObjectRef::Binding(binding) | ObjectRef::PerPlayer(binding) => {
             check_resolved(path, binding, scope, diagnostics);
         }
-        ObjectRef::Source | ObjectRef::ThisCard => {}
+        ObjectRef::Source | ObjectRef::ThisCard | ObjectRef::TriggeringChallengeBanisher => {}
     }
 }
 
@@ -505,7 +507,9 @@ fn read_condition(
                 read_value(path, left, scope, diagnostics);
                 read_value(path, right, scope, diagnostics);
             }
-            lorcana_core::expression::values::Predicate::EventMatches(_) => {}
+            lorcana_core::expression::values::Predicate::EventMatches(_)
+            | lorcana_core::expression::values::Predicate::ControllerIsActive
+            | lorcana_core::expression::values::Predicate::SourceState(_) => {}
         },
     }
 }
@@ -545,7 +549,10 @@ fn read_cost(
         CostExpr::LoseLore { amount, .. } => {
             read_value(path, amount, scope, diagnostics);
         }
-        CostExpr::None | CostExpr::RemoveCounters(_) => {}
+        CostExpr::None
+        | CostExpr::ExertSource
+        | CostExpr::BanishSource
+        | CostExpr::RemoveCounters(_) => {}
     }
 }
 
@@ -686,6 +693,34 @@ fn validate_trigger(
             ));
         }
     }
+    // Triggers match events outside per-player iteration, so the iterated
+    // player can never resolve in a trigger scope.
+    if let TriggerExpr::CardPlayed { player: PlayerRef::Iterated, .. } = trigger {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "play triggers cannot scope to the iterated player",
+        ));
+    }
+    // Participations naming the source card as a challenge participant
+    // only ever fire for characters: only characters join challenges.
+    if let TriggerExpr::CharacterBanishedInChallenge { participation } = trigger {
+        use lorcana_core::expression::values::ChallengeParticipation;
+        let source_is_participant = matches!(
+            participation,
+            ChallengeParticipation::Banisher
+                | ChallengeParticipation::Victim
+                | ChallengeParticipation::ChallengerVictim
+                | ChallengeParticipation::DefenderVictim
+        );
+        if source_is_participant && !context.is_character() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "challenge-banish participations require the card itself to be a character",
+            ));
+        }
+    }
 }
 
 /// Static modifiers apply continuously to a target query; permission
@@ -696,19 +731,37 @@ fn check_static_modifier(
     modifier: &lorcana_core::expression::ability::StaticModifier,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let character_only = matches!(
-        modifier.characteristic,
-        ModifierCharacteristic::CanQuest
-            | ModifierCharacteristic::CanChallenge
-            | ModifierCharacteristic::CanReady
-    );
-    let target_is_non_character =
-        !matches!(modifier.target_query.card_type, KindFilter::Character | KindFilter::Any);
+    use lorcana_core::expression::ability::{StaticModifier, StaticTarget};
+    let (target, character_only) = match modifier {
+        StaticModifier::Characteristic { target, characteristic, .. } => (
+            target,
+            matches!(
+                characteristic,
+                ModifierCharacteristic::CanQuest
+                    | ModifierCharacteristic::CanChallenge
+                    | ModifierCharacteristic::CanReady
+            ),
+        ),
+        // Every keyword is character-shaped; granting one to a non-character
+        // kind never carries rules meaning. Questing and singing are
+        // character actions, so preventing them is character-only as well.
+        StaticModifier::GrantKeyword { target, .. } | StaticModifier::Prevent { target, .. } => {
+            (target, true)
+        }
+    };
+    // A source target is character-shaped when the carrying card is a
+    // character; only query targets can name a non-character kind.
+    let target_is_non_character = match target {
+        StaticTarget::Query(query) => {
+            !matches!(query.card_type, KindFilter::Character | KindFilter::Any)
+        }
+        StaticTarget::Source => false,
+    };
     if character_only && target_is_non_character {
         diagnostics.push(Diagnostic::at_file(
             DiagnosticCode::CharacterOnlyOperation,
             path,
-            "permission modifiers require character targets",
+            "permission modifiers and keyword grants require character targets",
         ));
     }
 }
@@ -907,6 +960,7 @@ mod tests {
     fn choose_character() -> ObjectTarget {
         ObjectTarget::Select(Box::new(CardSelection {
             query: CardQuery {
+                keyword: None,
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
@@ -1051,6 +1105,79 @@ mod tests {
         }))];
     }
 
+    #[test]
+    fn play_triggers_reject_the_iterated_player_scope() {
+        let play_trigger = |player: PlayerRef| {
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::CardPlayed { kind: KindFilter::Character, player },
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::Sequence(vec![]),
+                usage_policy: UsagePolicy::default(),
+            }))
+        };
+        let mut iterated = character();
+        iterated.abilities = vec![play_trigger(PlayerRef::Iterated)];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &iterated);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+
+        for player in [PlayerRef::You, PlayerRef::Opponent, PlayerRef::Any] {
+            let mut valid = character();
+            valid.abilities = vec![play_trigger(player)];
+            assert_eq!(
+                validate_kind_semantics(Path::new("cards/x.ron"), &valid),
+                Vec::new(),
+                "{player:?} is a resolvable play-trigger scope"
+            );
+        }
+    }
+
+    #[test]
+    fn challenge_banish_participations_require_a_character_source() {
+        use lorcana_core::expression::values::ChallengeParticipation;
+        let participation_trigger = |participation| {
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::CharacterBanishedInChallenge { participation },
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::Sequence(vec![]),
+                usage_policy: UsagePolicy::default(),
+            }))
+        };
+        for participation in [
+            ChallengeParticipation::Banisher,
+            ChallengeParticipation::Victim,
+            ChallengeParticipation::ChallengerVictim,
+            ChallengeParticipation::DefenderVictim,
+        ] {
+            let mut non_character = action(false);
+            non_character.abilities = vec![participation_trigger(participation)];
+            let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &non_character);
+            assert_eq!(
+                codes(&diagnostics),
+                vec![DiagnosticCode::CharacterOnlyOperation],
+                "{participation:?} names the source card as a challenge participant"
+            );
+
+            let mut character = character();
+            character.abilities = vec![participation_trigger(participation)];
+            assert_eq!(
+                validate_kind_semantics(Path::new("cards/x.ron"), &character),
+                Vec::new(),
+                "{participation:?} is valid on a character"
+            );
+        }
+
+        // Watching another controlled victim says nothing about the source
+        // card's own kind, so any card may carry it.
+        let mut non_character = action(false);
+        non_character.abilities =
+            vec![participation_trigger(ChallengeParticipation::AnotherControlledVictim)];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &non_character), Vec::new());
+    }
+
     fn rapunzel_style_effects() -> Vec<EffectExpr> {
         vec![
             EffectExpr::RemoveDamage {
@@ -1177,6 +1304,7 @@ mod tests {
     fn selection(zone: Zone, kind: KindFilter) -> CardSelection {
         CardSelection {
             query: CardQuery {
+                keyword: None,
                 zone,
                 owner: PlayerRef::You,
                 card_type: kind,

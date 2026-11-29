@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Each opponent loses 1 lore.",
+        effects: [
+            ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "133", rarity: Common, language: "en"),

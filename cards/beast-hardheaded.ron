@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Hardheaded", strength: 4, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Hero", "Prince"],
         text: "BREAK When you play this character, you may banish chosen item.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Item), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "172", rarity: Uncommon, language: "en"),

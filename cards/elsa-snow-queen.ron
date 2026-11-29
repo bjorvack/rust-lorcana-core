@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Snow Queen", strength: 2, willpower: 3, lore: 1),
         classifications: ["Dreamborn", "Hero", "Queen", "Sorcerer"],
         text: "FREEZE {E} — Exert chosen opposing character.",
+        abilities: [
+            Activated(ActivatedAbility(id: "freeze", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "041", rarity: Uncommon, language: "en"),

@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Floodborn", "Hero", "Princess"],
         text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Aurora.)\nPROTECTIVE EMBRACE Your other characters gain Ward. (Opponents can't choose them except to challenge.)",
         keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName)],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))), keyword: Ward))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "139", rarity: SuperRare, language: "en"),

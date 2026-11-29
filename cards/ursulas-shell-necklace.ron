@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "NOW, SING! Whenever you play a song, you may pay 1 {I} to draw a card.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: PayThen(cost: Ink(Fixed(1)), effect: Draw(player: You, count: Fixed(1))), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "034", rarity: Rare, language: "en"),

@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Wicked Stepmother", strength: 1, willpower: 5, lore: 1),
         classifications: ["Dreamborn", "Villain"],
         text: "DO IT AGAIN! When you play this character, you may return an action card from your discard to your hand.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "085", rarity: Rare, language: "en"),

@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "HEALING POLLEN Banish this item — Remove up to 3 damage from chosen character.",
+        abilities: [
+            Activated(ActivatedAbility(id: "healing_pollen", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "169", rarity: Common, language: "en"),
