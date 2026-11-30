@@ -4534,7 +4534,7 @@ mod tests {
                         bind: BindingId::new("chosenplay").expect("binding"),
                     },
                     EffectExpr::PlayCards {
-                        cards: crate::expression::values::ReferenceExpr::Binding(
+                        cards: ReferenceExpr::Binding(
                             BindingId::new("chosenplay").expect("binding"),
                         ),
                         player: PlayerRef::You,
@@ -4574,7 +4574,7 @@ mod tests {
         resolver.run(&mut state).expect("runs to the bag choice");
         resolver.submit_bag_ability(crate::state::EffectInstanceId::new(7)).expect("bag answer");
         resolver.run(&mut state).expect("runs to the optional");
-        resolver.submit_optional(crate::resolution::OptionalAnswer::Accepted).expect("accept");
+        resolver.submit_optional(OptionalAnswer::Accepted).expect("accept");
         resolver.run(&mut state).expect("runs to the card choice");
         resolver.submit_cards(&[hand_card]).expect("choose the card");
         resolver.run(&mut state).expect("the free play completes");

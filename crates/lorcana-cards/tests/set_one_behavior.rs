@@ -889,3 +889,92 @@ fn stitch_carefree_surfer_does_not_trigger_with_fewer_than_two_others() {
     assert!(scenario.machine().pending_choice().is_none());
     scenario.expect_zone_count(Zone::Hand, p1, 0);
 }
+
+// ----------------------------------------------------------------------
+// Task 6.2: the last untested cards
+// ----------------------------------------------------------------------
+
+#[test]
+fn poisoned_apple_exerts_or_banishes_by_princess() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("princess", p2, "ariel-on-human-legs")
+        .arrange_object("princess", ObjectArrangement::new().ready().dry())
+        .card_in_play("bystander", p2, "abu-mischievous-monkey")
+        .arrange_object("bystander", ObjectArrangement::new().ready().dry())
+        .card_in_play("apple", p1, "poisoned-apple")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["princess"])])
+        .activate_ability("apple", "take_a_bite");
+
+    // A chosen Princess is banished instead of exerted, and the item's
+    // banish cost removed it from play (CR 8.14.3).
+    scenario.expect_in_zone("princess", Zone::Discard, p2);
+    assert!(scenario.machine().state().object_for_instance(scenario.card("apple")).is_none());
+
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("bystander", p2, "abu-mischievous-monkey")
+        .arrange_object("bystander", ObjectArrangement::new().ready().dry())
+        .card_in_play("princess", p2, "ariel-on-human-legs")
+        .arrange_object("princess", ObjectArrangement::new().ready().dry())
+        .card_in_play("apple", p1, "poisoned-apple")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["bystander"])])
+        .activate_ability("apple", "take_a_bite");
+
+    // A non-Princess choice is only exerted (CR 8.14.3).
+    scenario.expect_object_state("bystander", false, false, 0);
+    assert!(scenario.machine().state().object_for_instance(scenario.card("bystander")).is_some());
+}
+
+#[test]
+fn rapunzel_gifted_with_healing_draws_for_removed_damage() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("wounded", p1, "maui-demigod")
+        .arrange_object("wounded", ObjectArrangement::new().ready().dry().damage(3))
+        .card_in_hand("rapunzel", p1, "rapunzel-gifted-with-healing")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("rapunzel"), ChoiceScript::cards(&["wounded"])])
+        .play_card("rapunzel");
+
+    // Up to 3 damage is removed (deterministically all of it) and one card
+    // is drawn per damage removed (CR 6.1.5.2).
+    scenario
+        .expect_object_state("wounded", true, false, 0)
+        .expect_zone_count(Zone::Hand, p1, 3)
+        .expect_behavior_event(EventExpectation::new().kind(EventKind::CardDrawn));
+}
+
+#[test]
+fn tamatoa_so_shiny_counts_items_and_returns_them() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("item", p1, "dinglehopper")
+        .card_in_discard("lost", p1, "ursulas-shell-necklace")
+        .card_in_hand("tamatoa", p1, "tamatoa-so-shiny")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 8)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("tamatoa"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["lost"]),
+        ])
+        .play_card("tamatoa");
+
+    // The play trigger returned the item from the discard, and the static
+    // counts the items in play for lore (CR 6.2, CR 6.4.2.3).
+    scenario.expect_in_zone("lost", Zone::Hand, p1).expect_characteristic(
+        "tamatoa",
+        Characteristic::Lore,
+        2,
+    );
+}
