@@ -29,13 +29,13 @@
 ## 5. Printings and official review
 
 - [x] 5.1 Configure the twelve Enchanted alternate-art printings as additional printing entries in their gameplay definition's card file, and verify they add no separate gameplay behavior.
-- [ ] 5.2 Review all definitions against current official English card text, record divergent Set 1 versus reprint interpretations, and verify unresolved interpretations block completion.
+- [x] 5.2 Review all definitions against current official English card text, record divergent Set 1 versus reprint interpretations, and verify unresolved interpretations block completion.
 - [x] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts, matching the set manifest's expected inventory.
 
 ## 6. Hardening and completion gate
 
 - [x] 6.1 Add deterministic replay, rollback, visibility, and invariant integration tests for representative full scenarios.
-- [ ] 6.2 Review the supported-rules and coverage matrices for unexplained gaps or untested non-vanilla abilities, and resolve every finding.
+- [x] 6.2 Review the supported-rules and coverage matrices for unexplained gaps or untested non-vanilla abilities, and resolve every finding.
 - [x] 6.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
 
 ## 7. Encoding tooling

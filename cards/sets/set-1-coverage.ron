@@ -912,7 +912,7 @@ CoverageMatrix(
             family: "Draw/discard + Movement",
             status: "Authored",
             reference: "TFC 162",
-            interpretation: None,
+            interpretation: Some("Official English name capitalizes the second word only: If it's Not Baroque (lorcast API, set 1). Card text matches the official text verbatim; recorded for the official-text review (task 5.2)."),
             tests: [
                 "set_one_behavior::a_whole_new_world_swaps_every_hand",
             ],
