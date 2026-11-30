@@ -174,6 +174,10 @@ pub(crate) enum ChoiceScript {
     Ordering(Vec<String>),
     ReplacementFirst,
     BagFromSource(String),
+    /// The first offered bag entry, for triggers whose source is a
+    /// generated effect (an action's floating trigger) rather than an
+    /// in-play object.
+    FirstBag,
 }
 
 impl ChoiceScript {
@@ -774,6 +778,15 @@ impl BehaviorScenario {
                 self.machine
                     .submit_replacement(replacement)
                     .map_err(|error| format!("replacement answer rejected: {error:?}"))
+                    .map(|_| ())
+            }
+            (ChoiceRequest::BagAbility { entries }, ChoiceScript::FirstBag) => {
+                let entry = *entries
+                    .first()
+                    .ok_or_else(|| format!("the bag choice offered no entries: {entries:?}"))?;
+                self.machine
+                    .submit_bag_ability(entry)
+                    .map_err(|error| format!("bag answer rejected: {error:?}"))
                     .map(|_| ())
             }
             (ChoiceRequest::BagAbility { entries }, ChoiceScript::BagFromSource(label)) => {

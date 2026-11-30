@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Persistent Guardian", strength: 5, willpower: 5, lore: 1),
         classifications: ["Storyborn", "Ally"],
         text: "DURABLE When this character is banished in a challenge, you may return this card to your hand.",
+        abilities: [
+            Triggered(TriggeredAbility(id: Some("durable"), trigger: CharacterBanishedInChallenge(participation: Victim), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Hand, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: false), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "050", rarity: SuperRare, language: "en"),

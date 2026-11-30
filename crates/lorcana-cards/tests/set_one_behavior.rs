@@ -747,3 +747,145 @@ fn captain_hook_blocks_cheap_challengers_only_against_himself() {
         .submit(TurnCommand::Challenge { challenger: expensive, defender: hook })
         .expect("the expensive challenger is not blocked");
 }
+
+// ----------------------------------------------------------------------
+// Task 4.2: documented Set 1 golden-card scenarios
+// ----------------------------------------------------------------------
+
+#[test]
+fn steal_from_the_rich_floats_for_every_quest_this_turn() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("quester", p1, "mickey-mouse-true-friend")
+        .card_in_hand("steal", p1, "steal-from-the-rich")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 7)
+        .lore(p2, 3)
+        .begin_behavior()
+        .play_card("steal")
+        .script([ChoiceScript::FirstBag])
+        .quest("quester");
+
+    // The floating trigger fires for every quest this turn (CR 6.2.7.1).
+    scenario.expect_lore(p2, 2);
+
+    // A second quest the same turn fires the floating trigger again.
+    let quester = scenario.object("quester");
+    scenario.machine_mut().state_mut().ready_object(quester).expect("ready for a second quest");
+    scenario.script([ChoiceScript::FirstBag]);
+    scenario.quest("quester");
+    scenario.expect_lore(p2, 1);
+}
+
+#[test]
+fn be_prepared_banishes_every_character_in_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("mine", p1, "abu-mischievous-monkey")
+        .card_in_play("theirs", p2, "mickey-mouse-true-friend")
+        .card_in_hand("prepared", p1, "be-prepared")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 7)
+        .begin_behavior()
+        .play_card("prepared");
+
+    assert!(scenario.machine().state().object_for_instance(scenario.card("mine")).is_none());
+    assert!(scenario.machine().state().object_for_instance(scenario.card("theirs")).is_none());
+}
+
+#[test]
+fn a_whole_new_world_swaps_every_hand() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("mine", p1, "sudden-chill")
+        .card_in_hand("theirs", p2, "aladdin-cornered-swordsman")
+        .card_in_hand("world", p1, "a-whole-new-world")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+        .begin_behavior()
+        .play_card("world");
+
+    scenario
+        .expect_in_zone("mine", Zone::Discard, p1)
+        .expect_in_zone("theirs", Zone::Discard, p2)
+        .expect_zone_count(Zone::Hand, p1, 7)
+        .expect_zone_count(Zone::Hand, p2, 7);
+}
+
+#[test]
+fn cheshire_cat_takes_its_challenger_down_with_it() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("challenger", p1, "maui-demigod")
+        .card_in_play("cheshire", p2, "cheshire-cat-not-all-there")
+        .arrange_object("cheshire", ObjectArrangement::new().exerted().dry())
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("cheshire")])
+        .challenge("challenger", "cheshire");
+
+    // The victim's trigger banishes the challenger through the bag.
+    scenario.pump().expect("the challenge-banish trigger resolves");
+    assert!(scenario.machine().state().object_for_instance(scenario.card("challenger")).is_none());
+    assert!(scenario.machine().state().object_for_instance(scenario.card("cheshire")).is_none());
+}
+
+#[test]
+fn moana_readies_other_princesses_but_blocks_their_questing() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("moana", p1, "moana-of-motunui")
+        .card_in_play("princess", p1, "ariel-on-human-legs")
+        .arrange_object("princess", ObjectArrangement::new().exerted().dry())
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("moana"), ChoiceScript::accept()])
+        .quest("moana");
+
+    // The Princess readied, but cannot quest for the rest of this turn
+    // (the Moana of Motunui + Ariel – Spectacular Singer official line).
+    scenario.expect_object_state("princess", true, false, 0);
+    let quest = TurnCommand::Quest { object: scenario.object("princess") };
+    let rejection = scenario.expect_command_rejected(quest);
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+}
+
+#[test]
+fn stitch_carefree_surfer_needs_two_other_characters_to_draw() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("stitch", p1, "stitch-carefree-surfer")
+        .card_in_play("ally", p1, "abu-mischievous-monkey")
+        .card_in_play("other", p1, "mickey-mouse-true-friend")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 8)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("stitch"), ChoiceScript::accept()])
+        .play_card("stitch")
+        .expect_zone_count(Zone::Hand, p1, 2);
+}
+
+#[test]
+fn stitch_carefree_surfer_does_not_trigger_with_fewer_than_two_others() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("stitch", p1, "stitch-carefree-surfer")
+        .card_in_play("ally", p1, "abu-mischievous-monkey")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 8)
+        .begin_behavior()
+        .play_card("stitch");
+
+    // The guard blocks queueing entirely: no bag choice, no draw
+    // (CR 6.2.2 trigger guards).
+    assert!(scenario.machine().pending_choice().is_none());
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+}
