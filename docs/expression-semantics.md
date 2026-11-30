@@ -647,6 +647,23 @@ Writing the golden cases surfaced eight general primitive extensions that the vo
 
 Implementation decisions that refine the semantics above:
 
+- `PlayCards` plays bound cards through the shared payment algebra with
+  typed `EffectPlayCost` modes and typed `EffectPlayRestrictions` (kind,
+  classifications, printed-cost bound, source zone) checked at the play
+  seam before any candidate moves; see
+  [costs and payments](costs-and-payments.md#effect-initiated-plays).
+- `CreatePaymentReduction` and static `PaymentReduction` modifiers adjust
+  the quoted amount paid only, never the printed cost.
+- `MoveCards`, `MoveReferencedCards`, and `Search` carry typed destination
+  owners (`EffectController`, `CardOwner`, `IteratedPlayer`) and an
+  `enter_exerted` flag: ink entering the inkwell always lands facedown, and
+  exerted ink cannot pay until it is legally readied (CR 7.5.6).
+- `Shuffle` resolves its deck by player reference or by the owners of a
+  bound card group, so "shuffle it into its player's deck" reaches the
+  card owner's deck; each shuffle records a `DeckShuffled` event.
+- `LookAt` forms a private bound group without changing visibility;
+  `Reveal` marks the cards public or privately known and records a
+  `CardRevealed` event naming exactly the revealed cards (CR 1.9).
 - `EffectStepId` counts clauses in execution order (depth-first, written
   order); a root-level sequence is flattened so written positions match.
 - Per-player binding groups collect one part per player whose value is what

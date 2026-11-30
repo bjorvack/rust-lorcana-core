@@ -401,6 +401,9 @@ pub enum EventKind {
     /// A player's deck was shuffled; provenance names the deck's owner
     /// (CR 1.4.3).
     DeckShuffled,
+    /// Cards were revealed; private looks are not reveals and record no
+    /// such event (CR 1.9).
+    CardRevealed,
 }
 
 /// The kind of resource used for a payment.

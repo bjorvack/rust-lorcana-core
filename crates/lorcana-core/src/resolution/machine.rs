@@ -2877,6 +2877,9 @@ impl Resolver {
         for card in &cards {
             state.reveal(*card, viewer)?;
         }
+        // Reveals are observable: the provenance event lists exactly the
+        // cards that became known, while private looks record nothing.
+        Self::record_card_event(state, EventKind::CardRevealed, context, None, &cards)?;
         Ok(cards)
     }
 

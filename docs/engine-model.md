@@ -198,7 +198,9 @@ Event provenance is required for:
 - damage dealt versus damage taken,
 - ink paid versus counters removed for another purpose,
 - cards played from hand, discard, or another zone,
-- simultaneous leave-play events.
+- simultaneous leave-play events,
+- deck shuffles (the deck's owner) and explicit card reveals (the revealed
+  cards; private looks record no reveal event).
 
 Historical queries use these records. See [`expression-semantics.md`](expression-semantics.md#event-queries).
 
