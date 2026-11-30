@@ -7,6 +7,7 @@ mod support;
 
 use lorcana_core::expression::values::{Characteristic, EventKind};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
+use lorcana_core::state::events::EventCause;
 use lorcana_core::state::{PlayerId, Visibility, Zone};
 use lorcana_core::turn::{TurnCommand, TurnMachine};
 use support::{
@@ -591,19 +592,33 @@ fn iago_grants_reckless_for_the_targets_next_turn() {
 #[test]
 fn genie_plays_a_cheap_action_for_free() {
     let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
     let mut scenario = BehaviorScenario::new();
     scenario
         .card_in_play("genie", p1, "genie-powers-unleashed")
         .arrange_object("genie", ObjectArrangement::new().ready().dry())
         .card_in_hand("chill", p1, "sudden-chill")
+        .card_in_hand("victim", p2, "aladdin-cornered-swordsman")
         .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
         .begin_behavior()
-        .script([ChoiceScript::bag_from_source("genie"), ChoiceScript::decline()])
+        .script([
+            ChoiceScript::bag_from_source("genie"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["chill"]),
+            ChoiceScript::cards(&["victim"]),
+        ])
         .quest("genie");
 
-    // The quest trigger's optional free play can be declined without any
-    // state change (CR 1.5.5.3, CR 6.1.7).
-    scenario.expect_in_zone("chill", Zone::Hand, p1).expect_in_play("genie", p1);
+    // The accepted free play resolves the action through the shared play
+    // seam, and the action still moves to the discard after its own
+    // per-player choice (CR 1.5.5.3, CR 6.7.8).
+    scenario.expect_in_zone("chill", Zone::Discard, p1).expect_in_zone("victim", Zone::Discard, p2);
+    scenario.expect_behavior_event(
+        EventExpectation::new()
+            .kind(EventKind::PlayedCard)
+            .affected(&["chill"])
+            .cause(EventCause::Ability),
+    );
 }
 
 #[test]

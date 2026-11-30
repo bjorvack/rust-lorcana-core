@@ -1442,8 +1442,14 @@ impl Resolver {
 
     /// Builds a continuation that runs `clauses` first, then the parent's
     /// remaining clauses.
+    ///
+    /// Every frame below the top one is carried unchanged so work parked
+    /// across a choice — such as a nested action's follow-up clause after a
+    /// per-player selection — resumes when the continuation finishes; only
+    /// the top sequence frame is truncated at its pending clause.
     fn sub_cursor(cursor: &EffectCursor, clauses: Vec<EffectExpr>) -> EffectCursor {
-        let mut frames = Vec::new();
+        let mut frames: Vec<EffectFrame> =
+            cursor.frames[..cursor.frames.len().saturating_sub(1)].to_vec();
         if let Some(EffectFrame::Sequence { clauses: remaining, next, context, .. }) =
             cursor.frames.last()
         {
