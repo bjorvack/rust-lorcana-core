@@ -4,11 +4,11 @@
 
 - [x] 1.1 Create the Set 1 card-coverage matrix with columns for gameplay ID, behavior family, official reference, interpretation notes, and test locations, and verify all 204 base gameplay cards are represented.
 - [x] 1.2 Add a mechanical completeness check for the matrix and configured card IDs, and verify missing cards or tests are reported as gaps.
-- [ ] 1.3 Add small representative fixtures for vanilla playability, validation failures, and replay scenarios, and verify they load or fail as intended.
+- [x] 1.3 Add small representative fixtures for vanilla playability, validation failures, and replay scenarios, and verify they load or fail as intended.
 
 ## 2. Vanilla and simple effects
 
-- [ ] 2.1 Encode vanilla characters, actions, songs, and items, and verify validation and representative playability tests pass.
+- [x] 2.1 Encode vanilla characters, actions, songs, and items, and verify validation and representative playability tests pass.
 - [ ] 2.2 Encode simple stat modifier cards and verify effective characteristics, duration expiry, and printed-value preservation.
 - [ ] 2.3 Encode basic damage, healing, draw, discard, banish, ready, and exert cards, and verify each behavior family has representative event-trace tests.
 

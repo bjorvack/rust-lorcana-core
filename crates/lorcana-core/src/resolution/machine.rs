@@ -1764,7 +1764,8 @@ impl Resolver {
     ) -> Result<Option<ResolutionStep>, ResolutionError> {
         let context = cursor.top_context();
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
-            .with_resolution(&self.context);
+            .with_resolution(&self.context)
+            .with_iterated(context.iterated_player);
         let chooser = Self::resolve_chooser(selection.chooser, &context, state)?;
         // CR 8.15.1: an opponent can't choose a Ward character when
         // resolving an effect. The Ward character's controller choosing it

@@ -43,6 +43,9 @@ pub struct EvalScope<'a> {
     /// The resolution context carrying bindings and outcomes, when the
     /// evaluation happens inside effect resolution.
     pub resolution: Option<&'a ResolutionContext>,
+    /// The player a per-player clause is currently resolving for, when the
+    /// evaluation runs inside per-player iteration.
+    pub iterated: Option<PlayerId>,
 }
 
 impl<'a> EvalScope<'a> {
@@ -52,7 +55,21 @@ impl<'a> EvalScope<'a> {
         target: Option<ObjectInstanceId>,
         controller: PlayerId,
     ) -> Self {
-        Self { source, target, controller, excluded: &[], depth: 0, resolution: None }
+        Self {
+            source,
+            target,
+            controller,
+            excluded: &[],
+            depth: 0,
+            resolution: None,
+            iterated: None,
+        }
+    }
+
+    /// The same scope resolving player references for the iterated player.
+    pub(crate) fn with_iterated(mut self, iterated: Option<PlayerId>) -> Self {
+        self.iterated = iterated;
+        self
     }
 
     /// The same scope with a resolution context attached.
@@ -937,11 +954,14 @@ impl GameState {
             PlayerRef::You => vec![controller],
             PlayerRef::Opponent => self.players.opponents_of(controller)?,
             PlayerRef::Any => self.players.all().to_vec(),
-            PlayerRef::Iterated => {
-                return Err(GameStateError::UnsupportedValue(
-                    "player reference not supported in card query",
-                ))
-            }
+            PlayerRef::Iterated => match scope.iterated {
+                Some(player) => vec![player],
+                None => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "player reference not supported in card query",
+                    ))
+                }
+            },
         };
         let mut matched = Vec::new();
         match query.zone {

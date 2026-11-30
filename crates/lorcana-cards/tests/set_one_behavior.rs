@@ -5,15 +5,14 @@
 
 mod support;
 
-use support::{
-    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, BehaviorScenario,
-    ChoiceScript, EventExpectation, ObjectArrangement,
-};
-
 use lorcana_core::expression::values::EventKind;
 use lorcana_core::schema::CardDefinitionId;
 use lorcana_core::state::{PlayerId, Visibility, Zone};
 use lorcana_core::turn::{TurnCommand, TurnMachine};
+use support::{
+    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, BehaviorScenario,
+    ChoiceScript, EventExpectation, ObjectArrangement,
+};
 
 #[test]
 fn ursula_power_hungry_lore_loss_drives_optional_draw() {
@@ -331,4 +330,88 @@ fn captain_hook_ruthless_pirate_makes_evasive_opponents_reckless_while_exerted()
         !has_keyword(&machine, evasive_object, KeywordKind::Reckless),
         "the grant lifts the moment Hook readies"
     );
+}
+
+// ----------------------------------------------------------------------
+// Vanilla playability and replay fixtures (tasks 1.3 and 2.1)
+// ----------------------------------------------------------------------
+
+#[test]
+fn vanilla_representatives_play_and_resolve_across_the_turn_boundary() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("mickey", p1, "mickey-mouse-true-friend")
+        .card_in_hand("dinglehopper", p1, "dinglehopper")
+        .card_in_hand("chill", p1, "sudden-chill")
+        .card_in_hand("opponent-card", p2, "aladdin-cornered-swordsman")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 6)
+        .begin_behavior()
+        .play_card("mickey");
+
+    // A played character is drying and cannot quest this turn (CR 4.3.7).
+    let mickey = scenario.object("mickey");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: mickey });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario
+        .play_card("dinglehopper")
+        .script([ChoiceScript::cards(&["opponent-card"])])
+        .play_card("chill")
+        .end_turn(p1)
+        .end_turn(p2);
+
+    scenario.expect_in_play("mickey", p1);
+    scenario.expect_in_play("dinglehopper", p1);
+    scenario.expect_in_zone("chill", Zone::Discard, p1);
+    scenario.expect_in_zone("opponent-card", Zone::Discard, p2);
+
+    scenario.quest("mickey").expect_lore(p1, 2);
+}
+
+#[test]
+fn a_catalog_scenario_replays_identically() {
+    let run = || {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::new();
+        scenario
+            .card_in_hand("mickey", p1, "mickey-mouse-true-friend")
+            .card_in_hand("chill", p1, "sudden-chill")
+            .card_in_hand("opponent-card", p2, "aladdin-cornered-swordsman")
+            .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+            .begin_behavior()
+            .play_card("mickey")
+            .script([ChoiceScript::cards(&["opponent-card"])])
+            .play_card("chill")
+            .end_turn(p1)
+            .end_turn(p2)
+            .quest("mickey");
+
+        let state = scenario.machine().state();
+        (
+            state.event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
+            state.lore.clone(),
+            state
+                .zones
+                .cards_in_zone(Zone::Discard, p1)
+                .expect("discard")
+                .iter()
+                .map(|card| {
+                    state
+                        .instances
+                        .get(card)
+                        .map(|instance| instance.definition_id.to_string())
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>(),
+            scenario.machine().state().zones.cards_in_zone(Zone::Hand, p2).expect("hand").len(),
+        )
+    };
+
+    assert_eq!(run(), run(), "the same catalog scenario replays identically");
 }
