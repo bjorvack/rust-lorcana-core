@@ -42,7 +42,7 @@
 ## 5. Queries, movement, reveal, and visibility
 
 - [x] 5.1 Add failing regression tests for printed-cost-bounded card queries, implement typed cost comparisons in query evaluation, and verify boundary values, nonmatching candidates, and payment-independence cases pass.
-- [ ] 5.2 Add failing regression tests for moving cards into the inkwell facedown and exerted, implement explicit movement state, and verify moved ink cannot pay until legally readied while remaining hidden even from its owner.
+- [x] 5.2 Add failing regression tests for moving cards into the inkwell facedown and exerted, implement explicit movement state, and verify moved ink cannot pay until legally readied while remaining hidden even from its owner.
 - [ ] 5.3 Add failing regression tests for owner-relative movement and shuffling into the affected card owner's deck, implement typed destination-owner resolution, and verify Magic Broom-shaped controller/owner distinction and deterministic shuffle provenance pass.
 - [ ] 5.4 Add failing regression tests for reveal-aware selection and movement, implement reveal provenance and public/private view behavior, and verify hidden looks do not become public while explicit reveals do.
 - [ ] 5.5 Update `docs/expression-semantics.md`, `docs/engine-model.md`, and primitive inventory documentation; verify visibility and deterministic replay tests pass.

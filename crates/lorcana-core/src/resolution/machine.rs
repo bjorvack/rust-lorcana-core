@@ -1095,6 +1095,7 @@ impl Resolver {
                 placement,
                 destination_owner,
                 reveal,
+                enter_exerted,
                 bind,
             } => {
                 let context = cursor.top_context();
@@ -1119,6 +1120,7 @@ impl Resolver {
                     placement,
                     destination_owner,
                     reveal,
+                    enter_exerted,
                     &context,
                     state,
                 )?;
@@ -1130,6 +1132,7 @@ impl Resolver {
                 destination,
                 placement,
                 destination_owner,
+                enter_exerted,
                 bind,
             } => {
                 if let Some(step) = self.card_selection_step(
@@ -1140,6 +1143,7 @@ impl Resolver {
                         placement,
                         destination_owner,
                         reveal: false,
+                        enter_exerted,
                     }),
                     cursor,
                     state,
@@ -1377,7 +1381,16 @@ impl Resolver {
                 self.bind_cards(Some(bind), looked.iter().copied());
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::Search { from, query, quantity, reveal, destination, placement, bind } => {
+            EffectExpr::Search {
+                from,
+                query,
+                quantity,
+                reveal,
+                destination,
+                placement,
+                enter_exerted,
+                bind,
+            } => {
                 // Only zone searches are supported; the source names the
                 // zone and the queried owner.
                 let ZoneSource { zone, owner } = search_source(&from)?;
@@ -1395,6 +1408,7 @@ impl Resolver {
                     placement,
                     destination_owner: DestinationOwner::EffectController,
                     reveal,
+                    enter_exerted,
                 };
                 if let Some(step) =
                     self.card_selection_step(&selection, bind, Some(action), cursor, state)?
@@ -1490,6 +1504,7 @@ impl Resolver {
                         placement,
                         destination_owner,
                         reveal,
+                        enter_exerted,
                     }) => {
                         // Multi-card deck moves wait for the owner's ordering
                         // choice before the cards land.
@@ -1512,6 +1527,7 @@ impl Resolver {
                             *placement,
                             *destination_owner,
                             *reveal,
+                            *enter_exerted,
                             &context,
                             state,
                         )?;
@@ -1538,6 +1554,7 @@ impl Resolver {
                     placement,
                     destination_owner,
                     reveal,
+                    enter_exerted,
                 }) = action
                 else {
                     return Err(ResolutionError::IllegalChoice {
@@ -1551,6 +1568,7 @@ impl Resolver {
                     *placement,
                     *destination_owner,
                     *reveal,
+                    *enter_exerted,
                     &context,
                     state,
                 )?;
@@ -1676,7 +1694,13 @@ impl Resolver {
                 }
                 Self::apply_damage(&objects, amount, source, &context, state)?;
             }
-            SelectionAction::Move { destination, placement, destination_owner, reveal } => {
+            SelectionAction::Move {
+                destination,
+                placement,
+                destination_owner,
+                reveal,
+                enter_exerted,
+            } => {
                 if destination == Zone::Deck && cards.len() > 1 {
                     let continuation = Self::sub_cursor(cursor, Vec::new());
                     return Ok(Some(ResolutionStep::Choice {
@@ -1689,6 +1713,7 @@ impl Resolver {
                             placement,
                             destination_owner,
                             reveal,
+                            enter_exerted,
                         }),
                         chooser,
                     }));
@@ -1700,6 +1725,7 @@ impl Resolver {
                     placement,
                     destination_owner,
                     reveal,
+                    enter_exerted,
                     &context,
                     state,
                 )?;
@@ -1814,6 +1840,7 @@ impl Resolver {
         placement: Placement,
         destination_owner: DestinationOwner,
         reveal: bool,
+        enter_exerted: bool,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
@@ -1838,6 +1865,7 @@ impl Resolver {
                     destination,
                     destination_owner,
                     visibility,
+                    enter_exerted,
                     context,
                     state,
                 )?;
@@ -1849,19 +1877,29 @@ impl Resolver {
             return Ok(());
         }
         for card in cards {
-            Self::move_one_card(*card, destination, destination_owner, visibility, context, state)?;
+            Self::move_one_card(
+                *card,
+                destination,
+                destination_owner,
+                visibility,
+                enter_exerted,
+                context,
+                state,
+            )?;
         }
         Ok(())
     }
 
     /// Moves one card, resolving the destination owner and recording the
-    /// zone-change event.
+    /// zone-change event. Ink landing exerted cannot pay until it is
+    /// legally readied (CR 7.5.6).
     #[allow(clippy::too_many_arguments)]
     fn move_one_card(
         card: CardInstanceId,
         destination: Zone,
         destination_owner: DestinationOwner,
         visibility: Visibility,
+        enter_exerted: bool,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
@@ -1878,6 +1916,9 @@ impl Resolver {
         };
         let controller = if destination == Zone::Play { Some(context.controller) } else { None };
         state.move_card(card, destination, owner, visibility, controller)?;
+        if destination == Zone::Inkwell && enter_exerted {
+            state.set_ink_ready_in_place(card, false)?;
+        }
         let kind = match (origin.map(|l| l.zone), destination) {
             (Some(Zone::Play), _) => EventKind::CardLeftPlay,
             (_, Zone::Play) => EventKind::PlayedCard,
@@ -3169,6 +3210,7 @@ impl Resolver {
                 placement: Placement::Top,
                 destination_owner: DestinationOwner::CardOwner,
                 reveal: false,
+                enter_exerted: false,
                 bind: None,
             });
             let nested_context = EffectContext {
@@ -4857,6 +4899,7 @@ mod choice_validation_tests {
             destination: Zone::Discard,
             placement: Placement::Top,
             destination_owner: DestinationOwner::CardOwner,
+            enter_exerted: false,
             bind: Some(BindingId::new("moved").expect("valid")),
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
@@ -4901,6 +4944,7 @@ mod choice_validation_tests {
             destination: Zone::Discard,
             placement: Placement::Top,
             destination_owner: DestinationOwner::CardOwner,
+            enter_exerted: false,
             bind: Some(BindingId::new("moved").expect("valid")),
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
@@ -4945,6 +4989,7 @@ mod choice_validation_tests {
             destination: Zone::Deck,
             placement: Placement::Bottom,
             destination_owner: DestinationOwner::CardOwner,
+            enter_exerted: false,
             bind: None,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
@@ -4990,6 +5035,7 @@ mod choice_validation_tests {
             destination: Zone::Deck,
             placement: Placement::Bottom,
             destination_owner: DestinationOwner::CardOwner,
+            enter_exerted: false,
             bind: Some(BindingId::new("moved").expect("valid")),
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
@@ -5963,6 +6009,7 @@ mod trigger_and_bag_tests {
                     destination: Zone::Play,
                     placement: Placement::Top,
                     destination_owner: DestinationOwner::EffectController,
+                    enter_exerted: false,
                     bind: None,
                 },
             ]),

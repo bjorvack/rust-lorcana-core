@@ -916,6 +916,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
                     destination: Zone::Play,
                     placement: Placement::Top,
                     destination_owner: DestinationOwner::CardOwner,
+                    enter_exerted: false,
                     bind: None,
                 },
             }))],
@@ -1442,6 +1443,7 @@ fn return_triggering_card_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr
             placement: Placement::Top,
             destination_owner: DestinationOwner::CardOwner,
             reveal: false,
+            enter_exerted: false,
             bind: None,
         },
         usage_policy: UsagePolicy::Unlimited,
@@ -1672,6 +1674,7 @@ fn a_post_zone_reference_does_not_follow_the_card_after_another_trigger_moves_it
             placement: Placement::Top,
             destination_owner: DestinationOwner::CardOwner,
             reveal: false,
+            enter_exerted: false,
             bind: None,
         };
     }
@@ -2534,6 +2537,120 @@ fn a_classification_restriction_refuses_a_candidate_without_it() {
         refusing.state().object_for_instance(illegal).is_none(),
         "the unclassified candidate never entered play"
     );
+}
+
+// ----------------------------------------------------------------------
+// Inkwell movement facedown and exerted (CR 7.5.6)
+// ----------------------------------------------------------------------
+
+/// A Gramma-Tala/Let-It-Go-shaped movement: a chosen character in play goes
+/// to its owner's inkwell facedown and exerted.
+fn exerted_inkwell_move_action(id: &str) -> CardDefinition {
+    let query = play_query(PlayerRef::You);
+    action(
+        id,
+        "Inkwell Move",
+        1,
+        false,
+        vec![EffectExpr::MoveCards {
+            selection: Box::new(CardSelection {
+                query,
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            destination: Zone::Inkwell,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            enter_exerted: true,
+            bind: None,
+        }],
+    )
+}
+
+#[test]
+fn moving_a_character_into_the_inkwell_enters_it_facedown_and_exerted() {
+    let (p1, _p2) = player_ids();
+    let source = exerted_inkwell_move_action("exerted-inkwell-move");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let (_, object) = arrange_in_play(&mut machine, p1, &f.quester);
+    let quester_card = machine
+        .state()
+        .objects
+        .get(&object)
+        .and_then(lorcana_core::state::Object::top_instance)
+        .expect("quester card");
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[quester_card]).expect("choose the character");
+
+    let location = machine
+        .state()
+        .instances
+        .get(&quester_card)
+        .and_then(|instance| instance.location)
+        .expect("the moved card has a location");
+    assert_eq!(location.zone, Zone::Inkwell, "the card entered the inkwell");
+    assert_eq!(location.owner, p1, "the card entered its owner's inkwell");
+    assert_eq!(
+        machine.state().instances.get(&quester_card).expect("instance").visibility,
+        Visibility::FaceDown,
+        "moved ink stays facedown even from its owner"
+    );
+    assert!(machine.state().exerted_ink.contains(&quester_card), "the moved ink entered exerted");
+    let ready = machine.state().ready_ink_cards(p1).expect("ready ink").count();
+    assert_eq!(ready, 1, "only the untouched ink is ready; the moved ink cannot pay");
+}
+
+#[test]
+fn moved_exerted_ink_cannot_pay_until_legally_readied() {
+    let (p1, p2) = player_ids();
+    let source = exerted_inkwell_move_action("exerted-inkwell-move-pay");
+    let costly = action("expensive-tome", "Expensive Tome", 2, false, vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    machine.state_mut().add_definition(costly.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let (_, object) = arrange_in_play(&mut machine, p1, &f.quester);
+    let quester_card = machine
+        .state()
+        .objects
+        .get(&object)
+        .and_then(lorcana_core::state::Object::top_instance)
+        .expect("quester card");
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[quester_card]).expect("choose the character");
+
+    let rejection = rejection(machine.submit(TurnCommand::PlayCard {
+        card: costly_card,
+        option: None,
+        shift_target: None,
+    }));
+    match rejection.kind {
+        RejectionKind::UnpayableCost { .. } => {}
+        other => panic!("expected an unpayable cost, got {other:?}"),
+    }
+
+    // The next ready step legally readies the moved ink.
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
+    assert!(
+        !machine.state().exerted_ink.contains(&quester_card),
+        "the ready step readied the moved ink"
+    );
+    let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: costly_card, option: None, shift_target: None })
+        .expect("the readied ink can pay");
 }
 
 // ----------------------------------------------------------------------

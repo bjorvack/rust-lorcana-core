@@ -345,6 +345,10 @@ pub enum EffectExpr {
         destination_owner: DestinationOwner,
         /// Whether the move reveals the cards.
         reveal: bool,
+        /// Whether cards entering the inkwell land exerted (CR 7.5.6);
+        /// ink always enters facedown.
+        #[serde(default)]
+        enter_exerted: bool,
         /// Binds the moved cards when set.
         bind: Option<BindingId>,
     },
@@ -358,6 +362,10 @@ pub enum EffectExpr {
         placement: Placement,
         /// Whose destination zone cards land in.
         destination_owner: DestinationOwner,
+        /// Whether cards entering the inkwell land exerted (CR 7.5.6);
+        /// ink always enters facedown.
+        #[serde(default)]
+        enter_exerted: bool,
         /// Binds the moved cards when set.
         bind: Option<BindingId>,
     },
@@ -495,6 +503,10 @@ pub enum EffectExpr {
         destination: Zone,
         /// Where in the destination they land.
         placement: Placement,
+        /// Whether cards entering the inkwell land exerted (CR 7.5.6);
+        /// ink always enters facedown.
+        #[serde(default)]
+        enter_exerted: bool,
         /// Binds the taken cards when set.
         bind: Option<BindingId>,
     },

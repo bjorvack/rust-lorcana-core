@@ -317,6 +317,8 @@ pub enum SelectionAction {
         destination_owner: crate::expression::effects::DestinationOwner,
         /// Whether the move is publicly revealed.
         reveal: bool,
+        /// Whether cards entering the inkwell land exerted (CR 7.5.6).
+        enter_exerted: bool,
     },
     /// Discard the answered cards from their current zone.
     Discard,

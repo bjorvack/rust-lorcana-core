@@ -228,6 +228,7 @@ fn identical_resolutions_replay_identically() {
                 destination: Zone::Discard,
                 placement: Placement::Top,
                 destination_owner: DestinationOwner::CardOwner,
+                enter_exerted: false,
                 bind: None,
             },
         ]);
