@@ -11,6 +11,7 @@ CardFile(
         text: "FEED THE POOR When you play this character, if an opponent has more cards in their hand than you, draw a card.\nGOOD SHOT During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
         abilities: [
             Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(ControllerIsActive)))),
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Draw(player: You, count: Fixed(1)), guard: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Hand, owner: Opponent, card_type: Any))), op: Greater, right: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any)))))), resolution_condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Hand, owner: Opponent, card_type: Any))), op: Greater, right: Count(Query(CardQuery(zone: Hand, owner: You, card_type: Any)))))))),
         ],
     ),
     printings: [

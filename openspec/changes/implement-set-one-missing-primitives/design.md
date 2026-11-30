@@ -172,6 +172,39 @@ Alternative considered: use the effect controller's zones for all movement. Reje
 5. Inkwell movement can be implemented independently once explicit movement state is represented.
 6. Robin Hood – Unrivaled Archer should be encoded in the card-content workflow without waiting for this change.
 
+## Post-implementation blocker re-audit (groups 1–5 complete)
+
+After groups 1–5 landed, the unmatched-wording report (regenerated catalog:
+34 Pending) was re-audited card by card against the implemented primitives:
+
+- **Covered by generated drafts** (template match on the exact wording):
+  Anna, Belle – Inventive Engineer, Captain Hook – Thinking a Happy
+  Thought, Dr. Facilier – Agent Provocateur, Dr. Facilier's Cards, Elsa –
+  Spirit of Winter, Flynn Rider – Charming Rogue, Frying Pan, Gantu,
+  Genie – Powers Unleashed, Gramma Tala, Iago, Jasper, John Silver,
+  Just in Time, Lantern, LeFou, Let It Go, Mad Hatter – Gracious Host,
+  Magic Broom – Bucket Brigade, Marshmallow, Maurice, Mickey Mouse –
+  Artful Rogue, Mickey Mouse – Detective, Mickey Mouse – Wayward Sorcerer,
+  Musketeer Tabard, One Jump Ahead, The Beast is Mine.
+- **Encoded with existing primitives but no wording template** — these
+  need manual typed encoding in the content workflow, not new engine
+  vocabulary: Belle – Strange but Special (additional-ink static, now
+  templated), Befuddle (cost-bounded return query), Elsa – Ice Surfer
+  (name-filtered play trigger plus a this-turn quest restriction),
+  Mulan – Imperial Soldier (applied query-scoped strength modifier),
+  Scar – Shameless Firebrand (cost-bounded mass ready plus this-turn
+  quest restriction), Steal from the Rich (floating trigger creation),
+  Stitch – Rock Star (cost-filtered play trigger), and
+  Robin Hood – Unrivaled Archer (hand-count comparison condition;
+  its play trigger is now encoded in the card file).
+- **Conditional banishment and replacement shapes**: no remaining Set 1
+  wording needs conditional banishment or a replacement effect beyond the
+  implemented `CreateReplacement`/event-rewrite machinery, so no general
+  replacement primitive is required; if a later set exposes one, it should
+  be specified separately from this change's concrete primitives.
+
+No card is blocked on a missing primitive after groups 1–5.
+
 ## Risks / Trade-offs
 
 - Trigger predicate breadth can overfit Set 1 wording → model event predicates from rules concepts (event kind, actor, object, cause, zone transition, classification) rather than sentence shapes.

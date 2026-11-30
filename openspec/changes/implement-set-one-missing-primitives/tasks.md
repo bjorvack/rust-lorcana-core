@@ -49,10 +49,10 @@
 
 ## 6. Remaining-blocker verification
 
-- [ ] 6.1 Re-audit every remaining unmatched Set 1 wording after groups 1-5, identify any concrete conditional-banishment or replacement-shaped behavior actually still blocked, and either add a narrowly scoped regression-backed task or document why no general replacement primitive is required.
-- [ ] 6.2 Re-run the Set 1 unmatched-text report and template selftests, update wording templates only for primitives implemented in this change, and verify generated draft snippets still parse through real typed definitions.
-- [ ] 6.3 Update the Set 1 coverage matrix notes for newly unblocked behavior families without marking cards `Encoded` before card-level behavior tests exist; verify the matrix remains mechanically consistent.
-- [ ] 6.4 Confirm Robin Hood – Unrivaled Archer is encoded in the Set 1 content workflow using existing primitives rather than treating it as blocked by this change.
+- [x] 6.1 Re-audit every remaining unmatched Set 1 wording after groups 1-5, identify any concrete conditional-banishment or replacement-shaped behavior actually still blocked, and either add a narrowly scoped regression-backed task or document why no general replacement primitive is required.
+- [x] 6.2 Re-run the Set 1 unmatched-text report and template selftests, update wording templates only for primitives implemented in this change, and verify generated draft snippets still parse through real typed definitions.
+- [x] 6.3 Update the Set 1 coverage matrix notes for newly unblocked behavior families without marking cards `Encoded` before card-level behavior tests exist; verify the matrix remains mechanically consistent.
+- [x] 6.4 Confirm Robin Hood – Unrivaled Archer is encoded in the Set 1 content workflow using existing primitives rather than treating it as blocked by this change.
 
 ## 7. Integration gate
 
