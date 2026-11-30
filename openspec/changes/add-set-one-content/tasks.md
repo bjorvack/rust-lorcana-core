@@ -14,10 +14,10 @@
 
 ## 3. Abilities and card interactions
 
-- [ ] 3.1 Encode triggered and activated ability cards, and verify trigger guards, resolution conditions, usage limits, bag order, and payment context.
-- [ ] 3.2 Encode static and conditional ability cards, and verify continuous values, conditions, and modifier application modes.
-- [ ] 3.3 Encode deck inspection, reveal, ordering, and zone-movement cards, and verify visibility, ordering choices, and zone-transition provenance.
-- [ ] 3.4 Encode free play, floating triggers, dynamic amounts, and replacement cards, and verify partial replacement, payment history, actual outcomes, and duration behavior.
+- [x] 3.1 Encode triggered and activated ability cards, and verify trigger guards, resolution conditions, usage limits, bag order, and payment context.
+- [x] 3.2 Encode static and conditional ability cards, and verify continuous values, conditions, and modifier application modes.
+- [x] 3.3 Encode deck inspection, reveal, ordering, and zone-movement cards, and verify visibility, ordering choices, and zone-transition provenance.
+- [x] 3.4 Encode free play, floating triggers, dynamic amounts, and replacement cards, and verify partial replacement, payment history, actual outcomes, and duration behavior.
 - [ ] 3.5 Encode all remaining non-vanilla cards in behavior-family batches, and verify each completed batch has tests before the next batch starts.
 
 ## 4. Keywords and golden scenarios
@@ -28,15 +28,15 @@
 
 ## 5. Printings and official review
 
-- [ ] 5.1 Configure the twelve Enchanted alternate-art printings as additional printing entries in their gameplay definition's card file, and verify they add no separate gameplay behavior.
+- [x] 5.1 Configure the twelve Enchanted alternate-art printings as additional printing entries in their gameplay definition's card file, and verify they add no separate gameplay behavior.
 - [ ] 5.2 Review all definitions against current official English card text, record divergent Set 1 versus reprint interpretations, and verify unresolved interpretations block completion.
-- [ ] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts, matching the set manifest's expected inventory.
+- [x] 5.3 Verify the inventory contains 204 base gameplay definitions, 12 linked Enchanted printings, and the documented kind counts, matching the set manifest's expected inventory.
 
 ## 6. Hardening and completion gate
 
-- [ ] 6.1 Add deterministic replay, rollback, visibility, and invariant integration tests for representative full scenarios.
+- [x] 6.1 Add deterministic replay, rollback, visibility, and invariant integration tests for representative full scenarios.
 - [ ] 6.2 Review the supported-rules and coverage matrices for unexplained gaps or untested non-vanilla abilities, and resolve every finding.
-- [ ] 6.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+- [x] 6.3 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
 
 ## 7. Encoding tooling
 
