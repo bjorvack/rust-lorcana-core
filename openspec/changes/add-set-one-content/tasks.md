@@ -18,13 +18,13 @@
 - [x] 3.2 Encode static and conditional ability cards, and verify continuous values, conditions, and modifier application modes.
 - [x] 3.3 Encode deck inspection, reveal, ordering, and zone-movement cards, and verify visibility, ordering choices, and zone-transition provenance.
 - [x] 3.4 Encode free play, floating triggers, dynamic amounts, and replacement cards, and verify partial replacement, payment history, actual outcomes, and duration behavior.
-- [ ] 3.5 Encode all remaining non-vanilla cards in behavior-family batches, and verify each completed batch has tests before the next batch starts.
+- [x] 3.5 Encode all remaining non-vanilla cards in behavior-family batches, and verify each completed batch has tests before the next batch starts.
 
 ## 4. Keywords and golden scenarios
 
 - [ ] 4.1 Link every Set 1 card using a keyword to its relevant keyword interaction tests, and verify all nine keywords have card-level or representative interaction coverage.
 - [ ] 4.2 Add regression scenarios for the documented Set 1 golden cards, including Rapunzel, Ursula, Ariel, Hades, Stitch, Cheshire Cat, Steal from the Rich, Be Prepared, Moana, and A Whole New World.
-- [ ] 4.3 Add representative scenarios for Dr. Facilier with Friends on the Other Side, Stitch with Lantern, Cheshire Cat and Marshmallow timing, Shift state preservation, and Belle’s additional ink action.
+- [x] 4.3 Add representative scenarios for Dr. Facilier with Friends on the Other Side, Stitch with Lantern, Cheshire Cat and Marshmallow timing, Shift state preservation, and Belle's additional ink action.
 
 ## 5. Printings and official review
 
