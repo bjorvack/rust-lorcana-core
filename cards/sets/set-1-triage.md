@@ -34,6 +34,7 @@ A: The active player resolves first, so that player would lose the game.
 
 - id: `anna-heir-to-arendelle`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanReady, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)]), guard: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Elsa", mode: PrintedName)))))), resolution_condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Elsa", mode: PrintedName))))))))`
 - ability (triggered): LOVING HEART — When you play this character, if you have a character named Elsa in play, choose an opposing character. The chosen character doesn't ready at the start of their next turn.
 - official clarification: Q: Say I have an Elsa in play and I choose a ready character for Anna - Heir to Arendelle's ability Loving Heart. If that chosen character is exerted later in the turn, will they stay exerted during the start of the next turn?
 A: Yes, the chosen character will stay exerted by Anna's effect.
@@ -133,12 +134,14 @@ Return chosen character or item with cost 2 or less to their player's hand.
 
 - id: `belle-inventive-engineer`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: CreatePaymentReduction(amount: Fixed(1), kind: Some(Item), duration: ThisTurn)))`
 - ability (triggered): TINKER — Whenever this character quests, you pay 1 ⬡ less for the next item you play this turn.
 
 ## Belle – Strange but Special
 
 - id: `belle-strange-but-special`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: AdditionalInk(player: You, amount: 1), condition: Some(Predicate(ControllerIsActive))))`
 - draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(4)), condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Inkwell, owner: You, card_type: Any))), op: GreaterOrEqual, right: Fixed(10))))))`
 - ability (static): READ A BOOK — During your turn, you may ink an additional card.
 - ability (static): MY FAVORITE PART! — While you have 10 or more cards in your inkwell, this character gets +4 ◊.
@@ -178,6 +181,7 @@ A: Belle's Read A Book ability only allows you to put another card into your ink
 - id: `captain-hook-thinking-a-happy-thought`
 - status: Pending
 - keywords: Shift, Challenger (authored)
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PreventChallenge(challenger: CardQuery(zone: Play, owner: Any, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 3))), protected: Source)))`
 - ability (static): STOLEN DUST — Characters with cost 3 or less can't challenge this character.
 
 ## Cheshire Cat – Not All There
@@ -280,6 +284,7 @@ Example: Develop Your Brain says "Look at the top 2 cards of your deck. Put one 
 - id: `dr-facilier-agent-provocateur`
 - status: Pending
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: AnotherControlledVictim), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Hand, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: false), bind_outcome: None)))`
 - ability (triggered): INTO THE SHADOWS — Whenever one of your other characters is banished in a challenge, you may return that card to your hand.
 - official clarification: Q. If I control Dr. Facilier - Agent Provocateur and one of my Floodborn characters who used their Shift ability to be played on top of another card is banished in a challenge, do all cards in the stack go back to my hand?
 A. No. Because the stack of cards all go to your discard pile first and become separate cards, you could only return the top card of the stack to your hand.
@@ -303,6 +308,7 @@ A: Dr. Facilier's effect will not occur until after you fully resolve the text o
 
 - id: `dr-faciliers-cards`
 - status: Pending
+- draft (Abilities): `Activated(ActivatedAbility(id: "the_cards_will_tell", cost: ExertSource, effect: CreatePaymentReduction(amount: Fixed(1), kind: Some(Action), duration: ThisTurn)))`
 - ability (activated): THE CARDS WILL TELL — You pay 1 ⬡ less for the next action you play this turn.
 
 ## Dragon Fire
@@ -330,6 +336,7 @@ A: Dr. Facilier's effect will not occur until after you fully resolve the text o
 - id: `elsa-spirit-of-winter`
 - status: Pending
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: UpTo(2)), bind: "chosen"), Exert(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanReady, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)])))`
 - ability (triggered): DEEP FREEZE — When you play this character, exert up to 2 chosen characters. They can't ready at the start of their next turn.
 - official clarification: Q: If I use Elsa - Spirit of Winter's ability Deep Freeze to exert 2 characters, can those characters be readied with an ability or effect such as Fan the Flames on their next turn?
 A: Characters exerted with the ability Deep Freeze can be readied by Fan the Flames and similar abilities.
@@ -405,12 +412,14 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 
 - id: `frying-pan`
 - status: Pending
+- draft (Abilities): `Activated(ActivatedAbility(id: "clang", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanChallenge, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)])))`
 - ability (activated): CLANG! — Chosen character can't challenge during their next turn.
 
 ## Gantu – Galactic Federation Captain
 
 - id: `gantu-galactic-federation-captain`
 - status: Pending
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PreventChallenge(challenger: CardQuery(zone: Play, owner: Any, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 2))), protected: Query(CardQuery(zone: Play, owner: You, card_type: Character)))))`
 - ability (static): UNDER ARREST — Characters with cost 2 or less can't challenge your characters.
 
 ## Gaston – Arrogant Hunter
@@ -461,6 +470,7 @@ A: No. When an ability has a cost, the card's player must pay that cost in order
 
 - id: `gramma-tala-storyteller`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanished(filter: BanishedCardFilter(source: Source)), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Inkwell, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: true), bind_outcome: None)))`
 - ability (triggered): I WILL BE WITH YOU — When this character is banished, you may put this card into your inkwell facedown and exerted.
 - official clarification: Q. When more than one effect happens at the same time, what order do they resolve in?
 A. If multiple effects of yours happen at the same time during your turn, you choose the order in which they occur, then resolve the effects in that order. After that, each other player resolves their effects in turn, starting with the player to your left.
@@ -536,6 +546,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `iago-loud-mouthed-parrot`
 - status: Pending
+- draft (Abilities): `Activated(ActivatedAbility(id: "you_got_a_problem", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Reckless, duration: DuringNextTurnOfTargetController)])))`
 - ability (activated): YOU GOT A PROBLEM? — Chosen character gains Reckless during their next turn. (They can't quest and must challenge if able.)
 
 ## If It's Not Baroque
@@ -573,6 +584,7 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 
 - id: `jasper-common-crook`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)])))`
 - ability (triggered): PUPPYNAPPING — Whenever this character quests, chosen opposing character can't quest during their next turn.
 
 ## Jetsam – Ursula's Spy
@@ -587,12 +599,15 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 
 - id: `john-silver-alien-pirate`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Reckless, duration: DuringNextTurnOfTargetController)])))`
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Reckless, duration: DuringNextTurnOfTargetController)])))`
 - ability (triggered): PICK YOUR FIGHTS — When you play this character and whenever he quests, chosen opposing character gains Reckless during their next turn. (They can't quest and must challenge if able.)
 
 ## Just in Time
 
 - id: `just-in-time`
 - status: Pending
+- draft (Effects): `Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))), quantity: Exactly(1)), bind: "chosenplay"), PlayCards(cards: Binding("chosenplay"), player: You, cost: Free, restrictions: EffectPlayRestrictions(kind: Some(Character), printed_cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))))]), bind_outcome: None)`
 - effect: You may play a character with cost 5 or less for free.
 
 ## Kuzco – Temperamental Emperor
@@ -614,6 +629,7 @@ A: You use Flynn Rider - Charming Rogue's Here Comes the Smolder ability as soon
 
 - id: `lantern`
 - status: Pending
+- draft (Abilities): `Activated(ActivatedAbility(id: "birthday_lights", cost: ExertSource, effect: CreatePaymentReduction(amount: Fixed(1), kind: Some(Character), duration: ThisTurn)))`
 - ability (activated): BIRTHDAY LIGHTS — You pay 1 ⬡ less for the next character you play this turn.
 - official clarification: Q: Say I have Stitch - Rock Star in play and a cost 3 character in my hand. If I use Lantern so I can pay 1 ⬡ less to play that character, can I then exert them to draw a card?
 A: It's not the cost of the character you play that's reduced by Lantern; it's the amount you have to pay. The new character's cost would still be 3, so they wouldn't qualify to be a fan of Stitch.
@@ -622,6 +638,7 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `lefou-bumbler`
 - status: Pending
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: ThisCard, amount: Fixed(1)), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Gaston", mode: PrintedName))))))))`
 - ability (static): LOYAL — If you have a character named Gaston in play, you pay 1 ⬡ less to play this character.
 
 ## LeFou – Instigator
@@ -635,6 +652,7 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `let-it-go`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner, enter_exerted: true)`
 - ability (static): static — A character with cost 5 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put chosen character into their player's inkwell facedown and
@@ -644,12 +662,14 @@ exerted.
 
 - id: `mad-hatter-gracious-host`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ChallengeDeclared(participation: Defender), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): TEA PARTY — Whenever this character is challenged, you may draw a card.
 
 ## Magic Broom – Bucket Brigade
 
 - id: `magic-broom-bucket-brigade`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Search(from: Zone(zone: Discard, owner: Any), query: CardQuery(zone: Discard, owner: Any, card_type: Any), quantity: Exactly(1), reveal: false, destination: Deck, placement: Top, destination_owner: CardOwner, enter_exerted: false, bind: Some("shuffled")), Shuffle(zone: Deck, owner: BoundCardOwners("shuffled"))]), bind_outcome: None)))`
 - ability (triggered): SWEEP — When you play this character, you may shuffle a card from any discard into its player's deck.
 - official clarification: Q: If I have 2 copies of Mickey Mouse - Wayward Sorcerer in play, will my Magic Broom - Bucket Brigade cost 1 ⬡ less or 2 ⬡ less?
 A: Your Magic Broom will cost 2 ⬡ less, 1 ⬡ for each copy of Mickey Mouse - Wayward Sorcerer.
@@ -701,7 +721,8 @@ If a player challenges and banishes Cheshire Cat with Marshmallow, the Cheshire 
 ## Maurice – World-Famous Inventor
 
 - id: `maurice-world-famous-inventor`
-- status: Pending
+- status: Authored
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: CreatePaymentReduction(amount: Fixed(2), kind: Some(Item), duration: ThisTurn)))`
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): GIVE IT A TRY — Whenever this character quests, you pay 2 ⬡ less for the next item you play this turn.
 - ability (triggered): IT WORKS! — Whenever you play an item, you may draw a card.
@@ -739,6 +760,7 @@ The correct wording is "another chosen character's ¤."
 - id: `mickey-mouse-artful-rogue`
 - status: Pending
 - keywords: Shift (authored)
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CardPlayed(kind: Action, player: You), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)])))`
 - ability (triggered): MISDIRECTION — Whenever you play an action, chosen opposing character can't quest during their next turn.
 
 ## Mickey Mouse – Brave Little Tailor
@@ -751,6 +773,7 @@ The correct wording is "another chosen character's ¤."
 
 - id: `mickey-mouse-detective`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner, enter_exerted: true), bind_outcome: None)))`
 - ability (triggered): GET A CLUE — When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.
 - official clarification: Q: If a card from the top of the deck is put into my inkwell by an effect like Mickey Mouse - Detective's ability Got a Clue, can I check what that card is before it goes facedown?
 A: No. Cards put into an inkwell from any location where the card's information isn't known, such as the top of a deck, can't be looked at by either player.
@@ -767,6 +790,7 @@ A: No. Cards put into an inkwell from any location where the card's information 
 
 - id: `mickey-mouse-wayward-sorcerer`
 - status: Pending
+- draft (Abilities): `Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: Cards(CardQuery(zone: Hand, owner: You, card_type: Any, classifications: Some(["Broom"]))), amount: Fixed(1))))`
 - ability (static): ANIMATE BROOM — You pay 1 ⬡ less to play Broom characters.
 - ability (triggered): CEASELESS WORKER — Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.
 - official clarification: Q: If I have 2 copies of Mickey Mouse - Wayward Sorcerer in play, will my Magic Broom - Bucket Brigade cost 1 ⬡ less or 2 ⬡ less?
@@ -814,12 +838,14 @@ A: If you choose to use Moana's We Can Fix It ability to ready your other Prince
 
 - id: `musketeer-tabard`
 - status: Pending
+- draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanished(filter: BanishedCardFilter(owner: Some(You), keyword: Some(Bodyguard))), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None)))`
 - ability (triggered): ALL FOR ONE AND ONE FOR ALL — Whenever one of your characters with Bodyguard is banished, you may draw a card.
 
 ## One Jump Ahead
 
 - id: `one-jump-ahead`
 - status: Pending
+- draft (Effects): `MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner, enter_exerted: true)`
 - ability (static): static — A character with cost 2 or more can ⟳ to sing this song for free.
 - note: character carries both abilities and effects
 - effect: Put the top card of your deck into your inkwell facedown and
@@ -1105,6 +1131,7 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 - id: `the-beast-is-mine`
 - status: Pending
+- draft (Effects): `Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Reckless, duration: DuringNextTurnOfTargetController)])`
 - effect: Chosen character gains Reckless during their next
 turn. (They can't quest and must challenge if able.)
 

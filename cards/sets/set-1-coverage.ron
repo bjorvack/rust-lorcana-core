@@ -183,7 +183,7 @@ CoverageMatrix(
         CoverageEntry(
             id: "belle-strange-but-special",
             family: "Stats",
-            status: "Pending",
+            status: "Authored",
             reference: "TFC 142, 214",
             interpretation: None,
             tests: [],
@@ -943,7 +943,7 @@ CoverageMatrix(
         CoverageEntry(
             id: "maurice-world-famous-inventor",
             family: "Draw/discard",
-            status: "Pending",
+            status: "Authored",
             reference: "TFC 152",
             interpretation: None,
             tests: [],

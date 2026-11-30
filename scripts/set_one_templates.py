@@ -788,6 +788,19 @@ def static_prevention(target: dict, permission: str, condition: dict | None = No
     )
 
 
+def static_payment_reduction(target: dict, amount: dict, condition: dict | None = None) -> dict:
+    return static_ability(
+        {"__variant": "PaymentReduction", "target": target, "amount": amount},
+        condition,
+    )
+
+
+def named_character_query(name: str, zone: str = "Play") -> dict:
+    query = object_query(zone, "You", "Character")
+    query["name"] = some(name_filter(name))
+    return query
+
+
 def keyword_instance(word: str, value: int | None = None) -> dict:
     key = word.lower()
     if key == "challenger":
@@ -997,6 +1010,81 @@ def draft_static(ability: dict) -> str | None:
                 source_state("Exerted"),
             )
         )
+
+    match = re.fullmatch(
+        r"Characters with cost (?P<n>\d+) or less can't challenge this character",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match:
+        challenger = object_query("Play", "Any", "Character")
+        challenger["cost"] = some(printed_cost_at_most(int(match["n"])))
+        return ron(
+            static_ability({
+                "__variant": "PreventChallenge",
+                "challenger": challenger,
+                "protected": unit("Source"),
+            })
+        )
+
+    match = re.fullmatch(
+        r"Characters with cost (?P<n>\d+) or less can't challenge your characters",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match:
+        challenger = object_query("Play", "Any", "Character")
+        challenger["cost"] = some(printed_cost_at_most(int(match["n"])))
+        return ron(
+            static_ability({
+                "__variant": "PreventChallenge",
+                "challenger": challenger,
+                "protected": tuple_variant("Query", object_query("Play", "You", "Character")),
+            })
+        )
+
+    match = re.fullmatch(
+        r"You pay (?P<n>\d+) INK less to play (?P<class>[A-Za-z]+) characters",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match:
+        query = object_query("Hand", "You", "Any")
+        query["classifications"] = some([match["class"]])
+        return ron(
+            static_payment_reduction(
+                tuple_variant("Cards", query),
+                fixed(int(match["n"])),
+            )
+        )
+
+    match = re.fullmatch(
+        r"If you have a character named (?P<name>.+?) in play, you pay (?P<n>\d+) INK less to play this character",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match:
+        condition = card_exists(named_character_query(match["name"]))
+        return ron(
+            static_payment_reduction(
+                unit("ThisCard"),
+                fixed(int(match["n"])),
+                condition,
+            )
+        )
+
+    match = re.fullmatch(
+        r"During your turn, you may ink an additional card",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match:
+        return ron(
+            static_ability(
+                {"__variant": "AdditionalInk", "player": unit("You"), "amount": 1},
+                controller_is_active(),
+            )
+        )
     return None
 
 
@@ -1138,6 +1226,187 @@ def _look_single_top_or_bottom(m) -> dict:
     ])
 
 
+# --- Payment, play-seam, inkwell, and next-turn restriction templates -----
+
+
+def printed_cost_at_most(value: int) -> dict:
+    return {"__variant": "PrintedCostFilter", "op": unit("LessOrEqual"), "value": value}
+
+
+def play_cards_clause(kind: str, cost: str, restrictions: dict | None = None) -> dict:
+    """Play the bound selection through the shared play seam."""
+    clause = {
+        "__variant": "PlayCards",
+        "cards": tuple_variant("Binding", "chosenplay"),
+        "player": unit("You"),
+        "cost": unit(cost),
+    }
+    if restrictions is not None:
+        clause["restrictions"] = restrictions
+    return clause
+
+
+def _next_play_payment_reduction(m) -> dict:
+    return {
+        "__variant": "CreatePaymentReduction",
+        "amount": fixed(int(m["n"])),
+        "kind": some(unit(m["kind"].capitalize())),
+        "duration": unit("ThisTurn"),
+    }
+
+
+def _free_play_within_cost(m) -> dict:
+    kind = m["kind"].capitalize()
+    bound = int(m["n"])
+    selection = select_card("Hand", "You", kind, quantity_exactly(1))
+    selection["query"]["cost"] = some(printed_cost_at_most(bound))
+    restrictions = {
+        "__variant": "EffectPlayRestrictions",
+        "kind": some(unit(kind)),
+        "printed_cost": some(printed_cost_at_most(bound)),
+    }
+    return {
+        "__variant": "Optional",
+        "effect": seq([
+            bind_selection("chosenplay", selection),
+            play_cards_clause(kind, "Free", restrictions),
+        ]),
+        "bind_outcome": unit("None"),
+    }
+
+
+def _put_top_deck_into_inkwell_exerted(m) -> dict:
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Deck", "You", "Any", quantity_exactly(1)),
+        "destination": unit("Inkwell"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+        "enter_exerted": True,
+    }
+
+
+def _put_chosen_into_inkwell_exerted(m) -> dict:
+    return {
+        "__variant": "MoveCards",
+        "selection": select_card("Play", "Any", "Character", quantity_exactly(1)),
+        "destination": unit("Inkwell"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+        "enter_exerted": True,
+    }
+
+
+def _shuffle_any_discard_into_owners_deck(m) -> dict:
+    search = {
+        "__variant": "Search",
+        "from": {"__variant": "Zone", "zone": unit("Discard"), "owner": unit("Any")},
+        "query": object_query("Discard", "Any", "Any"),
+        "quantity": quantity_exactly(1),
+        "reveal": False,
+        "destination": unit("Deck"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+        "enter_exerted": False,
+        "bind": some("shuffled"),
+    }
+    return seq([
+        search,
+        {
+            "__variant": "Shuffle",
+            "zone": unit("Deck"),
+            "owner": tuple_variant("BoundCardOwners", "shuffled"),
+        },
+    ])
+
+
+def _return_triggering_card_to_hand(m) -> dict:
+    return {
+        "__variant": "MoveReferencedCards",
+        "reference": unit("TriggeringCard"),
+        "destination": unit("Hand"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+        "reveal": False,
+        "enter_exerted": False,
+    }
+
+
+def _put_triggering_card_into_inkwell_exerted(m) -> dict:
+    return {
+        "__variant": "MoveReferencedCards",
+        "reference": unit("TriggeringCard"),
+        "destination": unit("Inkwell"),
+        "placement": unit("Top"),
+        "destination_owner": unit("CardOwner"),
+        "reveal": False,
+        "enter_exerted": True,
+    }
+
+
+def _chosen_gains_keyword_next_turn(m) -> dict:
+    owner = "Opponent" if m.group("opp") else "Any"
+    selection = select_card("Play", owner, "Character", quantity_exactly(1))
+    return seq([
+        bind_selection("chosen", selection),
+        {
+            "__variant": "GrantKeyword",
+            "target": object_binding("chosen"),
+            "keyword": keyword_instance(m["kw"]),
+            "duration": unit("DuringNextTurnOfTargetController"),
+        },
+    ])
+
+
+def _chosen_prevented_next_turn(m) -> dict:
+    owner = "Opponent" if m.group("opp") else "Any"
+    selection = select_card("Play", owner, "Character", quantity_exactly(1))
+    return seq([
+        bind_selection("chosen", selection),
+        {
+            "__variant": "ApplyModifier",
+            "target": object_binding("chosen"),
+            "characteristic": unit("CanQuest" if m["action"] == "quest" else "CanChallenge"),
+            "amount": {"__variant": "Resolved", "__tuple": [fixed(0)]},
+            "operation": unit("Set"),
+            "duration": unit("DuringNextTurnOfTargetController"),
+        },
+    ])
+
+
+def _chosen_cant_ready_next_turn(m) -> dict:
+    selection = select_card("Play", "Opponent" if m.group("opp") else "Any", "Character",
+                            quantity_exactly(1))
+    return seq([
+        bind_selection("chosen", selection),
+        {
+            "__variant": "ApplyModifier",
+            "target": object_binding("chosen"),
+            "characteristic": unit("CanReady"),
+            "amount": {"__variant": "Resolved", "__tuple": [fixed(0)]},
+            "operation": unit("Set"),
+            "duration": unit("DuringNextTurnOfTargetController"),
+        },
+    ])
+
+
+def _exert_up_to_cant_ready_next_turn(m) -> dict:
+    selection = select_card("Play", "Opponent" if m.group("opp") else "Any", "Character",
+                            quantity_up_to(int(m["n"])))
+    return seq([
+        bind_selection("chosen", selection),
+        {"__variant": "Exert", "target": object_binding("chosen")},
+        {
+            "__variant": "ApplyModifier",
+            "target": object_binding("chosen"),
+            "characteristic": unit("CanReady"),
+            "amount": {"__variant": "Resolved", "__tuple": [fixed(0)]},
+            "operation": unit("Set"),
+            "duration": unit("DuringNextTurnOfTargetController"),
+        },
+    ])
+
+
 EFFECT_TEMPLATES = [
     (r"Deal (?P<n>\d+) damage to chosen (?P<opp>opposing )?(?P<state>damaged )?character", _damage),
     (r"Deal (?P<n>\d+) damage to each (?P<opp>opposing )?character", _damage_each),
@@ -1256,6 +1525,47 @@ EFFECT_TEMPLATES = [
         r"Look at the top (?P<n>\d+) cards of your deck\. Put one on the top of your deck and the other on the bottom",
         _look_one_top_other_bottom,
     ),
+    (
+        r"(?:You )?pay (?P<n>\d+) INK less for the next (?P<kind>character|item|action) you play this turn",
+        _next_play_payment_reduction,
+    ),
+    (
+        r"You may play an? (?P<kind>character|action) with cost (?P<n>\d+) or less for free",
+        _free_play_within_cost,
+    ),
+    (
+        r"Put the top card of your deck into your inkwell facedown and exerted",
+        _put_top_deck_into_inkwell_exerted,
+    ),
+    (
+        r"Put chosen character into their player's inkwell facedown and exerted",
+        _put_chosen_into_inkwell_exerted,
+    ),
+    (
+        r"Shuffle an? card from any discard into its player's deck",
+        _shuffle_any_discard_into_owners_deck,
+    ),
+    (
+        r"Chosen (?P<opp>opposing )?character gains (?P<kw>Reckless|Evasive|Rush|Ward|Bodyguard|Support) during their next turn",
+        _chosen_gains_keyword_next_turn,
+    ),
+    (
+        r"Chosen (?P<opp>opposing )?character can't (?P<action>quest|challenge) during their next turn",
+        _chosen_prevented_next_turn,
+    ),
+    (
+        r"(?:The )?chosen (?P<opp>opposing )?characters? (?:doesn't|don't|can't) ready at the start of their next turn",
+        _chosen_cant_ready_next_turn,
+    ),
+    (
+        r"Exert up to (?P<n>\d+) chosen (?P<opp>opposing )?characters?\. They can't ready at the start of their next turn",
+        _exert_up_to_cant_ready_next_turn,
+    ),
+    (r"Return that card to your hand", _return_triggering_card_to_hand),
+    (
+        r"Put this card into your inkwell facedown and exerted",
+        _put_triggering_card_into_inkwell_exerted,
+    ),
 ]
 
 # Wording that is a real ability but has no primitive yet. Surfacing these
@@ -1326,6 +1636,11 @@ TRIGGER_PREFIXES = [
     (r"When this character is banished in a challenge, ", challenge_banish_trigger("Victim")),
     (r"When this character challenges and is banished, ", challenge_banish_trigger("ChallengerVictim")),
     (r"When this character is challenged and banished, ", challenge_banish_trigger("DefenderVictim")),
+    (r"Whenever this character is challenged, ", {"__variant": "ChallengeDeclared", "participation": unit("Defender")}),
+    (r"When this character is banished, ", {
+        "__variant": "CharacterBanished",
+        "filter": {"__variant": "BanishedCardFilter", "source": unit("Source")},
+    }),
     (r"Whenever one of your other characters is banished in a challenge, ", challenge_banish_trigger("AnotherControlledVictim")),
 ]
 
@@ -1387,6 +1702,37 @@ def draft_ability_clauses(text: str) -> list[str]:
                     controller_is_active(),
                 )
             ]
+
+    keyword_banished = re.fullmatch(
+        r"Whenever one of your characters with (?P<kw>Bodyguard|Ward|Evasive|Rush|Reckless|Support) is banished, (?P<rest>.+)",
+        normalized,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if keyword_banished:
+        clause, _ = triggered_effect_clause(keyword_banished["rest"])
+        if clause is not None:
+            trigger = {
+                "__variant": "CharacterBanished",
+                "filter": {
+                    "__variant": "BanishedCardFilter",
+                    "owner": some(unit("You")),
+                    "keyword": some(unit(keyword_banished["kw"])),
+                },
+            }
+            return [triggered_ron(trigger, clause)]
+
+    named_guard_choose = re.fullmatch(
+        r"When you play this character, if you have a character named (?P<name>.+?) in play, "
+        r"choose an? (?P<opp>opposing )?characters?\. (?P<rest>.+)",
+        normalized,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if named_guard_choose:
+        clause, _ = triggered_effect_clause(named_guard_choose["rest"])
+        if clause is not None:
+            query = object_query("Play", "You", "Character")
+            query["name"] = some(name_filter(named_guard_choose["name"]))
+            return [triggered_ron(unit("ThisCardPlayed"), clause, card_exists(query))]
 
     combined = re.match(
         r"When you play this character and whenever (?:he|she|this character) quests, (?P<rest>.+)",
@@ -1487,6 +1833,34 @@ TEMPLATE_EXAMPLES = [
     ("This character can't {E} to sing songs.", "static"),
     ("While this character is exerted, opposing characters can't quest.", "static"),
     ("While this character is exerted, opposing characters with Evasive gain Reckless.", "static"),
+    ("Characters with cost 3 or less can't challenge this character.", "static"),
+    ("Characters with cost 2 or less can't challenge your characters.", "static"),
+    ("You pay 1 {I} less to play Broom characters.", "static"),
+    ("If you have a character named Gaston in play, you pay 1 {I} less to play this character.", "static"),
+    ("During your turn, you may ink an additional card.", "static"),
+    ("You pay 1 {I} less for the next item you play this turn.", "effect"),
+    ("You pay 2 {I} less for the next character you play this turn.", "effect"),
+    ("You may play a character with cost 5 or less for free.", "effect"),
+    ("You may play an action with cost 5 or less for free.", "effect"),
+    ("Put the top card of your deck into your inkwell facedown and exerted.", "effect"),
+    ("Put chosen character into their player's inkwell facedown and exerted.", "effect"),
+    ("Shuffle a card from any discard into its player's deck.", "effect"),
+    ("Chosen character gains Reckless during their next turn.", "effect"),
+    ("Chosen opposing character gains Reckless during their next turn.", "effect"),
+    ("Chosen opposing character can't quest during their next turn.", "effect"),
+    ("Chosen character can't challenge during their next turn.", "effect"),
+    ("The chosen character doesn't ready at the start of their next turn.", "effect"),
+    ("Exert up to 2 chosen characters. They can't ready at the start of their next turn.", "effect"),
+    ("Return that card to your hand.", "effect"),
+    ("Put this card into your inkwell facedown and exerted.", "effect"),
+    ("Whenever this character is challenged, you may draw a card.", "ability"),
+    ("When this character is banished, you may put this card into your inkwell facedown and exerted.", "ability"),
+    ("Whenever one of your other characters is banished in a challenge, you may return that card to your hand.", "ability"),
+    ("Whenever one of your characters with Bodyguard is banished, you may draw a card.", "ability"),
+    (
+        "When you play this character, if you have a character named Elsa in play, choose an opposing character. The chosen character doesn't ready at the start of their next turn.",
+        "ability",
+    ),
 ]
 
 
