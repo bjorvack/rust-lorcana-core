@@ -110,6 +110,14 @@ Payment modifiers are floating, duration-bound state ("the next character you pl
 - A modifier is self-referential when it applies to playing its own card from any zone; otherwise it functions only while its source is in play ([CR 4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-6)).
 - Effects that change how a cost is paid, such as Singer, do not change the ink cost ([CR 4.3.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)); Singer N counts as cost N only while singing, and "counts as having +N cost to sing songs" effects combine with Singer ([CR 8.11.1](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-1)–[CR 8.11.3](https://lorcana.gg/rules/comprehensive-rules/#r-8-11-3)).
 
+Three modifier origins are implemented:
+
+- **Runtime-created** (`CreatePaymentReduction`): a floating, duration-bound state entry. It waits for the next matching play — including an effect-initiated one — is consumed by that play even when free, and is removed at its duration boundary otherwise.
+- **Continuous static** (`StaticModifier::PaymentReduction` targeting `Cards`): evaluated at quotation time while its source is in play and its condition holds. It is never stored and never consumed; it exists exactly while its qualification holds.
+- **Self-referential static** (`PaymentReductionTarget::ThisCard`): printed on the candidate itself and functional while that card sits in the non-Play zone it is played from ([CR 4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-6)).
+
+All three adjust the quoted amount paid only; the card definition's printed cost stays untouched, so cost filters and cost-bounded legality keep reading the printed value.
+
 ## Payment planner
 
 The planner should:
@@ -173,6 +181,14 @@ A player announces how they intend to play the card and, if multiple alternate c
 Older release notes may describe different free-play behavior. Always check against the current rules baseline.
 
 Free ability use is narrower: using an activated ability "for free" ignores all costs except the exert symbol ([CR 1.5.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-5-4), [CR 6.1.7.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-7-1)). The payment model therefore distinguishes free card play from free ability use.
+
+### Effect-initiated plays
+
+`EffectExpr::PlayCards` plays bound cards through the same payment algebra and entered-play event shape as turn-action plays (CR 1.5.5.3):
+
+- **Cost modes.** `Normal` pays the printed cost with `PaymentPurpose::PlayCard`; `Free` records an alternate-cost payment of zero; `AlternateCost` pays a configured expression. Applicable payment modifiers are consumed by a normal nested play exactly as by a turn-action play. The play event's cause is the ability, so play triggers queue from an effect-initiated play exactly as from a turn action.
+- **Typed restrictions.** A kind filter, required classifications, and a printed-cost bound travel on the effect as `EffectPlayRestrictions`, and the source zone is typed (Set 1 plays from the hand; other zones are a loud engine error). The play seam validates every candidate against the restrictions before any candidate pays or moves, so an illegal candidate is a typed refusal with no partial state. Legality reads the printed cost, never the amount paid ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4), [CR 4.3.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)).
+- **No partial state.** An unpayable nested play fails the resolution loudly before the card moves; declining a wrapping optional clause records no payment and no zone change.
 
 ### Shift
 

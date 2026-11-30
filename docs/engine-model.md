@@ -262,6 +262,12 @@ The implementation is a suspension-based queue in `resolution/`:
   undos.
 - Root-effect completion schedules, in order: a game-state check, any
   nested actions waited for, and the bag barrier.
+- A `PlayCards` clause plays validated candidates through the shared
+  payment algebra and the normal entered-play event shape; a nested action
+  also schedules its effect plus a follow-up discard move. Every candidate
+  is checked against the play's typed restrictions — kind, required
+  classifications, printed-cost bound, source zone — before any candidate
+  pays or moves, so a refused candidate never leaves a partial play behind.
 - Resolution is bounded: a step limit and a frame-depth limit turn loops
   and runaway nesting into typed errors, so every resolution terminates
   deterministically.

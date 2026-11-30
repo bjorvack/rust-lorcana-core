@@ -33,11 +33,11 @@
 
 ## 4. Payment modifiers and effect-initiated plays
 
-- [ ] 4.1 Add failing regression tests for runtime-created cost reductions applying to matching plays, not applying to nonmatching plays, being consumed by free plays, and expiring at duration boundaries; implement the payment integration and verify all cases pass.
-- [ ] 4.2 Add failing regression tests for continuous static payment modifiers and conditional self-referential payment modifiers, implement quotation-time evaluation without rewriting printed cost, and verify Mickey Mouse – Wayward Sorcerer-shaped continuous and LeFou-shaped self-referential cases pass.
-- [ ] 4.3 Add failing regression tests for effect-initiated plays with normal payment and free play, implement the typed nested play path through existing turn-action/payment/stack machinery, and verify payment provenance, trigger timing, prevention interaction, and no-partial-state rollback pass.
-- [ ] 4.4 Implement effect play restrictions for card kind, classification, printed-cost bound, and zone source as typed data; verify Genie/Just in Time-shaped legal and illegal candidate tests pass without card-ID branches.
-- [ ] 4.5 Update `docs/costs-and-payments.md` and `docs/engine-model.md` for effect play and generated/static/self-referential payment modifiers; verify `./scripts/check.sh` passes after the group.
+- [x] 4.1 Add failing regression tests for runtime-created cost reductions applying to matching plays, not applying to nonmatching plays, being consumed by free plays, and expiring at duration boundaries; implement the payment integration and verify all cases pass.
+- [x] 4.2 Add failing regression tests for continuous static payment modifiers and conditional self-referential payment modifiers, implement quotation-time evaluation without rewriting printed cost, and verify Mickey Mouse – Wayward Sorcerer-shaped continuous and LeFou-shaped self-referential cases pass.
+- [x] 4.3 Add failing regression tests for effect-initiated plays with normal payment and free play, implement the typed nested play path through existing turn-action/payment/stack machinery, and verify payment provenance, trigger timing, prevention interaction, and no-partial-state rollback pass.
+- [x] 4.4 Implement effect play restrictions for card kind, classification, printed-cost bound, and zone source as typed data; verify Genie/Just in Time-shaped legal and illegal candidate tests pass without card-ID branches.
+- [x] 4.5 Update `docs/costs-and-payments.md` and `docs/engine-model.md` for effect play and generated/static/self-referential payment modifiers; verify `./scripts/check.sh` passes after the group.
 
 ## 5. Queries, movement, reveal, and visibility
 
