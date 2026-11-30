@@ -174,6 +174,70 @@ fn definitions_match_the_official_name_corpus() {
 }
 
 #[test]
+fn enchanted_printings_add_no_gameplay_definitions() {
+    let (registry, _) = load_catalog().unwrap();
+
+    // The catalog contains exactly 204 gameplay definitions.
+    assert_eq!(registry.definition_count(), 204, "Set 1 has exactly 204 base gameplay definitions");
+
+    // Get all printings in Set 1
+    let all_printings: Vec<_> = registry.printings_in_set(1).collect();
+
+    // Count Enchanted rarity printings
+    let enchanted_printings: Vec<_> = all_printings
+        .iter()
+        .filter(|(_, printing)| printing.rarity == lorcana_core::schema::Rarity::Enchanted)
+        .collect();
+
+    assert_eq!(enchanted_printings.len(), 12, "There are exactly 12 Enchanted printings");
+
+    // Verify collector numbers for all Enchanted printings
+    let expected_collector_numbers: BTreeSet<&str> =
+        ["205", "206", "207", "208", "209", "210", "211", "212", "213", "214", "215", "216"]
+            .into_iter()
+            .collect();
+
+    let actual_collector_numbers: BTreeSet<&str> = enchanted_printings
+        .iter()
+        .map(|(_, printing)| printing.collector_number.as_str())
+        .collect();
+
+    assert_eq!(
+        actual_collector_numbers,
+        expected_collector_numbers,
+        "Enchanted printings must have collector numbers 205-216: missing={}, extra={}",
+        expected_collector_numbers
+            .difference(&actual_collector_numbers)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", "),
+        actual_collector_numbers
+            .difference(&expected_collector_numbers)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+
+    // Each Enchanted printing lives in a card file whose definition id matches the file's base
+    // gameplay definition (i.e. the printings are additional printings of existing definitions —
+    // the number of definitions stays 204 with and without them).
+    for (definition, printing) in &enchanted_printings {
+        let linked = registry.printings_of(&definition.id);
+        assert!(
+                linked.len() > 1,
+                "Enchanted printing {} must be an alternate-art of an existing definition that has other printings",
+                printing.collector_number
+            );
+        // The base definition should have at least one non-Enchanted printing
+        assert!(
+            linked.iter().any(|p| p.rarity != lorcana_core::schema::Rarity::Enchanted),
+            "Definition {} only has Enchanted printings, which violates the alternate-art model",
+            definition.id
+        );
+    }
+}
+
+#[test]
 fn coverage_matrix_covers_every_definition() {
     let (registry, _) = load_catalog().unwrap();
     let matrix = load_coverage_matrix().unwrap();
