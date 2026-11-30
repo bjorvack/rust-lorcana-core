@@ -6,7 +6,7 @@ use lorcana_core::expression::cost::{CostExpr, Placement};
 use lorcana_core::expression::effects::{DestinationOwner, EffectExpr};
 use lorcana_core::expression::values::{
     CardQuery, CardSelection, Chooser, Distinctness, KindFilter, PlayerRef, Quantity,
-    SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+    SelectionVisibility, ShuffleScope, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::resolution::{ChoiceRequest, PendingChoice, ResolutionOutcome, Resolver};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
@@ -196,7 +196,7 @@ fn identical_resolutions_replay_identically() {
         }
         state.shuffle_deck(PlayerId::new(1)).expect("shuffle");
         let effect = EffectExpr::Sequence(vec![
-            EffectExpr::Shuffle { zone: Zone::Deck, owner: PlayerRef::You },
+            EffectExpr::Shuffle { zone: Zone::Deck, owner: ShuffleScope::Player(PlayerRef::You) },
             EffectExpr::Draw {
                 player: PlayerRef::You,
                 count: Box::new(ValueExpr::Fixed(2)),

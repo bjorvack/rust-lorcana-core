@@ -10,7 +10,7 @@ use lorcana_core::expression::cost::{
 };
 use lorcana_core::expression::effects::{
     AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, EffectPlayRestrictions, ObjectRef,
-    ObjectTarget,
+    ObjectTarget, RevealSource,
 };
 use lorcana_core::expression::keyword::{Keyword, KeywordKind};
 use lorcana_core::expression::values::{
@@ -18,7 +18,7 @@ use lorcana_core::expression::values::{
     ChallengeDeclarationParticipation, ChallengeParticipation, Characteristic, Chooser,
     ComparisonOp, Distinctness, Duration, EventKind, KindFilter, NameFilter, NameMatchMode,
     PaymentPurpose, PlayedCardFilter, PlayerRef, PrintedCostFilter, Quantity, ReferenceExpr,
-    SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+    SelectionVisibility, ShuffleScope, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
@@ -2651,6 +2651,124 @@ fn moved_exerted_ink_cannot_pay_until_legally_readied() {
     machine
         .submit(TurnCommand::PlayCard { card: costly_card, option: None, shift_target: None })
         .expect("the readied ink can pay");
+}
+
+// ----------------------------------------------------------------------
+// Owner-relative shuffle destinations (CR 1.4.3, CR 7.2)
+// ----------------------------------------------------------------------
+
+/// A Magic-Broom-shaped effect: take a card from any discard into "its
+/// player's deck", then shuffle that deck by bound-card owners.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn broom_shuffle_action(id: &str) -> CardDefinition {
+    action(
+        id,
+        "Broom Shuffle",
+        1,
+        false,
+        vec![
+            EffectExpr::Search {
+                from: RevealSource::Zone { zone: Zone::Discard, owner: PlayerRef::Opponent },
+                query: Box::new(CardQuery {
+                    keyword: None,
+                    zone: Zone::Discard,
+                    owner: PlayerRef::Opponent,
+                    card_type: KindFilter::Any,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                }),
+                quantity: Quantity::Exactly(1),
+                reveal: false,
+                destination: Zone::Deck,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                enter_exerted: false,
+                bind: Some(BindingId::new("shuffled").expect("binding")),
+            },
+            EffectExpr::Shuffle {
+                zone: Zone::Deck,
+                owner: ShuffleScope::BoundCardOwners(BindingId::new("shuffled").expect("binding")),
+            },
+        ],
+    )
+}
+
+#[expect(clippy::expect_used, reason = "test helper; failures stay loud by design")]
+fn deck_cards(machine: &TurnMachine, player: PlayerId) -> Vec<CardInstanceId> {
+    machine.state().zones.cards_in_zone(Zone::Deck, player).expect("deck").to_vec()
+}
+
+#[expect(clippy::expect_used, reason = "scenario runner; failures stay loud by design")]
+fn run_broom_scenario(
+    p1: PlayerId,
+    p2: PlayerId,
+    source: &CardDefinition,
+) -> (Vec<CardInstanceId>, Vec<CardInstanceId>, usize) {
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    // An opponent-owned card sits in the discard.
+    let stray = machine.state_mut().create_instance(f.filler.id.clone(), p2).expect("create");
+    machine
+        .state_mut()
+        .place_card(stray, Zone::Discard, p2, Visibility::FaceUp, None)
+        .expect("place in discard");
+    let p2_deck_before = deck_cards(&machine, p2);
+
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    if machine.pending_choice().is_some() {
+        machine.submit_cards(&[stray]).expect("choose the discard card");
+    }
+
+    let location = machine
+        .state()
+        .instances
+        .get(&stray)
+        .and_then(|instance| instance.location)
+        .expect("the moved card has a location");
+    assert_eq!(
+        (location.zone, location.owner),
+        (Zone::Deck, p2),
+        "the moved card entered its owner's deck, not the controller's"
+    );
+    let shuffles: Vec<_> = machine
+        .state()
+        .event_log
+        .iter()
+        .filter(|event| event.kind == EventKind::DeckShuffled)
+        .collect();
+    assert_eq!(shuffles.len(), 1, "exactly one shuffle was recorded");
+    assert_eq!(
+        shuffles[0].affected_players,
+        vec![p2],
+        "the shuffle provenance names the deck's owner"
+    );
+
+    (deck_cards(&machine, p1), deck_cards(&machine, p2), p2_deck_before.len())
+}
+
+#[test]
+fn a_moved_card_shuffles_into_its_owners_deck_with_deterministic_provenance() {
+    let (p1, p2) = player_ids();
+    let source = broom_shuffle_action("broom-shuffle");
+
+    let (p1_deck_a, p2_deck_a, before_len) = run_broom_scenario(p1, p2, &source);
+    let (p1_deck_b, p2_deck_b, _) = run_broom_scenario(p1, p2, &source);
+
+    assert_eq!(p2_deck_a, p2_deck_b, "the same commands shuffle to the same deck order");
+    assert_eq!(p1_deck_a, p1_deck_b, "the controller's deck order is stable too");
+    assert_eq!(p2_deck_a.len(), before_len + 1, "the moved card joined the owner's deck");
 }
 
 // ----------------------------------------------------------------------

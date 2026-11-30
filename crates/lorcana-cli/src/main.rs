@@ -27,8 +27,8 @@ use lorcana_core::expression::{
     EventQuery, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter, NameMatchMode,
     ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayOption, PlayOptionKind, PlayerRef,
     Predicate, PrintedCostFilter, Quantity, ReferenceExpr, ReplacementAbility, RevealSource,
-    SelectionVisibility, ShiftTargetRequirement, StaticAbility, StaticModifier, TriggerExpr,
-    TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming, Zone,
+    SelectionVisibility, ShiftTargetRequirement, ShuffleScope, StaticAbility, StaticModifier,
+    TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming, Zone,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, Classification};
 
@@ -612,11 +612,15 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 reveal: false,
                 destination: Zone::Hand,
                 placement: Placement::Top,
+                destination_owner: DestinationOwner::EffectController,
                 enter_exerted: false,
                 bind: None,
             },
         ),
-        ("Shuffle", EffectExpr::Shuffle { zone: Zone::Deck, owner: PlayerRef::You }),
+        (
+            "Shuffle",
+            EffectExpr::Shuffle { zone: Zone::Deck, owner: ShuffleScope::Player(PlayerRef::You) },
+        ),
     ])
 }
 

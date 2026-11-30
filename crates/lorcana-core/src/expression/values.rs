@@ -60,6 +60,19 @@ pub enum PlayerRef {
     Iterated,
 }
 
+/// Whose zone a shuffle acts on. Card-owner scopes resolve from bound
+/// cards, so "shuffle it into its player's deck" reaches the card owner's
+/// deck even when the owner is not the effect controller (CR 1.4.3,
+/// CR 7.2).
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ShuffleScope {
+    /// A player reference resolved like other effect players.
+    Player(PlayerRef),
+    /// The owners of the cards bound to the binding; each owner's zone is
+    /// shuffled once, in ascending player order for determinism.
+    BoundCardOwners(BindingId),
+}
+
 /// A reference to a group of objects: a bound group or an implicit
 /// per-player group.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
@@ -385,6 +398,9 @@ pub enum EventKind {
     /// The End-of-Turn Phase began; "at the end of turn" triggers queue and
     /// resolve first (CR 3.4.1.1).
     EndOfTurnStarted,
+    /// A player's deck was shuffled; provenance names the deck's owner
+    /// (CR 1.4.3).
+    DeckShuffled,
 }
 
 /// The kind of resource used for a payment.

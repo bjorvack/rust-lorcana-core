@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
     BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Duration, KindFilter, PlayerRef,
-    PrintedCostFilter, Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
+    PrintedCostFilter, Quantity, ReferenceExpr, SelectionVisibility, ShuffleScope, ValueExpr, Zone,
 };
 use crate::schema::Classification;
 
@@ -503,6 +503,10 @@ pub enum EffectExpr {
         destination: Zone,
         /// Where in the destination they land.
         placement: Placement,
+        /// Whose destination zone cards land in; card-owner destinations
+        /// move each card into its own owner's zone (CR 7.2).
+        #[serde(default)]
+        destination_owner: DestinationOwner,
         /// Whether cards entering the inkwell land exerted (CR 7.5.6);
         /// ink always enters facedown.
         #[serde(default)]
@@ -514,8 +518,8 @@ pub enum EffectExpr {
     Shuffle {
         /// Which zone.
         zone: Zone,
-        /// Whose zone.
-        owner: PlayerRef,
+        /// Whose zone, by player reference or by bound-card owners.
+        owner: ShuffleScope,
     },
 }
 

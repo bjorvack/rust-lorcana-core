@@ -8,7 +8,7 @@
 //! parent's remaining clauses below the payment or choice that must resolve
 //! first.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use crate::expression::ability::TriggeredAbility;
 use crate::expression::cost::{CostExpr, Placement};
@@ -20,7 +20,7 @@ use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
     BindingId, CardSelection, ChallengeDeclarationParticipation, Characteristic, Chooser,
     ConditionExpr, Distinctness, Duration, EffectStepId, EventKind, PaymentPurpose, PlayerRef,
-    Quantity, ReferenceExpr, SelectionVisibility, UsagePolicy, ValueExpr, Zone,
+    Quantity, ReferenceExpr, SelectionVisibility, ShuffleScope, UsagePolicy, ValueExpr, Zone,
 };
 use crate::state::events::EventCause;
 use crate::state::planner::{
@@ -104,7 +104,7 @@ pub struct Resolver {
     scanned_events: usize,
     /// Replacement instances already applied to the node currently being
     /// proposed: one application per event, and duplicates do not stack.
-    applied_replacements: std::collections::BTreeSet<crate::state::EffectInstanceId>,
+    applied_replacements: BTreeSet<crate::state::EffectInstanceId>,
     context: ResolutionContext,
     limits: ResolutionLimits,
     steps_consumed: usize,
@@ -129,7 +129,7 @@ impl Resolver {
             pending: VecDeque::from([ResolutionStep::Effect { cursor }]),
             nested: VecDeque::new(),
             scanned_events: 0,
-            applied_replacements: std::collections::BTreeSet::new(),
+            applied_replacements: BTreeSet::new(),
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -163,7 +163,7 @@ impl Resolver {
             pending: VecDeque::from([ResolutionStep::GameStateCheck, ResolutionStep::BagBarrier]),
             nested: VecDeque::new(),
             scanned_events: watermark,
-            applied_replacements: std::collections::BTreeSet::new(),
+            applied_replacements: BTreeSet::new(),
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -182,7 +182,7 @@ impl Resolver {
             pending: VecDeque::from([ResolutionStep::GameStateCheck]),
             nested: VecDeque::new(),
             scanned_events: watermark,
-            applied_replacements: std::collections::BTreeSet::new(),
+            applied_replacements: BTreeSet::new(),
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -290,7 +290,7 @@ impl Resolver {
         if indices.iter().any(|&index| index >= mode_count) {
             return Err(ResolutionError::IllegalChoice { reason: "mode index out of range" });
         }
-        let unique = indices.iter().collect::<std::collections::BTreeSet<_>>();
+        let unique = indices.iter().collect::<BTreeSet<_>>();
         if unique.len() != indices.len() {
             return Err(ResolutionError::IllegalChoice { reason: "duplicate mode index" });
         }
@@ -359,7 +359,7 @@ impl Resolver {
                 reason: "a submitted card is not among the offered candidates",
             });
         }
-        let unique = cards.iter().collect::<std::collections::BTreeSet<_>>();
+        let unique = cards.iter().collect::<BTreeSet<_>>();
         if unique.len() != cards.len() {
             return Err(ResolutionError::IllegalChoice { reason: "duplicate card submission" });
         }
@@ -858,7 +858,7 @@ impl Resolver {
             parts.insert(
                 player,
                 crate::state::PerPlayerPart {
-                    cards: std::collections::BTreeSet::new(),
+                    cards: BTreeSet::new(),
                     value: i64::try_from(recorded).unwrap_or(0),
                 },
             );
@@ -1388,6 +1388,7 @@ impl Resolver {
                 reveal,
                 destination,
                 placement,
+                destination_owner,
                 enter_exerted,
                 bind,
             } => {
@@ -1406,7 +1407,7 @@ impl Resolver {
                 let action = SelectionAction::Move {
                     destination,
                     placement,
-                    destination_owner: DestinationOwner::EffectController,
+                    destination_owner,
                     reveal,
                     enter_exerted,
                 };
@@ -1423,8 +1424,17 @@ impl Resolver {
                         "only a player's deck can be shuffled",
                     ));
                 }
-                let target_player = Self::resolve_player(owner, &context, state)?;
-                state.shuffle_deck(target_player)?;
+                for player in self.resolve_shuffle_scope(&owner, &context, state)? {
+                    state.shuffle_deck(player)?;
+                    Self::record_event_parts(
+                        state,
+                        EventKind::DeckShuffled,
+                        context.source,
+                        &context,
+                        Vec::new(),
+                        &[player],
+                    )?;
+                }
                 Ok(ClauseFlow::Continue)
             }
         }
@@ -3057,6 +3067,42 @@ impl Resolver {
         }
     }
 
+    /// Resolves a shuffle's scope to the decks to shuffle, in ascending
+    /// player order so the shuffles apply deterministically.
+    fn resolve_shuffle_scope(
+        &self,
+        scope: &ShuffleScope,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<BTreeSet<PlayerId>, ResolutionError> {
+        match scope {
+            ShuffleScope::Player(player) => {
+                Ok(BTreeSet::from([Self::resolve_player(*player, context, state)?]))
+            }
+            ShuffleScope::BoundCardOwners(binding) => {
+                let Binding::Cards(cards) = self
+                    .context
+                    .binding(binding)
+                    .ok_or_else(|| ResolutionError::UnknownBinding(binding.clone()))?
+                else {
+                    return Err(ResolutionError::Unsupported(
+                        "card-owner shuffles require a bound card group",
+                    ));
+                };
+                let mut owners = BTreeSet::new();
+                for card in cards {
+                    let Some(instance) = state.instances.get(card) else {
+                        return Err(ResolutionError::State(
+                            crate::state::GameStateError::UnknownCard(*card),
+                        ));
+                    };
+                    owners.insert(instance.owner);
+                }
+                Ok(owners)
+            }
+        }
+    }
+
     fn evaluate_value(
         &self,
         expr: &ValueExpr,
@@ -3363,10 +3409,7 @@ impl Resolver {
 
     /// The top card instances of `objects`, for outcome ledgers and
     /// bindings.
-    fn top_cards_of(
-        objects: &[ObjectInstanceId],
-        state: &GameState,
-    ) -> std::collections::BTreeSet<CardInstanceId> {
+    fn top_cards_of(objects: &[ObjectInstanceId], state: &GameState) -> BTreeSet<CardInstanceId> {
         objects
             .iter()
             .filter_map(|object| {
@@ -4780,7 +4823,7 @@ mod choice_validation_tests {
         resolver.run(&mut state).expect("completes");
         match resolver.context().binding(&BindingId::new("chosen").expect("valid")) {
             Some(Binding::Cards(cards)) => {
-                assert_eq!(cards, &std::collections::BTreeSet::from([legal]));
+                assert_eq!(cards, &BTreeSet::from([legal]));
             }
             other => panic!("expected the selection binding, got {other:?}"),
         }
@@ -4957,7 +5000,7 @@ mod choice_validation_tests {
         );
         match resolver.context().binding(&BindingId::new("moved").expect("valid")) {
             Some(Binding::Cards(cards)) => {
-                assert_eq!(cards, &std::collections::BTreeSet::from([first, second]));
+                assert_eq!(cards, &BTreeSet::from([first, second]));
             }
             other => panic!("expected the moved binding, got {other:?}"),
         }
@@ -5220,7 +5263,7 @@ mod choice_validation_tests {
         resolver.run(&mut state).expect("completes");
         match resolver.context().binding(&BindingId::new("chosen_player").expect("valid")) {
             Some(Binding::Players(players)) => {
-                assert_eq!(players, &std::collections::BTreeSet::from([PlayerId::new(2)]));
+                assert_eq!(players, &BTreeSet::from([PlayerId::new(2)]));
             }
             other => panic!("expected the player binding, got {other:?}"),
         }
