@@ -2083,6 +2083,239 @@ fn an_effect_can_play_a_selected_character_for_free_without_rewriting_its_cost()
     assert_eq!(play_event.cause, EventCause::Ability, "the play is effect-initiated");
 }
 
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn normal_character_play_action(id: &str) -> CardDefinition {
+    let mut query = play_query(PlayerRef::You);
+    query.zone = Zone::Hand;
+    action(
+        id,
+        "Normal Character Play",
+        1,
+        false,
+        vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query,
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("chosenplay").expect("binding"),
+            },
+            EffectExpr::PlayCards {
+                cards: ReferenceExpr::Binding(BindingId::new("chosenplay").expect("binding")),
+                player: PlayerRef::You,
+                cost: EffectPlayCost::Normal,
+            },
+        ],
+    )
+}
+
+#[test]
+fn an_effect_initiated_play_pays_its_normal_cost_with_play_provenance() {
+    let (p1, _p2) = player_ids();
+    let source = normal_character_play_action("normal-character-play");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+
+    assert_eq!(
+        machine.state().payment_history.len(),
+        2,
+        "the source play and nested play each have payment provenance"
+    );
+    let nested = machine.state().payment_history.last().expect("nested payment");
+    assert_eq!(
+        nested.purpose,
+        PaymentPurpose::PlayCard,
+        "the nested play pays a normal play cost, not an alternate cost"
+    );
+    assert_eq!(nested.source_instance, Some(target), "provenance names the played card");
+    assert_eq!(nested.declared_ink, 2, "the printed cost is declared unchanged");
+    assert_eq!(nested.quoted_ink, 2, "no reduction applies");
+    assert_eq!(nested.paid_ink_cards.len(), 2, "the nested play exerted real ink");
+    let play_event = machine
+        .state()
+        .event_log
+        .iter()
+        .rev()
+        .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
+        .expect("play event");
+    assert_eq!(play_event.cause, EventCause::Ability, "the play is effect-initiated");
+}
+
+#[test]
+fn a_runtime_reduction_is_consumed_by_an_effect_initiated_normal_play() {
+    let (p1, _p2) = player_ids();
+    let reduction = character_reduction_action("create-character-reduction");
+    let source = normal_character_play_action("normal-character-play");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(reduction.clone());
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .expect("play the reduction action");
+    assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
+
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+
+    let nested = machine.state().payment_history.last().expect("nested payment");
+    assert_eq!(nested.declared_ink, 2, "the printed cost is declared unchanged");
+    assert_eq!(nested.quoted_ink, 1, "the runtime reduction applied to the nested play");
+    assert_eq!(
+        nested.consumed_modifiers.len(),
+        1,
+        "the nested play consumed the runtime modifier"
+    );
+    assert_eq!(nested.paid_ink_cards.len(), 1, "only the reduced amount was exerted");
+    assert!(machine.state().payment_modifiers.is_empty(), "the modifier was consumed");
+}
+
+#[test]
+fn an_effect_initiated_play_queues_play_triggers() {
+    let (p1, _p2) = player_ids();
+    let watcher =
+        play_kind_watcher("watcher-effect-play", KindFilter::Character, PlayerRef::You, 2);
+    let source = free_character_play_action("free-character-play-trigger");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(watcher.clone());
+    machine.state_mut().add_definition(source.clone());
+    arrange_in_play(&mut machine, p1, &watcher);
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        0,
+        "the trigger waits in the bag instead of resolving inline"
+    );
+    machine
+        .submit_bag_ability(pending_bag_entry(&machine))
+        .expect("the effect-initiated play queued the play trigger");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        2,
+        "the watcher resolved for the effect-initiated play"
+    );
+}
+
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn optional_free_play_action(id: &str) -> CardDefinition {
+    let mut query = play_query(PlayerRef::You);
+    query.zone = Zone::Hand;
+    action(
+        id,
+        "Optional Free Play",
+        1,
+        false,
+        vec![EffectExpr::Optional {
+            effect: Box::new(EffectExpr::Sequence(vec![
+                EffectExpr::Select {
+                    selection: Box::new(CardSelection {
+                        query,
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::Controller,
+                        visibility: SelectionVisibility::Public,
+                        distinct_by: Distinctness::CardInstance,
+                    }),
+                    bind: BindingId::new("chosenplay").expect("binding"),
+                },
+                EffectExpr::PlayCards {
+                    cards: ReferenceExpr::Binding(BindingId::new("chosenplay").expect("binding")),
+                    player: PlayerRef::You,
+                    cost: EffectPlayCost::Free,
+                },
+            ])),
+            bind_outcome: Some(BindingId::new("outcome").expect("binding")),
+        }],
+    )
+}
+
+#[test]
+fn declining_an_optional_effect_play_leaves_no_payment_or_zone_trace() {
+    let (p1, _p2) = player_ids();
+    let source = optional_free_play_action("optional-free-play");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_optional(OptionalAnswer::Declined).expect("decline the optional play");
+
+    assert_eq!(
+        machine.state().payment_history.len(),
+        1,
+        "only the source play has payment provenance"
+    );
+    assert!(
+        machine.state().object_for_instance(target).is_none(),
+        "the declined candidate never entered play"
+    );
+    let location = machine
+        .state()
+        .instances
+        .get(&target)
+        .and_then(|instance| instance.location)
+        .expect("the candidate still has a location");
+    assert_eq!(location.zone, Zone::Hand, "the candidate stayed in hand");
+}
+
+#[test]
+fn an_unpayable_effect_initiated_normal_play_fails_loudly_without_partial_state() {
+    let (p1, _p2) = player_ids();
+    let source = normal_character_play_action("normal-character-play-unpayable");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    // The source action's cost leaves one ink short of the nested play's cost.
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    let outcome = machine.submit_cards(&[target]);
+
+    assert!(outcome.is_err(), "an unpayable nested play must fail loudly: {outcome:?}");
+    assert_eq!(
+        machine.state().payment_history.len(),
+        1,
+        "the failed nested play left no payment record"
+    );
+    assert!(
+        machine.state().object_for_instance(target).is_none(),
+        "the unpayable candidate never entered play"
+    );
+    let location = machine
+        .state()
+        .instances
+        .get(&target)
+        .and_then(|instance| instance.location)
+        .expect("the candidate still has a location");
+    assert_eq!(location.zone, Zone::Hand, "the candidate stayed in hand");
+}
+
 // ----------------------------------------------------------------------
 // Continuous and self-referential payment reductions
 // ----------------------------------------------------------------------
