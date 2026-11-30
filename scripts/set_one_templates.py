@@ -1628,7 +1628,7 @@ def card_played_trigger(kind: str, player: str = "You") -> dict:
 
 TRIGGER_PREFIXES = [
     (r"When you play this character, ", unit("ThisCardPlayed")),
-    (r"Whenever this character quests, ", {"__variant": "CharacterQuested", "card": {"__some": unit("Source")}}),
+    (r"Whenever this character quests, ", {"__variant": "CharacterQuested", "card": {"__some": unit("ThisCard")}}),
     (r"Whenever you play a character, ", card_played_trigger("Character")),
     (r"Whenever you play an item, ", card_played_trigger("Item")),
     (r"Whenever you play an action, ", card_played_trigger("Action")),

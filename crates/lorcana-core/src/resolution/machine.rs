@@ -3549,8 +3549,12 @@ fn quest_trigger_matches(
         }
     }
     match card {
-        Some(ReferenceExpr::ThisCard) => Ok(event.source == source && source.is_some()),
-        Some(_) => Ok(false),
+        // "Source" and "ThisCard" both denote the ability's own object; a
+        // quest trigger naming either must match the questing event's
+        // source object.
+        Some(reference) => Ok(matches!(reference, ReferenceExpr::ThisCard | ReferenceExpr::Source)
+            && event.source == source
+            && source.is_some()),
         None => Ok(true),
     }
 }

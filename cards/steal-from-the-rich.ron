@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Whenever one of your characters quests this turn, each opponent loses 1 lore.",
+        effects: [
+            CreateTrigger(trigger: CharacterQuested(card: None, player: Some(You)), effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1))), duration: ThisTurn),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "097", rarity: Rare, language: "en"),

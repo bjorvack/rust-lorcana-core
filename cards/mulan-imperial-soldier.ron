@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Imperial Soldier", strength: 4, willpower: 5, lore: 1),
         classifications: ["Storyborn", "Hero", "Princess"],
         text: "LEAD BY EXAMPLE During your turn, whenever this character banishes another character in a challenge, your other characters get +1 {L} this turn.",
+        abilities: [
+            Triggered(TriggeredAbility(id: Some("lead_by_example"), trigger: CharacterBanishedInChallenge(participation: Banisher), guard: Some(Predicate(ControllerIsActive)), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)), quantity: AllMatching), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Lore, amount: Resolved(Fixed(1)), operation: Add, duration: ThisTurn)]), resolution_condition: Some(Predicate(ControllerIsActive)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "118", rarity: SuperRare, language: "en"),

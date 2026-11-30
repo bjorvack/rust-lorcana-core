@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Floodborn", "Hero"],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Genie.)\nEvasive (Only characters with Evasive can challenge this character.)\nPHENOMENAL COSMIC POWER! Whenever this character quests, you may play an action with cost 5 or less for free.",
         keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName), Evasive],
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Action, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))), quantity: Exactly(1)), bind: "chosenplay"), PlayCards(cards: Binding("chosenplay"), player: You, cost: Free, restrictions: EffectPlayRestrictions(kind: Some(Action), printed_cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))))]), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "076", rarity: Rare, language: "en"),

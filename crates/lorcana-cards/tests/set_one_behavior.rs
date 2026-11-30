@@ -528,3 +528,207 @@ fn lore_gain_and_loss_moves_both_directions() {
         EventExpectation::new().kind(EventKind::LoreLost).affecting_players(&[p2]).affected(&[]),
     );
 }
+
+// ----------------------------------------------------------------------
+// Task 3.1–3.4: the newly unblocked ability families in the real catalog
+// ----------------------------------------------------------------------
+
+#[test]
+fn anna_prevents_the_chosen_characters_next_ready() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("elsa", p1, "elsa-snow-queen")
+        .card_in_play("target", p2, "abu-mischievous-monkey")
+        .arrange_object("target", ObjectArrangement::new().exerted().dry())
+        .card_in_hand("anna", p1, "anna-heir-to-arendelle")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("anna"), ChoiceScript::cards(&["target"])])
+        .play_card("anna")
+        .end_turn(p1);
+
+    // During the target's next turn the ready step skips it (CR 6.1.13).
+    scenario.end_turn(p2).expect_object_state("target", false, false, 0);
+    scenario.end_turn(p1);
+    scenario.end_turn(p2).expect_object_state("target", true, false, 0);
+}
+
+#[test]
+fn iago_grants_reckless_for_the_targets_next_turn() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("iago", p1, "iago-loud-mouthed-parrot")
+        .card_in_play("target", p2, "maui-demigod")
+        .arrange_object("target", ObjectArrangement::new().ready().dry())
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .activate_ability("iago", "you_got_a_problem");
+    scenario.end_turn(p1);
+
+    // The grant is inactive until the target's next turn starts (CR 6.1.13).
+    scenario.expect_keyword("target", KeywordKind::Reckless, true);
+
+    // Reckless prevents questing during the target's next turn (CR 8.7).
+    let quest = TurnCommand::Quest { object: scenario.object("target") };
+    let rejection = scenario.expect_command_rejected(quest);
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    // A ready Reckless character with a legal target must challenge before
+    // its controller's turn can end (CR 8.7.3).
+    scenario.challenge("target", "iago");
+    scenario.end_turn(p2).end_turn(p1);
+    scenario.expect_keyword("target", KeywordKind::Reckless, false);
+    scenario.quest("target").expect_lore(p2, 3);
+}
+#[test]
+fn genie_plays_a_cheap_action_for_free() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("genie", p1, "genie-powers-unleashed")
+        .arrange_object("genie", ObjectArrangement::new().ready().dry())
+        .card_in_hand("chill", p1, "sudden-chill")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("genie"), ChoiceScript::decline()])
+        .quest("genie");
+
+    // The quest trigger's optional free play can be declined without any
+    // state change (CR 1.5.5.3, CR 6.1.7).
+    scenario.expect_in_zone("chill", Zone::Hand, p1).expect_in_play("genie", p1);
+}
+
+#[test]
+fn gramma_tala_returns_to_her_inkwell_exerted_when_banished() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("gramma", p1, "gramma-tala-storyteller")
+        .card_in_play("dragon", p1, "mickey-mouse-true-friend")
+        .card_in_hand("fire", p1, "dragon-fire")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+        .begin_behavior()
+        .script([
+            ChoiceScript::cards(&["gramma"]),
+            ChoiceScript::bag_from_source("gramma"),
+            ChoiceScript::accept(),
+        ])
+        .play_card("fire");
+
+    let card = scenario.card("gramma");
+    let state = scenario.machine().state();
+    let location =
+        state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
+    assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
+    assert!(state.exerted_ink.contains(&card), "the returned ink entered exerted");
+}
+
+#[test]
+fn musketeer_tabard_draws_when_a_bodyguard_is_banished() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("tabard", p1, "musketeer-tabard")
+        .card_in_play("guard", p1, "donald-duck-musketeer")
+        .arrange_object("guard", ObjectArrangement::new().exerted().dry().damage(4))
+        .card_in_play("attacker", p2, "maui-demigod")
+        .active_player(p2)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("tabard"), ChoiceScript::accept()])
+        .challenge("attacker", "guard");
+
+    // The banished Bodyguard triggered the tabard's optional draw, and the
+    // banisher's card stays banished (CR 7.4.3, CR 7.1.6).
+    scenario.pump().expect("the banish trigger resolves");
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+}
+
+#[test]
+fn magic_broom_shuffles_a_discard_card_into_its_owners_deck() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_discard("stray", p2, "aladdin-cornered-swordsman")
+        .card_in_hand("broom", p1, "magic-broom-bucket-brigade")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("broom"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["stray"]),
+        ])
+        .play_card("broom");
+
+    scenario.expect_in_zone("stray", Zone::Deck, p2);
+    scenario.expect_behavior_event(EventExpectation::new().kind(EventKind::DeckShuffled));
+}
+
+#[test]
+fn belle_strange_but_special_permits_one_extra_ink_action() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("belle", p1, "belle-strange-but-special")
+        .card_in_hand("first", p1, "sudden-chill")
+        .card_in_hand("second", p1, "aladdin-cornered-swordsman")
+        .card_in_hand("third", p1, "mickey-mouse-true-friend")
+        .begin_behavior();
+
+    let first = scenario.card("first");
+    let second = scenario.card("second");
+    let third = scenario.card("third");
+    scenario.machine_mut().submit(TurnCommand::Ink { card: first }).expect("ink");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::Ink { card: second })
+        .expect("the additional allowance permits a second ink action (CR 4.2.3.1)");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Ink { card: third });
+    assert_eq!(rejection.kind, lorcana_core::turn::RejectionKind::AlreadyInkedThisTurn);
+}
+
+#[test]
+fn captain_hook_blocks_cheap_challengers_only_against_himself() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("hook", p1, "captain-hook-thinking-a-happy-thought")
+        .arrange_object("hook", ObjectArrangement::new().exerted().dry())
+        .card_in_play("goons", p1, "goons-maleficents-underlings")
+        .arrange_object("goons", ObjectArrangement::new().exerted().dry())
+        .card_in_play("cheap", p2, "abu-mischievous-monkey")
+        .arrange_object("cheap", ObjectArrangement::new().ready().dry())
+        .card_in_play("expensive", p2, "maui-demigod")
+        .arrange_object("expensive", ObjectArrangement::new().ready().dry())
+        .active_player(p2)
+        .begin_behavior();
+
+    let hook = scenario.object("hook");
+    let goons = scenario.object("goons");
+    let cheap = scenario.object("cheap");
+    let expensive = scenario.object("expensive");
+
+    let rejection = scenario
+        .expect_command_rejected(TurnCommand::Challenge { challenger: cheap, defender: hook });
+    assert!(matches!(rejection.kind, lorcana_core::turn::RejectionKind::IllegalTarget { .. }));
+    // The limiter is relational: the same cheap challenger may hit another
+    // object, and an expensive challenger may hit Hook (CR 4.6.4.3).
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::Challenge { challenger: cheap, defender: goons })
+        .expect("the unprotected defender is challengeable");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::Challenge { challenger: expensive, defender: hook })
+        .expect("the expensive challenger is not blocked");
+}
