@@ -51,8 +51,9 @@ CoverageMatrix(
             reference: "TFC 104, 211",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "aladdin-prince-ali",
@@ -144,8 +145,9 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "aurora-regal-princess",
@@ -304,8 +306,9 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::captain_hook_blocks_cheap_challengers_only_against_himself",
                 "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "cerberus-three-headed-dog",
@@ -463,8 +466,9 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_abilities::dr_facilier_returns_a_banished_ally_to_hand",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "dr-facilier-charlatan",
@@ -557,8 +561,9 @@ CoverageMatrix(
             reference: "TFC 042, 207",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "eye-of-the-fates",
@@ -708,8 +713,9 @@ CoverageMatrix(
                 "set_one_behavior::genie_plays_a_cheap_action_for_free",
                 "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
                 "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "genie-the-ever-impressive",
@@ -793,8 +799,9 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::hades_king_of_olympus_counts_other_villains_once_each",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "hades-lord-of-the-underworld",
@@ -948,8 +955,9 @@ CoverageMatrix(
             reference: "TFC 149",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "jasper-common-crook",
@@ -1301,8 +1309,9 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_abilities::mickey_artful_rogue_misdirection_blocks_the_targets_next_quest_only",
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "mickey-mouse-brave-little-tailor",
@@ -1702,8 +1711,9 @@ CoverageMatrix(
             reference: "TFC 123",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "scepter-of-arendelle",
@@ -1868,8 +1878,9 @@ CoverageMatrix(
             reference: "TFC 023",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "stolen-scimitar",
@@ -2026,8 +2037,9 @@ CoverageMatrix(
             reference: "TFC 193, 216",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
-            ],
+            
+                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
+                "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
         CoverageEntry(
             id: "tinker-bell-most-helpful",
