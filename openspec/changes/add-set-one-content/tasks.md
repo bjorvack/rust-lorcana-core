@@ -22,8 +22,8 @@
 
 ## 4. Keywords and golden scenarios
 
-- [ ] 4.1 Link every Set 1 card using a keyword to its relevant keyword interaction tests, and verify all nine keywords have card-level or representative interaction coverage.
-- [ ] 4.2 Add regression scenarios for the documented Set 1 golden cards, including Rapunzel, Ursula, Ariel, Hades, Stitch, Cheshire Cat, Steal from the Rich, Be Prepared, Moana, and A Whole New World.
+- [x] 4.1 Link every Set 1 card using a keyword to its relevant keyword interaction tests, and verify all nine keywords have card-level or representative interaction coverage.
+- [x] 4.2 Add regression scenarios for the documented Set 1 golden cards, including Rapunzel, Ursula, Ariel, Hades, Stitch, Cheshire Cat, Steal from the Rich, Be Prepared, Moana, and A Whole New World.
 - [x] 4.3 Add representative scenarios for Dr. Facilier with Friends on the Other Side, Stitch with Lantern, Cheshire Cat and Marshmallow timing, Shift state preservation, and Belle's additional ink action.
 
 ## 5. Printings and official review
