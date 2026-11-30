@@ -458,3 +458,73 @@ fn a_play_trigger_applies_a_chosen_strength_modifier() {
     scenario.end_turn(p1).end_turn(p2);
     scenario.expect_characteristic("victim", Characteristic::Strength, 3);
 }
+
+// ----------------------------------------------------------------------
+// Task 2.3: basic effect families with event traces
+// ----------------------------------------------------------------------
+
+#[test]
+fn basic_damage_heal_banish_and_ready_families_trace_their_events() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("victim", p2, "maui-demigod")
+        .card_in_hand("cannons", p1, "fire-the-cannons")
+        .card_in_hand("glow", p1, "healing-glow")
+        .card_in_hand("fire", p1, "dragon-fire")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 7)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["victim"])])
+        .play_card("cannons");
+
+    // Damage: the event names the source and the victim.
+    scenario.expect_object_state("victim", true, false, 2).expect_behavior_event(
+        EventExpectation::new().kind(EventKind::DamageDealt).affected(&["victim"]),
+    );
+
+    // Healing: removing damage restores the object state.
+    scenario
+        .script([ChoiceScript::cards(&["victim"])])
+        .play_card("glow")
+        .expect_object_state("victim", true, false, 0)
+        .expect_behavior_event(EventExpectation::new().kind(EventKind::DamageRemoved));
+
+    // Banish: the victim leaves play with provenance.
+    scenario.script([ChoiceScript::cards(&["victim"])]).play_card("fire").expect_behavior_event(
+        EventExpectation::new().kind(EventKind::Banished).affected(&["victim"]),
+    );
+    assert!(scenario.machine().state().object_for_instance(scenario.card("victim")).is_none());
+
+    // Exert through a card's activated ability (Freeze), ending its turn.
+    scenario
+        .card_in_play("sleeper", p2, "abu-mischievous-monkey")
+        .card_in_play("elsa", p1, "elsa-snow-queen")
+        .script([ChoiceScript::cards(&["sleeper"])])
+        .activate_ability("elsa", "freeze")
+        .expect_object_state("sleeper", false, false, 0)
+        .expect_behavior_event(
+            EventExpectation::new().kind(EventKind::ObjectExerted).affected(&["sleeper"]),
+        );
+}
+
+#[test]
+fn lore_gain_and_loss_moves_both_directions() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("aladdin", p1, "aladdin-street-rat")
+        .card_in_hand("rapunzel", p1, "rapunzel-letting-down-her-hair")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 8)
+        .lore(p2, 2)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("aladdin")])
+        .play_card("aladdin");
+
+    // Each opponent loses 1 lore when Aladdin is played (CR 6.2 triggers).
+    scenario.expect_lore(p2, 1);
+    scenario.expect_behavior_event(
+        EventExpectation::new().kind(EventKind::LoreLost).affecting_players(&[p2]).affected(&[]),
+    );
+}

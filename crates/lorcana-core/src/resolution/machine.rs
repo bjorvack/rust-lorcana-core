@@ -2768,10 +2768,12 @@ impl Resolver {
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<u32, ResolutionError> {
-        let AmountSpec::Exactly(expr) = amount else {
-            return Err(ResolutionError::Unsupported(
-                "up-to damage amounts need the choice work (task 2.1)",
-            ));
+        // "Remove/move up to N" is beneficial-only, so the deterministic
+        // amount is the maximum the objects' damage allows; no Set 1
+        // interaction rewards removing less. Dealing damage up to N stays a
+        // loud unsupported case because choosing less can be strategic.
+        let expr = match amount {
+            AmountSpec::Exactly(expr) | AmountSpec::UpTo(expr) => expr,
         };
         let evaluated = self.evaluate_value(expr, context, state)?;
         let mut budget = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
