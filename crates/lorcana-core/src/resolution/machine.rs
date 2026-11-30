@@ -3843,7 +3843,8 @@ mod tests {
     use crate::expression::effects::{ModifierCharacteristic, PerPlayerScope};
     use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
-        Chooser, ComparisonOp, GroupRef, OutcomeMetric, Predicate, Projection, TriggerExpr,
+        CardQuery, Chooser, ComparisonOp, GroupRef, KindFilter, OutcomeMetric, Predicate,
+        Projection, TriggerExpr,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::queue::BagEntry;
@@ -4486,6 +4487,116 @@ mod tests {
             state.zones.bag(PlayerId::new(1)).expect("bag").len(),
             1,
             "the older trigger still waits in the bag"
+        );
+    }
+
+    #[test]
+    fn a_play_cards_clause_resolves_from_a_bag_ability_trigger() {
+        let (mut state, object) = play_state();
+        // A second character waits in player 1's hand as the play's target.
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        // The trigger optionally plays the hand card for free and then
+        // gains lore: the accepted optional nests the selection choice one
+        // frame deep, so the clause after it proves the parent frames
+        // resume across the choice (CR 6.2, CR 1.5.5.3, CR 6.7.8).
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Optional {
+                effect: Box::new(EffectExpr::Sequence(vec![
+                    EffectExpr::Select {
+                        selection: Box::new(CardSelection {
+                            query: CardQuery {
+                                keyword: None,
+                                zone: Zone::Hand,
+                                owner: PlayerRef::You,
+                                card_type: KindFilter::Any,
+                                classifications: None,
+                                name: None,
+                                inks: None,
+                                cost: None,
+                                state: None,
+                                stack_position: None,
+                                stat: None,
+                                group: None,
+                                filter_group: None,
+                                exclude: None,
+                            },
+                            quantity: Quantity::Exactly(1),
+                            chooser: Chooser::Controller,
+                            visibility: SelectionVisibility::Public,
+                            distinct_by: Distinctness::CardInstance,
+                        }),
+                        bind: BindingId::new("chosenplay").expect("binding"),
+                    },
+                    EffectExpr::PlayCards {
+                        cards: crate::expression::values::ReferenceExpr::Binding(
+                            BindingId::new("chosenplay").expect("binding"),
+                        ),
+                        player: PlayerRef::You,
+                        cost: EffectPlayCost::Free,
+                        restrictions: crate::expression::effects::EffectPlayRestrictions::default(),
+                    },
+                ])),
+                bind_outcome: Some(BindingId::new("outcome").expect("binding")),
+            },
+            gain(2),
+        ]);
+        let triggered = TriggeredAbility {
+            id: Some(
+                crate::expression::ability::AbilityId::new("free_play_trigger")
+                    .expect("ability id"),
+            ),
+            trigger: TriggerExpr::ThisCardPlayed,
+            guard: None,
+            resolution_condition: None,
+            effect,
+            usage_policy: UsagePolicy::Unlimited,
+        };
+        let mut context = context_for(object);
+        context.triggering_card = Some(hand_card);
+        let entry = BagEntry::new(
+            crate::state::EffectInstanceId::new(7),
+            crate::state::QueuedPayload::Ability(Box::new(triggered)),
+            context,
+        );
+        state.zones.add_to_bag(entry, PlayerId::new(1)).expect("queue the trigger");
+
+        let watermark = state.event_log.len();
+        let mut resolver = Resolver::for_turn_checkpoints(watermark);
+        // The bag barrier surfaces the trigger; answering it runs the free
+        // play, which waits for the optional acceptance and the card
+        // selection.
+        resolver.run(&mut state).expect("runs to the bag choice");
+        resolver.submit_bag_ability(crate::state::EffectInstanceId::new(7)).expect("bag answer");
+        resolver.run(&mut state).expect("runs to the optional");
+        resolver.submit_optional(crate::resolution::OptionalAnswer::Accepted).expect("accept");
+        resolver.run(&mut state).expect("runs to the card choice");
+        resolver.submit_cards(&[hand_card]).expect("choose the card");
+        resolver.run(&mut state).expect("the free play completes");
+
+        // The played card entered play for free and the clause after the
+        // selection choice still resolved.
+        let location =
+            state.instances.get(&hand_card).and_then(|instance| instance.location).expect("played");
+        assert_eq!(location.zone, Zone::Play, "the free play entered the play zone");
+        assert_eq!(lore(&state, PlayerId::new(1)), 2, "the clause after the play resolved");
+        assert!(
+            state.event_log.iter().any(|event| {
+                event.kind == EventKind::PlayedCard && event.affected_cards == vec![hand_card]
+            }),
+            "the free play recorded its play event"
+        );
+        assert!(
+            state.payment_history.last().is_some_and(|payment| {
+                payment.purpose == PaymentPurpose::AlternateCost
+                    && payment.paid_ink_cards.is_empty()
+            }),
+            "the free play paid no ink"
         );
     }
 
