@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Bumbler", strength: 1, willpower: 2, lore: 2),
         classifications: ["Storyborn", "Ally"],
         text: "LOYAL If you have a character named Gaston in play, you pay 1 {I} less to play this character.",
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: ThisCard, amount: Fixed(1)), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Gaston", mode: PrintedName)))))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "008", rarity: Uncommon, language: "en"),

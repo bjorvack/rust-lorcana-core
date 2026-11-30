@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "BIRTHDAY LIGHTS {E} — You pay 1 {I} less for the next character you play this turn.",
+        abilities: [
+            Activated(ActivatedAbility(id: "birthday_lights", cost: ExertSource, effect: CreatePaymentReduction(amount: Fixed(1), kind: Some(Character), duration: ThisTurn))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "033", rarity: Rare, language: "en"),

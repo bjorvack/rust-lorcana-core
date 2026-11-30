@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Gracious Host", strength: 2, willpower: 4, lore: 3),
         classifications: ["Storyborn"],
         text: "TEA PARTY Whenever this character is challenged, you may draw a card.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ChallengeDeclared(participation: Defender), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "086", rarity: Uncommon, language: "en"),

@@ -10,6 +10,9 @@ CardFile(
         classifications: ["Floodborn", "Villain", "Pirate", "Captain"],
         text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Captain Hook.)\nChallenger +3 (While challenging, this character gets +3 {S}.)\nSTOLEN DUST Characters with cost 3 or less can't challenge this character.",
         keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName), Challenger(3)],
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PreventChallenge(challenger: CardQuery(zone: Play, owner: Any, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 3))), protected: Source))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "175", rarity: Rare, language: "en"),

@@ -11,6 +11,7 @@ CardFile(
         text: "READ A BOOK During your turn, you may put an additional card from your hand into your inkwell facedown.\nMY FAVORITE PART! While you have 10 or more cards in your inkwell, this character gets +4 {L}.",
         abilities: [
             Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Fixed(4)), condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Inkwell, owner: You, card_type: Any))), op: GreaterOrEqual, right: Fixed(10)))))),
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: AdditionalInk(player: You, amount: 1), condition: Some(Predicate(ControllerIsActive)))),
         ],
     ),
     printings: [

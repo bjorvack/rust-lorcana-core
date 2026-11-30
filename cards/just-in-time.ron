@@ -9,6 +9,9 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "You may play a character with cost 5 or less for free.",
+        effects: [
+            Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))), quantity: Exactly(1)), bind: "chosenplay"), PlayCards(cards: Binding("chosenplay"), player: You, cost: Free, restrictions: EffectPlayRestrictions(kind: Some(Character), printed_cost: Some(PrintedCostFilter(op: LessOrEqual, value: 5))))]), bind_outcome: None),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "029", rarity: Rare, language: "en"),

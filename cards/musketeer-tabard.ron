@@ -9,6 +9,9 @@ CardFile(
         kind: Item,
         classifications: [],
         text: "ALL FOR ONE AND ONE FOR ALL Whenever one of your characters with Bodyguard is banished, you may draw a card.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterBanished(filter: BanishedCardFilter(owner: Some(You), keyword: Some(Bodyguard))), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "203", rarity: Rare, language: "en"),

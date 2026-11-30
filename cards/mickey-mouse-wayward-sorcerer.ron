@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Wayward Sorcerer", strength: 3, willpower: 4, lore: 2),
         classifications: ["Dreamborn", "Sorcerer"],
         text: "ANIMATE BROOM You pay 1 {I} less to play Broom characters.\nCEASELESS WORKER Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.",
+        abilities: [
+            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: Cards(CardQuery(zone: Hand, owner: You, card_type: Any, classifications: Some(["Broom"]))), amount: Fixed(1)))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "051", rarity: SuperRare, language: "en"),

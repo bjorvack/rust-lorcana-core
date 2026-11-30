@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Heir to Arendelle", strength: 2, willpower: 4, lore: 2),
         classifications: ["Storyborn", "Hero", "Queen"],
         text: "LOVING HEART When you play this character, if you have a character named Elsa in play, choose an opposing character. The chosen character doesn't ready at the start of their next turn.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanReady, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)]), guard: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Elsa", mode: PrintedName)))))), resolution_condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Elsa", mode: PrintedName)))))))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "035", rarity: Uncommon, language: "en"),

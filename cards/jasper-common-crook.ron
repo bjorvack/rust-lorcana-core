@@ -9,6 +9,9 @@ CardFile(
         kind: Character(version: "Common Crook", strength: 2, willpower: 4, lore: 1),
         classifications: ["Storyborn", "Ally"],
         text: "PUPPYNAPPING Whenever this character quests, chosen opposing character can't quest during their next turn.",
+        abilities: [
+            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: DuringNextTurnOfTargetController)]))),
+        ],
     ),
     printings: [
         Printing(set: 1, collector_number: "081", rarity: Uncommon, language: "en"),
