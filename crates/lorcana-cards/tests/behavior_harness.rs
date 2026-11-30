@@ -154,3 +154,183 @@ fn bespoke_machine_access_remains_available_for_complex_interactions() {
         .expect("bespoke arrangement move");
     scenario.expect_in_zone("ally", Zone::Discard, p1());
 }
+
+// ----------------------------------------------------------------------
+// Task 2.1–2.3: positive scripting and the public behavior drivers
+// ----------------------------------------------------------------------
+
+#[test]
+fn an_activated_ability_driver_scripts_its_card_choice() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("elsa", p1(), "elsa-snow-queen")
+        .card_in_play("target", p2(), "abu-mischievous-monkey")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .activate_ability("elsa", "freeze");
+
+    scenario.expect_object_state("target", false, false, 0);
+    scenario.expect_object_state("elsa", false, false, 0);
+    scenario.expect_behavior_event(
+        EventExpectation::new().kind(EventKind::ObjectExerted).affected(&["target"]),
+    );
+}
+
+#[test]
+fn a_play_driver_scripts_look_reveal_and_ordering_choices() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("ariel", p1(), "ariel-spectacular-singer")
+        .card_in_deck("bottom-first", p1(), "abu-mischievous-monkey")
+        .card_in_deck("middle", p1(), "abu-mischievous-monkey")
+        .card_in_deck("bottom-last", p1(), "abu-mischievous-monkey")
+        .card_in_deck("song", p1(), "friends-on-the-other-side")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("ariel"),
+            ChoiceScript::cards(&["song"]),
+            ChoiceScript::ordering(&["bottom-first", "middle", "bottom-last"]),
+        ])
+        .play_card("ariel");
+
+    scenario
+        .expect_in_zone("song", Zone::Hand, p1())
+        .expect_in_zone("bottom-first", Zone::Deck, p1())
+        .expect_in_zone("middle", Zone::Deck, p1())
+        .expect_in_zone("bottom-last", Zone::Deck, p1())
+        .expect_behavior_event(
+            EventExpectation::new().kind(EventKind::CardRevealed).affected(&["song"]),
+        );
+
+    // The ordered cards landed on the bottom in the submitted order.
+    let deck =
+        scenario.machine().state().zones.cards_in_zone(Zone::Deck, p1()).expect("deck").to_vec();
+    assert_eq!(
+        &deck[..3],
+        &[scenario.card("bottom-first"), scenario.card("middle"), scenario.card("bottom-last")],
+        "the ordering answer set the bottom order"
+    );
+}
+
+#[test]
+fn a_challenge_driver_proves_positive_and_rejection_paths() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("attacker", p1(), "abu-mischievous-monkey")
+        .card_in_play("defender", p2(), "abu-mischievous-monkey")
+        .arrange_object("defender", ObjectArrangement::new().exerted().dry())
+        .begin_behavior();
+
+    scenario.challenge("attacker", "defender");
+    scenario.expect_behavior_event(
+        EventExpectation::new()
+            .kind(EventKind::CharacterBanishedInChallenge)
+            .source("defender")
+            .affected(&["defender"])
+            .banished_by("attacker")
+            .with_victim_role(lorcana_core::state::events::ChallengeRole::Defender),
+    );
+    assert!(
+        scenario.machine().state().object_for_instance(scenario.card("defender")).is_none(),
+        "the banished defender left play"
+    );
+
+    // The exerted attacker cannot challenge again: a rejection path through
+    // the same public seam, leaving the state unchanged.
+    let attacker = scenario.object("attacker");
+    let other = scenario.object("defender");
+    let rejection = scenario
+        .expect_command_rejected(TurnCommand::Challenge { challenger: attacker, defender: other });
+    assert!(
+        matches!(
+            rejection.kind,
+            RejectionKind::CharacterNotAvailable { .. }
+                | RejectionKind::IllegalTarget { .. }
+                | RejectionKind::InvalidObject { .. }
+        ),
+        "expected a legality rejection, got {rejection:?}"
+    );
+}
+
+#[test]
+fn a_played_card_event_carries_its_payment_provenance() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("ally", p1(), "abu-mischievous-monkey")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .play_card("ally");
+
+    scenario.expect_behavior_event(
+        EventExpectation::new()
+            .kind(EventKind::PaymentApplied)
+            .paid_for(lorcana_core::expression::values::PaymentPurpose::PlayCard),
+    );
+    scenario.expect_in_play("ally", p1());
+}
+
+// ----------------------------------------------------------------------
+// Task 2.2/3.1/3.2: pump failure modes and semantic assertion precision
+// ----------------------------------------------------------------------
+
+#[test]
+fn a_bag_script_with_no_matching_source_fails_the_pump() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("bystander", p1(), "abu-mischievous-monkey")
+        .card_in_hand("ursula", p1(), "ursula-power-hungry")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 7)
+        .lore(p2(), 1)
+        .begin_behavior();
+    let card = scenario.card("ursula");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+        .expect("play ursula");
+    scenario.script([ChoiceScript::bag_from_source("bystander")]);
+
+    let error = scenario.pump().expect_err("the bag entry does not belong to the bystander");
+    assert!(error.contains("matched 0 entries"), "{error}");
+}
+
+#[test]
+#[should_panic(expected = "unexpected object state for damaged")]
+fn semantic_assertions_distinguish_meaningful_differences() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("damaged", p1(), "abu-mischievous-monkey")
+        .arrange_object("damaged", ObjectArrangement::new().damage(1));
+
+    // One damage is a semantic difference the assertions must surface even
+    // though every internal identity differs between scenarios.
+    scenario.expect_object_state("damaged", true, false, 2);
+}
+
+#[test]
+fn event_assertions_ignore_identity_noise_but_match_provenance() {
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("attacker", p1(), "abu-mischievous-monkey")
+        .card_in_play("defender", p2(), "abu-mischievous-monkey")
+        .arrange_object("defender", ObjectArrangement::new().exerted().dry())
+        .begin_behavior()
+        .challenge("attacker", "defender");
+
+    // Participant identity (labels), the banisher, and the victim's role
+    // match through provenance; internal ids and event ids are irrelevant.
+    scenario.expect_behavior_event(
+        EventExpectation::new()
+            .kind(EventKind::CharacterBanishedInChallenge)
+            .affected(&["defender"])
+            .banished_by("attacker")
+            .with_victim_role(lorcana_core::state::events::ChallengeRole::Defender),
+    );
+    // The same matcher with the wrong banisher must not match.
+    assert!(!scenario.behavior_events().iter().any(|event| {
+        event.kind == EventKind::CharacterBanishedInChallenge
+            && event.affected_cards.contains(&scenario.card("defender"))
+            && event.challenge.map(|mark| mark.banisher) == Some(scenario.object("defender"))
+    }));
+}

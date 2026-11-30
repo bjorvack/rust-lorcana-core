@@ -173,6 +173,56 @@ arrangements fail during setup with the label or arrangement in the diagnostic.
 
 Direct arrangement is setup noise, not behavior evidence. Call `begin_behavior()`
 after arrangement; event assertions inspect only events after that watermark.
+
+### Choice scripting and the resolution pump
+
+Pending resolution choices are answered by scripting `ChoiceScript` values in
+order before (or between) driver calls; `scenario.pump()` matches each pending
+`ChoiceRequest` against the next script:
+
+- `Optional(accept/decline)` for optional clauses,
+- `Cards(&labels)` or `AllCards` for card selections, resolved by label against
+  the pending candidates,
+- `Players(&ids)`, `Mode/ModeS`, `CostBranch`, and `Ordering(&labels)` for the
+  remaining selection kinds,
+- `ReplacementFirst` for replacement choices,
+- `BagFromSource(label)` for a bag ability, matched by the entry's source
+  object rather than by position.
+
+The pump fails loudly — with the diagnostic surfaced in the test — when a
+choice arrives with no script (`unscripted pending choice`), when the script's
+kind does not match the request (`does not match pending choice`), when a
+labelled candidate is not among the pending candidates, when a bag source
+matches zero or several entries, and when scripts remain after resolution
+(`unused choice scripts`).
+
+Driver methods (`play_card`, `activate_ability`, `quest`, `challenge`,
+`end_turn`) go through the public `TurnMachine` seams and pump the resolution
+to completion; they never invoke effect machinery directly. Rejections go
+through `expect_command_rejected`, which asserts the rejection is typed and
+left the game state untouched. Known limitation: payment choices inside
+resolution use the deterministic payment selector, so a scripted ink choice is
+not possible today; ink-dependent scenarios arrange enough ready ink instead.
+
+### Semantic assertions versus raw state equality
+
+Assertion helpers read semantic game facts — zone contents and counts, object
+readiness/drying/damage, controller, lore, effective characteristics, keywords,
+and behavior events after the watermark. They deliberately ignore internal
+identity noise: object ids, event ids, and event ordering that carries no
+meaning, so two equivalent arrangements assert identically while a one-damage
+difference, a missing card, a wrong controller, or a dropped reveal still
+fails. Event matchers are composable filters (`kind`, `source`, `cause`,
+`affected`, `affecting_players`, `paid_for`, `banished_by`, `as_victim_role`)
+rather than whole-log equality; use `expect_event_order` when relative order
+carries the meaning.
+
+Reuse the harness for every catalog-backed behavior test. Reach for bespoke
+`scenario.machine_mut()` access only for arrangements the drivers cannot
+express (for example synthetic zone moves) or assertions over internal state
+the helpers do not cover; the selftests in `tests/behavior_harness.rs` prove
+both that unsupported behavior cannot pass vacuously and that the bespoke
+escape hatch stays available.
 Use `machine_mut()` only for bespoke interactions the harness does not model;
 do not treat direct mutation during behavior as a substitute for the public
 command seam.

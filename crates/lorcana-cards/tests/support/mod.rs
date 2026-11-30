@@ -118,7 +118,8 @@ pub(crate) fn arrange_in_play(
 use std::collections::{BTreeMap, VecDeque};
 
 use lorcana_core::expression::keyword::KeywordKind;
-use lorcana_core::expression::values::{Characteristic, EventKind};
+use lorcana_core::expression::values::{Characteristic, EventKind, PaymentPurpose};
+use lorcana_core::state::events::ChallengeRole;
 use lorcana_core::state::{EventCause, EventRecord};
 
 /// Explicit arranged state for one in-play object.
@@ -204,11 +205,26 @@ pub(crate) struct EventExpectation {
     source_label: Option<String>,
     cause: Option<EventCause>,
     affected_labels: Vec<String>,
+    affected_players: Vec<PlayerId>,
+    payment: Option<PaymentPurpose>,
+    banished_in_challenge: bool,
+    banished_by: Option<String>,
+    victim_role: Option<ChallengeRole>,
 }
 
 impl EventExpectation {
     pub(crate) const fn new() -> Self {
-        Self { kind: None, source_label: None, cause: None, affected_labels: Vec::new() }
+        Self {
+            kind: None,
+            source_label: None,
+            cause: None,
+            affected_labels: Vec::new(),
+            affected_players: Vec::new(),
+            payment: None,
+            banished_in_challenge: false,
+            banished_by: None,
+            victim_role: None,
+        }
     }
 
     pub(crate) const fn kind(mut self, kind: EventKind) -> Self {
@@ -228,6 +244,33 @@ impl EventExpectation {
 
     pub(crate) fn affected(mut self, labels: &[&str]) -> Self {
         self.affected_labels = labels.iter().map(|label| (*label).to_owned()).collect();
+        self
+    }
+
+    pub(crate) fn affecting_players(mut self, players: &[PlayerId]) -> Self {
+        self.affected_players = players.to_vec();
+        self
+    }
+
+    pub(crate) const fn paid_for(mut self, purpose: PaymentPurpose) -> Self {
+        self.payment = Some(purpose);
+        self
+    }
+
+    pub(crate) const fn banished_in_challenge(mut self) -> Self {
+        self.banished_in_challenge = true;
+        self
+    }
+
+    pub(crate) fn banished_by(mut self, label: &str) -> Self {
+        self.banished_in_challenge = true;
+        self.banished_by = Some(label.to_owned());
+        self
+    }
+
+    pub(crate) fn with_victim_role(mut self, role: ChallengeRole) -> Self {
+        self.banished_in_challenge = true;
+        self.victim_role = Some(role);
         self
     }
 }
@@ -789,6 +832,31 @@ impl BehaviorScenario {
         }
         if let Some(label) = &expectation.source_label {
             if event.source != Some(self.object(label)) {
+                return false;
+            }
+        }
+        if !expectation
+            .affected_players
+            .iter()
+            .all(|player| event.affected_players.contains(player))
+        {
+            return false;
+        }
+        if let Some(purpose) = expectation.payment {
+            if event.payment.map(|payment| payment.purpose) != Some(purpose) {
+                return false;
+            }
+        }
+        if expectation.banished_in_challenge && event.challenge.is_none() {
+            return false;
+        }
+        if let Some(label) = &expectation.banished_by {
+            if event.challenge.map(|mark| mark.banisher) != Some(self.object(label)) {
+                return false;
+            }
+        }
+        if let Some(role) = expectation.victim_role {
+            if event.challenge.map(|mark| mark.victim_role) != Some(role) {
                 return false;
             }
         }
