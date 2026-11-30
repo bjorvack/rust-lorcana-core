@@ -48,6 +48,14 @@ pub enum ResolutionError {
         /// Why the payment cannot be made.
         reason: &'static str,
     },
+    /// A candidate for an effect-initiated play violates the play's typed
+    /// restrictions; the play is refused before any payment or zone change.
+    PlayRestrictionViolation {
+        /// The refused candidate.
+        card: crate::state::CardInstanceId,
+        /// Which restriction the candidate violated.
+        reason: &'static str,
+    },
 }
 
 impl fmt::Display for ResolutionError {
@@ -68,6 +76,9 @@ impl fmt::Display for ResolutionError {
             Self::IllegalChoice { reason } => write!(f, "illegal choice: {reason}"),
             Self::NoPendingChoice => f.write_str("no choice is pending"),
             Self::UnpayableCost { reason } => write!(f, "cost cannot be paid: {reason}"),
+            Self::PlayRestrictionViolation { card, reason } => {
+                write!(f, "card {card} cannot be played by this effect: {reason}")
+            }
         }
     }
 }

@@ -1054,8 +1054,8 @@ impl Resolver {
                 )?;
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::PlayCards { cards, player, cost } => {
-                self.play_cards_for_effect(&cards, player, &cost, &context, state)?;
+            EffectExpr::PlayCards { cards, player, cost, restrictions } => {
+                self.play_cards_for_effect(&cards, player, &cost, &restrictions, &context, state)?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::CreatePaymentReduction { amount, kind, duration } => {
@@ -3040,17 +3040,28 @@ impl Resolver {
 
     /// Plays referenced cards through the shared payment algebra and the
     /// normal entered-play event shape. Actions become nested work with a
-    /// follow-up move to the discard after their effects finish.
+    /// follow-up move to the discard after their effects finish. Every
+    /// candidate is validated against the play's typed restrictions before
+    /// any candidate pays or moves, so a refused candidate never leaves a
+    /// partial play behind (CR 1.5.5.3).
     fn play_cards_for_effect(
         &mut self,
         reference: &ReferenceExpr,
         player: PlayerRef,
         play_cost: &EffectPlayCost,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
         let player = Self::resolve_player(player, context, state)?;
         let cards = self.resolve_reference_cards(reference, context, state)?;
+        let source_zone = restrictions.source_zone.unwrap_or(Zone::Hand);
+        if source_zone != Zone::Hand {
+            return Err(ResolutionError::Unsupported(
+                "effect-initiated plays from zones other than the hand are not implemented",
+            ));
+        }
+        let mut resolved = Vec::with_capacity(cards.len());
         for card in cards {
             let (definition_id, owner, location) = {
                 let instance = state.instances.get(&card).ok_or(ResolutionError::State(
@@ -3064,7 +3075,7 @@ impl Resolver {
                     ))?,
                 )
             };
-            if location.zone != Zone::Hand || location.owner != player {
+            if location.zone != source_zone || location.owner != player {
                 return Err(ResolutionError::Unsupported(
                     "effect-initiated plays currently require the referenced card in its player's hand",
                 ));
@@ -3078,66 +3089,150 @@ impl Resolver {
                     ))
                 })?
                 .clone();
-            let (cost, purpose) = match play_cost {
-                EffectPlayCost::Normal => (
-                    CostExpr::Ink(ValueExpr::Fixed(i32::from(definition.cost))),
-                    PaymentPurpose::PlayCard,
-                ),
-                EffectPlayCost::Free => (CostExpr::None, PaymentPurpose::AlternateCost),
-                EffectPlayCost::AlternateCost(cost) => {
-                    ((**cost).clone(), PaymentPurpose::AlternateCost)
-                }
-            };
-            let payment_context = PaymentContext::play(purpose, player, card, EventCause::Ability);
-            pay_cost(state, &cost, &payment_context, &mut DeterministicChoices)?;
-            state.move_card_in_place(card, Zone::Play, owner, Visibility::FaceUp, Some(player))?;
-            let object = state.object_for_instance(card);
-            if matches!(definition.kind, crate::schema::CardKind::Character { .. }) {
-                if let Some(object_id) = object {
-                    if let Some(object) = state.objects.get_mut(&object_id) {
-                        object.drying = true;
-                    }
+            Self::check_play_restrictions(card, &definition, restrictions)?;
+            resolved.push((card, owner, location, definition));
+        }
+        for (card, owner, location, definition) in resolved {
+            self.play_one_card_for_effect(
+                card,
+                owner,
+                location,
+                &definition,
+                play_cost,
+                player,
+                context,
+                state,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Pays for, moves, and announces one already-validated candidate, and
+    /// schedules an action's effect as nested work.
+    #[allow(clippy::too_many_arguments)]
+    fn play_one_card_for_effect(
+        &mut self,
+        card: CardInstanceId,
+        owner: PlayerId,
+        location: crate::state::ZoneLocation,
+        definition: &crate::schema::CardDefinition,
+        play_cost: &EffectPlayCost,
+        player: PlayerId,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let (cost, purpose) = match play_cost {
+            EffectPlayCost::Normal => (
+                CostExpr::Ink(ValueExpr::Fixed(i32::from(definition.cost))),
+                PaymentPurpose::PlayCard,
+            ),
+            EffectPlayCost::Free => (CostExpr::None, PaymentPurpose::AlternateCost),
+            EffectPlayCost::AlternateCost(cost) => {
+                ((**cost).clone(), PaymentPurpose::AlternateCost)
+            }
+        };
+        let payment_context = PaymentContext::play(purpose, player, card, EventCause::Ability);
+        pay_cost(state, &cost, &payment_context, &mut DeterministicChoices)?;
+        state.move_card_in_place(card, Zone::Play, owner, Visibility::FaceUp, Some(player))?;
+        let object = state.object_for_instance(card);
+        if matches!(definition.kind, crate::schema::CardKind::Character { .. }) {
+            if let Some(object_id) = object {
+                if let Some(object) = state.objects.get_mut(&object_id) {
+                    object.drying = true;
                 }
             }
-            let generated_effect = match context.usage_key {
-                Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
-                _ => None,
-            };
-            state.record_event(
-                EventKind::PlayedCard,
-                object,
-                EventCause::Ability,
-                player,
-                vec![card],
-                Vec::new(),
-                Some(location),
-                Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
-                None,
-                generated_effect,
-                None,
-            )?;
+        }
+        let generated_effect = match context.usage_key {
+            Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
+            _ => None,
+        };
+        state.record_event(
+            EventKind::PlayedCard,
+            object,
+            EventCause::Ability,
+            player,
+            vec![card],
+            Vec::new(),
+            Some(location),
+            Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
+            None,
+            generated_effect,
+            None,
+        )?;
 
-            if matches!(definition.kind, crate::schema::CardKind::Action { .. }) {
-                let mut clauses = definition.effects.clone();
-                clauses.push(EffectExpr::MoveReferencedCards {
-                    reference: ReferenceExpr::TriggeringCard,
-                    expected_zone: Some(Zone::Play),
-                    destination: Zone::Discard,
-                    placement: Placement::Top,
-                    destination_owner: DestinationOwner::CardOwner,
-                    reveal: false,
-                    bind: None,
+        if matches!(definition.kind, crate::schema::CardKind::Action { .. }) {
+            let mut clauses = definition.effects.clone();
+            clauses.push(EffectExpr::MoveReferencedCards {
+                reference: ReferenceExpr::TriggeringCard,
+                expected_zone: Some(Zone::Play),
+                destination: Zone::Discard,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                reveal: false,
+                bind: None,
+            });
+            let nested_context = EffectContext {
+                source: object,
+                controller: player,
+                triggering_card: Some(card),
+                triggering_player: Some(player),
+                generation_event: None,
+                iterated_player: None,
+                usage_key: None,
+            };
+            self.schedule_nested_action(EffectExpr::Sequence(clauses), nested_context);
+        }
+        Ok(())
+    }
+
+    /// Checks one candidate against the play's typed restrictions. The
+    /// printed cost decides legality: payment modifiers and free plays
+    /// adjust the amount paid only (CR 1.5.4, CR 4.3.5, CR 4.3.6).
+    fn check_play_restrictions(
+        card: CardInstanceId,
+        definition: &crate::schema::CardDefinition,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+    ) -> Result<(), ResolutionError> {
+        if let Some(kind) = restrictions.kind {
+            let matches = match kind {
+                crate::expression::values::KindFilter::Any => true,
+                crate::expression::values::KindFilter::Character => {
+                    matches!(definition.kind, crate::schema::CardKind::Character { .. })
+                }
+                crate::expression::values::KindFilter::Action => {
+                    matches!(definition.kind, crate::schema::CardKind::Action { .. })
+                }
+                crate::expression::values::KindFilter::Song => {
+                    matches!(definition.kind, crate::schema::CardKind::Action { song: true })
+                }
+                crate::expression::values::KindFilter::Item => {
+                    matches!(definition.kind, crate::schema::CardKind::Item)
+                }
+            };
+            if !matches {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "card kind filter",
                 });
-                let nested_context = EffectContext {
-                    source: object,
-                    controller: player,
-                    triggering_card: Some(card),
-                    triggering_player: Some(player),
-                    generation_event: None,
-                    iterated_player: None,
-                    usage_key: None,
-                };
-                self.schedule_nested_action(EffectExpr::Sequence(clauses), nested_context);
+            }
+        }
+        if let Some(required) = &restrictions.classifications {
+            let has_all = required
+                .iter()
+                .all(|wanted| definition.classifications.iter().any(|have| have == wanted));
+            if !has_all {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "required classification",
+                });
+            }
+        }
+        if let Some(cost) = &restrictions.printed_cost {
+            if !cost.op.holds(i64::from(definition.cost), i64::from(cost.value)) {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "printed-cost bound",
+                });
             }
         }
         Ok(())

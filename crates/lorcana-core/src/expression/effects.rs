@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
-    BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Duration, PlayerRef, Quantity,
-    ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
+    BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Duration, KindFilter, PlayerRef,
+    PrintedCostFilter, Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
 };
+use crate::schema::Classification;
 
 /// A reference to a game object as an effect target.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
@@ -104,6 +105,29 @@ pub enum EffectPlayCost {
     Free,
     /// Play using the supplied alternate cost.
     AlternateCost(Box<CostExpr>),
+}
+
+/// Typed legality limits for an effect-initiated play (CR 1.5.5.3). The
+/// play seam checks every candidate against these limits before paying or
+/// moving anything, so an illegal candidate never causes a partial play.
+/// Printed-cost bounds read the definition's cost: payment modifiers and
+/// free plays never change legality (CR 1.5.4, CR 4.3.5).
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectPlayRestrictions {
+    /// Restricts the play by card kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<KindFilter>,
+    /// Classifications the played card's definition must carry, all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifications: Option<Vec<Classification>>,
+    /// A printed-cost comparison, independent of payment modifiers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printed_cost: Option<PrintedCostFilter>,
+    /// The zone the card must be played from. Set 1 plays only from the
+    /// hand; other zones are a loud engine error, not a silent widening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_zone: Option<Zone>,
 }
 
 /// Where revealed or looked-at cards come from.
@@ -274,7 +298,7 @@ pub enum EffectExpr {
         /// How much less the player pays, as a nonnegative amount.
         amount: Box<ValueExpr>,
         /// Restricts the next play by card kind; `None` matches every card.
-        kind: Option<crate::expression::values::KindFilter>,
+        kind: Option<KindFilter>,
         /// When the reduction expires if it is not consumed first.
         duration: Duration,
     },
@@ -289,6 +313,10 @@ pub enum EffectExpr {
         player: PlayerRef,
         /// How the play is costed.
         cost: EffectPlayCost,
+        /// Typed legality limits enforced at the play seam. An empty value
+        /// permits any card the reference resolves to, from its hand.
+        #[serde(default)]
+        restrictions: EffectPlayRestrictions,
     },
     /// Create a replacement that rewrites proposed events before they occur.
     CreateReplacement {
