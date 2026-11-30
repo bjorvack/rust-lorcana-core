@@ -56,9 +56,9 @@
 
 ## 7. Integration gate
 
-- [ ] 7.1 Add deterministic replay, rollback, and invariant coverage spanning generated operations, effect plays, continuous modifiers, visibility, and turn-boundary expiry; verify the new integration tests pass.
-- [ ] 7.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, resolve every failure, and verify both commands pass cleanly.
-- [ ] 7.3 Review the implemented primitive inventory against the delta specs and confirm every requirement has at least one linked regression test or document any remaining explicitly unsupported behavior as a loud failure.
+- [x] 7.1 Add deterministic replay, rollback, and invariant coverage spanning generated operations, effect plays, continuous modifiers, visibility, and turn-boundary expiry; verify the new integration tests pass.
+- [x] 7.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, resolve every failure, and verify both commands pass cleanly.
+- [x] 7.3 Review the implemented primitive inventory against the delta specs and confirm every requirement has at least one linked regression test or document any remaining explicitly unsupported behavior as a loud failure.
 
 ## Workflow follow-up
 

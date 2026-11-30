@@ -3418,6 +3418,118 @@ fn a_full_command_sequence_replays_identically() {
 }
 
 // ----------------------------------------------------------------------
+// Integration gate: the primitive families replay across turn boundaries
+// ----------------------------------------------------------------------
+
+#[expect(clippy::expect_used, reason = "scenario runner; failures stay loud by design")]
+fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, usize) {
+    let (p1, p2) = player_ids();
+    let reduction = character_reduction_action("integration-reduction");
+    let nested_play = normal_character_play_action("integration-nested-play");
+    let watcher =
+        play_kind_watcher("integration-watcher", KindFilter::Character, PlayerRef::You, 2);
+    let inkwell_move = exerted_inkwell_move_action("integration-inkwell-move");
+    let reveal = action(
+        "integration-reveal",
+        "Integration Reveal",
+        1,
+        false,
+        vec![EffectExpr::Reveal {
+            from: RevealSource::TopOfDeck { count: 1, owner: PlayerRef::You },
+            visibility: SelectionVisibility::Public,
+            bind: None,
+            per_player_bind: None,
+        }],
+    );
+    let (mut machine, f) = machine();
+    for definition in [&reduction, &nested_play, &watcher, &inkwell_move, &reveal] {
+        machine.state_mut().add_definition(definition.clone());
+    }
+    inkwell(&mut machine, p1, &f.filler.id, 5);
+    arrange_in_play(&mut machine, p1, &watcher);
+    let (_, discount) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (moved_card, _) = arrange_in_play(&mut machine, p1, &f.quester);
+
+    // A stored next-play reduction is consumed by an effect-initiated
+    // normal play, which also queues the watcher's play trigger.
+    let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .expect("play the reduction");
+    let nested_card = deal_to_hand(&mut machine, p1, &nested_play.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.weakling.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: nested_card, option: None, shift_target: None })
+        .expect("play the nested play effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "the trigger waits in the bag");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("the play trigger resolved");
+
+    // A second, unconsumed reduction must expire at the turn boundary.
+    let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .expect("play the unconsumed reduction");
+    assert_eq!(machine.state().payment_modifiers.len(), 1);
+
+    // An effect moves a character into the inkwell facedown and exerted,
+    // and an explicit reveal publishes the deck top.
+    let ink_move_card = deal_to_hand(&mut machine, p1, &inkwell_move.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: ink_move_card, option: None, shift_target: None })
+        .expect("play the inkwell move");
+    machine.submit_cards(&[moved_card]).expect("choose the character to ink");
+    let reveal_card = deal_to_hand(&mut machine, p1, &reveal.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: reveal_card, option: None, shift_target: None })
+        .expect("play the reveal");
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
+
+    let event_kinds = machine.state().event_log.iter().map(|event| event.kind).collect::<Vec<_>>();
+    let lore = machine.state().lore_of(p1).expect("lore");
+    let ink_states: Vec<bool> = machine
+        .state()
+        .zones
+        .cards_in_zone(Zone::Inkwell, p1)
+        .expect("inkwell")
+        .iter()
+        .map(|card| machine.state().exerted_ink.contains(card))
+        .collect();
+    let reveals = machine
+        .state()
+        .event_log
+        .iter()
+        .filter(|event| event.kind == EventKind::CardRevealed)
+        .count();
+    // Invariants, not only replay equality: the discount source's continuous
+    // static is still active, the moved ink readied at the boundary, the
+    // unconsumed reduction expired, and exactly one reveal is recorded.
+    assert_eq!(lore, 2, "the queued play trigger resolved for the effect-initiated play");
+    assert!(
+        !ink_states.contains(&true),
+        "the ready step readied every ink card of the active player"
+    );
+    assert_eq!(machine.state().payment_modifiers.len(), 0, "ThisTurn reductions expire");
+    assert_eq!(reveals, 1, "exactly one explicit reveal was recorded");
+    assert!(
+        machine.state().objects.contains_key(&discount),
+        "the continuous static source stayed in play"
+    );
+    (event_kinds, lore, ink_states, reveals)
+}
+
+#[test]
+fn primitive_families_replay_identically_across_turn_boundaries() {
+    assert_eq!(
+        run_primitive_integration(),
+        run_primitive_integration(),
+        "the same seed reproduces the whole primitive pipeline"
+    );
+}
+
+// ----------------------------------------------------------------------
 // Set 1 keywords: challenge legality, damage, quest, and turn end
 // ----------------------------------------------------------------------
 
