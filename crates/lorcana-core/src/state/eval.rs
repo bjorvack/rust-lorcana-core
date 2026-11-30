@@ -17,7 +17,7 @@ use super::context::{Binding, ResolutionContext};
 use super::game::{GameState, GameStateError, TurnPhase, ZoneLocation};
 use super::id::{CardInstanceId, ModifierId, ObjectInstanceId, PlayerId};
 use super::keyword::KeywordGrant;
-use super::modifier::{AmountTiming, Modifier, ModifierOperation};
+use super::modifier::{AmountTiming, Modifier, ModifierOperation, RuleModifier};
 
 /// The scope a value or condition is evaluated in: the referenced objects,
 /// the controller, the modifiers excluded from the calculation, and the
@@ -239,7 +239,7 @@ impl GameState {
     /// card-printed static is continuous while its source is in play; the
     /// in-play scan already establishes that, so any other duration has no
     /// printed meaning and must not silently drop.
-    fn in_play_static_abilities(
+    pub(crate) fn in_play_static_abilities(
         &self,
     ) -> Vec<(&super::stack::Object, &crate::expression::ability::StaticAbility)> {
         use crate::expression::ability::AbilityExpr;
@@ -377,6 +377,112 @@ impl GameState {
                 source_object,
                 object_id,
                 &scope,
+            )? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The number of normal ink actions `player` may take this turn.
+    ///
+    /// The base allowance is one; every active continuous additional-ink
+    /// static adds its own allowance, so duplicate copies stack by card
+    /// text. Normal uses are counted from command-caused `InkedCard`
+    /// events in the current turn, which means direct effect insertion
+    /// neither consumes nor resets the allowance and replaying the source
+    /// cannot refresh uses already taken.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static condition or player scope
+    /// cannot be evaluated.
+    pub fn normal_ink_allowance(&self, player: PlayerId) -> Result<u32, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        let mut allowance = 1_u32;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::AdditionalInk { player: player_ref, amount } =
+                &static_ability.modifier
+            else {
+                continue;
+            };
+            if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
+                return Err(GameStateError::UnsupportedValue(
+                    "card static abilities with durations other than while-source-in-play",
+                ));
+            }
+            let scope =
+                EvalScope::state_only(Some(source_object.id), None, source_object.controller);
+            if let Some(condition) = &static_ability.condition {
+                if !self.evaluate_condition_with(condition, &scope)? {
+                    continue;
+                }
+            }
+            let applies = match player_ref {
+                PlayerRef::You => player == source_object.controller,
+                PlayerRef::Opponent => {
+                    self.players.opponents_of(source_object.controller)?.contains(&player)
+                }
+                PlayerRef::Any => true,
+                PlayerRef::Iterated => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "iterated player in an additional-ink static",
+                    ));
+                }
+            };
+            if applies {
+                allowance =
+                    allowance.checked_add(*amount).ok_or(GameStateError::IntegerOverflow)?;
+            }
+        }
+        Ok(allowance)
+    }
+
+    /// Whether any continuous static challenge limiter prevents the
+    /// proposed challenger/defender pair. The relation is evaluated at
+    /// challenge declaration rather than precomputed on either object (CR
+    /// 4.6.4.3); prevention supersedes permission (CR 1.2.2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static's condition or target query
+    /// cannot be evaluated.
+    pub fn relational_challenge_prevention_applies(
+        &self,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+    ) -> Result<bool, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::PreventChallenge { challenger: challenger_query, protected } =
+                &static_ability.modifier
+            else {
+                continue;
+            };
+            let defender_scope = EvalScope::state_only(
+                Some(source_object.id),
+                Some(defender),
+                source_object.controller,
+            );
+            if !self.static_target_matches(
+                static_ability,
+                protected,
+                source_object,
+                defender,
+                &defender_scope,
+            )? {
+                continue;
+            }
+            let challenger_scope = EvalScope::state_only(
+                Some(source_object.id),
+                Some(challenger),
+                source_object.controller,
+            );
+            if self.static_query_matches(
+                challenger,
+                challenger_query,
+                source_object,
+                &challenger_scope,
             )? {
                 return Ok(true);
             }
@@ -908,7 +1014,7 @@ impl GameState {
     ///
     /// `object` is set when the card is in play; state and stat filters
     /// require it because they read object state.
-    fn card_matches_query(
+    pub(crate) fn card_matches_query(
         &self,
         instance_id: CardInstanceId,
         object: Option<ObjectInstanceId>,
@@ -971,6 +1077,12 @@ impl GameState {
         if let Some(inks) = &query.inks {
             let has_all = inks.as_slice().iter().all(|ink| definition.inks.contains(*ink));
             if !has_all {
+                return Ok(false);
+            }
+        }
+
+        if let Some(cost) = query.cost {
+            if !cost.op.holds(i64::from(definition.cost), i64::from(cost.value)) {
                 return Ok(false);
             }
         }
@@ -1168,6 +1280,14 @@ impl GameState {
                 let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
             }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
+            }
             Duration::UntilEvent(query) => {
                 // Only events strictly after the modifier's creation can end
                 // it; the generating event itself happened before creation.
@@ -1205,6 +1325,14 @@ impl GameState {
                 let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
             }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
+            }
             // For these durations "not applying" and "ended" coincide.
             Duration::IndefiniteWhileSourceInPlay
             | Duration::While(_)
@@ -1212,6 +1340,105 @@ impl GameState {
             | Duration::UntilEvent(_) => Ok(!self.is_modifier_active(modifier)?),
             Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
                 "duration requires consumption tracking not modeled for modifiers",
+            )),
+        }
+    }
+
+    /// Whether a rule modifier currently applies. Duration semantics match
+    /// generated characteristic modifiers; the rule modifier itself is a
+    /// monotonic prevention rather than a numeric value.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_rule_modifier_active(
+        &self,
+        modifier: &RuleModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
+                Some(effect_id) => match self.generated_effects.get(&effect_id) {
+                    Some(effect) => match effect.source {
+                        Some(object_id) => self.objects.contains_key(&object_id),
+                        None => true,
+                    },
+                    None => false,
+                },
+                None => true,
+            }),
+            Duration::ThisTurn => Ok(modifier.generation_turn == self.turn.number),
+            Duration::While(condition) => {
+                let scope = EvalScope::state_only(None, Some(modifier.target), modifier.controller);
+                self.evaluate_condition_with(condition, &scope)
+            }
+            Duration::UntilStartOfNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let next = self.next_turn_of(target, modifier.generation_turn)?;
+                Ok(self.turn.number < next
+                    || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
+            }
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::UntilEvent(query) => {
+                let watermark = match modifier.generation_event {
+                    Some(event_id) => {
+                        self.event_log.iter().find(|event| event.id == event_id).map_or(
+                            (modifier.generation_turn, modifier.generation_sequence),
+                            |event| (event.turn_number, event.sequence),
+                        )
+                    }
+                    None => (modifier.generation_turn, modifier.generation_sequence),
+                };
+                Ok(!self.event_occurs_after(query, modifier.controller, watermark)?)
+            }
+            Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for rule modifiers",
+            )),
+        }
+    }
+
+    /// Whether a rule modifier's duration has ended, distinct from whether
+    /// it currently applies before a `DuringNextTurn` window begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_rule_modifier_expired(
+        &self,
+        modifier: &RuleModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            Duration::ThisTurn => Ok(modifier.generation_turn != self.turn.number),
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::IndefiniteWhileSourceInPlay
+            | Duration::While(_)
+            | Duration::UntilStartOfNextTurn(_)
+            | Duration::UntilEvent(_) => Ok(!self.is_rule_modifier_active(modifier)?),
+            Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for rule modifiers",
             )),
         }
     }
@@ -1254,6 +1481,14 @@ impl GameState {
                 let target = self.resolve_duration_player(*player_ref, grant.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, grant.created_turn)?)
             }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&grant.target)
+                    .ok_or(GameStateError::UnknownObject(grant.target))?
+                    .controller;
+                Ok(self.turn.number == self.next_turn_of(target, grant.created_turn)?)
+            }
             Duration::UntilEvent(query) => {
                 // Only events strictly after the grant's creation can end
                 // it; the generating event itself happened before creation.
@@ -1294,6 +1529,14 @@ impl GameState {
             Duration::ThisTurn => Ok(grant.created_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
                 let target = self.resolve_duration_player(*player_ref, grant.controller)?;
+                Ok(self.turn.number > self.next_turn_of(target, grant.created_turn)?)
+            }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&grant.target)
+                    .ok_or(GameStateError::UnknownObject(grant.target))?
+                    .controller;
                 Ok(self.turn.number > self.next_turn_of(target, grant.created_turn)?)
             }
             // For these durations "not applying" and "ended" coincide.
@@ -1755,6 +1998,7 @@ mod query_tests {
             classifications: None,
             name: None,
             inks: None,
+            cost: None,
             state: None,
             stack_position: None,
             stat: None,
@@ -1814,6 +2058,44 @@ mod query_tests {
         assert_eq!(count_in_context(&state, &printed("Boo"), &context), 0);
         assert_eq!(count_in_context(&state, &any("Boo"), &context), 1);
         assert_eq!(count_in_context(&state, &any("Nobody"), &context), 0);
+    }
+
+    #[test]
+    fn printed_cost_filters_compare_definition_costs() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let cheap = definition("test-cheap", 2, 1, &["Cheap"], vec![]);
+        let boundary = definition("test-boundary", 3, 1, &["Boundary"], vec![]);
+        let costly = definition("test-costly", 4, 1, &["Costly"], vec![]);
+        for def in [&cheap, &boundary, &costly] {
+            state.add_definition(def.clone());
+            let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+        }
+
+        let at_most_three = play_query(|q| {
+            q.cost = Some(crate::expression::values::PrintedCostFilter {
+                op: ComparisonOp::LessOrEqual,
+                value: 3,
+            });
+        });
+        let exactly_three = play_query(|q| {
+            q.cost = Some(crate::expression::values::PrintedCostFilter {
+                op: ComparisonOp::Equal,
+                value: 3,
+            });
+        });
+        let context = empty_context();
+        assert_eq!(count_in_context(&state, &at_most_three, &context), 2);
+        assert_eq!(count_in_context(&state, &exactly_three, &context), 1);
     }
 
     #[test]
@@ -2175,6 +2457,7 @@ mod query_tests {
                 classifications: None,
                 name: Some(NameFilter { name: name.to_owned(), mode: NameMatchMode::PrintedName }),
                 inks: None,
+                cost: None,
                 state: None,
                 stack_position: None,
                 stat: None,

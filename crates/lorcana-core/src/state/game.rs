@@ -24,7 +24,7 @@ use super::id::{
     ModifierId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
 use super::keyword::KeywordGrant;
-use super::modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation};
+use super::modifier::{AmountTiming, ApplicationMode, Modifier, ModifierOperation, RuleModifier};
 use super::payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
 use super::player::{Player, PlayerOrder, PlayerOrderError};
 use super::rng::DeterministicRng;
@@ -281,6 +281,8 @@ pub struct GameState {
     pub replacements: BTreeMap<EffectInstanceId, ReplacementEffect>,
     /// Active characteristic modifiers.
     pub modifiers: BTreeMap<ModifierId, Modifier>,
+    /// Active generated preventions of rules-governed actions.
+    pub rule_modifiers: BTreeMap<ModifierId, RuleModifier>,
     /// Keywords granted to in-play objects by effects.
     pub keyword_grants: BTreeMap<KeywordGrantId, KeywordGrant>,
     /// Exerted ink cards; absent means the inkwell card is ready.
@@ -340,6 +342,7 @@ impl GameState {
             generated_effects: BTreeMap::new(),
             replacements: BTreeMap::new(),
             modifiers: BTreeMap::new(),
+            rule_modifiers: BTreeMap::new(),
             keyword_grants: BTreeMap::new(),
             exerted_ink: BTreeSet::new(),
             ink_drop_counters: BTreeMap::new(),
@@ -600,6 +603,7 @@ impl GameState {
     /// lifetime.
     fn cleanup_object_gained_effects(&mut self, object_id: ObjectInstanceId) {
         self.modifiers.retain(|_, modifier| modifier.target != object_id);
+        self.rule_modifiers.retain(|_, modifier| modifier.target != object_id);
         self.keyword_grants.retain(|_, grant| grant.target != object_id);
     }
 
@@ -705,6 +709,11 @@ impl GameState {
                 "duration is not yet modeled for generated effects",
             ));
         }
+        if duration == Duration::DuringNextTurnOfTargetController {
+            return Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            ));
+        }
         if let Some(event_id) = generation_event {
             if !self.event_log.iter().any(|event| event.id == event_id) {
                 return Err(GameStateError::UnknownEvent(event_id));
@@ -739,6 +748,11 @@ impl GameState {
         effect: EffectExpr,
         duration: Duration,
     ) -> Result<EffectInstanceId, GameStateError> {
+        if duration == Duration::DuringNextTurnOfTargetController {
+            return Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            ));
+        }
         let id = self.effect_id_gen.next_id()?;
         let replacement = ReplacementEffect {
             id,
@@ -881,6 +895,82 @@ impl GameState {
         Ok(id)
     }
 
+    /// Adds a generated prevention of a rules-governed action on `target`.
+    ///
+    /// Rule modifiers are target-captured at resolution and carry no amount:
+    /// while one is active, the action is prevented regardless of effects or
+    /// rules that would otherwise permit it (CR 1.2.2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when `target` is not in
+    /// play, [`GameStateError::UnsupportedValue`] for consumption-tracked
+    /// durations, [`GameStateError::UnknownEvent`] when `generation_event`
+    /// is absent, or [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn add_rule_modifier(
+        &mut self,
+        target: ObjectInstanceId,
+        permission: crate::expression::ability::Permission,
+        source: Option<EffectInstanceId>,
+        duration: Duration,
+        generation_event: Option<EventId>,
+    ) -> Result<ModifierId, GameStateError> {
+        if !self.objects.contains_key(&target) {
+            return Err(GameStateError::UnknownObject(target));
+        }
+        if duration == Duration::UntilConsumed {
+            return Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for rule modifiers",
+            ));
+        }
+        if let Some(event_id) = generation_event {
+            if !self.event_log.iter().any(|event| event.id == event_id) {
+                return Err(GameStateError::UnknownEvent(event_id));
+            }
+        }
+        let id = self.modifier_id_gen.next_id()?;
+        let controller = source
+            .and_then(|source| self.generated_effects.get(&source))
+            .map_or(self.players.active(), |effect| effect.controller);
+        self.rule_modifiers.insert(
+            id,
+            RuleModifier {
+                id,
+                target,
+                permission,
+                source,
+                duration,
+                generation_event,
+                controller,
+                generation_turn: self.turn.number,
+                generation_sequence: self.event_sequence,
+            },
+        );
+        Ok(id)
+    }
+
+    /// Whether any active generated prevention denies `permission` to
+    /// `object`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated.
+    pub fn rule_modifier_prevents(
+        &self,
+        object: ObjectInstanceId,
+        permission: crate::expression::ability::Permission,
+    ) -> Result<bool, GameStateError> {
+        for modifier in self.rule_modifiers.values() {
+            if modifier.target == object
+                && modifier.permission == permission
+                && self.is_rule_modifier_active(modifier)?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Grants a keyword instance to an in-play object.
     ///
     /// Duplicate grants of a non-valued keyword do not stack (CR 8.1.2):
@@ -998,6 +1088,9 @@ impl GameState {
                 Some(object) => !self.objects.contains_key(&object),
                 None => false,
             }),
+            Duration::DuringNextTurnOfTargetController => Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            )),
             Duration::UntilConsumed | Duration::While(_) => Ok(false),
         }
     }
@@ -1059,6 +1152,11 @@ impl GameState {
                     Some(object) => !self.objects.contains_key(&object),
                     None => false,
                 },
+                Duration::DuringNextTurnOfTargetController => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "target-controller durations require an affected object",
+                    ));
+                }
                 Duration::UntilConsumed | Duration::While(_) => false,
             };
             if !expired {
@@ -1087,6 +1185,23 @@ impl GameState {
             }
         }
         self.modifiers.retain(|id, _| alive.contains(id));
+        Ok(())
+    }
+
+    /// Removes rule modifiers whose durations have ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// modifier set is left unchanged.
+    pub fn expire_rule_modifiers(&mut self) -> Result<(), GameStateError> {
+        let mut alive = BTreeSet::new();
+        for modifier in self.rule_modifiers.values() {
+            if !self.is_rule_modifier_expired(modifier)? {
+                alive.insert(modifier.id);
+            }
+        }
+        self.rule_modifiers.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -1146,6 +1261,7 @@ impl GameState {
         self.turn.number += 1;
         self.turn.phase = TurnPhase::StartOfTurn;
         self.expire_modifiers()?;
+        self.expire_rule_modifiers()?;
         self.expire_keyword_grants()?;
         self.expire_payment_modifiers()?;
         self.expire_generated_effects()?;
@@ -1461,13 +1577,13 @@ impl GameState {
             effect,
             payment,
             None,
+            Vec::new(),
         )
     }
 
-    /// Records an event carrying challenge provenance, for banishments
-    /// attributed to challenge damage (CR 1.8.1.4).
+    /// Records a banishment with its subject's effective keyword snapshot.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn record_event_with_challenge(
+    pub(crate) fn record_event_with_banishment_details(
         &mut self,
         kind: EventKind,
         source: Option<ObjectInstanceId>,
@@ -1475,6 +1591,7 @@ impl GameState {
         controller: PlayerId,
         affected_cards: Vec<CardInstanceId>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
+        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         self.record_event_parts(
             kind,
@@ -1489,6 +1606,7 @@ impl GameState {
             None,
             None,
             challenge,
+            subject_keywords,
         )
     }
 
@@ -1507,6 +1625,7 @@ impl GameState {
         effect: Option<EffectInstanceId>,
         payment: Option<PaymentProvenance>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
+        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.event_sequence += 1;
@@ -1524,6 +1643,7 @@ impl GameState {
             effect,
             payment,
             challenge,
+            subject_keywords,
             turn_number: self.turn.number,
             sequence: self.event_sequence,
         };
@@ -2024,6 +2144,11 @@ impl GameState {
                 "condition evaluation is not yet modeled for payment modifiers",
             ));
         }
+        if duration == Duration::DuringNextTurnOfTargetController {
+            return Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            ));
+        }
         let id = self.payment_modifier_id_gen.next_id()?;
         let modifier = PaymentModifier {
             id,
@@ -2080,6 +2205,9 @@ impl GameState {
                 },
                 None => true,
             }),
+            Duration::DuringNextTurnOfTargetController => Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            )),
             Duration::While(_) => Err(GameStateError::UnsupportedValue(
                 "condition evaluation is not yet modeled for payment modifiers",
             )),
@@ -2128,6 +2256,9 @@ impl GameState {
             | Duration::While(_)
             | Duration::UntilStartOfNextTurn(_)
             | Duration::UntilEvent(_) => Ok(!self.is_payment_modifier_active(modifier)?),
+            Duration::DuringNextTurnOfTargetController => Err(GameStateError::UnsupportedValue(
+                "target-controller durations require an affected object",
+            )),
         }
     }
 
@@ -2184,6 +2315,10 @@ impl GameState {
         for modifier in self.applicable_payment_modifiers(controller, instance, definition)? {
             total = total.saturating_add(modifier.adjustment);
         }
+        let static_adjustment =
+            i32::try_from(self.static_payment_adjustment(controller, instance, definition)?)
+                .unwrap_or(i32::MIN);
+        total = total.saturating_add(static_adjustment);
         Ok(total.max(0))
     }
 
@@ -3740,6 +3875,7 @@ mod tests {
             classifications: None,
             name: None,
             inks: None,
+            cost: None,
             state: None,
             stack_position: None,
             stat: None,
@@ -4824,6 +4960,7 @@ mod tests {
                 used_ink_drop_counters: false,
             }),
             challenge: None,
+            subject_keywords: Vec::new(),
             turn_number: 1,
             sequence: 1,
         });
@@ -4847,6 +4984,7 @@ mod tests {
                 used_ink_drop_counters: true,
             }),
             challenge: None,
+            subject_keywords: Vec::new(),
             turn_number: 1,
             sequence: 2,
         });

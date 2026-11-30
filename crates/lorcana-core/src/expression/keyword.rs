@@ -73,6 +73,22 @@ pub enum KeywordKind {
     Ward,
 }
 
+impl KeywordKind {
+    /// Every keyword family, for snapshots that must preserve the complete
+    /// effective keyword set before an object leaves play.
+    pub const ALL: [Self; 9] = [
+        Self::Bodyguard,
+        Self::Challenger,
+        Self::Evasive,
+        Self::Reckless,
+        Self::Rush,
+        Self::Shift,
+        Self::Singer,
+        Self::Support,
+        Self::Ward,
+    ];
+}
+
 impl Keyword {
     /// The keyword's family, ignoring parameters such as Challenger's bonus
     /// or Shift's cost.
@@ -111,7 +127,10 @@ impl Keyword {
 pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId> {
     Ok(TriggeredAbility {
         id: None,
-        trigger: TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::ThisCard)) },
+        trigger: TriggerExpr::CharacterQuested {
+            card: Some(Box::new(ReferenceExpr::ThisCard)),
+            player: None,
+        },
         guard: None,
         resolution_condition: None,
         effect: support_quest_effect()?,
@@ -127,7 +146,10 @@ pub fn is_support_trigger(triggered: &TriggeredAbility) -> bool {
     let Ok(effect) = support_quest_effect() else { return false };
     triggered.id.is_none()
         && triggered.trigger
-            == TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::ThisCard)) }
+            == TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::ThisCard)),
+                player: None,
+            }
         && triggered.guard.is_none()
         && triggered.resolution_condition.is_none()
         && triggered.usage_policy == UsagePolicy::Unlimited
@@ -153,6 +175,7 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,

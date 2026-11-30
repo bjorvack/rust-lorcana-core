@@ -13,14 +13,14 @@ use std::collections::VecDeque;
 use crate::expression::ability::TriggeredAbility;
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::effects::{
-    AmountSpec, DestinationOwner, EffectExpr, ModifierCharacteristic, ObjectRef, ObjectTarget,
-    OptionalOutcome, PerPlayerScope, RevealSource, ValueTiming,
+    AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, ModifierCharacteristic, ObjectRef,
+    ObjectTarget, OptionalOutcome, PerPlayerScope, RevealSource, ValueTiming,
 };
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
-    BindingId, CardSelection, Characteristic, Chooser, ConditionExpr, Distinctness, Duration,
-    EffectStepId, EventKind, PaymentPurpose, PlayerRef, Quantity, ReferenceExpr,
-    SelectionVisibility, UsagePolicy, ValueExpr, Zone,
+    BindingId, CardSelection, ChallengeDeclarationParticipation, Characteristic, Chooser,
+    ConditionExpr, Distinctness, Duration, EffectStepId, EventKind, PaymentPurpose, PlayerRef,
+    Quantity, ReferenceExpr, SelectionVisibility, UsagePolicy, ValueExpr, Zone,
 };
 use crate::state::events::EventCause;
 use crate::state::planner::{
@@ -115,7 +115,6 @@ pub struct Resolver {
 struct TriggerWatcher<'a> {
     object_id: ObjectInstanceId,
     controller: PlayerId,
-    source_top: Option<CardInstanceId>,
     definition: &'a crate::schema::CardDefinition,
     source_left_play: bool,
 }
@@ -1055,6 +1054,29 @@ impl Resolver {
                 )?;
                 Ok(ClauseFlow::Continue)
             }
+            EffectExpr::PlayCards { cards, player, cost } => {
+                self.play_cards_for_effect(&cards, player, &cost, &context, state)?;
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::CreatePaymentReduction { amount, kind, duration } => {
+                let amount = self.evaluate_value(&amount, &context, state)?;
+                if amount < 0 || amount > i64::from(i32::MAX) {
+                    return Err(ResolutionError::Unsupported(
+                        "payment reductions require a nonnegative representable amount",
+                    ));
+                }
+                let adjustment = -i32::try_from(amount).map_err(|_| {
+                    ResolutionError::State(crate::state::GameStateError::IntegerOverflow)
+                })?;
+                state.add_payment_modifier(
+                    adjustment,
+                    crate::state::PaymentModifierScope::NextCardPlayed { filter: kind },
+                    context.controller,
+                    None,
+                    duration.clone(),
+                )?;
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::CreateReplacement { .. } => Err(ResolutionError::Unsupported(
                 "replacement application lands with the replacement work (task 4.2)",
             )),
@@ -1064,6 +1086,43 @@ impl Resolver {
                 {
                     return Ok(ClauseFlow::Yield(Box::new(step)));
                 }
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::MoveReferencedCards {
+                reference,
+                expected_zone,
+                destination,
+                placement,
+                destination_owner,
+                reveal,
+                bind,
+            } => {
+                let context = cursor.top_context();
+                let mut cards = self
+                    .resolve_reference_cards(&reference, &context, state)?
+                    .into_iter()
+                    .filter(|card| {
+                        expected_zone.map_or(true, |zone| {
+                            state
+                                .instances
+                                .get(card)
+                                .and_then(|instance| instance.location)
+                                .is_some_and(|location| location.zone == zone)
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                cards.sort_unstable();
+                cards.dedup();
+                Self::move_cards(
+                    &cards,
+                    destination,
+                    placement,
+                    destination_owner,
+                    reveal,
+                    &context,
+                    state,
+                )?;
+                self.bind_cards(bind, cards.iter().copied());
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::MoveCards {
@@ -1273,18 +1332,30 @@ impl Resolver {
                 let objects = self.resolve_object_target(&target, &context, state)?;
                 let mut affected = Vec::new();
                 for object in objects {
-                    let Some(top) = state
-                        .objects
-                        .get(&object)
-                        .and_then(crate::state::stack::Object::top_instance)
-                    else {
-                        continue;
-                    };
+                    let Some(game_object) = state.objects.get(&object) else { continue };
+                    let victim_controller = game_object.controller;
+                    let Some(top) = game_object.top_instance() else { continue };
+                    let mut subject_keywords = Vec::new();
+                    for kind in KeywordKind::ALL {
+                        if state.has_keyword(object, kind)? {
+                            subject_keywords.push(kind);
+                        }
+                    }
                     let Some(owner) = state.instances.get(&top).map(|i| i.owner) else {
                         continue;
                     };
                     if state.move_object(object, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
-                        Self::record_event(state, EventKind::Banished, &context, &[object], &[])?;
+                        state
+                            .record_event_with_banishment_details(
+                                EventKind::Banished,
+                                Some(object),
+                                EventCause::Ability,
+                                victim_controller,
+                                vec![top],
+                                None,
+                                subject_keywords,
+                            )
+                            .map_err(ResolutionError::from)?;
                         affected.push(object);
                     }
                 }
@@ -1852,6 +1923,15 @@ impl Resolver {
         for id in expired_modifiers {
             state.modifiers.remove(&id);
         }
+        let mut expired_rule_modifiers = Vec::new();
+        for modifier in state.rule_modifiers.values() {
+            if state.is_rule_modifier_expired(modifier)? {
+                expired_rule_modifiers.push(modifier.id);
+            }
+        }
+        for id in expired_rule_modifiers {
+            state.rule_modifiers.remove(&id);
+        }
         let mut expired_effects = Vec::new();
         for effect in state.generated_effects.values() {
             if state.is_generated_effect_expired(effect)? {
@@ -1965,7 +2045,8 @@ impl Resolver {
         // banishment it caused.
         let mut banished_watchers = Vec::new();
         for event in &events {
-            if event.kind != EventKind::CharacterBanishedInChallenge {
+            if !matches!(event.kind, EventKind::CharacterBanishedInChallenge | EventKind::Banished)
+            {
                 continue;
             }
             let (Some(object), Some(card)) = (event.source, event.affected_cards.first()) else {
@@ -1978,14 +2059,13 @@ impl Resolver {
         let mut queued = false;
         for event in &events {
             queued = self.queue_object_triggers(state, event)? || queued;
-            for (object, controller, card, definition) in &banished_watchers {
+            for (object, controller, _card, definition) in &banished_watchers {
                 queued = self.queue_watcher_triggers(
                     state,
                     event,
                     TriggerWatcher {
                         object_id: *object,
                         controller: *controller,
-                        source_top: Some(*card),
                         definition,
                         source_left_play: true,
                     },
@@ -2013,7 +2093,6 @@ impl Resolver {
                 continue;
             }
             let controller = object.controller;
-            let source_top = object.top_instance();
             let Some(definition) = state.definition_of_object(object_id) else {
                 continue;
             };
@@ -2024,7 +2103,6 @@ impl Resolver {
                 TriggerWatcher {
                     object_id,
                     controller,
-                    source_top,
                     definition: &definition,
                     source_left_play: false,
                 },
@@ -2045,7 +2123,6 @@ impl Resolver {
     ) -> Result<bool, ResolutionError> {
         let object_id = watcher.object_id;
         let controller = watcher.controller;
-        let source_top = watcher.source_top;
         let mut queued = false;
         let triggered_abilities: Vec<(usize, TriggeredAbility)> = watcher
             .definition
@@ -2075,7 +2152,6 @@ impl Resolver {
                 event,
                 &triggered.trigger,
                 Some(object_id),
-                source_top,
                 controller,
             )? {
                 continue;
@@ -2132,17 +2208,8 @@ impl Resolver {
             }
             let Some(triggered) = effect.trigger.clone() else { continue };
             let source = effect.source;
-            let source_top = source
-                .and_then(|object| state.objects.get(&object))
-                .and_then(crate::state::stack::Object::top_instance);
-            if !event_matches_trigger(
-                state,
-                event,
-                &triggered.trigger,
-                source,
-                source_top,
-                effect.controller,
-            )? {
+            if !event_matches_trigger(state, event, &triggered.trigger, source, effect.controller)?
+            {
                 continue;
             }
             let context = EffectContext {
@@ -2194,6 +2261,12 @@ impl Resolver {
             let Some(object) = state.objects.get(&object_id) else { continue };
             let victim_controller = object.controller;
             let challenge_damage = object.challenge_damage;
+            let mut subject_keywords = Vec::new();
+            for kind in KeywordKind::ALL {
+                if state.has_keyword(object_id, kind)? {
+                    subject_keywords.push(kind);
+                }
+            }
             let Some(top) = object.top_instance() else { continue };
             let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
                 continue;
@@ -2203,7 +2276,7 @@ impl Resolver {
                 // a challenge since the last check is banished in the
                 // challenge, provenance-distinct from any other banishment.
                 state
-                    .record_event_with_challenge(
+                    .record_event_with_banishment_details(
                         if challenge_damage.is_some() {
                             EventKind::CharacterBanishedInChallenge
                         } else {
@@ -2214,6 +2287,7 @@ impl Resolver {
                         victim_controller,
                         vec![top],
                         challenge_damage,
+                        subject_keywords,
                     )
                     .map_err(ResolutionError::from)?;
             }
@@ -2396,17 +2470,54 @@ impl Resolver {
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
+        let rule_permission = match characteristic {
+            ModifierCharacteristic::CanQuest => Some(crate::expression::ability::Permission::Quest),
+            ModifierCharacteristic::CanChallenge => {
+                Some(crate::expression::ability::Permission::Challenge)
+            }
+            ModifierCharacteristic::CanReady => Some(crate::expression::ability::Permission::Ready),
+            ModifierCharacteristic::Strength
+            | ModifierCharacteristic::Willpower
+            | ModifierCharacteristic::Lore => None,
+        };
+        if let Some(permission) = rule_permission {
+            if operation != crate::expression::effects::ModifierOperation::Set {
+                return Err(ResolutionError::Unsupported(
+                    "rule modifiers only support setting permission to false",
+                ));
+            }
+            let ValueTiming::Resolved(value) = amount else {
+                return Err(ResolutionError::Unsupported(
+                    "rule modifiers require a resolved false permission value",
+                ));
+            };
+            if self.evaluate_value(value, context, state)? != 0 {
+                return Err(ResolutionError::Unsupported(
+                    "granting rules permissions is not a meaningful generated modifier",
+                ));
+            }
+            let objects = self.resolve_objects(target, context, state)?;
+            for object in objects {
+                if !state.objects.contains_key(&object) {
+                    continue;
+                }
+                state.add_rule_modifier(
+                    object,
+                    permission,
+                    None,
+                    duration.clone(),
+                    context.generation_event,
+                )?;
+            }
+            return Ok(());
+        }
         let characteristic = match characteristic {
             ModifierCharacteristic::Strength => Characteristic::Strength,
             ModifierCharacteristic::Willpower => Characteristic::Willpower,
             ModifierCharacteristic::Lore => Characteristic::Lore,
             ModifierCharacteristic::CanQuest
             | ModifierCharacteristic::CanChallenge
-            | ModifierCharacteristic::CanReady => {
-                return Err(ResolutionError::Unsupported(
-                    "rule modifiers are not part of the state engine yet",
-                ));
-            }
+            | ModifierCharacteristic::CanReady => unreachable!("rule modifiers returned above"),
         };
         let operation = match operation {
             crate::expression::effects::ModifierOperation::Add => {
@@ -2718,6 +2829,40 @@ impl Resolver {
         Ok(cards)
     }
 
+    /// Resolves a reference to card instances without requiring the cards
+    /// to represent in-play objects. This is the post-zone-change path used
+    /// by effects referring to "that card" after a banishment.
+    fn resolve_reference_cards(
+        &self,
+        reference: &ReferenceExpr,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<Vec<CardInstanceId>, ResolutionError> {
+        match reference {
+            ReferenceExpr::TriggeringCard => Ok(context.triggering_card.into_iter().collect()),
+            ReferenceExpr::Binding(name) => match self.context.binding(name) {
+                Some(Binding::Cards(cards)) => Ok(cards.iter().copied().collect()),
+                _ => Err(ResolutionError::Unsupported(
+                    "the reference must resolve to a bound card group",
+                )),
+            },
+            ReferenceExpr::Source | ReferenceExpr::ThisCard => {
+                let object = context.source.ok_or(ResolutionError::Unsupported(
+                    "a source card reference requires a source object",
+                ))?;
+                Ok(state
+                    .objects
+                    .get(&object)
+                    .and_then(crate::state::stack::Object::top_instance)
+                    .into_iter()
+                    .collect())
+            }
+            _ => Err(ResolutionError::Unsupported(
+                "this card reference is not supported by movement effects yet",
+            )),
+        }
+    }
+
     /// Resolves an object reference to in-play objects, deduplicated.
     fn resolve_objects(
         &self,
@@ -2781,6 +2926,16 @@ impl Resolver {
                     ));
                 };
                 push(provenance.banisher, &mut objects);
+            }
+            ObjectRef::TriggeringCard => {
+                let Some(card) = context.triggering_card else {
+                    return Err(ResolutionError::Unsupported(
+                        "a triggering-card reference requires a triggering card",
+                    ));
+                };
+                if let Some(object) = state.object_for_instance(card) {
+                    push(object, &mut objects);
+                }
             }
         }
         Ok(objects)
@@ -2883,6 +3038,111 @@ impl Resolver {
         Ok(state.evaluate_condition_with(condition, &scope)?)
     }
 
+    /// Plays referenced cards through the shared payment algebra and the
+    /// normal entered-play event shape. Actions become nested work with a
+    /// follow-up move to the discard after their effects finish.
+    fn play_cards_for_effect(
+        &mut self,
+        reference: &ReferenceExpr,
+        player: PlayerRef,
+        play_cost: &EffectPlayCost,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let player = Self::resolve_player(player, context, state)?;
+        let cards = self.resolve_reference_cards(reference, context, state)?;
+        for card in cards {
+            let (definition_id, owner, location) = {
+                let instance = state.instances.get(&card).ok_or(ResolutionError::State(
+                    crate::state::GameStateError::UnknownCard(card),
+                ))?;
+                (
+                    instance.definition_id.clone(),
+                    instance.owner,
+                    instance.location.ok_or(ResolutionError::State(
+                        crate::state::GameStateError::NotInZone(card),
+                    ))?,
+                )
+            };
+            if location.zone != Zone::Hand || location.owner != player {
+                return Err(ResolutionError::Unsupported(
+                    "effect-initiated plays currently require the referenced card in its player's hand",
+                ));
+            }
+            let definition = state
+                .definitions
+                .get(&definition_id)
+                .ok_or_else(|| {
+                    ResolutionError::State(crate::state::GameStateError::UnknownDefinition(
+                        definition_id.clone(),
+                    ))
+                })?
+                .clone();
+            let (cost, purpose) = match play_cost {
+                EffectPlayCost::Normal => (
+                    CostExpr::Ink(ValueExpr::Fixed(i32::from(definition.cost))),
+                    PaymentPurpose::PlayCard,
+                ),
+                EffectPlayCost::Free => (CostExpr::None, PaymentPurpose::AlternateCost),
+                EffectPlayCost::AlternateCost(cost) => {
+                    ((**cost).clone(), PaymentPurpose::AlternateCost)
+                }
+            };
+            let payment_context = PaymentContext::play(purpose, player, card, EventCause::Ability);
+            pay_cost(state, &cost, &payment_context, &mut DeterministicChoices)?;
+            state.move_card_in_place(card, Zone::Play, owner, Visibility::FaceUp, Some(player))?;
+            let object = state.object_for_instance(card);
+            if matches!(definition.kind, crate::schema::CardKind::Character { .. }) {
+                if let Some(object_id) = object {
+                    if let Some(object) = state.objects.get_mut(&object_id) {
+                        object.drying = true;
+                    }
+                }
+            }
+            let generated_effect = match context.usage_key {
+                Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
+                _ => None,
+            };
+            state.record_event(
+                EventKind::PlayedCard,
+                object,
+                EventCause::Ability,
+                player,
+                vec![card],
+                Vec::new(),
+                Some(location),
+                Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
+                None,
+                generated_effect,
+                None,
+            )?;
+
+            if matches!(definition.kind, crate::schema::CardKind::Action { .. }) {
+                let mut clauses = definition.effects.clone();
+                clauses.push(EffectExpr::MoveReferencedCards {
+                    reference: ReferenceExpr::TriggeringCard,
+                    expected_zone: Some(Zone::Play),
+                    destination: Zone::Discard,
+                    placement: Placement::Top,
+                    destination_owner: DestinationOwner::CardOwner,
+                    reveal: false,
+                    bind: None,
+                });
+                let nested_context = EffectContext {
+                    source: object,
+                    controller: player,
+                    triggering_card: Some(card),
+                    triggering_player: Some(player),
+                    generation_event: None,
+                    iterated_player: None,
+                    usage_key: None,
+                };
+                self.schedule_nested_action(EffectExpr::Sequence(clauses), nested_context);
+            }
+        }
+        Ok(())
+    }
+
     /// Records what a clause achieved in the per-step outcome ledger.
     fn record_outcome(&mut self, step_id: EffectStepId, fill: impl FnOnce(&mut EffectOutcome)) {
         let mut outcome = EffectOutcome::default();
@@ -2944,6 +3204,10 @@ impl Resolver {
         players: &[PlayerId],
     ) -> Result<(), ResolutionError> {
         let controller = context.iterated_player.unwrap_or(context.controller);
+        let generated_effect = match context.usage_key {
+            Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
+            _ => None,
+        };
         state.record_event(
             kind,
             source,
@@ -2954,7 +3218,7 @@ impl Resolver {
             None,
             None,
             None,
-            None,
+            generated_effect,
             None,
         )?;
         Ok(())
@@ -3024,11 +3288,25 @@ fn quantity_allows(quantity: Quantity, chosen: usize) -> bool {
     }
 }
 
+fn challenge_declaration_role_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    participation: ChallengeDeclarationParticipation,
+    source: Option<ObjectInstanceId>,
+) -> bool {
+    let defender = event.affected_cards.get(1).and_then(|card| state.object_for_instance(*card));
+    match participation {
+        ChallengeDeclarationParticipation::Challenger => source.is_some() && event.source == source,
+        ChallengeDeclarationParticipation::Defender => source.is_some() && defender == source,
+    }
+}
+
 /// Adapts a reference expression to an object reference for damage sources.
 fn object_ref_from(reference: &ReferenceExpr) -> Result<ObjectRef, ResolutionError> {
     match reference {
         ReferenceExpr::Source => Ok(ObjectRef::Source),
         ReferenceExpr::ThisCard => Ok(ObjectRef::ThisCard),
+        ReferenceExpr::TriggeringCard => Ok(ObjectRef::TriggeringCard),
         ReferenceExpr::Binding(name) => Ok(ObjectRef::Binding(name.clone())),
         _ => Err(ResolutionError::Unsupported(
             "this damage source reference is not supported by the resolution machine yet",
@@ -3045,6 +3323,52 @@ fn optional_outcome_code(outcome: OptionalOutcome) -> i64 {
     }
 }
 
+/// Whether a triggering event actor satisfies a player scope relative to
+/// the trigger controller.
+fn trigger_player_matches(
+    state: &GameState,
+    actor: PlayerId,
+    controller: PlayerId,
+    player: PlayerRef,
+) -> Result<bool, ResolutionError> {
+    match player {
+        PlayerRef::You => Ok(actor == controller),
+        PlayerRef::Opponent => Ok(state
+            .players
+            .opponents_of(controller)
+            .map_err(ResolutionError::from)?
+            .contains(&actor)),
+        PlayerRef::Any => Ok(true),
+        PlayerRef::Iterated => Err(ResolutionError::Unsupported(
+            "iterated player references are not valid in trigger scopes",
+        )),
+    }
+}
+
+/// Whether a quest event satisfies card and player filters.
+fn quest_trigger_matches(
+    event: &crate::state::events::EventRecord,
+    card: Option<&ReferenceExpr>,
+    player: Option<PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+    state: &GameState,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::CharacterQuested {
+        return Ok(false);
+    }
+    if let Some(player) = player {
+        if !trigger_player_matches(state, event.controller, controller, player)? {
+            return Ok(false);
+        }
+    }
+    match card {
+        Some(ReferenceExpr::ThisCard) => Ok(event.source == source && source.is_some()),
+        Some(_) => Ok(false),
+        None => Ok(true),
+    }
+}
+
 /// Whether an event satisfies a trigger expression. `CharacterQuested` and
 /// `ChallengeDeclared` match the events the turn actions record; turn
 /// boundaries match the phase-start events the turn machine records.
@@ -3055,10 +3379,9 @@ fn event_matches_trigger(
     event: &crate::state::events::EventRecord,
     trigger: &crate::expression::values::TriggerExpr,
     source: Option<ObjectInstanceId>,
-    source_top: Option<CardInstanceId>,
     controller: PlayerId,
 ) -> Result<bool, ResolutionError> {
-    use crate::expression::values::{ReferenceExpr, TriggerExpr};
+    use crate::expression::values::TriggerExpr;
     match trigger {
         TriggerExpr::ThisCardPlayed => {
             if event.kind != EventKind::PlayedCard {
@@ -3070,7 +3393,7 @@ fn event_matches_trigger(
                 Some(source) => Ok(event.source == Some(source)),
             }
         }
-        TriggerExpr::CardPlayed { kind, player } => {
+        TriggerExpr::CardPlayed { kind, player, filter } => {
             if event.kind != EventKind::PlayedCard {
                 return Ok(false);
             }
@@ -3091,41 +3414,23 @@ fn event_matches_trigger(
             if !actor_matches {
                 return Ok(false);
             }
-            // The kind reads event provenance: instances keep their
+            // The filters read event provenance: instances keep their
             // definition after leaving play, so an action still matches
             // once it has moved to the discard.
-            Ok(event.affected_cards.iter().any(|card| {
-                state
-                    .instances
-                    .get(card)
-                    .is_some_and(|instance| state.kind_matches(&instance.definition_id, *kind))
-            }))
+            event.affected_cards.iter().try_fold(false, |matched, card| {
+                if matched {
+                    return Ok(true);
+                }
+                played_card_matches(state, *card, *kind, filter.as_ref())
+            })
         }
-        TriggerExpr::CharacterQuested { card } => {
-            if event.kind != EventKind::CharacterQuested {
-                return Ok(false);
-            }
-            // A card filter narrows the quest to the referenced card, such
-            // as the source itself; without one, any quest matches.
-            match card {
-                Some(reference) => match reference.as_ref() {
-                    ReferenceExpr::ThisCard => Ok(event.source == source && source.is_some()),
-                    _ => Ok(false),
-                },
-                None => Ok(true),
-            }
+        TriggerExpr::CharacterQuested { card, player } => {
+            quest_trigger_matches(event, card.as_deref(), *player, source, controller, state)
         }
-        TriggerExpr::ChallengeDeclared => {
-            if event.kind != EventKind::ChallengeDeclared {
-                return Ok(false);
-            }
-            match source {
-                None => Ok(true),
-                Some(object) => Ok(event.source == Some(object)
-                    || source_top.is_some_and(|top| event.affected_cards.contains(&top))),
-            }
-        }
-        TriggerExpr::CharacterBanishedInChallenge { participation } => {
+        TriggerExpr::ChallengeDeclared { participation } => Ok(event.kind
+            == EventKind::ChallengeDeclared
+            && challenge_declaration_role_matches(state, event, *participation, source)),
+        TriggerExpr::CharacterBanishedInChallenge { participation, filter } => {
             use crate::expression::values::ChallengeParticipation;
             use crate::state::events::ChallengeRole;
             if event.kind != EventKind::CharacterBanishedInChallenge {
@@ -3136,11 +3441,8 @@ fn event_matches_trigger(
                     "a challenge banishment event without challenge provenance",
                 ));
             };
-            // The watcher object is the event-matching subject: victim
-            // participations key on the event's banished object, the
-            // banisher participation on the recorded banisher.
             let watcher = source;
-            Ok(match participation {
+            let participation_matches = match participation {
                 ChallengeParticipation::Banisher => watcher == Some(provenance.banisher),
                 ChallengeParticipation::Victim => event.source == watcher && watcher.is_some(),
                 ChallengeParticipation::ChallengerVictim => {
@@ -3156,11 +3458,145 @@ fn event_matches_trigger(
                 ChallengeParticipation::AnotherControlledVictim => {
                     event.controller == controller && event.source != watcher
                 }
-            })
+            };
+            if !participation_matches {
+                return Ok(false);
+            }
+            banished_filter_matches(state, event, filter.as_ref(), source, controller)
+        }
+        TriggerExpr::CharacterBanished { filter } => {
+            if !matches!(event.kind, EventKind::Banished | EventKind::CharacterBanishedInChallenge)
+            {
+                return Ok(false);
+            }
+            banished_filter_matches(state, event, Some(filter), source, controller)
         }
         TriggerExpr::StartOfTurn => Ok(event.kind == EventKind::StartOfTurnStarted),
         TriggerExpr::EndOfTurn => Ok(event.kind == EventKind::EndOfTurnStarted),
     }
+}
+
+/// Whether a banishment event satisfies victim relationship, controller,
+/// classification, printed-name, and effective-keyword filters.
+fn banished_filter_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    filter: Option<&crate::expression::values::BanishedCardFilter>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    use crate::expression::values::{BanishedCardSource, NameMatchMode};
+    let Some(filter) = filter else { return Ok(true) };
+    let source_matches = match filter.source {
+        BanishedCardSource::Any => true,
+        BanishedCardSource::Source => source.is_some() && event.source == source,
+        BanishedCardSource::OtherThanSource => source.is_some() && event.source != source,
+    };
+    if !source_matches {
+        return Ok(false);
+    }
+    if let Some(owner) = filter.owner {
+        let owner_matches = match owner {
+            PlayerRef::You => event.controller == controller,
+            PlayerRef::Opponent => state
+                .players
+                .opponents_of(controller)
+                .map_err(ResolutionError::from)?
+                .contains(&event.controller),
+            PlayerRef::Any => true,
+            PlayerRef::Iterated => {
+                return Err(ResolutionError::Unsupported(
+                    "iterated player references are not valid in banishment trigger filters",
+                ));
+            }
+        };
+        if !owner_matches {
+            return Ok(false);
+        }
+    }
+    if let Some(keyword) = filter.keyword {
+        if !event.subject_keywords.contains(&keyword) {
+            return Ok(false);
+        }
+    }
+    let Some(card) = event.affected_cards.first() else { return Ok(false) };
+    let Some(instance) = state.instances.get(card) else { return Ok(false) };
+    if !state
+        .kind_matches(&instance.definition_id, crate::expression::values::KindFilter::Character)
+    {
+        return Ok(false);
+    }
+    let Some(definition) = state.definitions.get(&instance.definition_id) else {
+        return Ok(false);
+    };
+    if let Some(required) = &filter.classifications {
+        let has_all = required
+            .iter()
+            .all(|wanted| definition.classifications.iter().any(|have| have == wanted));
+        if !has_all {
+            return Ok(false);
+        }
+    }
+    if let Some(name) = &filter.name {
+        let matched = match &name.mode {
+            NameMatchMode::PrintedName => definition.name.matches_printed_name(&name.name),
+            NameMatchMode::AnyName => definition.name.matches_any_name(&name.name),
+            NameMatchMode::AnyNameOf(_) => {
+                return Err(ResolutionError::Unsupported(
+                    "reference-derived names are not valid in banishment trigger filters",
+                ));
+            }
+        };
+        if !matched {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether one played card satisfies the kind and optional printed-definition
+/// filters of a play trigger.
+fn played_card_matches(
+    state: &GameState,
+    card: CardInstanceId,
+    kind: crate::expression::values::KindFilter,
+    filter: Option<&crate::expression::values::PlayedCardFilter>,
+) -> Result<bool, ResolutionError> {
+    let Some(instance) = state.instances.get(&card) else { return Ok(false) };
+    if !state.kind_matches(&instance.definition_id, kind) {
+        return Ok(false);
+    }
+    let Some(definition) = state.definitions.get(&instance.definition_id) else {
+        return Ok(false);
+    };
+    let Some(filter) = filter else { return Ok(true) };
+    if let Some(required) = &filter.classifications {
+        let has_all = required
+            .iter()
+            .all(|wanted| definition.classifications.iter().any(|have| have == wanted));
+        if !has_all {
+            return Ok(false);
+        }
+    }
+    if let Some(name) = &filter.name {
+        use crate::expression::values::NameMatchMode;
+        let matched = match &name.mode {
+            NameMatchMode::PrintedName => definition.name.matches_printed_name(&name.name),
+            NameMatchMode::AnyName => definition.name.matches_any_name(&name.name),
+            NameMatchMode::AnyNameOf(_) => {
+                return Err(ResolutionError::Unsupported(
+                    "reference-derived names are not valid in played-card trigger filters",
+                ));
+            }
+        };
+        if !matched {
+            return Ok(false);
+        }
+    }
+    if let Some(cost) = filter.cost {
+        return Ok(cost.op.holds(i64::from(definition.cost), i64::from(cost.value)));
+    }
+    Ok(true)
 }
 
 /// Issues an effect identifier for a queued bag entry.
@@ -4144,6 +4580,7 @@ mod choice_validation_tests {
             classifications: None,
             name: None,
             inks: None,
+            cost: None,
             state: None,
             stack_position: None,
             stat: None,
@@ -4162,6 +4599,7 @@ mod choice_validation_tests {
             classifications: None,
             name: None,
             inks: None,
+            cost: None,
             state: None,
             stack_position: None,
             stat: None,
@@ -5414,6 +5852,7 @@ mod trigger_and_bag_tests {
                                 mode: NameMatchMode::PrintedName,
                             }),
                             inks: None,
+                            cost: None,
                             state: None,
                             stack_position: None,
                             stat: None,

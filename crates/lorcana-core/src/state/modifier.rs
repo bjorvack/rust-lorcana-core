@@ -3,6 +3,7 @@
 //! Modifiers are records that derive current characteristics from printed
 //! values. They never overwrite a card's printed statistics.
 
+use crate::expression::ability::Permission;
 use crate::expression::values::{Characteristic, Duration, ValueExpr};
 
 use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId, PlayerId};
@@ -74,6 +75,32 @@ pub struct Modifier {
     /// The event sequence position when the modifier was created; with
     /// [`Modifier::generation_turn`] it forms the creation watermark used by
     /// `UntilEvent` durations.
+    pub generation_sequence: u32,
+}
+
+/// One generated prevention of a rules-governed action on an in-play
+/// object. Unlike a numeric modifier this has no amount or operation: any
+/// active instance means prevention applies, and prevention supersedes
+/// permission (CR 1.2.2).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RuleModifier {
+    /// The modifier's stable identifier.
+    pub id: ModifierId,
+    /// The object whose action is prevented.
+    pub target: ObjectInstanceId,
+    /// The prevented action.
+    pub permission: Permission,
+    /// The generated effect that created this modifier, if any.
+    pub source: Option<EffectInstanceId>,
+    /// How long the prevention lasts.
+    pub duration: Duration,
+    /// The event that created this modifier, if any.
+    pub generation_event: Option<EventId>,
+    /// The controller of the effect that created the modifier.
+    pub controller: PlayerId,
+    /// The turn number when the modifier was created.
+    pub generation_turn: u32,
+    /// The event sequence position when the modifier was created.
     pub generation_sequence: u32,
 }
 

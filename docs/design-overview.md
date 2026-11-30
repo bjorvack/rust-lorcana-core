@@ -97,6 +97,10 @@ The engine must model explicit checkpoints, not implicit recursion. Examples inc
 
 See [CR 1.8.1](https://lorcana.gg/rules/comprehensive-rules/#r-1-8-1) for the official game-state-check checkpoints.
 
+### Modifier and permission architecture
+
+Numeric characteristic modifiers, generated rule preventions, continuous static abilities, relational challenge limiters, and normal-ink allowances are distinct typed mechanisms. Continuous statics are query-evaluated from current state and end when their source leaves play; applied modifiers capture their targets when an effect resolves. Prevention is monotonic and supersedes permission. Normal inking uses a per-turn allowance counted from command-caused ink events, while direct effect movement into the inkwell is zone movement rather than the ink turn action.
+
 ### Loud unsupported behavior
 
 A configured effect that reaches an unsupported runtime capability must fail clearly. It must not be treated as “no effect” merely because it was optional or otherwise seemed safe.

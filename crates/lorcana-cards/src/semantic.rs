@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use lorcana_core::expression::values::{
-    BindingId, CardQuery, CardSelection, KindFilter, PlayerRef,
+    BindingId, CardQuery, CardSelection, KindFilter, PlayerRef, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
@@ -138,6 +138,7 @@ fn walk_clause(
         }
         EffectExpr::Bind { name, .. }
         | EffectExpr::Select { bind: name, .. }
+        | EffectExpr::MoveReferencedCards { bind: Some(name), .. }
         | EffectExpr::MoveCards { bind: Some(name), .. }
         | EffectExpr::Draw { bind: Some(name), .. }
         | EffectExpr::GainLore { bind: Some(name), .. }
@@ -320,6 +321,9 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
         | EffectExpr::Discard { selection, .. } => {
             read_selection(path, selection, scope, diagnostics);
         }
+        EffectExpr::MoveReferencedCards { reference, .. } => {
+            read_reference(path, reference, scope, diagnostics);
+        }
         EffectExpr::Search { query, .. } => {
             read_query(path, query, scope, diagnostics);
         }
@@ -346,7 +350,10 @@ fn read_object_ref(
         ObjectRef::Binding(binding) | ObjectRef::PerPlayer(binding) => {
             check_resolved(path, binding, scope, diagnostics);
         }
-        ObjectRef::Source | ObjectRef::ThisCard | ObjectRef::TriggeringChallengeBanisher => {}
+        ObjectRef::Source
+        | ObjectRef::ThisCard
+        | ObjectRef::TriggeringChallengeBanisher
+        | ObjectRef::TriggeringCard => {}
     }
 }
 
@@ -682,7 +689,7 @@ fn validate_trigger(
     trigger: &TriggerExpr,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    if let TriggerExpr::CharacterQuested { card: Some(reference) } = trigger {
+    if let TriggerExpr::CharacterQuested { card: Some(reference), .. } = trigger {
         if matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
             && !context.is_character()
         {
@@ -702,9 +709,23 @@ fn validate_trigger(
             "play triggers cannot scope to the iterated player",
         ));
     }
+    if let TriggerExpr::CharacterQuested { player: Some(PlayerRef::Iterated), .. } = trigger {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "quest triggers cannot scope to the iterated player",
+        ));
+    }
+    if matches!(trigger, TriggerExpr::ChallengeDeclared { .. }) && !context.is_character() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            "challenge-declaration roles require the card itself to be a character",
+        ));
+    }
     // Participations naming the source card as a challenge participant
     // only ever fire for characters: only characters join challenges.
-    if let TriggerExpr::CharacterBanishedInChallenge { participation } = trigger {
+    if let TriggerExpr::CharacterBanishedInChallenge { participation, filter } = trigger {
         use lorcana_core::expression::values::ChallengeParticipation;
         let source_is_participant = matches!(
             participation,
@@ -720,6 +741,41 @@ fn validate_trigger(
                 "challenge-banish participations require the card itself to be a character",
             ));
         }
+        validate_banished_filter(path, context, filter.as_ref(), diagnostics);
+    }
+    if let TriggerExpr::CharacterBanished { filter } = trigger {
+        validate_banished_filter(path, context, Some(filter), diagnostics);
+    }
+}
+
+fn validate_banished_filter(
+    path: &Path,
+    context: KindContext,
+    filter: Option<&lorcana_core::expression::values::BanishedCardFilter>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    use lorcana_core::expression::values::{BanishedCardSource, NameMatchMode};
+    let Some(filter) = filter else { return };
+    if matches!(filter.source, BanishedCardSource::Source) && !context.is_character() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            "source-banished triggers require the card itself to be a character",
+        ));
+    }
+    if matches!(filter.owner, Some(PlayerRef::Iterated)) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "banishment triggers cannot scope to the iterated player",
+        ));
+    }
+    if filter.name.as_ref().is_some_and(|name| matches!(name.mode, NameMatchMode::AnyNameOf(_))) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "reference-derived names are not valid in banishment trigger filters",
+        ));
     }
 }
 
@@ -747,6 +803,49 @@ fn check_static_modifier(
         // character actions, so preventing them is character-only as well.
         StaticModifier::GrantKeyword { target, .. } | StaticModifier::Prevent { target, .. } => {
             (target, true)
+        }
+        StaticModifier::PaymentReduction { target, .. } => {
+            use lorcana_core::expression::ability::PaymentReductionTarget;
+            if let PaymentReductionTarget::Cards(query) = target {
+                if matches!(query.owner, PlayerRef::Iterated) {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::InvalidTriggerScope,
+                        path,
+                        "payment reductions cannot scope to the iterated player",
+                    ));
+                }
+                if query.zone == Zone::Play
+                    || query.stack_position.is_some()
+                    || query.filter_group.is_some()
+                {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::InvalidTriggerScope,
+                        path,
+                        "payment reduction targets must be cards in a non-play zone",
+                    ));
+                }
+            }
+            return;
+        }
+        StaticModifier::AdditionalInk { player, .. } => {
+            if matches!(player, PlayerRef::Iterated) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "additional-ink statics cannot scope to the iterated player",
+                ));
+            }
+            return;
+        }
+        StaticModifier::PreventChallenge { protected, challenger } => {
+            if !matches!(challenger.card_type, KindFilter::Character | KindFilter::Any) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::CharacterOnlyOperation,
+                    path,
+                    "relational challenge prevention requires character challengers",
+                ));
+            }
+            (protected, true)
         }
     };
     // A source target is character-shaped when the carrying card is a
@@ -967,6 +1066,7 @@ mod tests {
                 classifications: None,
                 name: None,
                 inks: None,
+                cost: None,
                 state: None,
                 stack_position: None,
                 stat: None,
@@ -1097,7 +1197,10 @@ mod tests {
     fn questing_item_or_action_trigger(definition: &mut CardDefinition) {
         definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: None,
-            trigger: TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)) },
+            trigger: TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            },
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Sequence(vec![]),
@@ -1110,7 +1213,11 @@ mod tests {
         let play_trigger = |player: PlayerRef| {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
-                trigger: TriggerExpr::CardPlayed { kind: KindFilter::Character, player },
+                trigger: TriggerExpr::CardPlayed {
+                    kind: KindFilter::Character,
+                    player,
+                    filter: None,
+                },
                 guard: None,
                 resolution_condition: None,
                 effect: EffectExpr::Sequence(vec![]),
@@ -1139,7 +1246,7 @@ mod tests {
         let participation_trigger = |participation| {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
-                trigger: TriggerExpr::CharacterBanishedInChallenge { participation },
+                trigger: TriggerExpr::CharacterBanishedInChallenge { participation, filter: None },
                 guard: None,
                 resolution_condition: None,
                 effect: EffectExpr::Sequence(vec![]),
@@ -1311,6 +1418,7 @@ mod tests {
                 classifications: None,
                 name: None,
                 inks: None,
+                cost: None,
                 state: None,
                 stack_position: None,
                 stat: None,

@@ -28,6 +28,9 @@ pub enum ObjectRef {
     /// The object whose challenge damage banished the victim in the event
     /// that triggered this ability.
     TriggeringChallengeBanisher,
+    /// The object for the card that caused the triggering event, while it
+    /// remains in play.
+    TriggeringCard,
 }
 
 /// How much of something an operation applies: exactly the value, or up to
@@ -90,6 +93,17 @@ pub enum DestinationOwner {
     CardOwner,
     /// The player the per-player iteration is currently visiting.
     IteratedPlayer,
+}
+
+/// How a card played by an effect pays its cost.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum EffectPlayCost {
+    /// Play through the normal printed cost.
+    Normal,
+    /// Play for free as an alternate cost; the printed cost is unchanged.
+    Free,
+    /// Play using the supplied alternate cost.
+    AlternateCost(Box<CostExpr>),
 }
 
 /// Where revealed or looked-at cards come from.
@@ -253,6 +267,29 @@ pub enum EffectExpr {
         /// How long the trigger exists.
         duration: Duration,
     },
+    /// Create a payment reduction for the controller's next matching card
+    /// play. The reduction adjusts the amount paid only; it never rewrites
+    /// the played card's printed cost (CR 1.5.4, CR 4.3.6).
+    CreatePaymentReduction {
+        /// How much less the player pays, as a nonnegative amount.
+        amount: Box<ValueExpr>,
+        /// Restricts the next play by card kind; `None` matches every card.
+        kind: Option<crate::expression::values::KindFilter>,
+        /// When the reduction expires if it is not consumed first.
+        duration: Duration,
+    },
+    /// Play cards resolved through a typed reference as a nested play
+    /// process. The play plans and pays through the shared payment algebra,
+    /// enters play as a normal play event, and schedules an action's effect
+    /// as nested work rather than bypassing the bag barrier.
+    PlayCards {
+        /// The cards to play.
+        cards: ReferenceExpr,
+        /// Which player plays them.
+        player: PlayerRef,
+        /// How the play is costed.
+        cost: EffectPlayCost,
+    },
     /// Create a replacement that rewrites proposed events before they occur.
     CreateReplacement {
         /// The proposed events this replacement may rewrite.
@@ -261,6 +298,27 @@ pub enum EffectExpr {
         effect: Box<EffectExpr>,
         /// How long the replacement exists.
         duration: Duration,
+    },
+    /// Move cards resolved through a typed reference rather than a fresh
+    /// selection. `expected_zone` confines post-zone-change references to
+    /// the zone the triggering card entered, so another simultaneous effect
+    /// moving that card first makes this clause find no card.
+    MoveReferencedCards {
+        /// Which cards to move.
+        reference: ReferenceExpr,
+        /// The zone the referenced cards must currently occupy, when the
+        /// reference is zone-specific.
+        expected_zone: Option<Zone>,
+        /// Where they go.
+        destination: Zone,
+        /// Where in the destination they land.
+        placement: Placement,
+        /// Whose destination zone cards land in.
+        destination_owner: DestinationOwner,
+        /// Whether the move reveals the cards.
+        reveal: bool,
+        /// Binds the moved cards when set.
+        bind: Option<BindingId>,
     },
     /// Move selected cards to a destination zone.
     MoveCards {

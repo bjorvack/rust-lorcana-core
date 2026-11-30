@@ -336,7 +336,11 @@ boundary sweep remains as a backstop for effects created during the phase.
 Duration evaluation is a distinct predicate from current application: a
 `DuringNextTurn` modifier applies nothing between its creation and its
 target turn without having ended, so expiry checks the duration's end
-rather than the current contribution. At the state layer's phase
+rather than the current contribution. `DuringNextTurn(player)` is relative
+to the effect controller's chosen player reference. Object-targeted “during
+their next turn” effects use `DuringNextTurnOfTargetController`; the target
+object's controller determines the turn, even when the effect controller is
+that player's opponent. At the state layer's phase
 granularity, an `UntilStartOfNextTurn` effect stays active through the
 whole Start-of-Turn Phase of the target turn — the Comprehensive Rules end
 it inside that phase ([CR 3.2.1.3](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-1-3)),

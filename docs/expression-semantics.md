@@ -241,6 +241,30 @@ Effects resolve in written order, doing as much as possible. Official rule [CR 6
 
 Sequential effects with costs require `PayThen`, not merely `Sequence`. If the cost cannot be paid, the dependent effect does not happen, while other independent clauses still resolve.
 
+### Generated rule modifiers
+
+`ApplyModifier` handles two different families. Strength, willpower, and
+lore use ordinary numeric modifiers. `CanQuest`, `CanChallenge`, and
+`CanReady` instead create a typed rule prevention on each object selected
+at resolution. The prevention is monotonic — any active instance suffices,
+and prevention supersedes permission ([CR 1.2.2](https://lorcana.gg/rules/comprehensive-rules/#r-1-2-2)) —
+so it carries no numeric amount or stacking behavior. The only supported
+encoding is `Set` with resolved value `0`; a nonzero “permission grant”
+fails loudly because ordinary actions are already permitted unless a rule
+or effect prevents them.
+
+Quest prevention is checked with the quest limiters at declaration
+([CR 4.5.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-5-1-2));
+challenge prevention is checked with challenge requirements and limiters
+at declaration ([CR 4.6.4.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4-3));
+ready prevention skips the object during the start-of-turn ready step
+([CR 3.2.1.1](https://lorcana.gg/rules/comprehensive-rules/#r-3-2-1-1)).
+Targets are captured when the effect resolves: a low-cost Scar target
+keeps the restriction after a later cost change, while a character entering
+play afterwards is not retroactively affected. Duration expiry uses the
+same generated-effect clock as other modifiers, including
+controller-relative `during their next turn` windows.
+
 ### Optional effects
 
 An optional effect must expose its outcome:
@@ -323,9 +347,22 @@ the Singer keyword frames exert-to-sing as the character's own capability
 entering play later, and end the moment the source leaves the Play zone
 (CR 6.4.2.3); query-time evaluation inherits all three properties.
 
+`StaticModifier::PreventChallenge` is the relational form of challenge
+prevention. Unlike `Prevent`, it is evaluated against the declared
+challenger/defender pair at challenge declaration
+([CR 4.6.4.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4-3)):
+the challenger query can read printed cost, while the protected target can
+be the source (`can't challenge this character`) or an owner-relative query
+(`can't challenge your characters`). The restriction is not precomputed as
+a property of either side, so a low-cost challenger may still choose an
+unprotected legal target and a higher-cost challenger may choose the
+protected one.
+
 `Predicate::SourceState` encodes wordings such as "while this character is
 exerted". The source identity comes from the evaluation scope, never from
 a name match, so duplicate copies of one card each read their own state.
+
+`StaticModifier::AdditionalInk` increases only the normal ink turn-action allowance. The base allowance is one; duplicate active sources add independently. Uses are counted from command-caused `InkedCard` events in the current turn, so direct effect movement into the inkwell neither consumes nor refreshes the allowance, and replaying the source does not reset uses already taken.
 
 `CardQuery::keyword` filters by keyword possession and shares one meaning
 across static targets, selections, and count queries. In play it reads the
@@ -405,7 +442,29 @@ ability's controller and the played card carries the filtered kind. The
 kind reads event provenance rather than the card's current zone, so an
 action still matches after it leaves the Play zone for the discard.
 Songs are actions, so the `Action` filter includes them while the `Song`
-filter narrows to songs only.
+filter narrows to songs only. `filter` may additionally require printed
+classifications, a printed-name match, or a printed-cost comparison. Cost
+always means the definition's printed cost, never the amount paid after a
+payment modifier or free play ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4),
+[CR 4.3.5-4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)).
+`ObjectRef::TriggeringCard` lets the resolving effect use the played card
+identified by the event rather than the watching card.
+
+Independent trigger clauses are separate `TriggeredAbility` values even
+when card text places them in one sentence. A John Silver-style “when you
+play this character and whenever he quests” ability therefore has one play
+trigger and one quest trigger that happen to carry equivalent effects; the
+events are alternatives, never a conjunction ([CR 6.2.6](https://lorcana.gg/rules/comprehensive-rules/#r-6-2-6)).
+
+Challenge-declaration triggers use the roles fixed during declaration
+([CR 4.6.1-4.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-1)):
+`ChallengeDeclarationParticipation::Challenger` means “when this character
+challenges” and `Defender` means “when this character is challenged”.
+These triggers queue after declaration and resolve before damage
+([CR 4.6.4-4.6.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4)).
+The event's controlling player is the challenging player, so choice-driven
+effects can use `Chooser::TriggeringPlayer` for “the challenging player
+chooses …” independently of the defending object's controller.
 
 Challenge-banish triggers — “whenever this character banishes another
 character in a challenge”, “when this character is banished in a
@@ -426,12 +485,35 @@ characters” wordings. Banishments with no challenge attribution in the
 window — effect damage, direct banishments — record a plain `Banished`
 event and never match.
 
+`TriggerExpr::CharacterBanished` is the general counterpart: it matches a
+plain `Banished` event or a `CharacterBanishedInChallenge` event unless the
+more specific challenge predicate is required. Its `BanishedCardFilter`
+can require the victim to be the source (`Source`), another card
+(`OtherThanSource`), controlled by a player relative to the watcher
+(`owner`), or to satisfy printed classification/name filters. A `keyword`
+filter reads the victim's effective keyword set immediately before it
+left play, so effect-granted Bodyguard qualifies exactly like printed
+Bodyguard; the banishment event stores that snapshot because the object no
+longer exists when triggers are scanned. Challenge-only banishment triggers
+can use the same victim filter in addition to their participation.
+
 `ObjectRef::TriggeringChallengeBanisher` reads that event provenance when
 a triggered ability resolves, targeting the object whose challenge damage
 banished the victim. It encodes both “banish the challenging character”
 (on a defender victim) and “banish the challenged character” (on a
 challenger victim); using it outside challenge-banish trigger resolution
 fails loudly rather than targeting an arbitrary object.
+
+A banished card becomes a new card in its destination zone, yet card text
+may still refer to “that card” or “this card” ([CR 7.1.6](https://lorcana.gg/rules/comprehensive-rules/#r-7-1-6)).
+`EffectExpr::MoveReferencedCards` is the movement operation for those
+references. It resolves typed references such as
+`ReferenceExpr::TriggeringCard` as card instances without pretending the
+former in-play object still exists. `expected_zone` is part of the
+reference semantics: for a banished card it is normally `Discard`, so when
+two simultaneous triggers can move the same card, resolving one first means
+the later reference finds no card in the discard rather than chasing it
+into hand or another zone.
 
 `Predicate::ControllerIsActive` encodes “during your turn” in guards and
 resolution conditions. It compares the active player with the resolving
@@ -446,6 +528,7 @@ IndefiniteWhileSourceInPlay
 ThisTurn
 UntilStartOfNextTurn(player)
 DuringNextTurn(player)
+DuringNextTurnOfTargetController
 While(condition)
 UntilConsumed
 UntilEvent(event)
@@ -455,7 +538,11 @@ Duration expiry has official ordering. See [CR 3.4](https://lorcana.gg/rules/com
 
 An `UntilEvent` duration watermarks at the generating event when one is recorded, and at creation otherwise — consistently for modifiers and generated effects. Only events strictly after the watermark end the duration, so the generating event itself never ends the effect it created.
 
-A generated effect may outlive the card that generated it. For example, a floating trigger or duration modifier is an `EffectInstance`, not merely a field on the source card.
+A generated effect may outlive the card that generated it. For example, a floating trigger or duration modifier is an `EffectInstance`, not merely a field on the source card. The instance stores its source object provenance, controller, creation event or sequence watermark, duration, and trigger payload independently. Queued work likewise carries its payload and creation context, so source removal neither erases the ability nor reuses a later object identity. Events produced by a generated floating or delayed trigger record the generated `EffectInstanceId` in their provenance.
+
+`DuringNextTurn(player)` remains effect-controller-relative. “During their next turn” on an object-targeted effect is instead `DuringNextTurnOfTargetController`: evaluation derives the referenced player from the affected object's controller. It is inactive during the creation turn, active throughout that controller's next turn, and expires only after that turn ends. Objectless generated effects, replacements, and payment modifiers reject this duration loudly because they have no affected object from which to derive “their”.
+
+A floating trigger is a generated trigger that watches later events for its duration. Each matching occurrence queues an independent bag entry, so repeated Steal from the Rich-style quests do not overwrite one another. Delayed triggers use the same representation for later phase events such as end of turn; both forms resolve even if their source object leaves play first.
 
 ## Keywords and granted abilities
 

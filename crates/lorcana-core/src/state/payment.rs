@@ -7,6 +7,7 @@
 //! so historical queries can distinguish paying ink from removing
 //! resources for another purpose.
 
+use crate::expression::ability::{AbilityExpr, PaymentReductionTarget, StaticModifier};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
     CardSelection, Chooser, Duration, KindFilter, PaymentPurpose, ValueExpr, Zone,
@@ -162,14 +163,144 @@ impl GameState {
         let quoted = self.quote_declared_cost(cost, controller, source)?;
         let Some(definition) = definition else { return Ok(quoted) };
         let Some(source_instance) = source_instance else { return Ok(quoted) };
-        let reduction: i64 = self
+        let stored: i64 = self
             .applicable_payment_modifiers(controller, source_instance, definition)?
             .iter()
             .map(|modifier| i64::from(modifier.adjustment))
             .try_fold(0i64, |sum, adjustment| {
                 sum.checked_add(adjustment).ok_or(GameStateError::IntegerOverflow)
             })?;
+        let reduction = stored
+            .checked_add(self.static_payment_adjustment(controller, source_instance, definition)?)
+            .ok_or(GameStateError::IntegerOverflow)?;
         Ok(apply_ink_adjustment(quoted, reduction))
+    }
+
+    /// The quotation-time adjustment from continuous and self-referential
+    /// static payment reductions. Unlike stored `next play` modifiers these
+    /// are not consumed: they exist exactly while their source/condition
+    /// qualifies.
+    pub(crate) fn static_payment_adjustment(
+        &self,
+        controller: PlayerId,
+        source_instance: CardInstanceId,
+        definition: &CardDefinition,
+    ) -> Result<i64, GameStateError> {
+        let mut adjustment = 0_i64;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::PaymentReduction {
+                target: PaymentReductionTarget::Cards(query),
+                amount,
+            } = &static_ability.modifier
+            else {
+                continue;
+            };
+            if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
+                return Err(GameStateError::UnsupportedValue(
+                    "card static payment reductions with durations other than while-source-in-play",
+                ));
+            }
+            let scope = super::eval::EvalScope::state_only(
+                Some(source_object.id),
+                None,
+                source_object.controller,
+            );
+            if let Some(condition) = &static_ability.condition {
+                if !self.evaluate_condition_with(condition, &scope)? {
+                    continue;
+                }
+            }
+            if !self.payment_candidate_matches(
+                source_instance,
+                query,
+                source_object.controller,
+                &scope,
+            )? {
+                continue;
+            }
+            adjustment = adjustment
+                .checked_sub(self.nonnegative_payment_amount(amount, &scope)?)
+                .ok_or(GameStateError::IntegerOverflow)?;
+        }
+
+        // Self-referential reductions are printed on the candidate itself
+        // and function while that card is in the non-Play zone it is played
+        // from. The candidate is already the card being quoted, so no name
+        // or definition matching is involved.
+        for ability in &definition.abilities {
+            let AbilityExpr::Static(static_ability) = ability else { continue };
+            let StaticModifier::PaymentReduction {
+                target: PaymentReductionTarget::ThisCard,
+                amount,
+            } = &static_ability.modifier
+            else {
+                continue;
+            };
+            if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
+                return Err(GameStateError::UnsupportedValue(
+                    "self-referential payment reductions with durations other than while-source-in-play",
+                ));
+            }
+            let scope = super::eval::EvalScope::state_only(None, None, controller);
+            if let Some(condition) = &static_ability.condition {
+                if !self.evaluate_condition_with(condition, &scope)? {
+                    continue;
+                }
+            }
+            adjustment = adjustment
+                .checked_sub(self.nonnegative_payment_amount(amount, &scope)?)
+                .ok_or(GameStateError::IntegerOverflow)?;
+        }
+        Ok(adjustment)
+    }
+
+    fn nonnegative_payment_amount(
+        &self,
+        amount: &ValueExpr,
+        scope: &super::eval::EvalScope<'_>,
+    ) -> Result<i64, GameStateError> {
+        let value = self.evaluate_value_with(amount, scope)?;
+        if value < 0 {
+            return Err(GameStateError::UnsupportedValue(
+                "payment reduction amounts must be nonnegative",
+            ));
+        }
+        Ok(value)
+    }
+
+    fn payment_candidate_matches(
+        &self,
+        card: CardInstanceId,
+        query: &crate::expression::values::CardQuery,
+        source_controller: PlayerId,
+        scope: &super::eval::EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        if query.stack_position.is_some() || query.filter_group.is_some() {
+            return Err(GameStateError::UnsupportedValue(
+                "payment reduction card queries cannot use stack positions or bound groups",
+            ));
+        }
+        let instance = self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+        let Some(location) = instance.location else { return Ok(false) };
+        if location.zone != query.zone {
+            return Ok(false);
+        }
+        let owner_matches = match query.owner {
+            crate::expression::values::PlayerRef::You => location.owner == source_controller,
+            crate::expression::values::PlayerRef::Opponent => {
+                self.players.opponents_of(source_controller)?.contains(&location.owner)
+            }
+            crate::expression::values::PlayerRef::Any => true,
+            crate::expression::values::PlayerRef::Iterated => {
+                return Err(GameStateError::UnsupportedValue(
+                    "iterated player in a payment reduction query",
+                ));
+            }
+        };
+        if !owner_matches {
+            return Ok(false);
+        }
+        self.card_matches_query(card, None, query, scope)
     }
 
     /// Quotes `cost` without applying payment modifiers: the declared
@@ -328,6 +459,7 @@ mod tests {
             classifications: None,
             name: None,
             inks: None,
+            cost: None,
             state: None,
             stack_position: None,
             stat: None,

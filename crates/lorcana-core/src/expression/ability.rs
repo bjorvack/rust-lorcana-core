@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::expression::cost::CostExpr;
 use crate::expression::effects::{EffectExpr, ModifierCharacteristic, ModifierOperation};
 use crate::expression::values::{
-    CardQuery, ConditionExpr, Duration, TriggerExpr, UsagePolicy, ValueExpr,
+    CardQuery, ConditionExpr, Duration, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
 };
 
 /// A stable local ability ID used by grants and ability references.
@@ -106,10 +106,25 @@ pub enum Permission {
     /// Questing as a turn action; checked with the other quest limiters at
     /// declaration (CR 4.5.1.2).
     Quest,
+    /// Challenging as a turn action; checked with the other challenge
+    /// requirements and limiters at declaration (CR 4.6.4.3).
+    Challenge,
+    /// Readying during the start-of-turn ready step (CR 3.2.1.1).
+    Ready,
     /// Exerting to sing a song as the song's alternate cost (CR 5.4.4.2);
     /// distinct from questing because the Singer keyword frames it as the
     /// character's own capability (CR 8.11.1).
     SingSongs,
+}
+
+/// Which cards a continuous payment reduction applies to.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum PaymentReductionTarget {
+    /// Cards matching a query, evaluated at cost-quotation time.
+    Cards(Box<CardQuery>),
+    /// Only the card carrying the static ability.
+    ThisCard,
 }
 
 /// The continuous modifier a static ability applies.
@@ -147,6 +162,37 @@ pub enum StaticModifier {
         target: StaticTarget,
         /// The denied action.
         permission: Permission,
+    },
+    /// Reduces the amount paid to play matching cards. Continuous
+    /// non-self-referential reductions evaluate while their source is in
+    /// play; `ThisCard` reductions are self-referential and can apply while
+    /// the card carrying them is in the non-Play zone from which it is
+    /// played (CR 4.3.6). Printed cost never changes.
+    PaymentReduction {
+        /// Which played cards receive the reduction.
+        target: PaymentReductionTarget,
+        /// The continuously evaluated reduction amount.
+        amount: Box<ValueExpr>,
+    },
+    /// Permits additional normal ink actions each turn. Direct effect
+    /// movement into the inkwell is separate and never consumes this
+    /// allowance (CR 4.2, CR 7.5.2).
+    AdditionalInk {
+        /// Which player receives the additional allowance.
+        player: PlayerRef,
+        /// How many additional normal ink actions are permitted each turn.
+        amount: u32,
+    },
+    /// A continuous challenge restriction evaluated against the declared
+    /// challenger/defender pair (CR 4.6.4.3). This is relational rather
+    /// than a property of either object alone: “cost 3 or less can't
+    /// challenge this character” depends on both the challenger and the
+    /// protected defender.
+    PreventChallenge {
+        /// Which challengers are prevented.
+        challenger: Box<CardQuery>,
+        /// Which defenders are protected.
+        protected: StaticTarget,
     },
 }
 

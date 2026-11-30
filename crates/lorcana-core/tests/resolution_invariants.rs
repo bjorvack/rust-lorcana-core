@@ -212,6 +212,7 @@ fn identical_resolutions_replay_identically() {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,

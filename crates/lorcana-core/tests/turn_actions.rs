@@ -9,17 +9,19 @@ use lorcana_core::expression::cost::{
     CostExpr, Placement, PlayOption, PlayOptionKind, ShiftTargetRequirement,
 };
 use lorcana_core::expression::effects::{
-    AmountSpec, DestinationOwner, EffectExpr, ObjectRef, ObjectTarget,
+    AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, ObjectRef, ObjectTarget,
 };
-use lorcana_core::expression::keyword::Keyword;
+use lorcana_core::expression::keyword::{Keyword, KeywordKind};
 use lorcana_core::expression::values::{
-    BindingId, CardQuery, CardSelection, ChallengeParticipation, Characteristic, Chooser,
-    Distinctness, Duration, EventKind, KindFilter, PlayerRef, Quantity, ReferenceExpr,
+    BanishedCardFilter, BanishedCardSource, BindingId, CardQuery, CardSelection,
+    ChallengeDeclarationParticipation, ChallengeParticipation, Characteristic, Chooser,
+    ComparisonOp, Distinctness, Duration, EventKind, KindFilter, NameFilter, NameMatchMode,
+    PaymentPurpose, PlayedCardFilter, PlayerRef, PrintedCostFilter, Quantity, ReferenceExpr,
     SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
-use lorcana_core::state::events::ChallengeRole;
+use lorcana_core::state::events::{ChallengeRole, EventCause};
 use lorcana_core::state::{
     AmountTiming, ApplicationMode, CardInstanceId, EffectInstanceId, ModifierOperation,
     ObjectInstanceId, Player, PlayerId, TurnPhase, Visibility,
@@ -95,7 +97,10 @@ fn action(id: &str, name: &str, cost: u8, song: bool, effects: Vec<EffectExpr>) 
 fn quested_trigger(id: &str) -> AbilityExpr {
     gain_lore_trigger(
         id,
-        TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::ThisCard)) },
+        TriggerExpr::CharacterQuested {
+            card: Some(Box::new(ReferenceExpr::ThisCard)),
+            player: None,
+        },
     )
 }
 
@@ -225,6 +230,7 @@ fn fixtures() -> Fixtures {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,
@@ -267,7 +273,12 @@ fn fixtures() -> Fixtures {
         "First",
         2,
         [2, 4, 1],
-        vec![gain_lore_trigger("challenged_lore", TriggerExpr::ChallengeDeclared)],
+        vec![gain_lore_trigger(
+            "challenged_lore",
+            TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Defender,
+            },
+        )],
     );
     let self_banisher = character(
         "self-banisher-fleeting",
@@ -277,7 +288,9 @@ fn fixtures() -> Fixtures {
         [2, 2, 1],
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("flee").expect("ability id")),
-            trigger: TriggerExpr::ChallengeDeclared,
+            trigger: TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Defender,
+            },
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Banish {
@@ -328,6 +341,7 @@ fn fixtures() -> Fixtures {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,
@@ -756,7 +770,7 @@ fn playing_a_character_pays_before_it_enters_play() {
     assert_eq!(record.source_instance, Some(card));
     assert_eq!(record.quoted_ink, 2);
     assert_eq!(record.paid_ink_cards.len(), 2);
-    assert_eq!(record.purpose, lorcana_core::expression::values::PaymentPurpose::PlayCard);
+    assert_eq!(record.purpose, PaymentPurpose::PlayCard);
 
     // The payment committed before the card entered play (CR 4.3.2.4).
     let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
@@ -850,7 +864,7 @@ fn a_payable_ability_pays_then_resolves() {
         .expect("activate");
 
     let record = machine.state().payment_history.last().expect("payment");
-    assert_eq!(record.purpose, lorcana_core::expression::values::PaymentPurpose::ActivateAbility);
+    assert_eq!(record.purpose, PaymentPurpose::ActivateAbility);
     assert_eq!(record.paid_ink_cards.len(), 1);
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the effect resolved after paying");
 }
@@ -885,6 +899,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
                             classifications: None,
                             name: None,
                             inks: None,
+                            cost: None,
                             state: None,
                             stack_position: None,
                             stat: None,
@@ -947,7 +962,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
     // The costed action completed — ink paid, recruit in play — and the
     // trigger it created waits in the bag at the action barrier.
     let record = machine.state().payment_history.last().expect("payment");
-    assert_eq!(record.purpose, lorcana_core::expression::values::PaymentPurpose::ActivateAbility);
+    assert_eq!(record.purpose, PaymentPurpose::ActivateAbility);
     let object = machine.state().object_for_instance(moved).expect("moved into play");
     assert!(machine.state().objects.get(&object).expect("object").is_in_play());
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "the trigger has not resolved yet");
@@ -982,6 +997,7 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
                     classifications: None,
                     name: None,
                     inks: None,
+                    cost: None,
                     state: None,
                     stack_position: None,
                     stat: None,
@@ -1205,6 +1221,85 @@ fn declaration_triggers_resolve_before_challenge_damage() {
 }
 
 #[test]
+fn defender_side_challenge_triggers_do_not_fire_for_the_challenger() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.challenger_trigger);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.bully);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        0,
+        "the defender-only trigger did not fire"
+    );
+    assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 2);
+}
+
+#[test]
+fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let mut defender_definition = f.weakling.clone();
+    defender_definition.id =
+        CardDefinitionId::from_full_name("Challenging Player Watcher").expect("card id");
+    defender_definition.name =
+        CardName { name: "Challenging Player Watcher".to_string(), also_named: vec![] };
+    defender_definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("challenging_player_discards").expect("ability id")),
+        trigger: TriggerExpr::ChallengeDeclared {
+            participation: ChallengeDeclarationParticipation::Defender,
+        },
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::Discard {
+            selection: Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Hand,
+                    owner: PlayerRef::Any,
+                    card_type: KindFilter::Any,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::TriggeringPlayer,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }))];
+    machine.state_mut().add_definition(defender_definition.clone());
+    let chosen = deal_to_hand(&mut machine, p1, &f.filler.id, 1).remove(0);
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_definition);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    let pending = machine.pending_choice().expect("discard choice");
+    assert_eq!(pending.chooser, p1, "the challenging player chooses");
+    machine.submit_cards(&[chosen]).expect("discard chosen card");
+
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Discard, p1).expect("discard").contains(&chosen),
+        "the challenging player's chosen card was discarded"
+    );
+}
+
+#[test]
 fn challenge_damage_is_simultaneous_and_checked() {
     let (p1, p2) = player_ids();
     let (mut machine, f) = machine();
@@ -1289,7 +1384,9 @@ fn readying_a_challenger_does_not_remove_it() {
         let mut definition = f.bully.clone();
         definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("brace").expect("ability id")),
-            trigger: TriggerExpr::ChallengeDeclared,
+            trigger: TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            },
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Ready { target: ObjectRef::Source },
@@ -1322,6 +1419,1050 @@ fn pending_bag_entry(machine: &TurnMachine) -> EffectInstanceId {
         }) => *entries.first().expect("offered entries"),
         other => panic!("expected a bag-ability choice, got {other:?}"),
     }
+}
+
+// ----------------------------------------------------------------------
+// General banishment triggers and post-zone card references
+// ----------------------------------------------------------------------
+
+/// A triggered ability returning the triggering banished card from the
+/// discard to its owner's hand.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn return_triggering_card_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr {
+    AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new(id).expect("ability id")),
+        trigger,
+        resolution_condition: None,
+        guard: None,
+        effect: EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::TriggeringCard,
+            expected_zone: Some(Zone::Discard),
+            destination: Zone::Hand,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            reveal: false,
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }))
+}
+
+#[test]
+fn a_general_self_banishment_trigger_returns_the_banished_card_after_an_effect_banish() {
+    let (p1, _p2) = player_ids();
+    let survivor = character(
+        "gramma-shaped",
+        "Gramma Shaped",
+        "Test",
+        1,
+        [1, 1, 1],
+        vec![return_triggering_card_trigger(
+            "return_self",
+            TriggerExpr::CharacterBanished {
+                filter: BanishedCardFilter {
+                    source: BanishedCardSource::Source,
+                    ..BanishedCardFilter::default()
+                },
+            },
+        )],
+    );
+    let smite = banish_action();
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(survivor.clone());
+    machine.state_mut().add_definition(smite.clone());
+    let (victim_card, victim) = arrange_in_play(&mut machine, p1, &survivor);
+    let (decoy_card, _decoy) = arrange_in_play(&mut machine, p1, &f.weakling);
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let smite_cards = deal_to_hand(&mut machine, p1, &smite.id, 2);
+
+    machine
+        .submit(TurnCommand::PlayCard { card: smite_cards[0], option: None, shift_target: None })
+        .expect("play first smite");
+    machine.submit_cards(&[decoy_card]).expect("choose another victim");
+    assert!(machine.pending_choice().is_none(), "another character's banishment did not trigger");
+
+    machine
+        .submit(TurnCommand::PlayCard { card: smite_cards[1], option: None, shift_target: None })
+        .expect("play second smite");
+    machine.submit_cards(&[victim_card]).expect("choose the victim");
+    assert!(!machine.state().objects.contains_key(&victim), "the victim left play");
+
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the return trigger");
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").contains(&victim_card),
+        "the exact banished card returned to hand"
+    );
+    assert!(
+        !machine
+            .state()
+            .zones
+            .cards_in_zone(Zone::Discard, p1)
+            .expect("discard")
+            .contains(&victim_card),
+        "the card did not remain in the discard"
+    );
+}
+
+#[test]
+fn a_general_self_banishment_trigger_also_matches_a_challenge_banishment() {
+    let (p1, p2) = player_ids();
+    let victim_definition = character(
+        "marshmallow-shaped",
+        "Marshmallow Shaped",
+        "Test",
+        1,
+        [1, 1, 1],
+        vec![return_triggering_card_trigger(
+            "return_self",
+            TriggerExpr::CharacterBanished {
+                filter: BanishedCardFilter {
+                    source: BanishedCardSource::Source,
+                    ..BanishedCardFilter::default()
+                },
+            },
+        )],
+    );
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(victim_definition.clone());
+    let (_, victim) = arrange_in_play(&mut machine, p1, &victim_definition);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.bully);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger: victim, defender }).expect("challenge");
+    assert!(!machine.state().objects.contains_key(&victim), "the victim was banished");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the return trigger");
+
+    let victim_card = machine
+        .state()
+        .event_log
+        .iter()
+        .find(|event| event.kind == EventKind::CharacterBanishedInChallenge)
+        .and_then(|event| event.affected_cards.first())
+        .copied()
+        .expect("victim card");
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").contains(&victim_card),
+        "the challenge-banished card returned to hand"
+    );
+}
+
+#[test]
+fn general_banishment_filters_read_controller_and_the_victims_effective_keywords() {
+    let (p1, p2) = player_ids();
+    let tabard = item("tabard-shaped", "Tabard Shaped", 1);
+    let mut tabard = tabard;
+    tabard.abilities = vec![gain_lore_trigger(
+        "bodyguard_banished",
+        TriggerExpr::CharacterBanished {
+            filter: BanishedCardFilter {
+                owner: Some(PlayerRef::You),
+                keyword: Some(KeywordKind::Bodyguard),
+                ..BanishedCardFilter::default()
+            },
+        },
+    )];
+    let smite = banish_action();
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(tabard.clone());
+    machine.state_mut().add_definition(smite.clone());
+    arrange_in_play(&mut machine, p1, &tabard);
+    let (opposing_card, opposing) = arrange_in_play(&mut machine, p2, &f.rusher);
+    let (own_card, own) = arrange_in_play(&mut machine, p1, &f.weakling);
+    machine
+        .state_mut()
+        .grant_keyword(opposing, Keyword::Bodyguard, None, Duration::ThisTurn, p2, None)
+        .expect("grant opposing bodyguard");
+    machine
+        .state_mut()
+        .grant_keyword(own, Keyword::Bodyguard, None, Duration::ThisTurn, p1, None)
+        .expect("grant bodyguard");
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let smite_cards = deal_to_hand(&mut machine, p1, &smite.id, 2);
+
+    // An opposing character is outside "one of your characters" even when
+    // it otherwise satisfies the keyword filter.
+    machine
+        .submit(TurnCommand::PlayCard { card: smite_cards[0], option: None, shift_target: None })
+        .expect("play first smite");
+    machine.submit_cards(&[opposing_card]).expect("choose the opposing victim");
+    assert!(machine.pending_choice().is_none(), "the opposing victim did not trigger");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0);
+
+    // A controlled character with only effect-granted Bodyguard still had
+    // that effective keyword when banished.
+    machine
+        .submit(TurnCommand::PlayCard { card: smite_cards[1], option: None, shift_target: None })
+        .expect("play second smite");
+    machine.submit_cards(&[own_card]).expect("choose the controlled victim");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the effective keyword matched");
+}
+
+#[test]
+fn challenge_banishment_filters_can_require_a_victim_classification_and_return_that_card() {
+    let (p1, p2) = player_ids();
+    let mut broom = character("broom-shaped", "Broom Shaped", "Test", 1, [1, 1, 1], vec![]);
+    broom.classifications = vec![Classification::from_unchecked("Broom".to_owned())];
+    let sorcerer = character(
+        "sorcerer-shaped",
+        "Sorcerer Shaped",
+        "Test",
+        2,
+        [2, 3, 1],
+        vec![return_triggering_card_trigger(
+            "return_broom",
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::AnotherControlledVictim,
+                filter: Some(BanishedCardFilter {
+                    classifications: Some(vec![Classification::from_unchecked("Broom".to_owned())]),
+                    ..BanishedCardFilter::default()
+                }),
+            },
+        )],
+    );
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(broom.clone());
+    machine.state_mut().add_definition(sorcerer.clone());
+    arrange_in_play(&mut machine, p1, &sorcerer);
+    let (broom_card, broom_object) = arrange_in_play(&mut machine, p1, &broom);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.bully);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine
+        .submit(TurnCommand::Challenge { challenger: broom_object, defender })
+        .expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve return");
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").contains(&broom_card),
+        "the banished Broom card returned to hand"
+    );
+
+    let (plain_card, plain) = arrange_in_play(&mut machine, p1, &f.weakling);
+    machine
+        .submit(TurnCommand::Challenge { challenger: plain, defender })
+        .expect("challenge with a non-Broom");
+    assert!(machine.pending_choice().is_none(), "the non-Broom victim did not trigger");
+    assert!(
+        machine
+            .state()
+            .zones
+            .cards_in_zone(Zone::Discard, p1)
+            .expect("discard")
+            .contains(&plain_card),
+        "the non-Broom victim remained in the discard"
+    );
+}
+
+#[test]
+fn a_post_zone_reference_does_not_follow_the_card_after_another_trigger_moves_it() {
+    let (p1, _p2) = player_ids();
+    let self_banished = TriggerExpr::CharacterBanished {
+        filter: BanishedCardFilter {
+            source: BanishedCardSource::Source,
+            ..BanishedCardFilter::default()
+        },
+    };
+    let mut inkwell_trigger = return_triggering_card_trigger("ink_self", self_banished.clone());
+    if let AbilityExpr::Triggered(ability) = &mut inkwell_trigger {
+        ability.effect = EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::TriggeringCard,
+            expected_zone: Some(Zone::Discard),
+            destination: Zone::Inkwell,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            reveal: false,
+            bind: None,
+        };
+    }
+    let victim_definition = character(
+        "gramma-order-shaped",
+        "Gramma Order Shaped",
+        "Test",
+        1,
+        [1, 1, 1],
+        vec![return_triggering_card_trigger("return_self", self_banished), inkwell_trigger],
+    );
+    let smite = banish_action();
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(victim_definition.clone());
+    machine.state_mut().add_definition(smite.clone());
+    let (victim_card, _) = arrange_in_play(&mut machine, p1, &victim_definition);
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let smite_card = deal_to_hand(&mut machine, p1, &smite.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard { card: smite_card, option: None, shift_target: None })
+        .expect("play smite");
+    machine.submit_cards(&[victim_card]).expect("choose victim");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve return first");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve inkwell second");
+
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").contains(&victim_card),
+        "the first trigger moved the card to hand"
+    );
+    assert!(
+        !machine
+            .state()
+            .zones
+            .cards_in_zone(Zone::Inkwell, p1)
+            .expect("inkwell")
+            .contains(&victim_card),
+        "the second trigger found no card remaining in the discard"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Generated rule modifiers
+// ----------------------------------------------------------------------
+
+/// An action applying a this-turn quest prevention to one chosen character.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn quest_prevention_action() -> CardDefinition {
+    action(
+        "quest-denying",
+        "Quest Denying",
+        1,
+        false,
+        vec![EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query: play_query(PlayerRef::Any),
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("chosen").expect("binding"),
+            },
+            EffectExpr::ApplyModifier {
+                target: ObjectRef::Binding(BindingId::new("chosen").expect("binding")),
+                characteristic: lorcana_core::expression::effects::ModifierCharacteristic::CanQuest,
+                amount: lorcana_core::expression::effects::ValueTiming::Resolved(Box::new(
+                    ValueExpr::Fixed(0),
+                )),
+                operation: lorcana_core::expression::effects::ModifierOperation::Set,
+                duration: Duration::ThisTurn,
+            },
+        ])],
+    )
+}
+
+#[test]
+fn apply_modifier_creates_a_typed_quest_prevention_checked_at_quest_declaration() {
+    let (p1, _p2) = player_ids();
+    let denial = quest_prevention_action();
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(denial.clone());
+    let (target_card, target) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, unaffected) = arrange_in_play(&mut machine, p1, &f.bully);
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let action_card = deal_to_hand(&mut machine, p1, &denial.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard { card: action_card, option: None, shift_target: None })
+        .expect("play denial");
+    machine.submit_cards(&[target_card]).expect("choose target");
+    assert_eq!(machine.state().rule_modifiers.len(), 1, "the typed rule modifier was stored");
+
+    let rejected = rejection(machine.submit(TurnCommand::Quest { object: target }));
+    assert!(
+        matches!(rejected.kind, RejectionKind::CharacterNotAvailable { .. }),
+        "the prevented character cannot quest, got {:?}",
+        rejected.kind
+    );
+    machine.submit(TurnCommand::Quest { object: unaffected }).expect("unaffected character quests");
+}
+
+#[test]
+fn a_generated_challenge_prevention_is_checked_at_challenge_declaration() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, prevented) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, unaffected) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    machine
+        .state_mut()
+        .add_rule_modifier(prevented, Permission::Challenge, None, Duration::ThisTurn, None)
+        .expect("add challenge prevention");
+
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger: prevented, defender }));
+    assert!(
+        matches!(rejected.kind, RejectionKind::CharacterNotAvailable { .. }),
+        "the prevented character cannot challenge, got {:?}",
+        rejected.kind
+    );
+    machine
+        .submit(TurnCommand::Challenge { challenger: unaffected, defender })
+        .expect("unaffected character challenges");
+}
+
+#[test]
+fn a_generated_ready_prevention_skips_only_the_configured_ready_step() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, prevented) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, unaffected) = arrange_in_play(&mut machine, p1, &f.quester);
+    machine.state_mut().exert_object(prevented).expect("exert prevented");
+    machine.state_mut().exert_object(unaffected).expect("exert unaffected");
+    machine
+        .state_mut()
+        .add_rule_modifier(
+            prevented,
+            Permission::Ready,
+            None,
+            Duration::DuringNextTurnOfTargetController,
+            None,
+        )
+        .expect("add ready prevention");
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end first turn");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end second turn");
+
+    assert!(
+        !machine.state().objects.get(&prevented).expect("prevented").ready,
+        "the prevented object stayed exerted through its controller's next ready step"
+    );
+    assert!(
+        machine.state().objects.get(&unaffected).expect("unaffected").ready,
+        "an unaffected object readied normally"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Relational challenge prevention
+// ----------------------------------------------------------------------
+
+/// A Captain Hook-style static: low-cost characters cannot challenge this
+/// character, while other targets remain legal.
+fn self_protecting_character(id: &str, challenger_cost_ceiling: u8) -> CardDefinition {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+    let mut challenger_query = play_query(PlayerRef::Any);
+    challenger_query.cost =
+        Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: challenger_cost_ceiling });
+    character(
+        id,
+        "Protected Pirate",
+        "Test",
+        4,
+        [3, 5, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::PreventChallenge {
+                challenger: Box::new(challenger_query),
+                protected: StaticTarget::Source,
+            },
+        }))],
+    )
+}
+
+/// A Gantu-style static: low-cost characters cannot challenge the source
+/// controller's characters.
+fn team_protecting_character(id: &str, challenger_cost_ceiling: u8) -> CardDefinition {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+    let mut challenger_query = play_query(PlayerRef::Any);
+    challenger_query.cost =
+        Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: challenger_cost_ceiling });
+    character(
+        id,
+        "Team Protector",
+        "Test",
+        5,
+        [4, 6, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::PreventChallenge {
+                challenger: Box::new(challenger_query),
+                protected: StaticTarget::Query(Box::new(play_query(PlayerRef::You))),
+            },
+        }))],
+    )
+}
+
+#[test]
+fn a_low_cost_challenger_cannot_target_the_protected_source_but_can_challenge_elsewhere() {
+    let (p1, p2) = player_ids();
+    let protector = self_protecting_character("self-protector", 3);
+    let high_cost =
+        character("high-cost-challenger", "High Cost", "Challenger", 4, [3, 4, 1], vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(protector.clone());
+    machine.state_mut().add_definition(high_cost.clone());
+    let (_, low_cost) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, high_cost_id) = arrange_in_play(&mut machine, p1, &high_cost);
+    let (_, protected) = arrange_in_play(&mut machine, p2, &protector);
+    let (_, unprotected) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(protected).expect("exert protected");
+    machine.state_mut().exert_object(unprotected).expect("exert unprotected");
+
+    let rejected = rejection(
+        machine.submit(TurnCommand::Challenge { challenger: low_cost, defender: protected }),
+    );
+    assert!(
+        matches!(rejected.kind, RejectionKind::IllegalTarget { .. }),
+        "the protected target rejects the low-cost challenger, got {:?}",
+        rejected.kind
+    );
+    machine
+        .submit(TurnCommand::Challenge { challenger: low_cost, defender: unprotected })
+        .expect("the same challenger can choose an unprotected target");
+    machine
+        .submit(TurnCommand::Challenge { challenger: high_cost_id, defender: protected })
+        .expect("a challenger above the printed-cost ceiling is not prevented");
+}
+
+#[test]
+fn relational_protection_uses_the_source_controller_scope() {
+    let (p1, p2) = player_ids();
+    let protector = team_protecting_character("team-protector", 2);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(protector.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, protected) = arrange_in_play(&mut machine, p2, &f.weakling);
+    let (_, outside_scope) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, source) = arrange_in_play(&mut machine, p2, &protector);
+
+    assert!(
+        machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, protected)
+            .expect("evaluate protected pair"),
+        "the source controller's character is protected"
+    );
+    assert!(
+        !machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, outside_scope)
+            .expect("evaluate out-of-scope pair"),
+        "a character outside the source controller's scope is not protected by the query"
+    );
+    machine
+        .state_mut()
+        .move_object(source, Zone::Discard, p2, Visibility::FaceUp)
+        .expect("remove the source");
+    assert!(
+        !machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, protected)
+            .expect("evaluate after source leaves"),
+        "the relational limiter ends when its source leaves play"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Runtime-created payment reductions
+// ----------------------------------------------------------------------
+
+fn character_reduction_action(id: &str) -> CardDefinition {
+    action(
+        id,
+        "Character Discount",
+        1,
+        false,
+        vec![EffectExpr::CreatePaymentReduction {
+            amount: Box::new(ValueExpr::Fixed(1)),
+            kind: Some(KindFilter::Character),
+            duration: Duration::ThisTurn,
+        }],
+    )
+}
+
+#[test]
+fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without_rewriting_cost() {
+    let (p1, _p2) = player_ids();
+    let reduction = character_reduction_action("create-character-reduction");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(reduction.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .expect("play the reduction action");
+    assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
+
+    let action_card = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: action_card, option: None, shift_target: None })
+        .expect("a noncharacter play still works");
+    assert_eq!(
+        machine.state().payment_modifiers.len(),
+        1,
+        "the nonmatching play did not consume it"
+    );
+    machine.submit_optional(OptionalAnswer::Declined).expect("decline tale");
+
+    let character_card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: character_card, option: None, shift_target: None })
+        .expect("the matching character plays at a reduced amount");
+    assert!(
+        machine.state().payment_modifiers.is_empty(),
+        "the matching play consumed the modifier"
+    );
+    assert_eq!(f.bully.cost, 2, "the fixture's printed cost is unchanged input data");
+    let payment = machine.state().payment_history.last().expect("payment record");
+    assert_eq!(
+        payment.consumed_modifiers.len(),
+        1,
+        "payment provenance names the consumed modifier"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Effect-initiated plays
+// ----------------------------------------------------------------------
+
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn free_character_play_action(id: &str) -> CardDefinition {
+    let mut query = play_query(PlayerRef::You);
+    query.zone = Zone::Hand;
+    query.cost = Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 3 });
+    action(
+        id,
+        "Free Character Play",
+        1,
+        false,
+        vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query,
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("chosenplay").expect("binding"),
+            },
+            EffectExpr::PlayCards {
+                cards: ReferenceExpr::Binding(BindingId::new("chosenplay").expect("binding")),
+                player: PlayerRef::You,
+                cost: EffectPlayCost::Free,
+            },
+        ],
+    )
+}
+
+#[test]
+fn an_effect_can_play_a_selected_character_for_free_without_rewriting_its_cost() {
+    let (p1, _p2) = player_ids();
+    let source = free_character_play_action("free-character-play");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .expect("play the effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+
+    let object = machine.state().object_for_instance(target).expect("character entered play");
+    assert!(machine.state().objects.get(&object).expect("object").drying);
+    assert_eq!(f.bully.cost, 2, "printed cost remains independent of free payment");
+    assert_eq!(
+        machine.state().payment_history.len(),
+        2,
+        "the source play and free nested play each have payment provenance"
+    );
+    let free_payment = machine.state().payment_history.last().expect("free payment");
+    assert_eq!(free_payment.purpose, PaymentPurpose::AlternateCost);
+    assert_eq!(free_payment.paid_ink_cards.len(), 0, "free play paid no ink");
+    let play_event = machine
+        .state()
+        .event_log
+        .iter()
+        .rev()
+        .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
+        .expect("play event");
+    assert_eq!(play_event.cause, EventCause::Ability, "the play is effect-initiated");
+}
+
+// ----------------------------------------------------------------------
+// Continuous and self-referential payment reductions
+// ----------------------------------------------------------------------
+
+fn broom_discount_source(id: &str) -> CardDefinition {
+    use lorcana_core::expression::ability::{
+        PaymentReductionTarget, StaticAbility, StaticModifier,
+    };
+    let mut query = play_query(PlayerRef::You);
+    query.zone = Zone::Hand;
+    query.classifications = Some(vec![Classification::from_unchecked("Broom".to_owned())]);
+    character(
+        id,
+        "Broom Discount",
+        "Test",
+        4,
+        [3, 4, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::PaymentReduction {
+                target: PaymentReductionTarget::Cards(Box::new(query)),
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))],
+    )
+}
+
+fn self_discount_character(id: &str) -> CardDefinition {
+    use lorcana_core::expression::ability::{
+        PaymentReductionTarget, StaticAbility, StaticModifier,
+    };
+    use lorcana_core::expression::values::{ConditionExpr, Predicate};
+    let mut gaston = play_query(PlayerRef::You);
+    gaston.name = Some(NameFilter { name: "Gaston".to_owned(), mode: NameMatchMode::PrintedName });
+    character(
+        id,
+        "Self Discount",
+        "Test",
+        2,
+        [1, 3, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(gaston)))),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::PaymentReduction {
+                target: PaymentReductionTarget::ThisCard,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))],
+    )
+}
+
+#[test]
+fn a_continuous_payment_reduction_applies_to_matching_cards_and_ends_with_its_source() {
+    let (p1, _p2) = player_ids();
+    let source = broom_discount_source("broom-discount-source");
+    let mut broom = character("test-broom", "Broom", "Test", 3, [2, 3, 1], vec![]);
+    broom.classifications = vec![Classification::from_unchecked("Broom".to_owned())];
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    machine.state_mut().add_definition(broom.clone());
+    let (_, source_object) = arrange_in_play(&mut machine, p1, &source);
+    let broom_card = deal_to_hand(&mut machine, p1, &broom.id, 1).remove(0);
+    let other_card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+
+    assert_eq!(machine.state().quoted_cost(p1, broom_card, &broom).expect("broom quote"), 2);
+    assert_eq!(
+        machine.state().quoted_cost(p1, other_card, &f.bully).expect("other quote"),
+        2,
+        "non-Broom cards do not receive the reduction"
+    );
+    machine
+        .state_mut()
+        .move_object(source_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves");
+    assert_eq!(machine.state().quoted_cost(p1, broom_card, &broom).expect("broom quote"), 3);
+}
+
+#[test]
+fn a_self_referential_payment_reduction_applies_only_to_its_own_card_while_condition_holds() {
+    let (p1, _p2) = player_ids();
+    let lefou = self_discount_character("lefou-like");
+    let gaston = character("gaston-test", "Gaston", "Test", 3, [3, 3, 1], vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(lefou.clone());
+    machine.state_mut().add_definition(gaston.clone());
+    let lefou_card = deal_to_hand(&mut machine, p1, &lefou.id, 1).remove(0);
+    let other_card = deal_to_hand(&mut machine, p1, &f.weakling.id, 1).remove(0);
+
+    assert_eq!(machine.state().quoted_cost(p1, lefou_card, &lefou).expect("initial quote"), 2);
+    let (_, gaston_object) = arrange_in_play(&mut machine, p1, &gaston);
+    assert_eq!(machine.state().quoted_cost(p1, lefou_card, &lefou).expect("conditional quote"), 1);
+    assert_eq!(
+        machine.state().quoted_cost(p1, other_card, &f.weakling).expect("other quote"),
+        1,
+        "another card cannot use the self-referential reduction"
+    );
+    machine
+        .state_mut()
+        .move_object(gaston_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("gaston leaves");
+    assert_eq!(machine.state().quoted_cost(p1, lefou_card, &lefou).expect("final quote"), 2);
+}
+
+// ----------------------------------------------------------------------
+// Generated floating triggers
+// ----------------------------------------------------------------------
+
+#[test]
+fn a_scoped_floating_quest_trigger_queues_each_matching_quest_and_ignores_opponents() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, source) = arrange_in_play(&mut machine, p1, &f.weakling);
+    let (_, first) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, second) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, opposing) = arrange_in_play(&mut machine, p2, &f.quester);
+    let trigger = TriggeredAbility {
+        id: None,
+        trigger: TriggerExpr::CharacterQuested { card: None, player: Some(PlayerRef::You) },
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(7)),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    };
+    machine
+        .state_mut()
+        .create_generated_effect(
+            Some(source),
+            p1,
+            Duration::IndefiniteWhileSourceInPlay,
+            Some(trigger),
+            None,
+        )
+        .expect("create floating trigger");
+
+    machine.submit(TurnCommand::Quest { object: first }).expect("first quest");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("first floating instance");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 9, "quest lore plus one trigger");
+    machine.submit(TurnCommand::Quest { object: second }).expect("second quest");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("second floating instance");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        17,
+        "each matching quest queues independently"
+    );
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+    machine.submit(TurnCommand::Quest { object: opposing }).expect("opposing quest");
+    assert!(
+        machine.pending_choice().is_none(),
+        "an opposing quest does not queue the controller-scoped trigger"
+    );
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 17, "no floating trigger resolved");
+}
+
+#[test]
+fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, source) = arrange_in_play(&mut machine, p1, &f.weakling);
+    let trigger = TriggeredAbility {
+        id: None,
+        trigger: TriggerExpr::EndOfTurn,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(7)),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    };
+    let generated = machine
+        .state_mut()
+        .create_generated_effect(Some(source), p1, Duration::ThisTurn, Some(trigger), None)
+        .expect("create delayed trigger");
+    machine
+        .state_mut()
+        .move_object(source, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves play");
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve delayed trigger");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 7);
+    let lore_event = machine
+        .state()
+        .event_log
+        .iter()
+        .rev()
+        .find(|event| event.kind == EventKind::LoreGained)
+        .expect("lore event");
+    assert_eq!(lore_event.effect, Some(generated), "the event carries generated-effect provenance");
+}
+
+// ----------------------------------------------------------------------
+// Controller-aware next-turn durations
+// ----------------------------------------------------------------------
+
+#[test]
+fn a_reckless_grant_during_the_targets_next_turn_is_inactive_now_active_next_turn_then_expires() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, target) = arrange_in_play(&mut machine, p2, &f.quester);
+    machine
+        .state_mut()
+        .grant_keyword(
+            target,
+            Keyword::Reckless,
+            None,
+            Duration::DuringNextTurnOfTargetController,
+            p1,
+            None,
+        )
+        .expect("grant reckless");
+
+    assert!(
+        !machine.state().has_keyword(target, KeywordKind::Reckless).expect("keyword now"),
+        "the grant is inactive during the creation turn"
+    );
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end creation turn");
+    assert_eq!(machine.state().turn.active_player, p2);
+    assert!(
+        machine.state().has_keyword(target, KeywordKind::Reckless).expect("keyword next"),
+        "the grant is active during the target controller's next turn"
+    );
+    let quest = rejection(machine.submit(TurnCommand::Quest { object: target }));
+    assert!(
+        matches!(quest.kind, RejectionKind::CharacterNotAvailable { .. }),
+        "Reckless behavior applies during that turn, got {:?}",
+        quest.kind
+    );
+    let (_, defender) = arrange_in_play(&mut machine, p1, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    let blocked = rejection(machine.submit(TurnCommand::EndTurn { player: p2 }));
+    assert!(
+        matches!(blocked.kind, RejectionKind::RecklessChallengeRequired { .. }),
+        "the granted keyword also creates Reckless challenge pressure, got {:?}",
+        blocked.kind
+    );
+    machine.state_mut().exert_object(target).expect("remove the pressure");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end target turn");
+    assert!(
+        !machine.state().has_keyword(target, KeywordKind::Reckless).expect("keyword after"),
+        "the grant expires after the target controller's next turn"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Additional normal ink permission
+// ----------------------------------------------------------------------
+
+fn additional_ink_character(id: &str) -> CardDefinition {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier};
+    character(
+        id,
+        "Extra Ink Engineer",
+        "Test",
+        3,
+        [2, 4, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::AdditionalInk { player: PlayerRef::You, amount: 1 },
+        }))],
+    )
+}
+
+#[test]
+fn additional_ink_permission_counts_command_inking_without_resetting_for_replay_or_duplicates() {
+    let (p1, _p2) = player_ids();
+    let belle = additional_ink_character("additional-ink-source");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(belle.clone());
+    let (_, first_source) = arrange_in_play(&mut machine, p1, &belle);
+    let inked = deal_to_hand(&mut machine, p1, &f.filler.id, 4);
+
+    machine.submit(TurnCommand::Ink { card: inked[0] }).expect("first normal ink");
+    machine.submit(TurnCommand::Ink { card: inked[1] }).expect("additional normal ink");
+    let third = rejection(machine.submit(TurnCommand::Ink { card: inked[2] }));
+    assert!(
+        matches!(third.kind, RejectionKind::AlreadyInkedThisTurn),
+        "one copy grants exactly one additional ink, got {:?}",
+        third.kind
+    );
+
+    machine
+        .state_mut()
+        .move_object(first_source, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves play");
+    arrange_in_play(&mut machine, p1, &belle);
+    let replayed = rejection(machine.submit(TurnCommand::Ink { card: inked[2] }));
+    assert!(
+        matches!(replayed.kind, RejectionKind::AlreadyInkedThisTurn),
+        "replaying the source does not reset ink already used this turn, got {:?}",
+        replayed.kind
+    );
+
+    arrange_in_play(&mut machine, p1, &belle);
+    machine
+        .submit(TurnCommand::Ink { card: inked[2] })
+        .expect("two active copies add a second additional ink");
+    let fourth = rejection(machine.submit(TurnCommand::Ink { card: inked[3] }));
+    assert!(
+        matches!(fourth.kind, RejectionKind::AlreadyInkedThisTurn),
+        "duplicate copies do not grant unbounded ink, got {:?}",
+        fourth.kind
+    );
+}
+
+// ----------------------------------------------------------------------
+// Applied modifiers versus continuous statics
+// ----------------------------------------------------------------------
+
+#[test]
+fn an_applied_modifier_keeps_its_resolution_target_set_while_continuous_statics_include_later_entrants(
+) {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+    let (p1, _p2) = player_ids();
+    let continuous_source = character(
+        "continuous-team-booster",
+        "Team Booster",
+        "Test",
+        3,
+        [2, 4, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(play_query(PlayerRef::You))),
+                characteristic: lorcana_core::expression::effects::ModifierCharacteristic::Strength,
+                operation: lorcana_core::expression::effects::ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))],
+    );
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(continuous_source.clone());
+    let (_, applied_target) = arrange_in_play(&mut machine, p1, &f.bully);
+    machine
+        .state_mut()
+        .add_modifier(
+            applied_target,
+            Characteristic::Strength,
+            ModifierOperation::Add,
+            ValueExpr::Fixed(1),
+            AmountTiming::ResolvedOnce,
+            None,
+            Duration::ThisTurn,
+            ApplicationMode::AppliedAtResolution,
+            None,
+        )
+        .expect("applied modifier");
+    arrange_in_play(&mut machine, p1, &continuous_source);
+
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(applied_target, Characteristic::Strength)
+            .expect("strength"),
+        5,
+        "the resolution-time target keeps its applied and continuous bonuses"
+    );
+    let (_, later) = arrange_in_play(&mut machine, p1, &f.weakling);
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(later, Characteristic::Strength)
+            .expect("later strength"),
+        3,
+        "the later entrant receives the continuous static but not the resolution-captured modifier"
+    );
+    assert_eq!(machine.state().modifiers.len(), 1, "no new applied modifier was created");
 }
 
 // ----------------------------------------------------------------------
@@ -1894,7 +3035,7 @@ fn play_kind_watcher(id: &str, kind: KindFilter, player: PlayerRef, amount: i32)
         [2, 3, 1],
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("play_kind_lore").expect("ability id")),
-            trigger: TriggerExpr::CardPlayed { kind, player },
+            trigger: TriggerExpr::CardPlayed { kind, player, filter: None },
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {
@@ -2054,6 +3195,190 @@ fn play_kind_trigger_scopes_matching_to_the_configured_player() {
     );
 }
 
+/// Whether a filtered play trigger queues for one played card. Each case
+/// uses a fresh machine so a queued trigger cannot hide a later negative.
+#[expect(clippy::expect_used, reason = "test helper; failures stay loud by design")]
+fn filtered_play_triggered(
+    played: &CardDefinition,
+    filter: PlayedCardFilter,
+    option: Option<usize>,
+) -> bool {
+    let (p1, _p2) = player_ids();
+    let watcher = character(
+        "watcher-filtered",
+        "Watcher",
+        "Filtered",
+        2,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("filtered_play").expect("ability id")),
+            trigger: TriggerExpr::CardPlayed {
+                kind: KindFilter::Character,
+                player: PlayerRef::You,
+                filter: Some(filter),
+            },
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(watcher.clone());
+    machine.state_mut().add_definition(played.clone());
+    arrange_in_play(&mut machine, p1, &watcher);
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let card = deal_to_hand(&mut machine, p1, &played.id, 1).remove(0);
+    machine.submit(TurnCommand::PlayCard { card, option, shift_target: None }).expect("play");
+    machine.pending_choice().is_some()
+}
+
+#[test]
+fn play_trigger_filters_match_printed_name_classification_and_cost() {
+    let empty = PlayedCardFilter { classifications: None, name: None, cost: None };
+    let anna = character("anna-test", "Anna", "Test", 1, [1, 2, 1], vec![]);
+    let elsa = character("elsa-test", "Elsa", "Test", 1, [1, 2, 1], vec![]);
+    let name_filter = PlayedCardFilter {
+        name: Some(NameFilter { name: "Anna".into(), mode: NameMatchMode::PrintedName }),
+        ..empty.clone()
+    };
+    assert!(
+        filtered_play_triggered(&anna, name_filter.clone(), None),
+        "Anna matches the name filter"
+    );
+    assert!(
+        !filtered_play_triggered(&elsa, name_filter, None),
+        "Elsa does not match the Anna filter"
+    );
+
+    let mut hero = character("hero-test", "Hero", "Test", 1, [1, 2, 1], vec![]);
+    hero.classifications = vec![Classification::from_unchecked("Hero".into())];
+    let classification_filter = PlayedCardFilter {
+        classifications: Some(vec![Classification::from_unchecked("Hero".into())]),
+        ..empty.clone()
+    };
+    assert!(
+        filtered_play_triggered(&hero, classification_filter.clone(), None),
+        "a Hero matches the classification filter"
+    );
+    assert!(
+        !filtered_play_triggered(&elsa, classification_filter, None),
+        "a character without Hero does not match"
+    );
+
+    let cheap = character("cheap-test", "Cheap", "Test", 2, [1, 2, 1], vec![]);
+    let costly = character("costly-test", "Costly", "Test", 3, [1, 2, 1], vec![]);
+    let cost_filter = PlayedCardFilter {
+        cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 }),
+        ..empty
+    };
+    assert!(
+        filtered_play_triggered(&cheap, cost_filter.clone(), None),
+        "cost 2 matches the ceiling"
+    );
+    assert!(!filtered_play_triggered(&costly, cost_filter, None), "cost 3 exceeds the ceiling");
+}
+
+#[test]
+fn play_trigger_cost_filter_ignores_free_payment() {
+    let mut costly = character("costly-free", "Costly", "Test", 3, [1, 2, 1], vec![]);
+    costly.play_options = vec![PlayOption { kind: PlayOptionKind::Free, cost: CostExpr::None }];
+    let filter = PlayedCardFilter {
+        classifications: None,
+        name: None,
+        cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 }),
+    };
+    assert!(
+        !filtered_play_triggered(&costly, filter, Some(1)),
+        "playing a cost-3 character for free does not make its printed cost 2 or less"
+    );
+}
+
+#[test]
+fn triggering_card_reference_targets_the_played_character() {
+    let (p1, _p2) = player_ids();
+    let watcher = character(
+        "watcher-exerting",
+        "Watcher",
+        "Exerting",
+        2,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("exert_triggering").expect("ability id")),
+            trigger: TriggerExpr::CardPlayed {
+                kind: KindFilter::Character,
+                player: PlayerRef::You,
+                filter: None,
+            },
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Exert { target: ObjectRef::TriggeringCard, bind: None },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    let cadet = character("cadet-target", "Cadet", "Target", 1, [1, 2, 1], vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(watcher.clone());
+    machine.state_mut().add_definition(cadet.clone());
+    let (_, watcher_object) = arrange_in_play(&mut machine, p1, &watcher);
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &cadet.id, 1).remove(0);
+
+    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    let object = machine.state().object_for_instance(card).expect("played object");
+    assert!(
+        !machine.state().objects.get(&object).expect("object").ready,
+        "the triggering played character was exerted"
+    );
+    assert!(
+        machine.state().objects.get(&watcher_object).expect("watcher").ready,
+        "the watcher itself was not exerted"
+    );
+}
+
+#[test]
+fn independent_trigger_clauses_share_one_effect_and_fire_separately() {
+    let (p1, _p2) = player_ids();
+    let abilities = vec![
+        gain_lore_trigger("played_shared", TriggerExpr::ThisCardPlayed),
+        quested_trigger("quested_shared"),
+    ];
+    let dual = character("dual-trigger", "Dual", "Trigger", 1, [2, 2, 1], abilities);
+
+    let (mut quest_machine, _f) = machine();
+
+    // The play clause fires when the card is played.
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(dual.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &dual.id, 1).remove(0);
+    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve play trigger");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the play clause resolved");
+    assert!(
+        machine.state().zones.bag_is_empty(p1).expect("bag"),
+        "the quest clause did not also fire"
+    );
+
+    // The quest clause fires independently for the same ability pairing.
+    quest_machine.state_mut().add_definition(dual.clone());
+    let (_, object) = arrange_in_play(&mut quest_machine, p1, &dual);
+    quest_machine.submit(TurnCommand::Quest { object }).expect("quest");
+    quest_machine
+        .submit_bag_ability(pending_bag_entry(&quest_machine))
+        .expect("resolve quest trigger");
+    assert_eq!(
+        quest_machine.state().lore_of(p1).expect("lore"),
+        2,
+        "quest lore plus the shared effect proves the quest clause fired"
+    );
+}
+
 // ----------------------------------------------------------------------
 // Challenge-banishment trigger predicates (CR 1.8.1.4)
 // ----------------------------------------------------------------------
@@ -2078,6 +3403,7 @@ fn challenge_banish_watcher(
                 ),
                 trigger: TriggerExpr::CharacterBanishedInChallenge {
                     participation: *participation,
+                    filter: None,
                 },
                 guard: None,
                 resolution_condition: None,
@@ -2112,6 +3438,7 @@ fn banish_action() -> CardDefinition {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,
@@ -2155,6 +3482,7 @@ fn damage_action(amount: i32) -> CardDefinition {
                         classifications: None,
                         name: None,
                         inks: None,
+                        cost: None,
                         state: None,
                         stack_position: None,
                         stat: None,
@@ -2236,6 +3564,7 @@ fn a_challenge_banish_trigger_can_reference_the_banishing_character() {
             id: Some(AbilityId::new("banish_the_banisher").expect("ability id")),
             trigger: TriggerExpr::CharacterBanishedInChallenge {
                 participation: ChallengeParticipation::DefenderVictim,
+                filter: None,
             },
             guard: None,
             resolution_condition: None,
@@ -2618,6 +3947,7 @@ fn ally_static_character(id: &str, name: &str, stats: [i32; 3], bonus: i32) -> C
                     classifications: None,
                     name: None,
                     inks: None,
+                    cost: None,
                     state: None,
                     stack_position: None,
                     stat: None,
@@ -2756,6 +4086,7 @@ fn play_query(owner: PlayerRef) -> CardQuery {
         classifications: None,
         name: None,
         inks: None,
+        cost: None,
         state: None,
         stack_position: None,
         stat: None,
@@ -3087,8 +4418,6 @@ fn a_cyclic_static_amount_fails_loudly_instead_of_recursing() {
 // ----------------------------------------------------------------------
 // Task 2.3: static keyword grants and legality
 // ----------------------------------------------------------------------
-
-use lorcana_core::expression::keyword::KeywordKind;
 
 /// An Aurora-style static: "your other characters gain <keyword>".
 fn ally_keyword_static(id: &str, stats: [i32; 3], keyword: Keyword) -> CardDefinition {

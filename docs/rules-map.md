@@ -64,6 +64,12 @@ Stack movement is normally an atomic multi-card transition. See [`engine-model.m
 
 Official rules [CR 4.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-6) split challenges into declaration and damage steps. Triggers from declaration resolve before damage. Damage is simultaneous. Removing a participant before damage prevents that damage. Readying a challenger does not remove it from the challenge.
 
+The declaration step fixes four distinct participant references: the challenging character, the challenged object, the challenging player, and the challenged player. “Challenges” and “is challenged” are therefore different trigger predicates, not one boolean challenge participation flag. Challenge-banishment provenance is separate again: it records which character's challenge damage banished which victim since the last game-state check.
+
+### Zone-change identity
+
+Official rule [CR 7.1.6](https://lorcana.gg/rules/comprehensive-rules/#r-7-1-6) makes a card leaving play become a new card in its destination zone, while still allowing effects to refer to it. The engine therefore keeps object identity, card identity, and post-zone provenance distinct. A post-zone reference is zone-specific: once another effect moves that card away from the reference's expected zone, the later reference does not chase it through further zones.
+
 ### Durations
 
 Official rules [CR 6.1.13](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-13) and [CR 3.4](https://lorcana.gg/rules/comprehensive-rules/#r-3-4) define when “this turn”, “next turn”, “until”, “while”, and “during” effects end. The engine must use typed expiry events rather than a single cleanup flag.

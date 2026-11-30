@@ -630,13 +630,20 @@ impl TurnMachine {
         }
         // CR 4.2.3: the ink action is limited to once per turn. The action
         // count reads the event log, so rollback and replay stay honest.
-        let used = self.state.event_log.iter().any(|event| {
-            event.kind == EventKind::InkedCard
-                && event.cause == EventCause::Command
-                && event.controller == player
-                && event.turn_number == self.state.turn.number
-        });
-        if used {
+        let used = self
+            .state
+            .event_log
+            .iter()
+            .filter(|event| {
+                event.kind == EventKind::InkedCard
+                    && event.cause == EventCause::Command
+                    && event.controller == player
+                    && event.turn_number == self.state.turn.number
+            })
+            .count();
+        let allowance = usize::try_from(self.state.normal_ink_allowance(player)?)
+            .map_err(|_| GameStateError::IntegerOverflow)?;
+        if used >= allowance {
             return Err(RejectionKind::AlreadyInkedThisTurn.into());
         }
 
@@ -959,6 +966,16 @@ impl TurnMachine {
     // Quest (CR 4.5)
     // ------------------------------------------------------------------
 
+    fn quest_prevention_applies(&self, object: ObjectInstanceId) -> Result<bool, TurnError> {
+        // CR 4.5.1.2 with CR 1.2.2: continuous statics and generated rule
+        // modifiers are quest limiters checked at declaration, superseding
+        // permission.
+        Ok(self.state.prevention_applies(object, crate::expression::ability::Permission::Quest)?
+            || self
+                .state
+                .rule_modifier_prevents(object, crate::expression::ability::Permission::Quest)?)
+    }
+
     fn quest(&mut self, object: ObjectInstanceId) -> TurnResult {
         let player = self.state.players.active();
         self.ensure_actionable(Some(player))?;
@@ -978,9 +995,7 @@ impl TurnMachine {
                 RejectionKind::CharacterNotAvailable { reason: "character is drying" }.into()
             );
         }
-        // CR 4.5.1.2 with CR 1.2.2: continuous prevention statics are
-        // quest limiters checked at declaration, superseding permission.
-        if self.state.prevention_applies(object, crate::expression::ability::Permission::Quest)? {
+        if self.quest_prevention_applies(object)? {
             return Err(RejectionKind::CharacterNotAvailable {
                 reason: "a prevention effect keeps this character from questing",
             }
@@ -1216,23 +1231,15 @@ impl TurnMachine {
         Ok(false)
     }
 
-    fn challenge(
-        &mut self,
+    fn validate_challenger(
+        &self,
+        player: PlayerId,
         challenger: ObjectInstanceId,
-        defender: ObjectInstanceId,
-    ) -> TurnResult {
-        let player = self.state.players.active();
-        self.ensure_actionable(Some(player))?;
-        if challenger == defender {
-            return Err(RejectionKind::IllegalTarget {
-                reason: "a character cannot challenge itself",
-            }
-            .into());
-        }
-        let challenger_top =
+    ) -> Result<CardInstanceId, TurnError> {
+        let top =
             self.object_top_of(challenger, Some(player), "not a character you control in play")?;
-        let challenger_definition = self.definition_of_object(challenger)?;
-        if !matches!(challenger_definition.kind, CardKind::Character { .. }) {
+        let definition = self.definition_of_object(challenger)?;
+        if !matches!(definition.kind, CardKind::Character { .. }) {
             return Err(
                 RejectionKind::IllegalTarget { reason: "only characters can challenge" }.into()
             );
@@ -1257,7 +1264,41 @@ impl TurnMachine {
                 RejectionKind::CharacterNotAvailable { reason: "challenger is drying" }.into()
             );
         }
+        // CR 4.6.4.3 with CR 1.2.2: generated challenge prevention is a
+        // limiter checked at declaration and supersedes permission.
+        if self
+            .state
+            .rule_modifier_prevents(challenger, crate::expression::ability::Permission::Challenge)?
+        {
+            return Err(RejectionKind::CharacterNotAvailable {
+                reason: "a prevention effect keeps this character from challenging",
+            }
+            .into());
+        }
+        Ok(top)
+    }
+
+    fn challenge(
+        &mut self,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+    ) -> TurnResult {
+        let player = self.state.players.active();
+        self.ensure_actionable(Some(player))?;
+        if challenger == defender {
+            return Err(RejectionKind::IllegalTarget {
+                reason: "a character cannot challenge itself",
+            }
+            .into());
+        }
+        let challenger_top = self.validate_challenger(player, challenger)?;
         let (defender_top, defender_controller) = self.validate_defender(player, defender)?;
+        if self.state.relational_challenge_prevention_applies(challenger, defender)? {
+            return Err(RejectionKind::IllegalTarget {
+                reason: "a prevention effect keeps this character from challenging that target",
+            }
+            .into());
+        }
 
         // CR 8.6.1: an Evasive character can't be challenged except by a
         // character with Evasive.
@@ -1535,6 +1576,14 @@ impl TurnMachine {
                     .map(|(object_id, _)| *object_id)
                     .collect();
                 for object_id in object_ids {
+                    // CR 3.2.1.1 with CR 1.2.2: ready prevention keeps the
+                    // object exerted through the ready step.
+                    if self.state.rule_modifier_prevents(
+                        object_id,
+                        crate::expression::ability::Permission::Ready,
+                    )? {
+                        continue;
+                    }
                     let top = self.state.objects.get(&object_id).and_then(Object::top_instance);
                     self.state.set_object_ready_in_place(object_id, true)?;
                     self.state.record_event(

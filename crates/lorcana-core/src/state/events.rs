@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::expression::ability::AbilityId;
+use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{Characteristic, EventKind, Zone};
 use crate::schema::CardDefinitionId;
 
@@ -85,6 +86,9 @@ pub struct EventRecord {
     /// Challenge provenance when the event is a banishment caused by
     /// challenge damage (CR 1.8.1.4); empty for every other event.
     pub challenge: Option<ChallengeDamageMark>,
+    /// The subject object's effective keyword families immediately before
+    /// a banishment; empty for non-banishment events.
+    pub subject_keywords: Vec<KeywordKind>,
     /// The turn number when the event happened.
     pub turn_number: u32,
     /// The sequence number within the turn.

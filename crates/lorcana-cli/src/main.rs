@@ -21,15 +21,16 @@ use serde::Deserialize;
 use lorcana_cards::loader;
 use lorcana_cards::registry::CardRegistry;
 use lorcana_core::expression::{
-    AbilityExpr, AbilityId, ActivatedAbility, AmountSpec, BindingId, CardQuery, CardSelection,
-    Chooser, ConditionExpr, CostExpr, CounterId, CounterSelection, DestinationOwner, Duration,
-    EffectExpr, EventQuery, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter,
-    NameMatchMode, ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayOption, PlayOptionKind,
-    PlayerRef, Predicate, Quantity, ReferenceExpr, ReplacementAbility, RevealSource,
+    AbilityExpr, AbilityId, ActivatedAbility, AmountSpec, BanishedCardFilter, BanishedCardSource,
+    BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, Chooser, ComparisonOp,
+    ConditionExpr, CostExpr, CounterId, CounterSelection, DestinationOwner, Duration, EffectExpr,
+    EventQuery, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter, NameMatchMode,
+    ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayOption, PlayOptionKind, PlayerRef,
+    Predicate, PrintedCostFilter, Quantity, ReferenceExpr, ReplacementAbility, RevealSource,
     SelectionVisibility, ShiftTargetRequirement, StaticAbility, StaticModifier, TriggerExpr,
     TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming, Zone,
 };
-use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, Classification};
 
 use std::str::FromStr;
 
@@ -334,6 +335,7 @@ fn query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
         classifications: None,
         name: None,
         inks: None,
+        cost: None,
         state: None,
         stack_position: None,
         stat: None,
@@ -465,6 +467,16 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
             },
         ),
         (
+            "ApplyModifier (quest prevention)",
+            EffectExpr::ApplyModifier {
+                target: ObjectRef::ThisCard,
+                characteristic: ModifierCharacteristic::CanQuest,
+                amount: ValueTiming::Resolved(fixed(0)),
+                operation: ModifierOperation::Set,
+                duration: Duration::ThisTurn,
+            },
+        ),
+        (
             "GrantAbility",
             EffectExpr::GrantAbility {
                 target: ObjectRef::ThisCard,
@@ -500,6 +512,18 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 destination: Zone::Hand,
                 placement: Placement::Top,
                 destination_owner: DestinationOwner::CardOwner,
+                bind: None,
+            },
+        ),
+        (
+            "MoveReferencedCards",
+            EffectExpr::MoveReferencedCards {
+                reference: ReferenceExpr::TriggeringCard,
+                expected_zone: Some(Zone::Discard),
+                destination: Zone::Hand,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                reveal: false,
                 bind: None,
             },
         ),
@@ -597,6 +621,7 @@ fn gain_one() -> EffectExpr {
     EffectExpr::GainLore { player: PlayerRef::You, amount: fixed(1), bind: None }
 }
 
+#[allow(clippy::too_many_lines)]
 fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
     Ok(vec![
         (
@@ -643,6 +668,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                                 mode: NameMatchMode::PrintedName,
                             }),
                             inks: None,
+                            cost: None,
                             state: None,
                             stack_position: None,
                             stat: None,
@@ -655,6 +681,42 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                     operation: ModifierOperation::Add,
                     amount: fixed(1),
                 },
+            })),
+        ),
+        (
+            "Static (relational challenge prevention)",
+            AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::PreventChallenge {
+                    challenger: Box::new(CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::Any,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 3 }),
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    }),
+                    protected: lorcana_core::expression::ability::StaticTarget::Source,
+                },
+            })),
+        ),
+        (
+            "Static (additional ink)",
+            AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::AdditionalInk { player: PlayerRef::You, amount: 1 },
             })),
         ),
         (
@@ -785,21 +847,55 @@ fn trigger_samples() -> Vec<(&'static str, TriggerExpr)> {
         ("ThisCardPlayed", TriggerExpr::ThisCardPlayed),
         (
             "CardPlayed (your characters)",
-            TriggerExpr::CardPlayed { kind: KindFilter::Character, player: PlayerRef::You },
+            TriggerExpr::CardPlayed { kind: KindFilter::Character, player: PlayerRef::You, filter: None },
         ),
         (
             "CardPlayed (any player's items)",
-            TriggerExpr::CardPlayed { kind: KindFilter::Item, player: PlayerRef::Any },
+            TriggerExpr::CardPlayed { kind: KindFilter::Item, player: PlayerRef::Any, filter: None },
         ),
-        ("CharacterQuested (any character)", TriggerExpr::CharacterQuested { card: None }),
+        ("CharacterQuested (any character)", TriggerExpr::CharacterQuested { card: None, player: None }),
+        (
+            "CharacterQuested (your characters)",
+            TriggerExpr::CharacterQuested { card: None, player: Some(PlayerRef::You) },
+        ),
         (
             "CharacterQuested (the source)",
-            TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)) },
+            TriggerExpr::CharacterQuested { card: Some(Box::new(ReferenceExpr::Source)), player: None },
+        ),
+        (
+            "ChallengeDeclared (the defender)",
+            TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Defender,
+            },
+        ),
+        (
+            "CharacterBanished (your characters with Bodyguard)",
+            TriggerExpr::CharacterBanished {
+                filter: BanishedCardFilter {
+                    source: BanishedCardSource::Any,
+                    owner: Some(PlayerRef::You),
+                    keyword: Some(lorcana_core::expression::KeywordKind::Bodyguard),
+                    classifications: None,
+                    name: None,
+                },
+            },
+        ),
+        (
+            "CharacterBanishedInChallenge (a controlled Broom victim)",
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation:
+                    lorcana_core::expression::values::ChallengeParticipation::AnotherControlledVictim,
+                filter: Some(BanishedCardFilter {
+                    classifications: Some(vec![Classification::from_unchecked("Broom".to_owned())]),
+                    ..BanishedCardFilter::default()
+                }),
+            },
         ),
         (
             "CharacterBanishedInChallenge (the banisher)",
             TriggerExpr::CharacterBanishedInChallenge {
                 participation: lorcana_core::expression::values::ChallengeParticipation::Banisher,
+                filter: None,
             },
         ),
         (
@@ -807,6 +903,7 @@ fn trigger_samples() -> Vec<(&'static str, TriggerExpr)> {
             TriggerExpr::CharacterBanishedInChallenge {
                 participation:
                     lorcana_core::expression::values::ChallengeParticipation::AnotherControlledVictim,
+                filter: None,
             },
         ),
     ]
@@ -818,6 +915,7 @@ fn duration_samples() -> Vec<(&'static str, Duration)> {
         ("IndefiniteWhileSourceInPlay", Duration::IndefiniteWhileSourceInPlay),
         ("UntilStartOfNextTurn", Duration::UntilStartOfNextTurn(PlayerRef::Opponent)),
         ("DuringNextTurn", Duration::DuringNextTurn(PlayerRef::You)),
+        ("DuringNextTurnOfTargetController", Duration::DuringNextTurnOfTargetController),
         ("While", Duration::While(Box::new(condition()))),
         ("UntilConsumed", Duration::UntilConsumed),
         (

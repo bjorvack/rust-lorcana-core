@@ -16,6 +16,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::expression::keyword::KeywordKind;
 use crate::schema::{Classification, InkSet};
 
 /// A play zone. Official rules [CR 7.1](https://lorcana.gg/rules/comprehensive-rules/#r-7-1)
@@ -570,12 +571,15 @@ pub struct CardQuery {
     /// Inks the card's ink set must contain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inks: Option<InkSet>,
+    /// A printed-cost comparison, independent of payment modifiers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<PrintedCostFilter>,
     /// A required keyword. In play this reads the effective keyword set —
     /// printed keywords plus active effect-created grants and continuous
     /// static grants (CR 8.1.2, CR 8.2.2); outside play only printed
     /// keywords can match because grants never apply there (CR 6.4.2.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub keyword: Option<crate::expression::keyword::KeywordKind>,
+    pub keyword: Option<KeywordKind>,
     /// A required card state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<StateFilter>,
@@ -640,6 +644,33 @@ pub struct StatFilter {
     pub op: ComparisonOp,
     /// The value compared against.
     pub value: Box<ValueExpr>,
+}
+
+/// A printed-cost comparison. Cost filters read the card definition's cost,
+/// never the amount paid to play it (CR 1.5.4, CR 4.3.5).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrintedCostFilter {
+    /// The comparison.
+    pub op: ComparisonOp,
+    /// The printed cost compared against.
+    pub value: u8,
+}
+
+/// Filters on a played card beyond its kind and actor. All configured
+/// filters must match the played card's definition.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayedCardFilter {
+    /// Required classifications, all of which must match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifications: Option<Vec<Classification>>,
+    /// A name filter with its matching mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<NameFilter>,
+    /// A printed-cost comparison.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<PrintedCostFilter>,
 }
 
 /// A bound-group membership filter for queries.
@@ -767,6 +798,10 @@ pub enum Duration {
     UntilStartOfNextTurn(PlayerRef),
     /// Lasts through the referenced player's next turn.
     DuringNextTurn(PlayerRef),
+    /// Lasts through the next turn of the affected object's controller,
+    /// encoding “during their next turn” independently of who controlled
+    /// the effect that created the duration.
+    DuringNextTurnOfTargetController,
     /// Ends when the condition stops holding.
     While(Box<ConditionExpr>),
     /// Ends when its uses are consumed.
@@ -815,6 +850,51 @@ pub enum ChallengeParticipation {
     AnotherControlledVictim,
 }
 
+/// How a banished card must relate to the trigger's source object.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum BanishedCardSource {
+    /// Any card may match.
+    #[default]
+    Any,
+    /// The card carrying the ability itself was banished.
+    Source,
+    /// A card other than the source was banished.
+    OtherThanSource,
+}
+
+/// Filters identifying the card or character whose banishment matters.
+///
+/// Keyword filters read the victim's effective keyword set immediately
+/// before it leaves play. Owner filters use the victim's controller in
+/// play, matching "one of your characters" wording.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct BanishedCardFilter {
+    /// How the banished card relates to the trigger's source.
+    #[serde(default)]
+    pub source: BanishedCardSource,
+    /// Whose banished character counts, relative to the trigger controller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<PlayerRef>,
+    /// An effective keyword the victim must have had.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyword: Option<KeywordKind>,
+    /// Printed classifications the victim must have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifications: Option<Vec<Classification>>,
+    /// A printed-name filter the victim must satisfy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<NameFilter>,
+}
+
+/// Which declared participant a challenge trigger's source must be.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ChallengeDeclarationParticipation {
+    /// The source is the challenging character.
+    Challenger,
+    /// The source is the character being challenged.
+    Defender,
+}
+
 /// When an ability triggers. Independent trigger conditions are separate
 /// `TriggerExpr` values, not one compound predicate.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -829,6 +909,16 @@ pub enum TriggerExpr {
     CharacterBanishedInChallenge {
         /// How the source object must participate in the banishment.
         participation: ChallengeParticipation,
+        /// Additional victim ownership, classification, name, or keyword filters.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter: Option<BanishedCardFilter>,
+    },
+    /// A character was banished by any legal cause. Challenge banishments
+    /// also match unless the trigger explicitly uses
+    /// [`TriggerExpr::CharacterBanishedInChallenge`].
+    CharacterBanished {
+        /// Which banished victim counts.
+        filter: BanishedCardFilter,
     },
     /// A card of the filtered kind was played by the scoped player,
     /// encoding "whenever you play a character/item/action" wordings.
@@ -843,16 +933,26 @@ pub enum TriggerExpr {
         /// [`PlayerRef::Iterated`] is never valid here: triggers match
         /// events outside per-player iteration.
         player: PlayerRef,
+        /// Additional printed-name, classification, or printed-cost filters.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter: Option<PlayedCardFilter>,
     },
     /// A character quested; the card reference filters which quest counts,
     /// such as the source itself.
     CharacterQuested {
         /// The questing card, or any character when omitted.
         card: Option<Box<ReferenceExpr>>,
+        /// Whose quest counts, relative to the trigger controller. `None`
+        /// preserves the legacy any-player meaning used by card-printed
+        /// self triggers; generated floating triggers use an explicit scope.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
     },
-    /// A challenge was declared; the source object must be the challenger or
-    /// the defender.
-    ChallengeDeclared,
+    /// A challenge was declared with the source in the configured role.
+    ChallengeDeclared {
+        /// Which participant the source object must be.
+        participation: ChallengeDeclarationParticipation,
+    },
     /// The Start-of-Turn Phase began (CR 3.2.1.4).
     StartOfTurn,
     /// The End-of-Turn Phase began (CR 3.4.1.1).
@@ -937,6 +1037,7 @@ mod tests {
                 classifications: None,
                 name: None,
                 inks: None,
+                cost: None,
                 state: None,
                 stack_position: None,
                 stat: None,

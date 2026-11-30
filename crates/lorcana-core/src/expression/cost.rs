@@ -314,6 +314,7 @@ mod tests {
                 classifications: None,
                 name: None,
                 inks: None,
+                cost: None,
                 state: None,
                 stack_position: None,
                 stat: None,
