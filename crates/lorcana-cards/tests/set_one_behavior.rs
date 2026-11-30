@@ -5,8 +5,8 @@
 
 mod support;
 
-use lorcana_core::expression::values::EventKind;
-use lorcana_core::schema::CardDefinitionId;
+use lorcana_core::expression::values::{Characteristic, EventKind};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::{PlayerId, Visibility, Zone};
 use lorcana_core::turn::{TurnCommand, TurnMachine};
 use support::{
@@ -61,10 +61,7 @@ fn jafar_keeper_of_secrets_strength_tracks_hand_size_continuously() {
     let strength = |machine: &TurnMachine| {
         machine
             .state()
-            .effective_characteristic(
-                object,
-                lorcana_core::expression::values::Characteristic::Strength,
-            )
+            .effective_characteristic(object, Characteristic::Strength)
             .expect("strength")
     };
 
@@ -94,41 +91,27 @@ fn hades_king_of_olympus_counts_other_villains_once_each() {
     let p2 = PlayerId::new(2);
     let mut scenario = BehaviorScenario::new();
     scenario.card_in_play("first", p1, "hades-king-of-olympus");
-    scenario.expect_characteristic(
-        "first",
-        lorcana_core::expression::values::Characteristic::Lore,
-        1,
-    );
+    scenario.expect_characteristic("first", Characteristic::Lore, 1);
 
     scenario.card_in_play("second", p1, "hades-king-of-olympus");
-    scenario
-        .expect_characteristic("first", lorcana_core::expression::values::Characteristic::Lore, 2)
-        .expect_characteristic("second", lorcana_core::expression::values::Characteristic::Lore, 2);
-
-    scenario.card_in_play("opposing", p2, "ursula-power-hungry");
-    scenario.expect_characteristic(
-        "first",
-        lorcana_core::expression::values::Characteristic::Lore,
+    scenario.expect_characteristic("first", Characteristic::Lore, 2).expect_characteristic(
+        "second",
+        Characteristic::Lore,
         2,
     );
 
+    scenario.card_in_play("opposing", p2, "ursula-power-hungry");
+    scenario.expect_characteristic("first", Characteristic::Lore, 2);
+
     scenario.card_in_play("friendly", p1, "ursula-power-hungry");
-    scenario.expect_characteristic(
-        "first",
-        lorcana_core::expression::values::Characteristic::Lore,
-        3,
-    );
+    scenario.expect_characteristic("first", Characteristic::Lore, 3);
     let friendly = scenario.object("friendly");
     scenario
         .machine_mut()
         .state_mut()
         .move_object(friendly, Zone::Discard, p1, Visibility::FaceUp)
         .expect("banish ursula");
-    scenario.expect_characteristic(
-        "first",
-        lorcana_core::expression::values::Characteristic::Lore,
-        2,
-    );
+    scenario.expect_characteristic("first", Characteristic::Lore, 2);
 }
 
 #[test]
@@ -141,13 +124,7 @@ fn starkey_hooks_henchman_gains_lore_only_while_a_captain_is_in_play() {
     let mut machine = machine_with_catalog(&registry);
     let object = arrange_in_play(&mut machine, p1, &starkey);
     let lore = |machine: &TurnMachine| {
-        machine
-            .state()
-            .effective_characteristic(
-                object,
-                lorcana_core::expression::values::Characteristic::Lore,
-            )
-            .expect("lore")
+        machine.state().effective_characteristic(object, Characteristic::Lore).expect("lore")
     };
     assert_eq!(lore(&machine), 1, "printed lore with no Captain");
 
@@ -414,4 +391,70 @@ fn a_catalog_scenario_replays_identically() {
     };
 
     assert_eq!(run(), run(), "the same catalog scenario replays identically");
+}
+
+// ----------------------------------------------------------------------
+// Task 2.2: applied stat modifiers, expiry, and printed-value preservation
+// ----------------------------------------------------------------------
+
+#[test]
+fn applied_strength_modifiers_expire_without_touching_printed_values() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("ally", p2, "abu-mischievous-monkey")
+        .card_in_hand("temper", p1, "control-your-temper")
+        .card_in_hand("betrayal", p1, "vicious-betrayal")
+        .card_in_play("goons", p1, "goons-maleficents-underlings")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["ally"])])
+        .play_card("temper")
+        .script([ChoiceScript::cards(&["goons"])])
+        .play_card("betrayal");
+    // The debuff and the conditional buff are applied to the chosen
+    // objects; Goons are not Villains, so they get the +2 branch (CR 6.6).
+    scenario.expect_characteristic("ally", Characteristic::Strength, 1);
+    scenario.expect_characteristic("goons", Characteristic::Strength, 4);
+    let registry = load_registry();
+    let abu = registry
+        .definitions()
+        .find(|definition| definition.id == "abu-mischievous-monkey".parse().expect("abu id"))
+        .expect("abu definition");
+    let goons = registry
+        .definitions()
+        .find(|definition| {
+            definition.id == "goons-maleficents-underlings".parse().expect("goons id")
+        })
+        .expect("goons definition");
+    let printed_strength = |definition: &CardDefinition| match &definition.kind {
+        lorcana_core::schema::CardKind::Character { strength, .. } => Some(*strength),
+        _ => None,
+    };
+    assert_eq!(printed_strength(abu), Some(3), "the printed strength is preserved");
+    assert_eq!(printed_strength(goons), Some(2), "the printed strength is preserved");
+
+    // The modifiers end at the turn boundary (CR 6.1.13.4).
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_characteristic("ally", Characteristic::Strength, 3);
+    scenario.expect_characteristic("goons", Characteristic::Strength, 2);
+}
+
+#[test]
+fn a_play_trigger_applies_a_chosen_strength_modifier() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("victim", p2, "abu-mischievous-monkey")
+        .card_in_hand("megara", p1, "megara-pulling-the-strings")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("megara"), ChoiceScript::cards(&["victim"])])
+        .play_card("megara");
+
+    scenario.expect_characteristic("victim", Characteristic::Strength, 5);
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_characteristic("victim", Characteristic::Strength, 3);
 }

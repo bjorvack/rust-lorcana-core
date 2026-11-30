@@ -9,7 +9,7 @@
 ## 2. Vanilla and simple effects
 
 - [x] 2.1 Encode vanilla characters, actions, songs, and items, and verify validation and representative playability tests pass.
-- [ ] 2.2 Encode simple stat modifier cards and verify effective characteristics, duration expiry, and printed-value preservation.
+- [x] 2.2 Encode simple stat modifier cards and verify effective characteristics, duration expiry, and printed-value preservation.
 - [ ] 2.3 Encode basic damage, healing, draw, discard, banish, ready, and exert cards, and verify each behavior family has representative event-trace tests.
 
 ## 3. Abilities and card interactions
