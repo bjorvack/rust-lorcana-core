@@ -26,6 +26,7 @@ CardFile(
                 trigger: ChallengeDeclared(
                     participation: Defender,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Draw(
                         player: You,

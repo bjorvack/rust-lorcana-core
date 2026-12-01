@@ -20,6 +20,7 @@ CardFile(
                     kind: Character,
                     player: You,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Sequence([
                         Select(

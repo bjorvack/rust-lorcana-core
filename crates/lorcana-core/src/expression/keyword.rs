@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::expression::ability::TriggeredAbility;
+use crate::expression::ability::{ConditionTiming, TriggeredAbility};
 use crate::expression::cost::{CostExpr, ShiftTargetRequirement};
 use crate::expression::effects::{
     EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
@@ -131,6 +131,8 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
             card: Some(Box::new(ReferenceExpr::ThisCard)),
             player: None,
         },
+        condition: None,
+        condition_timing: ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: support_quest_effect()?,
@@ -150,6 +152,8 @@ pub fn is_support_trigger(triggered: &TriggeredAbility) -> bool {
                 card: Some(Box::new(ReferenceExpr::ThisCard)),
                 player: None,
             }
+        && triggered.condition.is_none()
+        && triggered.condition_timing == ConditionTiming::AtTrigger
         && triggered.guard.is_none()
         && triggered.resolution_condition.is_none()
         && triggered.usage_policy == UsagePolicy::Unlimited

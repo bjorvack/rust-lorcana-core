@@ -33,6 +33,7 @@ CardFile(
             Triggered(TriggeredAbility(
                 id: Some("rousing_speech"),
                 trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(

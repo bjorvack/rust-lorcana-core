@@ -39,6 +39,8 @@ fn gain_lore_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr {
     AbilityExpr::Triggered(Box::new(TriggeredAbility {
         id: Some(AbilityId::new(id).expect("ability id")),
         trigger,
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::GainLore {
@@ -255,6 +257,8 @@ fn fixtures() -> Fixtures {
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("end_stat_lore").expect("ability id")),
             trigger: TriggerExpr::EndOfTurn,
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {
@@ -292,6 +296,8 @@ fn fixtures() -> Fixtures {
             trigger: TriggerExpr::ChallengeDeclared {
                 participation: ChallengeDeclarationParticipation::Defender,
             },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Banish {
@@ -1254,6 +1260,8 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
         trigger: TriggerExpr::ChallengeDeclared {
             participation: ChallengeDeclarationParticipation::Defender,
         },
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::Discard {
@@ -1389,6 +1397,8 @@ fn readying_a_challenger_does_not_remove_it() {
             trigger: TriggerExpr::ChallengeDeclared {
                 participation: ChallengeDeclarationParticipation::Challenger,
             },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Ready { target: ObjectRef::Source },
@@ -1434,6 +1444,8 @@ fn return_triggering_card_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr
     AbilityExpr::Triggered(Box::new(TriggeredAbility {
         id: Some(AbilityId::new(id).expect("ability id")),
         trigger,
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         resolution_condition: None,
         guard: None,
         effect: EffectExpr::MoveReferencedCards {
@@ -3006,6 +3018,8 @@ fn a_scoped_floating_quest_trigger_queues_each_matching_quest_and_ignores_oppone
     let trigger = TriggeredAbility {
         id: None,
         trigger: TriggerExpr::CharacterQuested { card: None, player: Some(PlayerRef::You) },
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::GainLore {
@@ -3054,6 +3068,8 @@ fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
     let trigger = TriggeredAbility {
         id: None,
         trigger: TriggerExpr::EndOfTurn,
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::GainLore {
@@ -3950,6 +3966,8 @@ fn play_kind_watcher(id: &str, kind: KindFilter, player: PlayerRef, amount: i32)
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("play_kind_lore").expect("ability id")),
             trigger: TriggerExpr::CardPlayed { kind, player, filter: None },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {
@@ -4131,6 +4149,8 @@ fn filtered_play_triggered(
                 player: PlayerRef::You,
                 filter: Some(filter),
             },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {
@@ -4228,6 +4248,8 @@ fn triggering_card_reference_targets_the_played_character() {
                 player: PlayerRef::You,
                 filter: None,
             },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Exert { target: ObjectRef::TriggeringCard, bind: None },
@@ -4319,6 +4341,8 @@ fn challenge_banish_watcher(
                     participation: *participation,
                     filter: None,
                 },
+                condition: None,
+                condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
                 guard: None,
                 resolution_condition: None,
                 effect: EffectExpr::GainLore {
@@ -4480,6 +4504,8 @@ fn a_challenge_banish_trigger_can_reference_the_banishing_character() {
                 participation: ChallengeParticipation::DefenderVictim,
                 filter: None,
             },
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Banish {

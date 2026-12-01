@@ -15,7 +15,8 @@ use lorcana_core::expression::values::{
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
-    ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, ValueExpr,
+    ObjectTarget, PlayOptionKind, ReferenceExpr, RevealSource, TriggerExpr, TriggeredAbility,
+    ValueExpr,
 };
 use lorcana_core::schema::{CardDefinition, CardKind};
 
@@ -33,6 +34,7 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
         match ability {
             AbilityExpr::Triggered(triggered) => {
                 validate_trigger(path, context, &triggered.trigger, &mut diagnostics);
+                validate_ability_condition(path, triggered, &mut diagnostics);
                 walk_effect(path, context, &triggered.effect, &mut diagnostics);
             }
             AbilityExpr::Activated(activated) => {
@@ -337,6 +339,37 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
             read_cost(path, cost, scope, diagnostics);
         }
         _ => {}
+    }
+}
+
+/// A triggered ability carries exactly one condition shape: the `condition`
+/// field alone, or the legacy paired fields alone with identical
+/// expressions. Mixing the forms, or pairing divergent legacy expressions,
+/// would silently pick one timing over a deliberate difference.
+fn validate_ability_condition(
+    path: &Path,
+    triggered: &TriggeredAbility,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if triggered.condition.is_some()
+        && (triggered.guard.is_some() || triggered.resolution_condition.is_some())
+    {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::MixedAbilityCondition,
+            path,
+            "set `condition`, or the legacy `guard`/`resolution_condition` pair, not both",
+        ));
+        return;
+    }
+    if let (Some(guard), Some(resolution)) = (&triggered.guard, &triggered.resolution_condition) {
+        if guard != resolution {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::DivergentAbilityCondition,
+                path,
+                "guard and resolution_condition differ; map them to reviewed condition \
+                 timings instead of keeping the pair",
+            ));
+        }
     }
 }
 
@@ -1007,13 +1040,13 @@ fn target_references_this_definition(target: &ObjectTarget) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lorcana_core::expression::ability::TriggeredAbility;
+    use lorcana_core::expression::ability::{ConditionTiming, TriggeredAbility};
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
-        BindingId, CardQuery, CardSelection, Chooser, Distinctness, Duration, EffectStepId,
-        KindFilter, OutcomeMetric, PlayerRef, Quantity, SelectionVisibility, UsagePolicy,
-        ValueExpr, Zone,
+        BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Distinctness, Duration,
+        EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate, Quantity,
+        SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
@@ -1203,6 +1236,8 @@ mod tests {
                 card: Some(Box::new(ReferenceExpr::Source)),
                 player: None,
             },
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Sequence(vec![]),
@@ -1220,6 +1255,8 @@ mod tests {
                     player,
                     filter: None,
                 },
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
                 resolution_condition: None,
                 effect: EffectExpr::Sequence(vec![]),
@@ -1249,6 +1286,8 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::CharacterBanishedInChallenge { participation, filter: None },
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
                 resolution_condition: None,
                 effect: EffectExpr::Sequence(vec![]),
@@ -1354,6 +1393,56 @@ mod tests {
         ];
         let diagnostics = validate_references(Path::new("cards/x.ron"), &leaked);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn mixing_condition_forms_is_rejected_and_divergent_pairs_are_flagged() {
+        let ability = |condition: Option<ConditionExpr>,
+                       guard: Option<ConditionExpr>,
+                       resolution: Option<ConditionExpr>| {
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                trigger: TriggerExpr::ThisCardPlayed,
+                condition,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard,
+                resolution_condition: resolution,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::default(),
+            }))
+        };
+        let active = || Some(ConditionExpr::Predicate(Predicate::ControllerIsActive));
+
+        // Both forms at once is ambiguous about which timing applies.
+        let mut definition = character();
+        definition.abilities = vec![ability(active(), active(), None)];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::MixedAbilityCondition]);
+
+        // A divergent legacy pair cannot become one timed condition
+        // silently; it must be reviewed and mapped explicitly.
+        let mut definition = character();
+        definition.abilities = vec![ability(
+            None,
+            active(),
+            Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+                left: Box::new(ValueExpr::Fixed(1)),
+                op: lorcana_core::expression::values::ComparisonOp::Equal,
+                right: Box::new(ValueExpr::Fixed(0)),
+            })),
+        )];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DivergentAbilityCondition]);
+
+        // An identical legacy pair is the intervening shape and stays legal
+        // until the migration rewrites it.
+        let mut definition = character();
+        definition.abilities = vec![ability(None, active(), active())];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
     }
 
     #[test]

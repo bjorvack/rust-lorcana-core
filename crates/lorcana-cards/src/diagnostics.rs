@@ -70,6 +70,13 @@ pub enum DiagnosticCode {
     /// A trigger predicate uses a player scope that cannot be resolved
     /// when triggers match events, such as the iterated player.
     InvalidTriggerScope,
+    /// A triggered ability sets both the `condition` field and the legacy
+    /// `guard`/`resolution_condition` fields.
+    MixedAbilityCondition,
+    /// A triggered ability's legacy `guard` and `resolution_condition`
+    /// carry different expressions, which the single-condition model
+    /// cannot represent without review.
+    DivergentAbilityCondition,
 }
 
 impl DiagnosticCode {
@@ -106,6 +113,8 @@ impl DiagnosticCode {
             Self::DuplicateCostObligation => "duplicate-cost-obligation",
             Self::NonExactCounterQuantity => "non-exact-counter-quantity",
             Self::InvalidTriggerScope => "invalid-trigger-scope",
+            Self::MixedAbilityCondition => "mixed-ability-condition",
+            Self::DivergentAbilityCondition => "divergent-ability-condition",
         }
     }
 }

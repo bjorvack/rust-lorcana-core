@@ -29,6 +29,7 @@ CardFile(
                 trigger: ChallengeDeclared(
                     participation: Defender,
                 ),
+                condition_timing: AtTrigger,
                 effect: Discard(
                     selection: CardSelection(
                         query: CardQuery(

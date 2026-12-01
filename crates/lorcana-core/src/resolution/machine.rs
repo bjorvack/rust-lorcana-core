@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
-use crate::expression::ability::TriggeredAbility;
+use crate::expression::ability::{ConditionTiming, TriggeredAbility};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::effects::{
     AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, ModifierCharacteristic, ObjectRef,
@@ -1075,6 +1075,8 @@ impl Resolver {
                 let ability = TriggeredAbility {
                     id: None,
                     trigger,
+                    condition: None,
+                    condition_timing: ConditionTiming::AtTrigger,
                     guard: None,
                     resolution_condition: None,
                     effect: *effect,
@@ -2368,7 +2370,7 @@ impl Resolver {
                 iterated_player: None,
                 usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
             };
-            if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+            if !self.evaluate_guard(triggered.queue_condition(), &context, state)? {
                 continue;
             }
             let entry = crate::state::BagEntry::new(
@@ -2419,7 +2421,7 @@ impl Resolver {
                 iterated_player: None,
                 usage_key: Some(crate::state::UsageKey::Effect(effect.id)),
             };
-            if !self.evaluate_guard(triggered.guard.as_ref(), &context, state)? {
+            if !self.evaluate_guard(triggered.queue_condition(), &context, state)? {
                 continue;
             }
             let entry = crate::state::BagEntry::new(
@@ -2573,7 +2575,7 @@ impl Resolver {
         let usage_key = context.usage_key;
 
         // The resolution condition is evaluated late, at resolution time.
-        if let Some(condition) = &ability.resolution_condition {
+        if let Some(condition) = ability.resolve_condition() {
             let holds = self.evaluate_condition(condition, &context, state)?;
             if !holds {
                 // The ability resolves according to the resolution-time
@@ -4790,6 +4792,8 @@ mod tests {
                     .expect("ability id"),
             ),
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect,
@@ -5782,7 +5786,7 @@ mod trigger_and_bag_tests {
     //! the trigger lifecycle.
 
     use super::*;
-    use crate::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
+    use crate::expression::ability::{AbilityExpr, AbilityId, ConditionTiming, TriggeredAbility};
     use crate::expression::cost::Placement;
     use crate::expression::values::{
         CardQuery, KindFilter, NameFilter, NameMatchMode, Predicate, TriggerExpr, UsagePolicy,
@@ -5815,6 +5819,8 @@ mod trigger_and_bag_tests {
             abilities: vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: Some(AbilityId::new("on_play").expect("valid")),
                 trigger: TriggerExpr::ThisCardPlayed,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
                 guard,
                 resolution_condition,
                 effect,
@@ -5893,6 +5899,124 @@ mod trigger_and_bag_tests {
             op: crate::expression::values::ComparisonOp::Equal,
             right: Box::new(ValueExpr::Fixed(i32::from(value))),
         })
+    }
+
+    fn definition_with_condition(
+        id: &str,
+        condition: Option<ConditionExpr>,
+        timing: ConditionTiming,
+        usage_policy: UsagePolicy,
+        effect: EffectExpr,
+    ) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.replace('-', " "), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 2,
+                willpower: 2,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: Some(AbilityId::new("on_play").expect("valid")),
+                trigger: TriggerExpr::ThisCardPlayed,
+                condition,
+                condition_timing: timing,
+                guard: None,
+                resolution_condition: None,
+                effect,
+                usage_policy,
+            }))],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    #[test]
+    fn an_intervening_condition_is_checked_again_at_resolution() {
+        // The ability queues while its controller is active; the turn
+        // passes, the intervening condition is false at resolution, and the
+        // queued ability resolves with no effect (the CR intervening-if).
+        let def = definition_with_condition(
+            "test-intervening",
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+            ConditionTiming::Intervening,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the true queue-time check queues the ability"
+        );
+        state.advance_turn().expect("the opponent's turn begins");
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            0,
+            "the intervening condition failed at resolution"
+        );
+    }
+
+    #[test]
+    fn a_trigger_time_condition_blocks_queueing_when_false() {
+        let def = definition_with_condition(
+            "test-at-trigger-false",
+            Some(condition_always(false)),
+            ConditionTiming::AtTrigger,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        run_noop(&mut state, object);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag"),
+            &[],
+            "the false trigger-time condition blocks queueing entirely"
+        );
+    }
+
+    #[test]
+    fn a_resolution_time_condition_queues_even_when_false_at_queue_time() {
+        let def = definition_with_condition(
+            "test-at-resolution-false",
+            Some(condition_always(false)),
+            ConditionTiming::AtResolution,
+            UsagePolicy::Unlimited,
+            gain(5),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the resolution-time condition is not checked at queueing"
+        );
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            0,
+            "false at resolution: the ability resolves with no effect"
+        );
     }
 
     #[test]
@@ -6017,6 +6141,8 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: Some(AbilityId::new("on_play").expect("valid")),
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: gain(1),
@@ -6073,6 +6199,8 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: Some(AbilityId::new("on_play").expect("valid")),
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: gain(1),
@@ -6289,6 +6417,8 @@ mod trigger_and_bag_tests {
             let ability = crate::expression::ability::TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
                 resolution_condition: None,
                 effect: gain(1),
@@ -6349,6 +6479,8 @@ mod trigger_and_bag_tests {
             let ability = crate::expression::ability::TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
                 resolution_condition: None,
                 effect: gain(amount),
@@ -6444,6 +6576,8 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Sequence(vec![

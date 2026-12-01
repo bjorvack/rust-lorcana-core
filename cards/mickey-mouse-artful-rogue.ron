@@ -34,6 +34,7 @@ CardFile(
                     kind: Action,
                     player: You,
                 ),
+                condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(

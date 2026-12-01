@@ -29,6 +29,7 @@ CardFile(
                     kind: Song,
                     player: You,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Sequence([
                         LookAt(

@@ -33,6 +33,7 @@ CardFile(
             )),
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
                 guard: Some(Predicate(ValueComparison(
                     left: Count(Query(CardQuery(
                         zone: Hand,

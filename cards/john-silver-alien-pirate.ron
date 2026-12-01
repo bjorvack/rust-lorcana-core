@@ -28,6 +28,7 @@ CardFile(
         abilities: [
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
@@ -55,6 +56,7 @@ CardFile(
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),
+                condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(

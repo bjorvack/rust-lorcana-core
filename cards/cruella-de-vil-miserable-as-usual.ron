@@ -27,6 +27,7 @@ CardFile(
                 trigger: CharacterBanishedInChallenge(
                     participation: DefenderVictim,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveCards(
                         selection: CardSelection(

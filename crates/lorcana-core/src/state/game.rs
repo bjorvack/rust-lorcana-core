@@ -2725,7 +2725,7 @@ impl Default for ZoneTransitionBatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::expression::ability::TriggeredAbility;
+    use crate::expression::ability::{ConditionTiming, TriggeredAbility};
     use crate::expression::effects::EffectExpr;
     use crate::expression::values::{
         CardQuery, ConditionExpr, CountSource, EventQuery, KindFilter, PaymentKind, PaymentPurpose,
@@ -2878,6 +2878,8 @@ mod tests {
         let trigger = TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {
