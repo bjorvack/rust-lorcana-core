@@ -139,7 +139,8 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
   `set-1-drafts.ron` stay hand-formatted because they carry comments and
   provenance the formatter would drop, and test fixtures are never touched.
 - Display-text fidelity is audited by
-  `crates/lorcana-cards/tests/card_text_fidelity.rs`: a hard ability-name
+  `crates/lorcana-cards/tests/card_text_fidelity.rs` over
+  `CardDefinition::rules_text()`: a hard ability-name
   count check (every ALL-CAPS printed ability name needs at least one
   encoded ability or effect) and an advisory word-to-field audit
   (`opposing`, `may`, `up to`, `your`, `another`/`other`) over

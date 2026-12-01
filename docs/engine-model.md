@@ -221,7 +221,7 @@ Official checkpoints are defined by [CR 1.8.1](https://lorcana.gg/rules/comprehe
 This prevents transient lethal damage from incorrectly banishing a character and preserves causation when several cards leave play simultaneously.
 
 The implementation scans only events committed since the last check (a
-scan watermark on the resolver), evaluates trigger guards at queue time,
+scan watermark on the resolver), evaluates trigger conditions with `AtTrigger` or `Intervening` timing at queue time,
 and applies all lethal-damage results found in a pass together before
 repeating. Play events carry the created in-play object as event-time
 provenance, so trigger matching does not depend on where the card is when

@@ -2,14 +2,14 @@
 
 Card definitions are authored in RON and loaded into a validated registry. The schema is versioned, strongly typed, and composable.
 
-The examples below are target syntax for schema version 1. Exact field names may be refined before implementation, but the structural principles are stable.
+The examples below use schema version 2, the only version the loader accepts. Version 1 files are rewritten by `lorcana-cli migrate` (see [Schema evolution](#schema-evolution)). Exact field names may be refined before implementation, but the structural principles are stable.
 
 ## Principles
 
 1. **One card, one definition.** The card's mechanics are represented once, not split across special cases.
 2. **Names and inks are collections.** This future-proofs dual-named and dual-ink cards.
 3. **Kind determines required statistics.** A character must have strength, willpower, and lore; an action must not.
-4. **Rules text is not behavior.** The `text` field is for display and audit.
+4. **Rules text is not behavior.** Printed text (per-ability `text`, an action's `text`) is for display and audit; reminder text is generated from typed data.
 5. **Unknown fields fail.** Typos must be caught during validation.
 6. **All effects are typed AST nodes.** The engine does not interpret prose.
 7. **Identity is set-free.** A definition is identified by its full name, never by set or collector number; sets belong to printings.
@@ -82,7 +82,7 @@ Sets are declared once in a manifest and are never duplicated as card metadata. 
 ```ron
 // cards/sets/set-1.ron
 SetDef(
-    schema_version: 1,
+    schema_version: 2,
     number: 1,
     code: Some("tfc"),
     name: "The First Chapter",
@@ -97,7 +97,7 @@ Each card file holds one gameplay definition and all of its printings:
 
 ```ron
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "smash",
         name: "Smash",
@@ -108,12 +108,10 @@ CardFile(
         kind: Action(song: false),
         classifications: [],
         text: "Deal 3 damage to chosen character.",
-        keywords: [],
-        abilities: [],
         effects: [
             DealDamage(
                 target: Select(CardSelection(
-                    query: CardQuery(zone: Play, owner: Any, card_type: Character),
+                    query: AnyCharacter,
                     quantity: Exactly(1),
                 )),
                 amount: Exactly(Fixed(3)),
@@ -191,15 +189,13 @@ A triggered ability can compose selectors, values, optional effects, and result 
 ```ron
 abilities: [
     Triggered(TriggeredAbility(
+        name: Some("GLEAM AND GLOW"),
+        text: Some("When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way."),
         trigger: ThisCardPlayed,
         effect: Sequence([
             RemoveDamage(
                 target: Select(CardSelection(
-                    query: CardQuery(
-                        zone: Play,
-                        owner: You,
-                        card_type: Character,
-                    ),
+                    query: YourCharacter,
                     quantity: Exactly(1),
                 )),
                 amount: UpTo(Fixed(3)),
@@ -221,10 +217,53 @@ This example shows the target Rapunzel – Gifted with Healing pattern: the numb
 A card has:
 
 - `keywords`: keyword instances such as Rush, Ward, Bodyguard, Support, Shift, and Singer.
-- `abilities`: triggered, activated, and static abilities.
+- `abilities`: triggered, activated, static, and replacement abilities, plus `Unencoded` placeholders.
 - `effects`: action resolution effects.
 
-Keyword and story ability names should be represented as metadata or stable local IDs. Some later cards reference a named ability, so a named ability should not be treated as pure display metadata forever.
+### Ability names and ids
+
+Every card-authored ability carries its printed `name` (for example `GLEAM AND GLOW`); a missing name fails validation with `missing-ability-name`. Only engine-synthesized abilities, such as the Support trigger a keyword produces, omit it.
+
+The ability `id` is derived from the name unless set explicitly (`AbilityId::from_name`): lowercased, apostrophes dropped, each run of other non-alphanumeric characters becomes one underscore, and leading or trailing underscores are trimmed. `YOU GOT A PROBLEM?` becomes `you_got_a_problem` and `THAT'S NO BLIZZARD` becomes `thats_no_blizzard`. Grants and references resolve either the explicit id or the derived one. Two abilities of one definition whose names derive the same id fail with `duplicate-ability-name`.
+
+### Printed text
+
+Printed text is stored where it is printed:
+
+- Each ability has an optional `text` holding that ability's rules text (without the name).
+- `CardDefinition.text` is only an action's effect text. The field is omitted when empty, and a non-action definition that sets it is rejected with `misplaced-card-text`.
+- Keyword reminder text is generated from the typed keyword (`keyword_reminder_text`, which uses the card name to complete same-name Shift wording) and never stored.
+- Every song's singing reminder is generated from the song's cost (`song_reminder_text`) and never stored.
+
+`CardDefinition::rules_text()` assembles the full printed text, one line per block: the song reminder, each keyword with its generated reminder, each ability's printed line (name, then text), then the action's `text`. It is display and audit data; the engine never reads it.
+
+### Triggered ability conditions and triggers
+
+A triggered ability has one optional `condition` plus a `condition_timing`:
+
+| `condition_timing` | The condition is checked |
+| --- | --- |
+| `AtTrigger` (default) | when the trigger is queued |
+| `AtResolution` | when the ability resolves |
+| `Intervening` | at queue time and again at resolution |
+
+The legacy `guard` and `resolution_condition` fields are version-1 input only. A version-2 file that sets either is rejected with `legacy-ability-condition`; `lorcana-cli migrate` maps an identical pair to `Intervening` and refuses a pair whose expressions differ (`divergent-ability-condition`) or a card that sets `condition` together with the pair (`mixed-ability-condition`).
+
+`trigger` is the primary trigger and `triggers` lists additional ones. Each occurrence is an independent trigger opportunity of the same named ability, so "when you play this character and whenever she quests" is one ability. Listing the same trigger twice fails with `duplicate-ability-trigger`.
+
+### Named selectors and inline selections
+
+Wherever a `CardQuery` appears, RON accepts either an explicit `CardQuery(..)` or a named selector: `AnyCharacter`, `YourCharacter`, `OpposingCharacter`, `YourHand`, `YourDeck`, `YourDiscardItems` (`NamedSelector`). The loader expands the name to the explicit query, so the engine only sees explicit queries. When a query equals a selector's expansion, serialization writes the selector name back, which keeps ownership words visible in canonical card files.
+
+A single-target effect may take `target: Select(CardSelection(..))` directly. The selection is its own single-use binding and cannot be referenced later; reuse across steps still goes through `Select(selection: .., bind: "name")` and `Referenced(Binding("name"))`.
+
+### Play options
+
+A song gets its Sing play option from the song kind (`Action(song: true)`). Listing an explicit Sing option on a song fails with `redundant-play-option`. Other play options stay explicit.
+
+### Unencoded placeholders
+
+`AbilityExpr::Unencoded { name, kind, text }` and `EffectExpr::Unencoded { text }` record a printed ability that is not encoded yet. `kind` is `Triggered`, `Activated`, `Static`, or `Replacement`. A placeholder loads in lenient mode so an in-progress set can be tested, and validation reports each one with `unencoded-ability`, naming the card and the ability. Strict loading fails on it.
 
 ## Validation
 
@@ -243,6 +282,7 @@ Keyword and story ability names should be represented as metadata or stable loca
 - Valid classifications and ink types.
 - Valid card kind combinations.
 - `song: true` only on actions.
+- Version-2 authoring shape (checked on the file as written, before load-time expansion): every ability is named, no triggered ability uses the legacy condition pair, no song lists a Sing option, and only an action carries definition-level `text`.
 
 The concrete numeric bounds are: ink cost `0..=10`, printed character
 statistics `0..=99`, keyword parameters positive, and release dates
@@ -264,13 +304,38 @@ free — free play is its own play option, not an empty cost expression.
 
 Validation should produce file paths, line or column information where available, and stable machine-readable error codes.
 
+### Diagnostics added in version 2
+
+| Code | Meaning |
+| --- | --- |
+| `missing-ability-name` | A card-authored ability has no `name` |
+| `legacy-ability-condition` | A version-2 triggered ability uses `guard`/`resolution_condition` |
+| `redundant-play-option` | A song lists the Sing option its song kind already provides |
+| `misplaced-card-text` | A non-action definition sets `text` |
+| `migration-mismatch` | The migration could not rewrite a card without changing its loaded semantics or printed text |
+| `unencoded-ability` | A card carries an `Unencoded` placeholder |
+
+### Strictness and the CLI
+
+`CardRegistry::build_with` takes a `Strictness`:
+
+- `Strict` (what `CardRegistry::build` uses) fails on every diagnostic, placeholders included.
+- `Lenient` tolerates only `unencoded-ability`; every other diagnostic stays fatal.
+- `MigrationInput` is the migration's before-snapshot: version-1 files and manifests load without an unsupported-version error, and placeholders are tolerated as in `Lenient`.
+
+`lorcana-cli validate` loads the catalog leniently and lists the placeholders; with `--strict` it exits non-zero while any exist.
+
 ## Schema evolution
 
-- Every card file and set manifest carries `schema_version`.
+- Every card file and set manifest carries `schema_version`; the current version is 2 (`SchemaVersion::CURRENT`).
 - Additive fields and variants are preferred.
 - Renaming or changing semantics requires a migration and a version bump.
 - Unknown future variants must fail validation until their runtime is implemented.
-- Do not silently reinterpret old schema versions.
+- Do not silently reinterpret old schema versions: the loader rejects version 1 with `unsupported-schema-version` and does not read it.
+
+Version 2 requires ability names, stores text per ability with generated reminders, replaces the `guard`/`resolution_condition` pair with `condition` plus `condition_timing`, derives the Sing option from the song kind, and writes named selectors and inline single-use selections.
+
+`lorcana-cli migrate` rewrites version-1 top-level `cards/*.ron` and the set manifest. It writes nothing unless every card migrates, every card's printed text reassembles exactly through `rules_text()`, and the loaded registry is semantically equal before and after (same effective conditions per timing, effects, keywords, play options, statistics and printings, with every ability id still resolving). Otherwise it reports each offending card (`migration-mismatch`, `divergent-ability-condition`, `mixed-ability-condition`) and leaves every file untouched. On success it prints the condition mapping per legacy pair and the cards whose abilities were reordered into printed order.
 
 ## Errata and printings
 

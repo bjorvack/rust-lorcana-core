@@ -61,7 +61,7 @@ If a card requires behavior not yet expressible by the AST, the design must be e
 
 ### No runtime text parsing
 
-The configured `text` field is used for display, review, and audit. It is not parsed to determine behavior. A card’s semantic definition and its printed text may drift if official errata are discovered; the current official interpretation is authoritative, not the string.
+Printed text (per-ability `text`, an action's `text`, and the generated reminder text assembled by `rules_text()`) is used for display, review, and audit. It is not parsed to determine behavior. A card’s semantic definition and its printed text may drift if official errata are discovered; the current official interpretation is authoritative, not the string.
 
 ### Deterministic execution
 

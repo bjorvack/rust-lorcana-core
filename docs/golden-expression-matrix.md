@@ -28,9 +28,9 @@ The cases share one timing model and one binding discipline. Sketches below rely
 
 | Evaluation time | Applies to | Golden cases |
 | --- | --- | --- |
-| Queue time | Trigger guards: is the ability allowed to trigger at all | Port Authority (receipt is *not* checked here) |
+| Queue time | Trigger conditions with `AtTrigger` or `Intervening` timing: is the ability allowed to trigger at all | Port Authority (receipt is *not* checked here) |
 | Choice time | Selection legality and eligibility from current state | Support target, I2I singer set, Thomas O'Malley reveals |
-| Resolution time | Triggered and activated effect values, calculated once and stored | Support amount, Rapunzel draw count, Ursula lore lost |
+| Resolution time | Conditions with `AtResolution` or `Intervening` timing, plus triggered and activated effect values, calculated once and stored | Support amount, Rapunzel draw count, Ursula lore lost |
 | Continuous | Static-ability modifiers, recalculated while active | Not exercised by a golden case; see [expression-semantics.md](expression-semantics.md#current-resolved-once-continuous-and-historical-values) |
 | Historical | Event queries over recorded provenance | Intense Research ink-drop payment, I2I singer count |
 
@@ -489,7 +489,8 @@ The usage receipt is consumed only by a successful full resolution; queueing doe
 ```text
 TriggeredAbility {
     trigger: AtEvent(EndOfTurn { player: Controller }),
-    resolution_condition: Exerted(Source),
+    condition: Exerted(Source),
+    condition_timing: AtResolution,
     effect: Sequence([
         Optional(LookAt { group: Inkwell(Controller), visibility: PrivateTo(Controller),
                           bind: "look_outcome" }),
