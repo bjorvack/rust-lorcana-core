@@ -137,6 +137,7 @@ fn the_bag_exhausts_with_each_ability_resolved_once() {
             triggers: Vec::new(),
             origin: None,
             name: None,
+            text: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,

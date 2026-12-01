@@ -12,8 +12,7 @@
 - [x] 1.4a Add `AbilityExpr::Unencoded` and `EffectExpr::Unencoded` with the `unencoded-ability` diagnostic, and verify validation reports each placeholder by card and ability name.
 - [x] 1.4b Add `lorcana-cli validate [--strict]`, and verify strict mode exits non-zero on a fixture with a placeholder while non-strict loading succeeds and lists it.
 - [x] 1.4c Reject game setup for decks containing placeholders with a typed error, and verify no game state is created.
-- [ ] 1.5 Add per-ability `text` and generated keyword reminder text, and verify display output for each Set 1 keyword.
-
+- [x] 1.5 Add per-ability `text` and generated keyword reminder text, and verify display output for each Set 1 keyword.
 ## 2. Migration
 
 - [ ] 2.1 Bump the schema to version 2 and add `lorcana-cli migrate` with a loaded-semantics equality gate, and verify a failing migration reports the card.

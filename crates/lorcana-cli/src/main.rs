@@ -756,6 +756,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                 triggers: Vec::new(),
                 origin: None,
                 name: None,
+                text: None,
                 condition: None,
                 condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
                 guard: None,
@@ -769,6 +770,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
             AbilityExpr::Activated(Box::new(ActivatedAbility {
                 id: AbilityId::new("sample_activated").map_err(|error| error.to_string())?,
                 name: None,
+                text: None,
                 cost: CostExpr::Exert(Box::new(selection(
                     Zone::Play,
                     PlayerRef::You,
@@ -784,6 +786,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
             AbilityExpr::Static(Box::new(StaticAbility {
                 id: None,
                 name: None,
+                text: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
                 modifier: StaticModifier::Characteristic {
@@ -819,6 +822,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
             AbilityExpr::Static(Box::new(StaticAbility {
                 id: None,
                 name: None,
+                text: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
                 modifier: StaticModifier::PreventChallenge {
@@ -847,6 +851,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
             AbilityExpr::Static(Box::new(StaticAbility {
                 id: None,
                 name: None,
+                text: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
                 modifier: StaticModifier::AdditionalInk { player: PlayerRef::You, amount: 1 },
@@ -857,6 +862,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
             AbilityExpr::Replacement(Box::new(ReplacementAbility {
                 id: None,
                 name: None,
+                text: None,
                 applies_to: condition(),
                 effect: EffectExpr::Banish {
                     target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),

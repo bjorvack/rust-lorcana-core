@@ -109,6 +109,9 @@ pub struct TriggeredAbility {
     /// version-2 files; optional until the migration rewrites the corpus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The printed rules text for this ability, for display and audit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     /// What causes the ability to trigger.
     pub trigger: TriggerExpr,
     /// Additional independent trigger occurrences owned by the same
@@ -210,6 +213,9 @@ pub struct ActivatedAbility {
     /// until the migration rewrites the corpus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The printed rules text for this ability, for display and audit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     /// The cost paid before the effect resolves.
     pub cost: CostExpr,
     /// How often the ability may be used.
@@ -344,6 +350,9 @@ pub struct StaticAbility {
     /// until the migration rewrites the corpus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The printed rules text for this ability, for display and audit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     /// When the ability applies; always when omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<ConditionExpr>,
@@ -365,6 +374,9 @@ pub struct ReplacementAbility {
     /// until the migration rewrites the corpus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The printed rules text for this ability, for display and audit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     /// The proposed events this replacement may rewrite.
     pub applies_to: ConditionExpr,
     /// The rewriting clause.
@@ -386,6 +398,110 @@ pub enum UnencodedAbilityKind {
     Static,
     /// A replacement ability.
     Replacement,
+}
+
+/// The printed rules text for one ability, for display and audit.
+///
+/// Reminder text for keywords is generated from the typed keyword data
+/// instead of being stored.
+pub trait AbilityText {
+    /// The stored per-ability text, if any.
+    fn stored_text(&self) -> Option<&str>;
+}
+
+impl AbilityText for TriggeredAbility {
+    fn stored_text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+}
+
+impl AbilityText for ActivatedAbility {
+    fn stored_text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+}
+
+impl AbilityText for StaticAbility {
+    fn stored_text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+}
+
+impl AbilityText for ReplacementAbility {
+    fn stored_text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+}
+
+/// Generates the reminder sentence for a keyword instance from its typed
+/// parameters, matching the current official template wording.
+#[must_use]
+pub fn keyword_reminder_text(keyword: &crate::expression::Keyword) -> String {
+    use crate::expression::Keyword;
+    match keyword {
+        Keyword::Evasive => {
+            "Evasive (Only characters with Evasive can challenge this character.)".to_owned()
+        }
+        Keyword::Rush => {
+            "Rush (This character can challenge the turn they're played.)".to_owned()
+        }
+        Keyword::Bodyguard => {
+            "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)".to_owned()
+        }
+        Keyword::Reckless => {
+            "Reckless (This character can't quest and must challenge each turn if able.)"
+                .to_owned()
+        }
+        Keyword::Support => {
+            "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)".to_owned()
+        }
+        Keyword::Ward => {
+            "Ward (Opponents can't choose this character except to challenge.)".to_owned()
+        }
+        Keyword::Challenger(amount) => {
+            format!("Challenger +{amount} (While challenging, this character gets +{amount} {{S}}.)")
+        }
+        Keyword::Singer(amount) => {
+            format!("Singer {amount} (This character counts as cost {amount} to sing songs.)")
+        }
+        Keyword::Shift { cost, .. } => {
+            let amount = match cost.as_ref() {
+                CostExpr::Ink(ValueExpr::Fixed(fixed)) => *fixed,
+                _ => 0,
+            };
+            format!(
+                "Shift {amount} (You may pay {amount} {{I}} to play this on top of one of your characters.)"
+            )
+        }
+    }
+}
+
+#[cfg(test)]
+mod ability_text_tests {
+    use super::keyword_reminder_text;
+    use crate::expression::cost::{CostExpr, ShiftTargetRequirement};
+    use crate::expression::keyword::Keyword;
+    use crate::expression::values::ValueExpr;
+
+    #[test]
+    fn reminder_text_follows_the_typed_keyword() {
+        assert!(keyword_reminder_text(&Keyword::Evasive).contains("Evasive"));
+        assert!(keyword_reminder_text(&Keyword::Ward).contains("Opponents"));
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Challenger(2)),
+            "Challenger +2 (While challenging, this character gets +2 {S}.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Singer(5)),
+            "Singer 5 (This character counts as cost 5 to sing songs.)"
+        );
+        let shift = keyword_reminder_text(&Keyword::Shift {
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(3))),
+            target_requirement: ShiftTargetRequirement::SameName,
+        });
+        assert!(shift.contains("Shift 3"), "{shift}");
+        assert!(shift.contains("3 {I}"), "{shift}");
+    }
 }
 
 /// The ability categories a card can carry.
