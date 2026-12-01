@@ -48,7 +48,10 @@ Cover:
 - unsupported kind or effect variants,
 - invalid cost composition,
 - invalid name matching,
-- malformed RON.
+- malformed RON,
+- the version-2 authoring shape: `missing-ability-name`, `legacy-ability-condition`, `redundant-play-option`, `misplaced-card-text`,
+- `unencoded-ability` reported in `Lenient` mode and fatal in `Strict` mode,
+- the schema migration: a refused migration names the card and writes nothing, and a successful one loads and is canonically formatted.
 
 ### 2. Registry tests
 
@@ -84,7 +87,7 @@ Cover official sections with targeted scenarios:
 
 - game-state checks,
 - bag ordering,
-- trigger guards versus resolution conditions,
+- condition timings (`AtTrigger`, `AtResolution`, `Intervening`),
 - once-per-resolution behavior,
 - nested action timing,
 - quest timing,
@@ -132,6 +135,10 @@ Cover:
 - last-known characteristics,
 - optional outcomes,
 - modal outcomes.
+
+#### Text-fidelity audit
+
+`crates/lorcana-cards/tests/card_text_fidelity.rs` audits the Set 1 catalog against `CardDefinition::rules_text()` and the typed data only; it reads no stored whole-card text string. It has a hard check that every ALL-CAPS printed ability name has at least one encoded ability or effect, and an advisory word-to-field audit (`opposing`, `may`, `up to`, `your`, `another`/`other`) over the reminder-stripped text. An audit hit is resolved by fixing the data or by recording a non-empty `interpretation` in `cards/sets/set-1-coverage.ron`.
 
 ### 7. Card behavior tests
 

@@ -21,5 +21,5 @@
 
 ## 3. Documentation and gate
 
-- [ ] 3.1 Update `docs/card-schema.md`, `docs/expression-semantics.md` and the golden matrix examples to the new vocabulary.
-- [ ] 3.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+- [x] 3.1 Update `docs/card-schema.md`, `docs/expression-semantics.md` and the golden matrix examples to the new vocabulary.
+- [x] 3.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.

@@ -70,6 +70,8 @@ AnyNumber
 AllMatching
 ```
 
+A `CardQuery` may be written as a named selector (`AnyCharacter`, `YourCharacter`, `OpposingCharacter`, `YourHand`, `YourDeck`, `YourDiscardItems`), which the loader expands to the explicit query. A single-target effect may also take `Select(CardSelection(..))` as its target: the selection is an implicit single-use binding that cannot be referenced again, and multi-step reuse keeps an explicit `bind`.
+
 Important distinctions:
 
 - “Up to 2 chosen characters” selects distinct card instances.
@@ -305,18 +307,23 @@ A triggered ability should be represented as:
 
 ```text
 TriggeredAbility
+├── name: String               (printed ability name; required on authored abilities)
 ├── trigger: TriggerExpr
-├── guard: ConditionExpr
-├── resolution_condition: ConditionExpr
+├── triggers: [TriggerExpr]    (additional trigger occurrences)
+├── condition: ConditionExpr?
+├── condition_timing: AtTrigger | AtResolution | Intervening
 ├── effect: EffectExpr
 └── usage_policy: UsagePolicy
 ```
+
+`guard` and `resolution_condition` are the version-1 form of `condition`; only `lorcana-cli migrate` reads them (see [card-schema.md](card-schema.md#triggered-ability-conditions-and-triggers)).
 
 An activated ability should be represented as:
 
 ```text
 ActivatedAbility
 ├── id: AbilityId
+├── name: String
 ├── cost: CostExpr
 ├── usage_policy: UsagePolicy
 └── effect: EffectExpr
@@ -414,8 +421,9 @@ Do not conflate the following:
 
 | Concept | Meaning |
 | --- | --- |
-| Trigger guard | Whether the ability is currently allowed to trigger |
-| Resolution condition | Whether its condition is true when it resolves |
+| Condition at trigger time (`AtTrigger`) | Whether the ability is currently allowed to trigger |
+| Condition at resolution (`AtResolution`) | Whether its condition is true when it resolves |
+| Intervening condition (`Intervening`) | The same condition, checked both when queued and when resolving |
 | Usage receipt | Whether this particular ability instance fully resolved already |
 | Alternative triggers | Each condition independently creates a trigger |
 | Compound trigger | One event predicate must be satisfied |
@@ -426,9 +434,10 @@ Official rules [CR 6.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-2) cov
 
 “Once per turn” checks successful full resolution, not merely whether the trigger entered the bag. See the Port Authority discussion in the [Hyperia City set notes](https://disneylorcana.com/en/news/2026/10/disney-lorcana-tcg-set-release-notes-hyperia-city/).
 
-The implementation evaluates guards when the trigger is queued and
-resolution conditions when it resolves, and never consumes a receipt by
-queueing. Once-per-turn receipts live on game state (keyed per ability
+The implementation evaluates a `condition` when the trigger is queued
+(`AtTrigger`, `Intervening`) and when it resolves (`AtResolution`,
+`Intervening`) according to its `condition_timing`, and never consumes a
+receipt by queueing. Once-per-turn receipts live on game state (keyed per ability
 instance or per generated trigger, observable by state checks); once-per-
 resolution receipts live in the resolution context. An exhausted receipt
 resolves as an explicit, observable no-effect outcome, distinct from not
@@ -450,11 +459,12 @@ payment modifier or free play ([CR 1.5.4](https://lorcana.gg/rules/comprehensive
 `ObjectRef::TriggeringCard` lets the resolving effect use the played card
 identified by the event rather than the watching card.
 
-Independent trigger clauses are separate `TriggeredAbility` values even
-when card text places them in one sentence. A John Silver-style “when you
-play this character and whenever he quests” ability therefore has one play
-trigger and one quest trigger that happen to carry equivalent effects; the
-events are alternatives, never a conjunction ([CR 6.2.6](https://lorcana.gg/rules/comprehensive-rules/#r-6-2-6)).
+Independent trigger clauses are separate trigger occurrences of one
+`TriggeredAbility`: `trigger` plus the entries of `triggers`. A John
+Silver-style “when you play this character and whenever he quests” ability
+therefore is one named ability with a play trigger and a quest trigger, each
+an independent trigger opportunity that queues its own instance of the
+shared effect; the events are alternatives, never a conjunction ([CR 6.2.6](https://lorcana.gg/rules/comprehensive-rules/#r-6-2-6)).
 
 Challenge-declaration triggers use the roles fixed during declaration
 ([CR 4.6.1-4.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-1)):
@@ -515,8 +525,8 @@ two simultaneous triggers can move the same card, resolving one first means
 the later reference finds no card in the discard rather than chasing it
 into hand or another zone.
 
-`Predicate::ControllerIsActive` encodes “during your turn” in guards and
-resolution conditions. It compares the active player with the resolving
+`Predicate::ControllerIsActive` encodes “during your turn” in trigger
+conditions. It compares the active player with the resolving
 ability's controller; negating it covers opponent-turn conditions.
 
 ## Durations
