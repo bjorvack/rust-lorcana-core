@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "shield-of-virtue",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "FIREPROOF {E}, 3 {I} — Ready chosen character. They can\'t quest for the rest of this turn.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "fireproof",
+                name: Some("FIREPROOF"),
+                text: Some("{E}, 3 {I} — Ready chosen character. They can\'t quest for the rest of this turn."),
                 cost: All([
                     ExertSource,
                     Ink(Fixed(3)),
@@ -25,11 +26,7 @@ CardFile(
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

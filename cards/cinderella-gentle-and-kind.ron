@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "cinderella-gentle-and-kind",
         name: CardName(
@@ -22,13 +22,14 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "Singer 5 (This character counts as cost 5 to sing songs.)\nA WONDERFUL DREAM {E} — Remove up to 3 damage from chosen Princess character.",
         keywords: [
             Singer(5),
         ],
         abilities: [
             Activated(ActivatedAbility(
                 id: "a_wonderful_dream",
+                name: Some("A WONDERFUL DREAM"),
+                text: Some("{E} — Remove up to 3 damage from chosen Princess character."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Sequence([

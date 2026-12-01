@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "tamatoa-so-shiny",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Villain",
         ],
-        text: "WHAT HAVE WE HERE? When you play this character and whenever he quests, you may return an item card from your discard to your hand.\nGLAM This character gets +1 {L} for each item you have in play.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("WHAT HAVE WE HERE?"),
+                text: Some("When you play this character and whenever he quests, you may return an item card from your discard to your hand."),
                 trigger: ThisCardPlayed,
                 triggers: [
                     CharacterQuested(
@@ -34,11 +35,7 @@ CardFile(
                 effect: Optional(
                     effect: MoveCards(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Discard,
-                                owner: You,
-                                card_type: Item,
-                            ),
+                            query: YourDiscardItems,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,
@@ -55,6 +52,8 @@ CardFile(
                 usage_policy: Unlimited,
             )),
             Static(StaticAbility(
+                name: Some("GLAM"),
+                text: Some("This character gets +1 {L} for each item you have in play."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: Characteristic(
                     target: Source,

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "dr-facilier-agent-provocateur",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Dr. Facilier.)\nINTO THE SHADOWS Whenever one of your other characters is banished in a challenge, you may return that card to your hand.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(5)),
@@ -31,6 +30,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("INTO THE SHADOWS"),
+                text: Some("Whenever one of your other characters is banished in a challenge, you may return that card to your hand."),
                 trigger: CharacterBanishedInChallenge(
                     participation: AnotherControlledVictim,
                 ),

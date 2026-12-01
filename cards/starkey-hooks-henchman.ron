@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "starkey-hooks-henchman",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Ally",
             "Pirate",
         ],
-        text: "AYE AYE, CAPTAIN While you have a Captain character in play, this character gets +1 {L}.",
         abilities: [
             Static(StaticAbility(
+                name: Some("AYE AYE, CAPTAIN"),
+                text: Some("While you have a Captain character in play, this character gets +1 {L}."),
                 condition: Some(Predicate(CardExists(CardQuery(
                     zone: Play,
                     owner: You,

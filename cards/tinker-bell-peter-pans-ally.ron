@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "tinker-bell-peter-pans-ally",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Ally",
             "Fairy",
         ],
-        text: "Evasive (Only characters with Evasive can challenge this character.)\nLOYAL AND DEVOTED Your characters named Peter Pan gain Challenger +1. (They get +1 {S} while challenging.)",
         keywords: [
             Evasive,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("LOYAL AND DEVOTED"),
+                text: Some("Your characters named Peter Pan gain Challenger +1. (They get +1 {S} while challenging.)"),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(
                     target: Query(CardQuery(

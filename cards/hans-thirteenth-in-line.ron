@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "hans-thirteenth-in-line",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Villain",
             "Prince",
         ],
-        text: "STAGE A LITTLE ACCIDENT Whenever this character quests, you may deal 1 damage to chosen character.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("STAGE A LITTLE ACCIDENT"),
+                text: Some("Whenever this character quests, you may deal 1 damage to chosen character."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),
@@ -32,11 +33,7 @@ CardFile(
                 effect: Optional(
                     effect: DealDamage(
                         target: Select(CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

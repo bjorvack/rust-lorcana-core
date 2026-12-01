@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "flynn-rider-charming-rogue",
         name: CardName(
@@ -22,10 +22,10 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "HERE COMES THE SMOLDER Whenever this character is challenged, the challenging player chooses and discards a card.",
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("here_comes_the_smolder"),
+                name: Some("HERE COMES THE SMOLDER"),
+                text: Some("Whenever this character is challenged, the challenging player chooses and discards a card."),
                 trigger: ChallengeDeclared(
                     participation: Defender,
                 ),

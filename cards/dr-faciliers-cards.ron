@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "dr-faciliers-cards",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "THE CARDS WILL TELL {E} — You pay 1 {I} less for the next action you play this turn.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "the_cards_will_tell",
+                name: Some("THE CARDS WILL TELL"),
+                text: Some("{E} — You pay 1 {I} less for the next action you play this turn."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: CreatePaymentReduction(

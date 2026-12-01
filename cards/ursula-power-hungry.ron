@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "ursula-power-hungry",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "IT\'S TOO EASY! When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("IT\'S TOO EASY!"),
+                text: Some("When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([

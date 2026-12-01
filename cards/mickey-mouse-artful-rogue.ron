@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mickey-mouse-artful-rogue",
         name: CardName(
@@ -21,7 +21,6 @@ CardFile(
             "Floodborn",
             "Hero",
         ],
-        text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Mickey Mouse.)\nMISDIRECTION Whenever you play an action, chosen opposing character can\'t quest during their next turn.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(5)),
@@ -30,34 +29,26 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("MISDIRECTION"),
+                text: Some("Whenever you play an action, chosen opposing character can\'t quest during their next turn."),
                 trigger: CardPlayed(
                     kind: Action,
                     player: You,
                 ),
                 condition_timing: AtTrigger,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Opponent,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: CanQuest,
-                        amount: Resolved(Fixed(0)),
-                        operation: Set,
-                        duration: DuringNextTurnOfTargetController,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: CanQuest,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: DuringNextTurnOfTargetController,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

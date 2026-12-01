@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "prince-eric-dashing-and-brave",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "Challenger +2 (While challenging, this character gets +2 {S}.)",
         keywords: [
             Challenger(2),
         ],

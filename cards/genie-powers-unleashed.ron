@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "genie-powers-unleashed",
         name: CardName(
@@ -21,7 +21,6 @@ CardFile(
             "Floodborn",
             "Hero",
         ],
-        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Genie.)\nEvasive (Only characters with Evasive can challenge this character.)\nPHENOMENAL COSMIC POWER! Whenever this character quests, you may play an action with cost 5 or less for free.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(6)),
@@ -31,6 +30,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("PHENOMENAL COSMIC POWER!"),
+                text: Some("Whenever this character quests, you may play an action with cost 5 or less for free."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),

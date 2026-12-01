@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "simba-returned-king",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "King",
         ],
-        text: "Challenger +4 (While challenging, this character gets +4 {S}.)\nPOUNCE During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
         keywords: [
             Challenger(4),
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("POUNCE"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
                 condition: Some(Predicate(ControllerIsActive)),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(

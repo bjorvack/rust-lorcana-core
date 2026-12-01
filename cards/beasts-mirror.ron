@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "beasts-mirror",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "SHOW ME {E}, 3 {I} — If you have no cards in your hand, draw a card.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "show_me",
+                name: Some("SHOW ME"),
+                text: Some("{E}, 3 {I} — If you have no cards in your hand, draw a card."),
                 cost: All([
                     ExertSource,
                     Ink(Fixed(3)),
@@ -24,11 +25,7 @@ CardFile(
                 usage_policy: Unlimited,
                 effect: If(
                     condition: Predicate(ValueComparison(
-                        left: Count(Query(CardQuery(
-                            zone: Hand,
-                            owner: You,
-                            card_type: Any,
-                        ))),
+                        left: Count(Query(YourHand)),
                         op: Equal,
                         right: Fixed(0),
                     )),

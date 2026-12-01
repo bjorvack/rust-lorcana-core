@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "friends-on-the-other-side",
         name: CardName(
@@ -15,18 +15,12 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 3 or more can {E} to sing this song for free.)\nDraw 2 cards.",
+        text: "Draw 2 cards.",
         effects: [
             Draw(
                 player: You,
                 count: Fixed(2),
                 bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "fishbone-quill",
         name: CardName(
@@ -13,19 +13,16 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "GO AHEAD AND SIGN {E} — Put any card from your hand into your inkwell facedown.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "go_ahead_and_sign",
+                name: Some("GO AHEAD AND SIGN"),
+                text: Some("{E} — Put any card from your hand into your inkwell facedown."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: MoveCards(
                     selection: CardSelection(
-                        query: CardQuery(
-                            zone: Hand,
-                            owner: You,
-                            card_type: Any,
-                        ),
+                        query: YourHand,
                         quantity: Exactly(1),
                         chooser: Controller,
                         visibility: Public,

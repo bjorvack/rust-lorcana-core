@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "elsa-snow-queen",
         name: CardName(
@@ -23,32 +23,23 @@ CardFile(
             "Queen",
             "Sorcerer",
         ],
-        text: "FREEZE {E} — Exert chosen opposing character.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "freeze",
+                name: Some("FREEZE"),
+                text: Some("{E} — Exert chosen opposing character."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Opponent,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    Exert(
-                        target: Binding("chosen"),
-                        bind: None,
-                    ),
-                ]),
+                effect: Exert(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
             )),
         ],
     ),

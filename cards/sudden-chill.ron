@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "sudden-chill",
         name: CardName(
@@ -15,7 +15,7 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 2 or more can {E} to sing this song for free.)\nEach opponent chooses and discards a card.",
+        text: "Each opponent chooses and discards a card.",
         effects: [
             ForEachPlayer(
                 players: AllOpponents,
@@ -34,12 +34,6 @@ CardFile(
                     bind: None,
                 ),
                 per_player_bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),

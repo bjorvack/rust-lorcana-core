@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "tamatoa-drab-little-crab",
         name: CardName(
@@ -20,7 +20,6 @@ CardFile(
         classifications: [
             "Dreamborn",
         ],
-        text: "",
     ),
     printings: [
         Printing(

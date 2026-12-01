@@ -1,5 +1,5 @@
 SetDef(
-    schema_version: 1,
+    schema_version: 2,
     number: 1,
     code: Some("tfc"),
     name: "The First Chapter",

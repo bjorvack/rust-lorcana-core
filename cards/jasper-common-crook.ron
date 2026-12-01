@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "jasper-common-crook",
         name: CardName(
@@ -21,36 +21,27 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "PUPPYNAPPING Whenever this character quests, chosen opposing character can\'t quest during their next turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("PUPPYNAPPING"),
+                text: Some("Whenever this character quests, chosen opposing character can\'t quest during their next turn."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),
                 condition_timing: AtTrigger,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Opponent,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: CanQuest,
-                        amount: Resolved(Fixed(0)),
-                        operation: Set,
-                        duration: DuringNextTurnOfTargetController,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: CanQuest,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: DuringNextTurnOfTargetController,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "goofy-musketeer",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "Musketeer",
         ],
-        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nAND TWO FOR TEA! When you play this character, you may remove up to 2 damage from each of your Musketeer characters.",
         keywords: [
             Bodyguard,
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("AND TWO FOR TEA!"),
+                text: Some("When you play this character, you may remove up to 2 damage from each of your Musketeer characters."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(

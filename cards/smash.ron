@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "smash",
         name: CardName(
@@ -19,11 +19,7 @@ CardFile(
         effects: [
             DealDamage(
                 target: Select(CardSelection(
-                    query: CardQuery(
-                        zone: Play,
-                        owner: Any,
-                        card_type: Character,
-                    ),
+                    query: AnyCharacter,
                     quantity: Exactly(1),
                     chooser: Controller,
                     visibility: Public,

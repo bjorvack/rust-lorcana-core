@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "dr-facilier-remarkable-gentleman",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "DREAMS MADE REAL Whenever you play a song, you may look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DREAMS MADE REAL"),
+                text: Some("Whenever you play a song, you may look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom."),
                 trigger: CardPlayed(
                     kind: Song,
                     player: You,

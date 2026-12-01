@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "the-beast-is-mine",
         name: CardName(
@@ -17,27 +17,17 @@ CardFile(
         classifications: [],
         text: "Chosen character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)",
         effects: [
-            Sequence([
-                Select(
-                    selection: CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: Any,
-                            card_type: Character,
-                        ),
-                        quantity: Exactly(1),
-                        chooser: Controller,
-                        visibility: Public,
-                        distinct_by: CardInstance,
-                    ),
-                    bind: "chosen",
-                ),
-                GrantKeyword(
-                    target: Binding("chosen"),
-                    keyword: Reckless,
-                    duration: DuringNextTurnOfTargetController,
-                ),
-            ]),
+            GrantKeyword(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                keyword: Reckless,
+                duration: DuringNextTurnOfTargetController,
+            ),
         ],
     ),
     printings: [

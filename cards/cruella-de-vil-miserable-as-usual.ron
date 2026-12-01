@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "cruella-de-vil-miserable-as-usual",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Villain",
         ],
-        text: "YOU\'LL BE SORRY! When this character is challenged and banished, you may return chosen character to their player\'s hand.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("YOU\'LL BE SORRY!"),
+                text: Some("When this character is challenged and banished, you may return chosen character to their player\'s hand."),
                 trigger: CharacterBanishedInChallenge(
                     participation: DefenderVictim,
                 ),
@@ -31,11 +32,7 @@ CardFile(
                 effect: Optional(
                     effect: MoveCards(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

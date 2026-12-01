@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "lefou-instigator",
         name: CardName(
@@ -21,19 +21,16 @@ CardFile(
             "Dreamborn",
             "Ally",
         ],
-        text: "FAN THE FLAMES When you play this character, ready chosen character. They can\'t quest for the rest of this turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("FAN THE FLAMES"),
+                text: Some("When you play this character, ready chosen character. They can\'t quest for the rest of this turn."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

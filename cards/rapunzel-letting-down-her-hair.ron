@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "rapunzel-letting-down-her-hair",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "TANGLE When you play this character, each opponent loses 1 lore.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("TANGLE"),
+                text: Some("When you play this character, each opponent loses 1 lore."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: ForEachPlayer(

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "belle-strange-but-special",
         name: CardName(
@@ -22,9 +22,20 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "READ A BOOK During your turn, you may ink an additional card.\nMY FAVORITE PART! While you have 10 or more cards in your inkwell, this character gets +4 {L}.",
         abilities: [
             Static(StaticAbility(
+                name: Some("READ A BOOK"),
+                text: Some("During your turn, you may ink an additional card."),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: AdditionalInk(
+                    player: You,
+                    amount: 1,
+                ),
+            )),
+            Static(StaticAbility(
+                name: Some("MY FAVORITE PART!"),
+                text: Some("While you have 10 or more cards in your inkwell, this character gets +4 {L}."),
                 condition: Some(Predicate(ValueComparison(
                     left: Count(Query(CardQuery(
                         zone: Inkwell,
@@ -40,14 +51,6 @@ CardFile(
                     characteristic: Lore,
                     operation: Add,
                     amount: Fixed(4),
-                ),
-            )),
-            Static(StaticAbility(
-                condition: Some(Predicate(ControllerIsActive)),
-                duration: IndefiniteWhileSourceInPlay,
-                modifier: AdditionalInk(
-                    player: You,
-                    amount: 1,
                 ),
             )),
         ],

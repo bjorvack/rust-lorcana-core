@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "gramma-tala-storyteller",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Mentor",
         ],
-        text: "I WILL BE WITH YOU When this character is banished, you may put this card into your inkwell facedown and exerted.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("I WILL BE WITH YOU"),
+                text: Some("When this character is banished, you may put this card into your inkwell facedown and exerted."),
                 trigger: CharacterBanished(
                     filter: BanishedCardFilter(
                         source: Source,

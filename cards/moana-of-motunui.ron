@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "moana-of-motunui",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "WE CAN FIX IT Whenever this character quests, you may ready your other Princess characters. They can\'t quest for the rest of this turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("WE CAN FIX IT"),
+                text: Some("Whenever this character quests, you may ready your other Princess characters. They can\'t quest for the rest of this turn."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),

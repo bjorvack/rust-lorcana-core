@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "magic-golden-flower",
         name: CardName(
@@ -13,20 +13,17 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "HEALING POLLEN Banish this item — Remove up to 3 damage from chosen character.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "healing_pollen",
+                name: Some("HEALING POLLEN"),
+                text: Some("Banish this item — Remove up to 3 damage from chosen character."),
                 cost: BanishSource,
                 usage_policy: Unlimited,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

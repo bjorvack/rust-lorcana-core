@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "ursulas-shell-necklace",
         name: CardName(
@@ -13,9 +13,10 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "NOW, SING! Whenever you play a song, you may pay 1 {I} to draw a card.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("NOW, SING!"),
+                text: Some("Whenever you play a song, you may pay 1 {I} to draw a card."),
                 trigger: CardPlayed(
                     kind: Song,
                     player: You,

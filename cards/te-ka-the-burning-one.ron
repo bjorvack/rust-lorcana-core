@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "te-ka-the-burning-one",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "Deity",
         ],
-        text: "Reckless (This character can\'t quest and must challenge each turn if able.)",
         keywords: [
             Reckless,
         ],

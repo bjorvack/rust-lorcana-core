@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "robin-hood-unrivaled-archer",
         name: CardName(
@@ -21,51 +21,37 @@ CardFile(
             "Storyborn",
             "Hero",
         ],
-        text: "FEED THE POOR When you play this character, if an opponent has more cards in their hand than you, draw a card.\nGOOD SHOT During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
         abilities: [
-            Static(StaticAbility(
-                condition: Some(Predicate(ControllerIsActive)),
-                duration: IndefiniteWhileSourceInPlay,
-                modifier: GrantKeyword(
-                    target: Source,
-                    keyword: Evasive,
-                ),
-            )),
             Triggered(TriggeredAbility(
+                name: Some("FEED THE POOR"),
+                text: Some("When you play this character, if an opponent has more cards in their hand than you, draw a card."),
                 trigger: ThisCardPlayed,
-                condition_timing: AtTrigger,
-                guard: Some(Predicate(ValueComparison(
+                condition: Some(Predicate(ValueComparison(
                     left: Count(Query(CardQuery(
                         zone: Hand,
                         owner: Opponent,
                         card_type: Any,
                     ))),
                     op: Greater,
-                    right: Count(Query(CardQuery(
-                        zone: Hand,
-                        owner: You,
-                        card_type: Any,
-                    ))),
+                    right: Count(Query(YourHand)),
                 ))),
-                resolution_condition: Some(Predicate(ValueComparison(
-                    left: Count(Query(CardQuery(
-                        zone: Hand,
-                        owner: Opponent,
-                        card_type: Any,
-                    ))),
-                    op: Greater,
-                    right: Count(Query(CardQuery(
-                        zone: Hand,
-                        owner: You,
-                        card_type: Any,
-                    ))),
-                ))),
+                condition_timing: Intervening,
                 effect: Draw(
                     player: You,
                     count: Fixed(1),
                     bind: None,
                 ),
                 usage_policy: Unlimited,
+            )),
+            Static(StaticAbility(
+                name: Some("GOOD SHOT"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
             )),
         ],
     ),

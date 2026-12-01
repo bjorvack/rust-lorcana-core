@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "iago-loud-mouthed-parrot",
         name: CardName(
@@ -21,33 +21,24 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "YOU GOT A PROBLEM? {E} — Chosen character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)",
         abilities: [
             Activated(ActivatedAbility(
                 id: "you_got_a_problem",
+                name: Some("YOU GOT A PROBLEM?"),
+                text: Some("{E} — Chosen character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)"),
                 cost: ExertSource,
                 usage_policy: Unlimited,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    GrantKeyword(
-                        target: Binding("chosen"),
-                        keyword: Reckless,
-                        duration: DuringNextTurnOfTargetController,
-                    ),
-                ]),
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Reckless,
+                    duration: DuringNextTurnOfTargetController,
+                ),
             )),
         ],
     ),

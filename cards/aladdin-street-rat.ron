@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "aladdin-street-rat",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Hero",
         ],
-        text: "IMPROVISE When you play this character, each opponent loses 1 lore.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("IMPROVISE"),
+                text: Some("When you play this character, each opponent loses 1 lore."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: ForEachPlayer(

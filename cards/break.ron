@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "break",
         name: CardName(
@@ -17,26 +17,20 @@ CardFile(
         classifications: [],
         text: "Banish chosen item.",
         effects: [
-            Sequence([
-                Select(
-                    selection: CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: Any,
-                            card_type: Item,
-                        ),
-                        quantity: Exactly(1),
-                        chooser: Controller,
-                        visibility: Public,
-                        distinct_by: CardInstance,
+            Banish(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Item,
                     ),
-                    bind: "chosen",
-                ),
-                Banish(
-                    target: Referenced(Binding("chosen")),
-                    bind: None,
-                ),
-            ]),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
+            ),
         ],
     ),
     printings: [

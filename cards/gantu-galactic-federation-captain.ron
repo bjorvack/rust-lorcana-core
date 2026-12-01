@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "gantu-galactic-federation-captain",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Alien",
             "Captain",
         ],
-        text: "UNDER ARREST Characters with cost 2 or less can\'t challenge your characters.",
         abilities: [
             Static(StaticAbility(
+                name: Some("UNDER ARREST"),
+                text: Some("Characters with cost 2 or less can\'t challenge your characters."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: PreventChallenge(
                     challenger: CardQuery(
@@ -36,11 +37,7 @@ CardFile(
                             value: 2,
                         )),
                     ),
-                    protected: Query(CardQuery(
-                        zone: Play,
-                        owner: You,
-                        card_type: Character,
-                    )),
+                    protected: Query(YourCharacter),
                 ),
             )),
         ],

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "scepter-of-arendelle",
         name: CardName(
@@ -13,33 +13,24 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "COMMAND {E} — Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)",
         abilities: [
             Activated(ActivatedAbility(
                 id: "command",
+                name: Some("COMMAND"),
+                text: Some("{E} — Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)"),
                 cost: ExertSource,
                 usage_policy: Unlimited,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    GrantKeyword(
-                        target: Binding("chosen"),
-                        keyword: Support,
-                        duration: ThisTurn,
-                    ),
-                ]),
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Support,
+                    duration: ThisTurn,
+                ),
             )),
         ],
     ),

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "beast-hardheaded",
         name: CardName(
@@ -22,32 +22,27 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "BREAK When you play this character, you may banish chosen item.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("BREAK"),
+                text: Some("When you play this character, you may banish chosen item."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(
-                    effect: Sequence([
-                        Select(
-                            selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: Any,
-                                    card_type: Item,
-                                ),
-                                quantity: Exactly(1),
-                                chooser: Controller,
-                                visibility: Public,
-                                distinct_by: CardInstance,
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Item,
                             ),
-                            bind: "chosen",
-                        ),
-                        Banish(
-                            target: Referenced(Binding("chosen")),
-                            bind: None,
-                        ),
-                    ]),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
                     bind_outcome: None,
                 ),
                 usage_policy: Unlimited,

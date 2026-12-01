@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "cheshire-cat-not-all-there",
         name: CardName(
@@ -20,9 +20,10 @@ CardFile(
         classifications: [
             "Storyborn",
         ],
-        text: "LOSE SOMETHING? When this character is challenged and banished, banish the challenging character.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("LOSE SOMETHING?"),
+                text: Some("When this character is challenged and banished, banish the challenging character."),
                 trigger: CharacterBanishedInChallenge(
                     participation: DefenderVictim,
                 ),

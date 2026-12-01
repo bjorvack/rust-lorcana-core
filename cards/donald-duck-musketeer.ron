@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "donald-duck-musketeer",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "Musketeer",
         ],
-        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nSTAY ALERT! During your turn, your Musketeer characters gain Evasive. (They can challenge characters with Evasive.)",
         keywords: [
             Bodyguard,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("STAY ALERT!"),
+                text: Some("During your turn, your Musketeer characters gain Evasive. (They can challenge characters with Evasive.)"),
                 condition: Some(Predicate(ControllerIsActive)),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(

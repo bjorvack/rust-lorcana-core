@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "lady-tremaine-wicked-stepmother",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Dreamborn",
             "Villain",
         ],
-        text: "DO IT AGAIN! When you play this character, you may return an action card from your discard to your hand.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DO IT AGAIN!"),
+                text: Some("When you play this character, you may return an action card from your discard to your hand."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(

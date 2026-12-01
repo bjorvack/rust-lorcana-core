@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "lantern",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "BIRTHDAY LIGHTS {E} — You pay 1 {I} less for the next character you play this turn.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "birthday_lights",
+                name: Some("BIRTHDAY LIGHTS"),
+                text: Some("{E} — You pay 1 {I} less for the next character you play this turn."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: CreatePaymentReduction(

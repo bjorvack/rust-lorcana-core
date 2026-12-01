@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "hans-scheming-prince",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "Prince",
         ],
-        text: "",
     ),
     printings: [
         Printing(

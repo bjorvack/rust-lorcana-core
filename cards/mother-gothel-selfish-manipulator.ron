@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mother-gothel-selfish-manipulator",
         name: CardName(
@@ -21,17 +21,14 @@ CardFile(
             "Storyborn",
             "Villain",
         ],
-        text: "SKIP THE DRAMA, STAY WITH MAMA While this character is exerted, opposing characters can\'t quest.",
         abilities: [
             Static(StaticAbility(
+                name: Some("SKIP THE DRAMA, STAY WITH MAMA"),
+                text: Some("While this character is exerted, opposing characters can\'t quest."),
                 condition: Some(Predicate(SourceState(Exerted))),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: Prevent(
-                    target: Query(CardQuery(
-                        zone: Play,
-                        owner: Opponent,
-                        card_type: Character,
-                    )),
+                    target: Query(OpposingCharacter),
                     permission: Quest,
                 ),
             )),

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "ariel-spectacular-singer",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "Singer 5 (This character counts as cost 5 to sing songs.)\nMUSICAL DEBUT When you play this character, look at the top 4 cards of your deck. You may reveal a song card and put it into your hand. Put the rest on the bottom of your deck in any order.",
         keywords: [
             Singer(5),
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("MUSICAL DEBUT"),
+                text: Some("When you play this character, look at the top 4 cards of your deck. You may reveal a song card and put it into your hand. Put the rest on the bottom of your deck in any order."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "jasmine-queen-of-agrabah",
         name: CardName(
@@ -23,7 +23,6 @@ CardFile(
             "Princess",
             "Queen",
         ],
-        text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)\nCARETAKER When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(3)),
@@ -32,6 +31,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("CARETAKER"),
+                text: Some("When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters."),
                 trigger: ThisCardPlayed,
                 triggers: [
                     CharacterQuested(
@@ -43,11 +44,7 @@ CardFile(
                     effect: Sequence([
                         Select(
                             selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: You,
-                                    card_type: Character,
-                                ),
+                                query: YourCharacter,
                                 quantity: AllMatching,
                                 chooser: Controller,
                                 visibility: Public,

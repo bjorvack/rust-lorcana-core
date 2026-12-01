@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "if-its-not-baroque",
         name: CardName(
@@ -19,11 +19,7 @@ CardFile(
         effects: [
             MoveCards(
                 selection: CardSelection(
-                    query: CardQuery(
-                        zone: Discard,
-                        owner: You,
-                        card_type: Item,
-                    ),
+                    query: YourDiscardItems,
                     quantity: Exactly(1),
                     chooser: Controller,
                     visibility: Public,

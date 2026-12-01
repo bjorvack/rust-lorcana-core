@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "te-ka-heartless",
         name: CardName(
@@ -22,15 +22,15 @@ CardFile(
             "Villain",
             "Deity",
         ],
-        text: "SEEK THE HEART During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("SEEK THE HEART"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you gain 2 lore."),
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
-                condition_timing: AtTrigger,
-                guard: Some(Predicate(ControllerIsActive)),
-                resolution_condition: Some(Predicate(ControllerIsActive)),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
                 effect: GainLore(
                     player: You,
                     amount: Fixed(2),

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "scar-mastermind",
         name: CardName(
@@ -21,34 +21,25 @@ CardFile(
             "Storyborn",
             "Villain",
         ],
-        text: "INSIDIOUS PLOT When you play this character, chosen opposing character gets -5 {S} this turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("INSIDIOUS PLOT"),
+                text: Some("When you play this character, chosen opposing character gets -5 {S} this turn."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Opponent,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: Strength,
-                        amount: Resolved(Fixed(5)),
-                        operation: Subtract,
-                        duration: ThisTurn,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(5)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mickey-mouse-musketeer",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "Musketeer",
         ],
-        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nALL FOR ONE Your other Musketeer characters get +1 {S}.",
         keywords: [
             Bodyguard,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("ALL FOR ONE"),
+                text: Some("Your other Musketeer characters get +1 {S}."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: Characteristic(
                     target: Query(CardQuery(

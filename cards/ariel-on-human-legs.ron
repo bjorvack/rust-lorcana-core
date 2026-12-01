@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "ariel-on-human-legs",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "VOICELESS This character can\'t {E} to sing songs.",
         abilities: [
             Static(StaticAbility(
+                name: Some("VOICELESS"),
+                text: Some("This character can\'t {E} to sing songs."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: Prevent(
                     target: Source,

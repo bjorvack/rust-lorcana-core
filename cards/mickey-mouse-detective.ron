@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mickey-mouse-detective",
         name: CardName(
@@ -22,19 +22,16 @@ CardFile(
             "Hero",
             "Detective",
         ],
-        text: "GET A CLUE When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("GET A CLUE"),
+                text: Some("When you play this character, you may put the top card of your deck into your inkwell facedown and exerted."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveCards(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Deck,
-                                owner: You,
-                                card_type: Any,
-                            ),
+                            query: YourDeck,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

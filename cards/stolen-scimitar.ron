@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "stolen-scimitar",
         name: CardName(
@@ -13,20 +13,17 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "SLASH {E} — Chosen character gets +1 {S} this turn. If a character named Aladdin is chosen, he gets +2 {S} instead.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "slash",
+                name: Some("SLASH"),
+                text: Some("{E} — Chosen character gets +1 {S} this turn. If a character named Aladdin is chosen, he gets +2 {S} instead."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

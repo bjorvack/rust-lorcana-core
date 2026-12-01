@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "cerberus-three-headed-dog",
         name: CardName(
@@ -20,7 +20,6 @@ CardFile(
         classifications: [
             "Storyborn",
         ],
-        text: "",
     ),
     printings: [
         Printing(

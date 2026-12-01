@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "belle-inventive-engineer",
         name: CardName(
@@ -23,9 +23,10 @@ CardFile(
             "Princess",
             "Inventor",
         ],
-        text: "TINKER Whenever this character quests, you pay 1 {I} less for the next item you play this turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("TINKER"),
+                text: Some("Whenever this character quests, you pay 1 {I} less for the next item you play this turn."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),

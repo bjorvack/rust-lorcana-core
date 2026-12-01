@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "jetsam-ursulas-spy",
         name: CardName(
@@ -21,12 +21,13 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "Evasive (Only characters with Evasive can challenge this character.)\nSINISTER SLITHER Your characters named Flotsam gain Evasive.",
         keywords: [
             Evasive,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("SINISTER SLITHER"),
+                text: Some("Your characters named Flotsam gain Evasive."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(
                     target: Query(CardQuery(

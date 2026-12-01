@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "aurora-briar-rose",
         name: CardName(
@@ -22,34 +22,25 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "DISARMING BEAUTY When you play this character, chosen character gets -2 {S} this turn.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DISARMING BEAUTY"),
+                text: Some("When you play this character, chosen character gets -2 {S} this turn."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: Strength,
-                        amount: Resolved(Fixed(2)),
-                        operation: Subtract,
-                        duration: ThisTurn,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

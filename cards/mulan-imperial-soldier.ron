@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mulan-imperial-soldier",
         name: CardName(
@@ -22,40 +22,33 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "LEAD BY EXAMPLE During your turn, whenever this character banishes another character in a challenge, your other characters get +1 {L} this turn.",
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("lead_by_example"),
+                name: Some("LEAD BY EXAMPLE"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, your other characters get +1 {L} this turn."),
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
-                condition_timing: AtTrigger,
-                guard: Some(Predicate(ControllerIsActive)),
-                resolution_condition: Some(Predicate(ControllerIsActive)),
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: You,
-                                card_type: Character,
-                                exclude: Some(Source),
-                            ),
-                            quantity: AllMatching,
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            exclude: Some(Source),
                         ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: Lore,
-                        amount: Resolved(Fixed(1)),
-                        operation: Add,
-                        duration: ThisTurn,
-                    ),
-                ]),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

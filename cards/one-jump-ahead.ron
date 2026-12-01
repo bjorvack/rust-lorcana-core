@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "one-jump-ahead",
         name: CardName(
@@ -15,15 +15,11 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 2 or more can {E} to sing this song for free.)\nPut the top card of your deck into your inkwell facedown and exerted.",
+        text: "Put the top card of your deck into your inkwell facedown and exerted.",
         effects: [
             MoveCards(
                 selection: CardSelection(
-                    query: CardQuery(
-                        zone: Deck,
-                        owner: You,
-                        card_type: Any,
-                    ),
+                    query: YourDeck,
                     quantity: Exactly(1),
                     chooser: Controller,
                     visibility: Public,
@@ -34,12 +30,6 @@ CardFile(
                 destination_owner: CardOwner,
                 enter_exerted: true,
                 bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),
