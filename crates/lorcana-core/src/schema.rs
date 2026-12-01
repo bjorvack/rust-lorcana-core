@@ -62,14 +62,22 @@ pub struct CardDefinitionId(String);
 
 /// The reason a definition ID string is invalid.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct InvalidDefinitionId;
+pub struct InvalidDefinitionId {
+    /// An alphabetic character with no slug mapping, when the ID failed
+    /// while deriving a slug from a full name.
+    pub unmapped: Option<char>,
+}
 
 impl fmt::Display for InvalidDefinitionId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
             "definition ID must be lowercase alphanumeric with single interior hyphens, \
              without leading or trailing hyphens",
-        )
+        )?;
+        if let Some(ch) = self.unmapped {
+            write!(f, "; no slug mapping for {ch:?}")?;
+        }
+        Ok(())
     }
 }
 
@@ -81,10 +89,11 @@ impl CardDefinitionId {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidDefinitionId`] when the name produces an empty slug,
-    /// which means the name itself is not usable as identity.
+    /// Returns [`InvalidDefinitionId`] when the name produces an empty slug
+    /// or contains an alphabetic character with no slug mapping, which
+    /// means the name itself is not usable as identity.
     pub fn from_full_name(full_name: &str) -> Result<Self, InvalidDefinitionId> {
-        Self::from_str(&slug_from_full_name(full_name))
+        Self::from_str(&slug_from_full_name(full_name)?)
     }
 
     /// The ID as a string slice.
@@ -105,7 +114,7 @@ impl FromStr for CardDefinitionId {
         if is_valid_slug_id(s) {
             Ok(Self(s.to_owned()))
         } else {
-            Err(InvalidDefinitionId)
+            Err(InvalidDefinitionId { unmapped: None })
         }
     }
 }
@@ -126,16 +135,27 @@ fn is_valid_slug_id(s: &str) -> bool {
 
 /// Derives a definition slug from a full printed name.
 ///
-/// Lowercases; drops apostrophes (`Merlin's Wand` becomes `merlins-wand`);
-/// drops `&` and joins the surrounding names; maps en/em dashes to `-`;
-/// strips remaining non-alphanumeric characters; collapses whitespace and
-/// hyphen runs to a single `-`. The result may be empty for names without
-/// usable characters.
-#[must_use]
-pub fn slug_from_full_name(full_name: &str) -> String {
+/// Lowercases; maps Latin-1 Supplement and Latin Extended-A letters to
+/// their base letter or ligature spelling (`ā` -> `a`, `æ` -> `ae`,
+/// `ß` -> `ss`, `ø` -> `o`); drops apostrophes (`Merlin's Wand` becomes
+/// `merlins-wand`); drops `&` and joins the surrounding names; maps en/em
+/// dashes to `-`; strips remaining non-alphanumeric characters; collapses
+/// whitespace and hyphen runs to a single `-`. The result may be empty for
+/// names without usable characters.
+///
+/// # Errors
+///
+/// Returns [`InvalidDefinitionId`] naming the character when the name
+/// contains an alphabetic character outside ASCII and the mapping table,
+/// so a printed name never loses a letter silently.
+pub fn slug_from_full_name(full_name: &str) -> Result<String, InvalidDefinitionId> {
     let mut slug = String::with_capacity(full_name.len());
     let mut last_was_hyphen = false;
     for ch in full_name.chars() {
+        if let Some(spelled) = ligature_spelling(ch) {
+            push_slug_text(&mut slug, &mut last_was_hyphen, spelled);
+            continue;
+        }
         let mapped = match ch {
             'a'..='z' | '0'..='9' => Some(ch),
             'A'..='Z' => Some(ch.to_ascii_lowercase()),
@@ -144,6 +164,32 @@ pub fn slug_from_full_name(full_name: &str) -> String {
             '\u{0027}' | '\u{2019}' | '&' => None,
             '-' | '\u{2013}' | '\u{2014}' => Some('-'),
             _ if ch.is_whitespace() => Some('-'),
+            // Latin-1 Supplement and Latin Extended-A letters map to their
+            // base letter; uppercase forms lowercase together with them.
+            'À'..='Å' | 'à'..='å' | 'Ā'..='ą' => Some('a'),
+            'Ç' | 'ç' | 'Ć'..='č' => Some('c'),
+            'Ð' | 'ð' | 'Ď'..='đ' => Some('d'),
+            'È'..='Ë' | 'è'..='ë' | 'Ē'..='ě' => Some('e'),
+            'Ĝ'..='ģ' => Some('g'),
+            'Ĥ'..='ħ' => Some('h'),
+            'Ì'..='Ï' | 'ì'..='ï' | 'Ĩ'..='ı' => Some('i'),
+            'Ĵ'..='ĵ' => Some('j'),
+            'Ķ'..='ĸ' => Some('k'),
+            'Ĺ'..='ł' => Some('l'),
+            'Ñ' | 'ñ' | 'Ń'..='ŋ' => Some('n'),
+            'Ò'..='Ö' | 'Ø' | 'ò'..='ö' | 'ø' | 'Ō'..='ő' => Some('o'),
+            'Ŕ'..='ř' => Some('r'),
+            'Ś'..='š' | 'ſ' => Some('s'),
+            'Ţ'..='ŧ' => Some('t'),
+            'Ù'..='Ü' | 'ù'..='ü' | 'Ũ'..='ų' => Some('u'),
+            'Ŵ'..='ŵ' => Some('w'),
+            'Ý' | 'ý' | 'ÿ' | 'Ŷ'..='Ÿ' => Some('y'),
+            'Ź'..='ž' => Some('z'),
+            // No silent loss: an unmapped letter is an error; non-alphabetic
+            // symbols (`!`, `.`, `?`) keep today's behaviour and are dropped.
+            _ if ch.is_alphabetic() => {
+                return Err(InvalidDefinitionId { unmapped: Some(ch) });
+            }
             _ => None,
         };
         match mapped {
@@ -162,7 +208,34 @@ pub fn slug_from_full_name(full_name: &str) -> String {
     while slug.ends_with('-') {
         slug.pop();
     }
-    slug
+    Ok(slug)
+}
+
+/// Ligature and special letters whose slug spelling is more than one base
+/// character (`Æ` -> `ae`, `ß` -> `ss`, `Þ` -> `th`).
+fn ligature_spelling(ch: char) -> Option<&'static str> {
+    match ch {
+        'Æ' | 'æ' => Some("ae"),
+        'Ĳ' | 'ĳ' => Some("ij"),
+        'Œ' | 'œ' => Some("oe"),
+        'ß' => Some("ss"),
+        'Þ' | 'þ' => Some("th"),
+        _ => None,
+    }
+}
+
+/// Pushes mapped text, keeping the hyphen-run collapse identical to the
+/// single-character path.
+fn push_slug_text(slug: &mut String, last_was_hyphen: &mut bool, text: &str) {
+    for ch in text.chars() {
+        match ch {
+            '-' if *last_was_hyphen => {}
+            _ => {
+                *last_was_hyphen = ch == '-';
+                slug.push(ch);
+            }
+        }
+    }
 }
 
 /// A card's names: the main printed name plus additional matching names.
@@ -592,7 +665,7 @@ impl CardDefinition {
     /// # Errors
     ///
     /// Returns [`InvalidDefinitionId`] when the full name yields an empty
-    /// slug.
+    /// slug or an unmapped letter.
     pub fn expected_id(&self) -> Result<CardDefinitionId, InvalidDefinitionId> {
         CardDefinitionId::from_full_name(&self.full_name())
     }
@@ -628,20 +701,38 @@ mod tests {
             ("I2I", "i2i"),
         ];
         for (full_name, expected) in cases {
-            assert_eq!(slug_from_full_name(full_name), expected, "for {full_name:?}");
+            assert_eq!(
+                slug_from_full_name(full_name),
+                Ok(expected.to_owned()),
+                "for {full_name:?}"
+            );
         }
     }
 
     #[test]
     fn slug_of_symbol_only_name_is_empty() {
-        assert_eq!(slug_from_full_name("\u{2603} \u{2603}"), "");
+        assert_eq!(slug_from_full_name("\u{2603} \u{2603}"), Ok(String::new()));
+    }
+
+    #[test]
+    fn slug_fails_loudly_on_letters_without_a_mapping() {
+        // A letter outside ASCII and the Latin table fails with the
+        // character instead of being dropped from identity.
+        assert_eq!(
+            slug_from_full_name("Te \u{0416}"),
+            Err(InvalidDefinitionId { unmapped: Some('\u{0416}') })
+        );
+        assert!(matches!(
+            CardDefinitionId::from_full_name("Te \u{0416}"),
+            Err(InvalidDefinitionId { unmapped: Some('\u{0416}') })
+        ));
     }
 
     #[test]
     fn definition_id_rejects_invalid_shapes() {
         for invalid in ["", "TFC", "tfc_x", "-tfc", "tfc-", "tf--c", "tfc 1"] {
             let parsed = CardDefinitionId::from_str(invalid);
-            assert_eq!(parsed, Err(InvalidDefinitionId), "for {invalid:?}");
+            assert_eq!(parsed, Err(InvalidDefinitionId { unmapped: None }), "for {invalid:?}");
         }
     }
 
@@ -659,7 +750,10 @@ mod tests {
             CardDefinitionId::from_full_name("Ariel \u{2013} Spectacular Singer"),
             Ok(CardDefinitionId("ariel-spectacular-singer".to_owned()))
         );
-        assert_eq!(CardDefinitionId::from_full_name("\u{2603}"), Err(InvalidDefinitionId));
+        assert_eq!(
+            CardDefinitionId::from_full_name("\u{2603}"),
+            Err(InvalidDefinitionId { unmapped: None })
+        );
     }
 
     #[test]

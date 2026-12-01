@@ -2,21 +2,55 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "be-prepared",
-        name: CardName(name: "Be Prepared", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Be Prepared",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 7,
         inkable: false,
-        kind: Action(song: true),
+        kind: Action(
+            song: true,
+        ),
         classifications: [],
         text: "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: AllMatching), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Banish(
+                    target: Referenced(Binding("chosen")),
+                    bind: None,
+                ),
+            ]),
         ],
         play_options: [
-            PlayOption(kind: Sing, cost: None),
+            PlayOption(
+                kind: Sing,
+                cost: r#None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "128", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "128",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

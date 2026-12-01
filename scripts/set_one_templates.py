@@ -1728,7 +1728,14 @@ def draft_ability_clauses(text: str) -> list[str]:
         re.IGNORECASE | re.DOTALL,
     )
     if named_guard_choose:
-        clause, _ = triggered_effect_clause(named_guard_choose["rest"])
+        rest = named_guard_choose["rest"]
+        if named_guard_choose["opp"]:
+            # The official wording splits "choose an opposing character" from
+            # the effect sentence; carry the qualifier through so the
+            # downstream template does not default to owner Any (this is the
+            # bug that hid the Anna data error).
+            rest = rest.replace("The chosen character", "The chosen opposing character", 1)
+        clause, _ = triggered_effect_clause(rest)
         if clause is not None:
             query = object_query("Play", "You", "Character")
             query["name"] = some(name_filter(named_guard_choose["name"]))
@@ -1875,3 +1882,13 @@ def selftest() -> None:
             drafted = draft_ability(text)
         assert drafted is not None, f"template example stopped matching: {text!r}"
         assert "None()" not in drafted, f"rendered a broken unit in {drafted!r}"
+    # The Anna wording hides "opposing" in a separate sentence; the template
+    # chain must carry it through or it renders owner Any (the bug that
+    # produced the Anna data error).
+    anna = draft_ability(
+        "When you play this character, if you have a character named Elsa in play, "
+        "choose an opposing character. The chosen character doesn't ready at the start of their next turn."
+    )
+    assert anna is not None and "owner: Opponent" in anna, (
+        f"Anna template lost the opposing qualifier: {anna!r}"
+    )

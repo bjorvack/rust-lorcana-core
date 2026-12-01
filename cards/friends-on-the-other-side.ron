@@ -2,21 +2,40 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "friends-on-the-other-side",
-        name: CardName(name: "Friends on the Other Side", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Friends on the Other Side",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 3,
         inkable: true,
-        kind: Action(song: true),
+        kind: Action(
+            song: true,
+        ),
         classifications: [],
         text: "(A character with cost 3 or more can {E} to sing this song for free.)\nDraw 2 cards.",
         effects: [
-            Draw(player: You, count: Fixed(2)),
+            Draw(
+                player: You,
+                count: Fixed(2),
+                bind: None,
+            ),
         ],
         play_options: [
-            PlayOption(kind: Sing, cost: None),
+            PlayOption(
+                kind: Sing,
+                cost: r#None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "064", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "064",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

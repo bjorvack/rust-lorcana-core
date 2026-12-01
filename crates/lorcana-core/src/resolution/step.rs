@@ -329,6 +329,37 @@ pub enum SelectionAction {
         /// The damage source, when one exists.
         source: Option<crate::state::ObjectInstanceId>,
     },
+    /// Banish the answered objects.
+    Banish,
+    /// Exert the answered objects.
+    Exert,
+    /// Ready the answered objects.
+    Ready,
+    /// Apply a modifier to the answered objects.
+    ApplyModifier {
+        /// Which characteristic or rule the modifier changes.
+        characteristic: crate::expression::effects::ModifierCharacteristic,
+        /// The modifier amount and its timing.
+        amount: crate::expression::effects::ValueTiming,
+        /// How the modifier combines with the current value.
+        operation: crate::expression::effects::ModifierOperation,
+        /// How long the modifier lasts.
+        duration: crate::expression::values::Duration,
+    },
+    /// Grant a keyword to the answered objects.
+    GrantKeyword {
+        /// The keyword to grant.
+        keyword: crate::expression::Keyword,
+        /// How long the grant lasts.
+        duration: crate::expression::values::Duration,
+    },
+    /// Grant a named ability to the answered objects.
+    GrantAbility {
+        /// The ability to grant.
+        ability: crate::expression::ability::AbilityId,
+        /// How long the grant lasts.
+        duration: crate::expression::values::Duration,
+    },
 }
 
 /// Whether a player accepted an optional clause.

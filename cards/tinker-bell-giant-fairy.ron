@@ -2,21 +2,95 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "tinker-bell-giant-fairy",
-        name: CardName(name: "Tinker Bell", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Tinker Bell",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 6,
         inkable: true,
-        kind: Character(version: "Giant Fairy", strength: 4, willpower: 5, lore: 2),
-        classifications: ["Floodborn", "Ally", "Fairy"],
+        kind: Character(
+            version: "Giant Fairy",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+            "Fairy",
+        ],
         text: "Shift 4 (You may pay 4 {I} to play this on top of one of your characters named Tinker Bell.)\nROCK THE BOAT When you play this character, deal 1 damage to each opposing character.\nPUNY PIRATE! During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen opposing character.",
-        keywords: [Shift(cost: Ink(Fixed(4)), target_requirement: SameName)],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(1))))),
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(2))), bind_outcome: None), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive)))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: DealDamage(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: Exactly(Fixed(1)),
+                    source: None,
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                guard: Some(Predicate(ControllerIsActive)),
+                resolution_condition: Some(Predicate(ControllerIsActive)),
+                effect: Optional(
+                    effect: DealDamage(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(2)),
+                        source: None,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "193", rarity: SuperRare, language: "en"),
-        Printing(set: 1, collector_number: "216", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "193",
+            rarity: SuperRare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "216",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

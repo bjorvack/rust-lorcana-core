@@ -2,18 +2,70 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "poisoned-apple",
-        name: CardName(name: "Poisoned Apple", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Poisoned Apple",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 3,
         inkable: false,
         kind: Item,
         classifications: [],
         text: "TAKE A BITE... 1 {I}, Banish this item — Exert chosen character. If a Princess character is chosen, banish her instead.",
         abilities: [
-            Activated(ActivatedAbility(id: "take_a_bite", cost: All([Ink(Fixed(1)), BanishSource]), effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), If(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Princess"]), filter_group: Some("chosen")))), then_effect: Banish(target: Referenced(Binding("chosen"))), else_effect: Some(Exert(target: Binding("chosen"))))]))),
+            Activated(ActivatedAbility(
+                id: "take_a_bite",
+                cost: All([
+                    Ink(Fixed(1)),
+                    BanishSource,
+                ]),
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    If(
+                        condition: Predicate(CardExists(CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            classifications: Some([
+                                "Princess",
+                            ]),
+                            filter_group: Some("chosen"),
+                        ))),
+                        then_effect: Banish(
+                            target: Referenced(Binding("chosen")),
+                            bind: None,
+                        ),
+                        else_effect: Some(Exert(
+                            target: Binding("chosen"),
+                            bind: None,
+                        )),
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "134", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "134",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

@@ -2,21 +2,109 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "be-our-guest",
-        name: CardName(name: "Be Our Guest", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Be Our Guest",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 2,
         inkable: true,
-        kind: Action(song: true),
+        kind: Action(
+            song: true,
+        ),
         classifications: [],
         text: "(A character with cost 2 or more can {E} to sing this song for free.)\nLook at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
         effects: [
-            Sequence([LookAt(from: TopOfDeck(count: 4, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Character, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), Reveal(from: Group("taken"), visibility: Public), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]),
+            Sequence([
+                LookAt(
+                    from: TopOfDeck(
+                        count: 4,
+                        owner: You,
+                    ),
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    bind: "looked",
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Character,
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: UpTo(1),
+                        chooser: Controller,
+                        visibility: PrivateToChooser,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "taken",
+                ),
+                Reveal(
+                    from: Group("taken"),
+                    visibility: Public,
+                    bind: None,
+                    per_player_bind: None,
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            filter_group: Some("taken"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            group: Some(GroupFilter(
+                                group: "taken",
+                                require_member: false,
+                            )),
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Deck,
+                    placement: Bottom,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            ]),
         ],
         play_options: [
-            PlayOption(kind: Sing, cost: None),
+            PlayOption(
+                kind: Sing,
+                cost: r#None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "025", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "025",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

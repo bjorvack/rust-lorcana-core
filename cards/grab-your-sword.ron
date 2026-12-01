@@ -2,21 +2,51 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "grab-your-sword",
-        name: CardName(name: "Grab Your Sword", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Grab Your Sword",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 5,
         inkable: false,
-        kind: Action(song: true),
+        kind: Action(
+            song: true,
+        ),
         classifications: [],
         text: "(A character with cost 5 or more can {E} to sing this song for free.)\nDeal 2 damage to each opposing character.",
         effects: [
-            DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: AllMatching)), amount: Exactly(Fixed(2))),
+            DealDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Opponent,
+                        card_type: Character,
+                    ),
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                amount: Exactly(Fixed(2)),
+                source: None,
+                bind: None,
+            ),
         ],
         play_options: [
-            PlayOption(kind: Sing, cost: None),
+            PlayOption(
+                kind: Sing,
+                cost: r#None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "198", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "198",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

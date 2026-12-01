@@ -2,18 +2,37 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "dr-faciliers-cards",
-        name: CardName(name: "Dr. Facilier's Cards", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Dr. Facilier\'s Cards",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 2,
         inkable: false,
         kind: Item,
         classifications: [],
         text: "THE CARDS WILL TELL {E} — You pay 1 {I} less for the next action you play this turn.",
         abilities: [
-            Activated(ActivatedAbility(id: "the_cards_will_tell", cost: ExertSource, effect: CreatePaymentReduction(amount: Fixed(1), kind: Some(Action), duration: ThisTurn))),
+            Activated(ActivatedAbility(
+                id: "the_cards_will_tell",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(1),
+                    kind: Some(Action),
+                    duration: ThisTurn,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "101", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "101",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

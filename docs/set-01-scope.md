@@ -133,6 +133,20 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 - If Set 1 wording and later reprint wording differ, record the interpretation explicitly before encoding.
 - Prefer one file per base gameplay card.
 - Do not create separate gameplay definitions for Enchanted alternate arts.
+- Card files must be in the canonical layout produced by
+  `lorcana-cli fmt` (the `fmt --check` gate enforces it). `fmt` only rewrites
+  top-level `cards/*.ron`; `cards/sets/set-1.ron`, `set-1-coverage.ron`, and
+  `set-1-drafts.ron` stay hand-formatted because they carry comments and
+  provenance the formatter would drop, and test fixtures are never touched.
+- Display-text fidelity is audited by
+  `crates/lorcana-cards/tests/card_text_fidelity.rs`: a hard ability-name
+  count check (every ALL-CAPS printed ability name needs at least one
+  encoded ability or effect) and an advisory word-to-field audit
+  (`opposing`, `may`, `up to`, `your`, `another`/`other`) over
+  reminder-stripped text. An audit hit is resolved by fixing the data or by
+  recording a non-empty `interpretation` in `cards/sets/set-1-coverage.ron` —
+  the interpretation doubles as the audit allowlist, so every exception
+  carries a reason.
 
 The catalog scaffold (`cards/` with the `set-1.ron` manifest and one file per
 base gameplay card, plus the machine-checked coverage matrix at

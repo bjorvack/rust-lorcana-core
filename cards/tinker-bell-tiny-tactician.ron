@@ -2,18 +2,62 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "tinker-bell-tiny-tactician",
-        name: CardName(name: "Tinker Bell", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Tinker Bell",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Tiny Tactician", strength: 2, willpower: 4, lore: 1),
-        classifications: ["Dreamborn", "Ally", "Fairy"],
+        kind: Character(
+            version: "Tiny Tactician",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+            "Fairy",
+        ],
         text: "BATTLE PLANS {E} — Draw a card, then choose and discard a card.",
         abilities: [
-            Activated(ActivatedAbility(id: "battle_plans", cost: ExertSource, effect: Sequence([Draw(player: You, count: Fixed(1)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)))]))),
+            Activated(ActivatedAbility(
+                id: "battle_plans",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    Discard(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: You,
+                                card_type: Any,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "194", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "194",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

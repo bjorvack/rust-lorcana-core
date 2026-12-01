@@ -2,16 +2,38 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "captain-hook-forceful-duelist",
-        name: CardName(name: "Captain Hook", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Captain Hook",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 1,
         inkable: true,
-        kind: Character(version: "Forceful Duelist", strength: 1, willpower: 2, lore: 1),
-        classifications: ["Dreamborn", "Villain", "Pirate", "Captain"],
+        kind: Character(
+            version: "Forceful Duelist",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Pirate",
+            "Captain",
+        ],
         text: "Challenger +2 (While challenging, this character gets +2 {S}.)",
-        keywords: [Challenger(2)],
+        keywords: [
+            Challenger(2),
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "174", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "174",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

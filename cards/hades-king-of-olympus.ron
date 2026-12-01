@@ -2,20 +2,66 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "hades-king-of-olympus",
-        name: CardName(name: "Hades", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Hades",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 8,
         inkable: false,
-        kind: Character(version: "King of Olympus", strength: 6, willpower: 7, lore: 1),
-        classifications: ["Floodborn", "Villain", "King", "Deity"],
+        kind: Character(
+            version: "King of Olympus",
+            strength: 6,
+            willpower: 7,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "King",
+            "Deity",
+        ],
         text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Hades.)\nSINISTER PLOT This character gets +1 {L} for each other Villain character you have in play.",
-        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(6)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Characteristic(target: Source, characteristic: Lore, operation: Add, amount: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Villain"]), exclude: Some(Source))))))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Villain",
+                        ]),
+                        exclude: Some(Source),
+                    ))),
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "005", rarity: Rare, language: "en"),
-        Printing(set: 1, collector_number: "205", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "005",
+            rarity: Rare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "205",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

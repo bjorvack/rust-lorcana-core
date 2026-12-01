@@ -2,18 +2,64 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "vicious-betrayal",
-        name: CardName(name: "Vicious Betrayal", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Vicious Betrayal",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 1,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Chosen character gets +2 {S} this turn. If a Villain character is chosen, they get +3 {S} instead.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Villain"]), filter_group: Some("chosen")))), then_value: Fixed(3), else_value: Fixed(2))), operation: Add, duration: ThisTurn)]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: Strength,
+                    amount: Resolved(Conditional(
+                        condition: Predicate(CardExists(CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            classifications: Some([
+                                "Villain",
+                            ]),
+                            filter_group: Some("chosen"),
+                        ))),
+                        then_value: Fixed(3),
+                        else_value: Fixed(2),
+                    )),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "100", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "100",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

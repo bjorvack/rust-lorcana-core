@@ -2,18 +2,61 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "hans-thirteenth-in-line",
-        name: CardName(name: "Hans", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Hans",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "Thirteenth in Line", strength: 3, willpower: 3, lore: 2),
-        classifications: ["Storyborn", "Villain", "Prince"],
+        kind: Character(
+            version: "Thirteenth in Line",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Prince",
+        ],
         text: "STAGE A LITTLE ACCIDENT Whenever this character quests, you may deal 1 damage to chosen character.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Optional(effect: DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1))), amount: Exactly(Fixed(1))), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                effect: Optional(
+                    effect: DealDamage(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(1)),
+                        source: None,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "180", rarity: SuperRare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "180",
+            rarity: SuperRare,
+            language: "en",
+        ),
     ],
 )

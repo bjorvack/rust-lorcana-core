@@ -2,18 +2,58 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "hades-lord-of-the-underworld",
-        name: CardName(name: "Hades", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Hades",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 4,
         inkable: false,
-        kind: Character(version: "Lord of the Underworld", strength: 3, willpower: 2, lore: 1),
-        classifications: ["Storyborn", "Villain", "Deity"],
+        kind: Character(
+            version: "Lord of the Underworld",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Deity",
+        ],
         text: "WELL OF SOULS When you play this character, return a character card from your discard to your hand.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Discard,
+                            owner: You,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "006", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "006",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

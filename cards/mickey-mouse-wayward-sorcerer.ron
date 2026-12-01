@@ -2,19 +2,81 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "mickey-mouse-wayward-sorcerer",
-        name: CardName(name: "Mickey Mouse", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Mickey Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "Wayward Sorcerer", strength: 3, willpower: 4, lore: 2),
-        classifications: ["Dreamborn", "Sorcerer"],
+        kind: Character(
+            version: "Wayward Sorcerer",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Sorcerer",
+        ],
         text: "ANIMATE BROOM You pay 1 {I} less to play Broom characters.\nCEASELESS WORKER Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.",
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: Cards(CardQuery(zone: Hand, owner: You, card_type: Any, classifications: Some(["Broom"]))), amount: Fixed(1)))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: Cards(CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Broom",
+                        ]),
+                    )),
+                    amount: Fixed(1),
+                ),
+            )),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: AnotherControlledVictim,
+                    filter: Some(BanishedCardFilter(
+                        source: Any,
+                        owner: Some(You),
+                        classifications: Some([
+                            "Broom",
+                        ]),
+                    )),
+                ),
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "051", rarity: SuperRare, language: "en"),
-        Printing(set: 1, collector_number: "208", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "051",
+            rarity: SuperRare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "208",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

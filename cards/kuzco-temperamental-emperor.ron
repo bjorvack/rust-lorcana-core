@@ -2,19 +2,51 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "kuzco-temperamental-emperor",
-        name: CardName(name: "Kuzco", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Kuzco",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 5,
         inkable: false,
-        kind: Character(version: "Temperamental Emperor", strength: 2, willpower: 4, lore: 3),
-        classifications: ["Storyborn", "King"],
-        text: "Ward (Opponents can't choose this character except to challenge.)\nNO TOUCHY! When this character is challenged and banished, you may banish the challenging character.",
-        keywords: [Ward],
+        kind: Character(
+            version: "Temperamental Emperor",
+            strength: 2,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "King",
+        ],
+        text: "Ward (Opponents can\'t choose this character except to challenge.)\nNO TOUCHY! When this character is challenged and banished, you may banish the challenging character.",
+        keywords: [
+            Ward,
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: Banish(target: Referenced(TriggeringChallengeBanisher)), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: DefenderVictim,
+                ),
+                effect: Optional(
+                    effect: Banish(
+                        target: Referenced(TriggeringChallengeBanisher),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "084", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "084",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

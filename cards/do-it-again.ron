@@ -2,18 +2,47 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "do-it-again",
-        name: CardName(name: "Do It Again!", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Do It Again!",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 3,
         inkable: false,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Return an action card from your discard to your hand.",
         effects: [
-            MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Action), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner),
+            MoveCards(
+                selection: CardSelection(
+                    query: CardQuery(
+                        zone: Discard,
+                        owner: You,
+                        card_type: Action,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                ),
+                destination: Hand,
+                placement: Top,
+                destination_owner: CardOwner,
+                enter_exerted: false,
+                bind: None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "094", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "094",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

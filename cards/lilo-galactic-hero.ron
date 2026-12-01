@@ -2,15 +2,33 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "lilo-galactic-hero",
-        name: CardName(name: "Lilo", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Lilo",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Galactic Hero", strength: 4, willpower: 2, lore: 2),
-        classifications: ["Dreamborn", "Hero"],
+        kind: Character(
+            version: "Galactic Hero",
+            strength: 4,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "184", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "184",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

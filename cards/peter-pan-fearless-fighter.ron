@@ -2,16 +2,36 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "peter-pan-fearless-fighter",
-        name: CardName(name: "Peter Pan", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Peter Pan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 3,
         inkable: false,
-        kind: Character(version: "Fearless Fighter", strength: 3, willpower: 2, lore: 1),
-        classifications: ["Storyborn", "Hero"],
-        text: "Rush (This character can challenge the turn they're played.)",
-        keywords: [Rush],
+        kind: Character(
+            version: "Fearless Fighter",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        text: "Rush (This character can challenge the turn they\'re played.)",
+        keywords: [
+            Rush,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "119", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "119",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

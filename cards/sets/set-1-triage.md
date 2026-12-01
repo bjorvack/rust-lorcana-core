@@ -1116,14 +1116,14 @@ A: It's not the cost of the character you play that's reduced by Lantern; it's t
 
 ## Te Kā – Heartless
 
-- id: `te-k-heartless`
+- id: `te-ka-heartless`
 - status: Authored
 - draft (Abilities): `Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(2)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive))))`
 - ability (triggered): SEEK THE HEART — During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.
 
 ## Te Kā – The Burning One
 
-- id: `te-k-the-burning-one`
+- id: `te-ka-the-burning-one`
 - status: Authored
 - keywords: Reckless (authored)
 

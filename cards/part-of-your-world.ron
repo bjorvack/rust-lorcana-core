@@ -2,21 +2,53 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "part-of-your-world",
-        name: CardName(name: "Part of Your World", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Part of Your World",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 3,
         inkable: false,
-        kind: Action(song: true),
+        kind: Action(
+            song: true,
+        ),
         classifications: [],
         text: "(A character with cost 3 or more can {E} to sing this song for free.)\nReturn a character card from your discard to your hand.",
         effects: [
-            MoveCards(selection: CardSelection(query: CardQuery(zone: Discard, owner: You, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner),
+            MoveCards(
+                selection: CardSelection(
+                    query: CardQuery(
+                        zone: Discard,
+                        owner: You,
+                        card_type: Character,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                ),
+                destination: Hand,
+                placement: Top,
+                destination_owner: CardOwner,
+                enter_exerted: false,
+                bind: None,
+            ),
         ],
         play_options: [
-            PlayOption(kind: Sing, cost: None),
+            PlayOption(
+                kind: Sing,
+                cost: r#None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "030", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "030",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

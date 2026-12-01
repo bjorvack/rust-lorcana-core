@@ -2,18 +2,46 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "the-queen-wicked-and-vain",
-        name: CardName(name: "The Queen", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "The Queen",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 5,
         inkable: true,
-        kind: Character(version: "Wicked and Vain", strength: 4, willpower: 5, lore: 1),
-        classifications: ["Storyborn", "Villain", "Queen"],
+        kind: Character(
+            version: "Wicked and Vain",
+            strength: 4,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Queen",
+        ],
         text: "I SUMMON THEE {E} — Draw a card.",
         abilities: [
-            Activated(ActivatedAbility(id: "i_summon_thee", cost: ExertSource, effect: Draw(player: You, count: Fixed(1)))),
+            Activated(ActivatedAbility(
+                id: "i_summon_thee",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "056", rarity: SuperRare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "056",
+            rarity: SuperRare,
+            language: "en",
+        ),
     ],
 )

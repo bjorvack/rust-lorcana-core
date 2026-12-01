@@ -2,15 +2,34 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "stitch-abomination",
-        name: CardName(name: "Stitch", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Stitch",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 6,
         inkable: true,
-        kind: Character(version: "Abomination", strength: 4, willpower: 6, lore: 3),
-        classifications: ["Storyborn", "Hero", "Alien"],
+        kind: Character(
+            version: "Abomination",
+            strength: 4,
+            willpower: 6,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Alien",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "125", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "125",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

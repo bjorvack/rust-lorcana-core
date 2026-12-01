@@ -84,3 +84,24 @@ fn every_draft_clause_parses_through_the_real_types() {
     }
     assert!(clauses > 0);
 }
+
+/// A draft whose wording says "opposing" must never render `owner: Any`:
+/// that is the dropped-qualifier bug that produced the Anna data error
+/// (fix-card-data-text-fidelity task 1.3).
+#[test]
+fn opposing_wording_never_renders_owner_any() {
+    let catalog = load_drafts().unwrap();
+    for draft in &catalog.drafts {
+        for clause in &draft.clauses {
+            if clause.text.to_lowercase().contains("opposing") {
+                assert!(
+                    !clause.ron.contains("owner: Any"),
+                    "draft for {} says 'opposing' but renders owner: Any; text: {}; ron: {}",
+                    draft.id,
+                    clause.text,
+                    clause.ron
+                );
+            }
+        }
+    }
+}

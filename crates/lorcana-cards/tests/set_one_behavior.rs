@@ -6,13 +6,14 @@
 mod support;
 
 use lorcana_core::expression::values::{Characteristic, EventKind};
+use lorcana_core::resolution::ChoiceRequest;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::events::EventCause;
 use lorcana_core::state::{PlayerId, Visibility, Zone};
 use lorcana_core::turn::{TurnCommand, TurnMachine};
 use support::{
-    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, BehaviorScenario,
-    ChoiceScript, EventExpectation, ObjectArrangement,
+    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, pending_bag_entry,
+    BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement,
 };
 
 #[test]
@@ -554,6 +555,88 @@ fn anna_prevents_the_chosen_characters_next_ready() {
     scenario.end_turn(p2).expect_object_state("target", false, false, 0);
     scenario.end_turn(p1);
     scenario.end_turn(p2).expect_object_state("target", true, false, 0);
+}
+
+#[test]
+fn anna_does_not_offer_own_characters_as_choices() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("elsa", p1, "elsa-snow-queen")
+        .card_in_play("own", p1, "abu-mischievous-monkey")
+        .card_in_play("opposing", p2, "abu-mischievous-monkey")
+        .card_in_hand("anna", p1, "anna-heir-to-arendelle")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 4);
+    let anna = scenario.card("anna");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard { card: anna, option: None, shift_target: None })
+        .expect("play anna");
+
+    // The trigger sits in the bag; resolving it opens the target choice.
+    let anna_bag = pending_bag_entry(scenario.machine());
+    scenario.machine_mut().submit_bag_ability(anna_bag).expect("resolve anna's trigger");
+
+    let ChoiceRequest::Cards { candidates, .. } =
+        scenario.machine().pending_choice().expect("pending").request
+    else {
+        panic!("expected the target choice");
+    };
+    let own = scenario.card("own");
+    let opposing = scenario.card("opposing");
+    assert!(
+        !candidates.contains(&own),
+        "Anna's own character must not be offered for 'choose an opposing character': {candidates:?}"
+    );
+    assert!(
+        candidates.contains(&opposing),
+        "the opposing character must be offered: {candidates:?}"
+    );
+    assert!(
+        scenario.machine_mut().submit_cards(&[own]).is_err(),
+        "submitting the controller's own character must be illegal"
+    );
+
+    scenario.machine_mut().submit_cards(&[opposing]).expect("choose the opposing character");
+    scenario.pump().expect("anna resolves");
+}
+
+#[test]
+fn befuddle_cannot_choose_an_opposing_ward_character() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("own-ward", p1, "aladdin-prince-ali")
+        .card_in_play("opposing-ward", p2, "aladdin-prince-ali")
+        .card_in_hand("befuddle", p1, "befuddle")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 1);
+    let befuddle = scenario.card("befuddle");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard { card: befuddle, option: None, shift_target: None })
+        .expect("play befuddle");
+
+    let ChoiceRequest::Cards { candidates, .. } =
+        scenario.machine().pending_choice().expect("pending").request
+    else {
+        panic!("expected the return-to-hand choice");
+    };
+    let opposing_ward = scenario.card("opposing-ward");
+    let own_ward = scenario.card("own-ward");
+    assert!(
+        !candidates.contains(&opposing_ward),
+        "an opposing Ward character is not offered (CR 8.15.1): {candidates:?}"
+    );
+    assert!(
+        candidates.contains(&own_ward),
+        "the controller's own Ward character is offered: {candidates:?}"
+    );
+
+    scenario.machine_mut().submit_cards(&[own_ward]).expect("return the own Ward character");
+    scenario.pump().expect("befuddle resolves");
+    scenario.expect_in_zone("own-ward", Zone::Hand, p1);
 }
 
 #[test]

@@ -2,18 +2,49 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "freeze",
-        name: CardName(name: "Freeze", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Freeze",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 2,
         inkable: false,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Exert chosen opposing character.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Exert(
+                    target: Binding("chosen"),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "063", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "063",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

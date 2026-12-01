@@ -2,18 +2,55 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "gantu-galactic-federation-captain",
-        name: CardName(name: "Gantu", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Gantu",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 8,
         inkable: true,
-        kind: Character(version: "Galactic Federation Captain", strength: 6, willpower: 6, lore: 2),
-        classifications: ["Storyborn", "Alien", "Captain"],
-        text: "UNDER ARREST Characters with cost 2 or less can't challenge your characters.",
+        kind: Character(
+            version: "Galactic Federation Captain",
+            strength: 6,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Alien",
+            "Captain",
+        ],
+        text: "UNDER ARREST Characters with cost 2 or less can\'t challenge your characters.",
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PreventChallenge(challenger: CardQuery(zone: Play, owner: Any, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 2))), protected: Query(CardQuery(zone: Play, owner: You, card_type: Character))))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventChallenge(
+                    challenger: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        cost: Some(PrintedCostFilter(
+                            op: LessOrEqual,
+                            value: 2,
+                        )),
+                    ),
+                    protected: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                    )),
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "178", rarity: Legendary, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "178",
+            rarity: Legendary,
+            language: "en",
+        ),
     ],
 )

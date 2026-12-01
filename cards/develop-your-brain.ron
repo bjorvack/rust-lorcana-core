@@ -2,18 +2,97 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "develop-your-brain",
-        name: CardName(name: "Develop Your Brain", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Develop Your Brain",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 1,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of the deck.",
         effects: [
-            Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: UpTo(1), visibility: PrivateToChooser), bind: "taken"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("taken")), quantity: AllMatching), destination: Hand, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "taken", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]),
+            Sequence([
+                LookAt(
+                    from: TopOfDeck(
+                        count: 2,
+                        owner: You,
+                    ),
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    bind: "looked",
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: UpTo(1),
+                        chooser: Controller,
+                        visibility: PrivateToChooser,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "taken",
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            filter_group: Some("taken"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            group: Some(GroupFilter(
+                                group: "taken",
+                                require_member: false,
+                            )),
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Deck,
+                    placement: Bottom,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "161", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "161",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

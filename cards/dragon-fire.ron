@@ -2,18 +2,49 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "dragon-fire",
-        name: CardName(name: "Dragon Fire", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Dragon Fire",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 5,
         inkable: false,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Banish chosen character.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Banish(
+                    target: Referenced(Binding("chosen")),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "130", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "130",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

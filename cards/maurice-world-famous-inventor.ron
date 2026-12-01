@@ -2,19 +2,62 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "maurice-world-famous-inventor",
-        name: CardName(name: "Maurice", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Maurice",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 6,
         inkable: true,
-        kind: Character(version: "World-Famous Inventor", strength: 2, willpower: 7, lore: 2),
-        classifications: ["Dreamborn", "Mentor", "Inventor"],
+        kind: Character(
+            version: "World-Famous Inventor",
+            strength: 2,
+            willpower: 7,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Mentor",
+            "Inventor",
+        ],
         text: "GIVE IT A TRY Whenever this character quests, you pay 2 {I} less for the next item you play this turn.\nIT WORKS! Whenever you play an item, you may draw a card.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CardPlayed(kind: Item, player: You), effect: Optional(effect: Draw(player: You, count: Fixed(1)), bind_outcome: None))),
-            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: CreatePaymentReduction(amount: Fixed(2), kind: Some(Item), duration: ThisTurn))),
+            Triggered(TriggeredAbility(
+                trigger: CardPlayed(
+                    kind: Item,
+                    player: You,
+                ),
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Triggered(TriggeredAbility(
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                effect: CreatePaymentReduction(
+                    amount: Fixed(2),
+                    kind: Some(Item),
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "152", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "152",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

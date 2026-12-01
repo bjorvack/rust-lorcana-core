@@ -2,15 +2,33 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "triton-the-sea-king",
-        name: CardName(name: "Triton", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Triton",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 7,
         inkable: true,
-        kind: Character(version: "The Sea King", strength: 5, willpower: 9, lore: 2),
-        classifications: ["Storyborn", "King"],
+        kind: Character(
+            version: "The Sea King",
+            strength: 5,
+            willpower: 9,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "King",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "160", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "160",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

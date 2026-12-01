@@ -2,19 +2,68 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "cinderella-gentle-and-kind",
-        name: CardName(name: "Cinderella", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Cinderella",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "Gentle and Kind", strength: 2, willpower: 5, lore: 2),
-        classifications: ["Storyborn", "Hero", "Princess"],
+        kind: Character(
+            version: "Gentle and Kind",
+            strength: 2,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
         text: "Singer 5 (This character counts as cost 5 to sing songs.)\nA WONDERFUL DREAM {E} — Remove up to 3 damage from chosen Princess character.",
-        keywords: [Singer(5)],
+        keywords: [
+            Singer(5),
+        ],
         abilities: [
-            Activated(ActivatedAbility(id: "a_wonderful_dream", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Princess"])), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(3)))]))),
+            Activated(ActivatedAbility(
+                id: "a_wonderful_dream",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                classifications: Some([
+                                    "Princess",
+                                ]),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: UpTo(Fixed(3)),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "003", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "003",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

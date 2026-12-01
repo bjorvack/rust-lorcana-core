@@ -15,6 +15,7 @@ The gate must pass:
 - `openspec validate --all --strict --no-interactive`
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+- `cargo run -p lorcana-cli -- fmt --check` (card files must be in the canonical layout)
 - `cargo test --workspace --all-features`
 - rustdoc build with warnings denied
 

@@ -2,18 +2,68 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "stolen-scimitar",
-        name: CardName(name: "Stolen Scimitar", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Stolen Scimitar",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 2,
         inkable: true,
         kind: Item,
         classifications: [],
         text: "SLASH {E} — Chosen character gets +1 {S} this turn. If a character named Aladdin is chosen, he gets +2 {S} instead.",
         abilities: [
-            Activated(ActivatedAbility(id: "slash", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Conditional(condition: Predicate(CardExists(CardQuery(zone: Play, owner: Any, card_type: Character, name: Some(NameFilter(name: "Aladdin", mode: AnyName)), filter_group: Some("chosen")))), then_value: Fixed(2), else_value: Fixed(1))), operation: Add, duration: ThisTurn)]))),
+            Activated(ActivatedAbility(
+                id: "slash",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    ApplyModifier(
+                        target: Binding("chosen"),
+                        characteristic: Strength,
+                        amount: Resolved(Conditional(
+                            condition: Predicate(CardExists(CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                name: Some(NameFilter(
+                                    name: "Aladdin",
+                                    mode: AnyName,
+                                )),
+                                filter_group: Some("chosen"),
+                            ))),
+                            then_value: Fixed(2),
+                            else_value: Fixed(1),
+                        )),
+                        operation: Add,
+                        duration: ThisTurn,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "102", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "102",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

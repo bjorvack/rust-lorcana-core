@@ -2,18 +2,62 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "elsa-snow-queen",
-        name: CardName(name: "Elsa", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Elsa",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Snow Queen", strength: 2, willpower: 3, lore: 1),
-        classifications: ["Dreamborn", "Hero", "Queen", "Sorcerer"],
+        kind: Character(
+            version: "Snow Queen",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Queen",
+            "Sorcerer",
+        ],
         text: "FREEZE {E} — Exert chosen opposing character.",
         abilities: [
-            Activated(ActivatedAbility(id: "freeze", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character), quantity: Exactly(1)), bind: "chosen"), Exert(target: Binding("chosen"))]))),
+            Activated(ActivatedAbility(
+                id: "freeze",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Exert(
+                        target: Binding("chosen"),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "041", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "041",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

@@ -2,18 +2,55 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "marshmallow-persistent-guardian",
-        name: CardName(name: "Marshmallow", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Marshmallow",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 6,
         inkable: false,
-        kind: Character(version: "Persistent Guardian", strength: 5, willpower: 5, lore: 1),
-        classifications: ["Storyborn", "Ally"],
+        kind: Character(
+            version: "Persistent Guardian",
+            strength: 5,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
         text: "DURABLE When this character is banished in a challenge, you may return this card to your hand.",
         abilities: [
-            Triggered(TriggeredAbility(id: Some("durable"), trigger: CharacterBanishedInChallenge(participation: Victim), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Hand, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: false), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                id: Some("durable"),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Victim,
+                ),
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "050", rarity: SuperRare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "050",
+            rarity: SuperRare,
+            language: "en",
+        ),
     ],
 )

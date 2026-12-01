@@ -2,20 +2,71 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "aladdin-heroic-outlaw",
-        name: CardName(name: "Aladdin", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Aladdin",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 7,
         inkable: true,
-        kind: Character(version: "Heroic Outlaw", strength: 5, willpower: 5, lore: 2),
-        classifications: ["Floodborn", "Hero"],
+        kind: Character(
+            version: "Heroic Outlaw",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
         text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Aladdin.)\nDARING EXPLOIT During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore.",
-        keywords: [Shift(cost: Ink(Fixed(5)), target_requirement: SameName)],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: Sequence([GainLore(player: You, amount: Fixed(2)), ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(2)))]), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive)))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                guard: Some(Predicate(ControllerIsActive)),
+                resolution_condition: Some(Predicate(ControllerIsActive)),
+                effect: Sequence([
+                    GainLore(
+                        player: You,
+                        amount: Fixed(2),
+                        bind: None,
+                    ),
+                    ForEachPlayer(
+                        players: AllOpponents,
+                        effect: LoseLore(
+                            player: Iterated,
+                            amount: Fixed(2),
+                            bind: None,
+                        ),
+                        per_player_bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "104", rarity: SuperRare, language: "en"),
-        Printing(set: 1, collector_number: "211", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "104",
+            rarity: SuperRare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "211",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

@@ -2,18 +2,46 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "stampede",
-        name: CardName(name: "Stampede", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Stampede",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 1,
         inkable: false,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Deal 2 damage to chosen damaged character.",
         effects: [
-            DealDamage(target: Select(CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, state: Some(Damaged)), quantity: Exactly(1))), amount: Exactly(Fixed(2))),
+            DealDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        state: Some(Damaged),
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                amount: Exactly(Fixed(2)),
+                source: None,
+                bind: None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "096", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "096",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

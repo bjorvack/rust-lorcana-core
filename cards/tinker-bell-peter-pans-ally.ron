@@ -2,19 +2,54 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "tinker-bell-peter-pans-ally",
-        name: CardName(name: "Tinker Bell", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Tinker Bell",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 5,
         inkable: false,
-        kind: Character(version: "Peter Pan's Ally", strength: 3, willpower: 3, lore: 2),
-        classifications: ["Storyborn", "Ally", "Fairy"],
+        kind: Character(
+            version: "Peter Pan\'s Ally",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Fairy",
+        ],
         text: "Evasive (Only characters with Evasive can challenge this character.)\nLOYAL AND DEVOTED Your characters named Peter Pan gain Challenger +1. (They get +1 {S} while challenging.)",
-        keywords: [Evasive],
+        keywords: [
+            Evasive,
+        ],
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Peter Pan", mode: PrintedName)))), keyword: Challenger(1)))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Peter Pan",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    keyword: Challenger(1),
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "058", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "058",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

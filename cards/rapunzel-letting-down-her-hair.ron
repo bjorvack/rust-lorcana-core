@@ -2,18 +2,49 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "rapunzel-letting-down-her-hair",
-        name: CardName(name: "Rapunzel", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Rapunzel",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 6,
         inkable: false,
-        kind: Character(version: "Letting Down Her Hair", strength: 5, willpower: 4, lore: 2),
-        classifications: ["Dreamborn", "Hero", "Princess"],
+        kind: Character(
+            version: "Letting Down Her Hair",
+            strength: 5,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
         text: "TANGLE When you play this character, each opponent loses 1 lore.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1))))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: LoseLore(
+                        player: Iterated,
+                        amount: Fixed(1),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "121", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "121",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

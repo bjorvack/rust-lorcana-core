@@ -2,18 +2,59 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "befuddle",
-        name: CardName(name: "Befuddle", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Befuddle",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 1,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
-        text: "Return a character or item with cost 2 or less to their player's hand.",
+        text: "Return chosen character or item with cost 2 or less to their player\'s hand.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Any, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 2))), quantity: Exactly(1)), bind: "chosen"), MoveReferencedCards(reference: Binding("chosen"), destination: Hand, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: false)]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Any,
+                            cost: Some(PrintedCostFilter(
+                                op: LessOrEqual,
+                                value: 2,
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                MoveReferencedCards(
+                    reference: Binding("chosen"),
+                    expected_zone: None,
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    reveal: false,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "062", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "062",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

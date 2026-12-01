@@ -2,19 +2,77 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "scar-shameless-firebrand",
-        name: CardName(name: "Scar", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Scar",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 8,
         inkable: false,
-        kind: Character(version: "Shameless Firebrand", strength: 6, willpower: 6, lore: 1),
-        classifications: ["Floodborn", "Villain", "King"],
-        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Scar.)\nROUSING SPEECH When you play this character, ready your characters with cost 3 or less. They can't quest for the rest of this turn.",
-        keywords: [Shift(cost: Ink(Fixed(6)), target_requirement: SameName)],
+        kind: Character(
+            version: "Shameless Firebrand",
+            strength: 6,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "King",
+        ],
+        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Scar.)\nROUSING SPEECH When you play this character, ready your characters with cost 3 or less. They can\'t quest for the rest of this turn.",
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(6)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Triggered(TriggeredAbility(id: Some("rousing_speech"), trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, cost: Some(PrintedCostFilter(op: LessOrEqual, value: 3))), quantity: AllMatching), bind: "chosen"), Ready(target: Binding("chosen")), ApplyModifier(target: Binding("chosen"), characteristic: CanQuest, amount: Resolved(Fixed(0)), operation: Set, duration: ThisTurn)]))),
+            Triggered(TriggeredAbility(
+                id: Some("rousing_speech"),
+                trigger: ThisCardPlayed,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: You,
+                                card_type: Character,
+                                cost: Some(PrintedCostFilter(
+                                    op: LessOrEqual,
+                                    value: 3,
+                                )),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Ready(
+                        target: Binding("chosen"),
+                    ),
+                    ApplyModifier(
+                        target: Binding("chosen"),
+                        characteristic: CanQuest,
+                        amount: Resolved(Fixed(0)),
+                        operation: Set,
+                        duration: ThisTurn,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "123", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "123",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

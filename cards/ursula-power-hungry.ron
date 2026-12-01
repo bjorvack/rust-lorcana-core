@@ -2,18 +2,62 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "ursula-power-hungry",
-        name: CardName(name: "Ursula", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Ursula",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 7,
         inkable: false,
-        kind: Character(version: "Power Hungry", strength: 2, willpower: 8, lore: 3),
-        classifications: ["Storyborn", "Villain", "Sorcerer"],
-        text: "IT'S TOO EASY! When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.",
+        kind: Character(
+            version: "Power Hungry",
+            strength: 2,
+            willpower: 8,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        text: "IT\'S TOO EASY! When you play this character, each opponent loses 1 lore. You may draw a card for each 1 lore lost this way.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1)), per_player_bind: Some("lore_lost")), Optional(effect: Draw(player: You, count: Sum(projection: Cost, group: Binding("lore_lost"))), bind_outcome: None)]))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: Sequence([
+                    ForEachPlayer(
+                        players: AllOpponents,
+                        effect: LoseLore(
+                            player: Iterated,
+                            amount: Fixed(1),
+                            bind: None,
+                        ),
+                        per_player_bind: Some("lore_lost"),
+                    ),
+                    Optional(
+                        effect: Draw(
+                            player: You,
+                            count: Sum(
+                                projection: Cost,
+                                group: Binding("lore_lost"),
+                            ),
+                            bind: None,
+                        ),
+                        bind_outcome: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "059", rarity: Legendary, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "059",
+            rarity: Legendary,
+            language: "en",
+        ),
     ],
 )

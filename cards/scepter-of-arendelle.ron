@@ -2,18 +2,53 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "scepter-of-arendelle",
-        name: CardName(name: "Scepter of Arendelle", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Scepter of Arendelle",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 1,
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "COMMAND {E} — Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character's {S} this turn.)",
+        text: "COMMAND {E} — Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)",
         abilities: [
-            Activated(ActivatedAbility(id: "command", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Support, duration: ThisTurn)]))),
+            Activated(ActivatedAbility(
+                id: "command",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    GrantKeyword(
+                        target: Binding("chosen"),
+                        keyword: Support,
+                        duration: ThisTurn,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "170", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "170",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

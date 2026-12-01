@@ -2,18 +2,56 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "gramma-tala-storyteller",
-        name: CardName(name: "Gramma Tala", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Gramma Tala",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Storyteller", strength: 1, willpower: 1, lore: 1),
-        classifications: ["Storyborn", "Mentor"],
+        kind: Character(
+            version: "Storyteller",
+            strength: 1,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
         text: "I WILL BE WITH YOU When this character is banished, you may put this card into your inkwell facedown and exerted.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanished(filter: BanishedCardFilter(source: Source)), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Inkwell, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: true), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Inkwell,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: true,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "146", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "146",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

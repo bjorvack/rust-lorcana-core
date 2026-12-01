@@ -2,16 +2,37 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "rafiki-mysterious-sage",
-        name: CardName(name: "Rafiki", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Rafiki",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 3,
         inkable: false,
-        kind: Character(version: "Mysterious Sage", strength: 3, willpower: 3, lore: 1),
-        classifications: ["Dreamborn", "Mentor", "Sorcerer"],
-        text: "Rush (This character can challenge the turn they're played.)",
-        keywords: [Rush],
+        kind: Character(
+            version: "Mysterious Sage",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        text: "Rush (This character can challenge the turn they\'re played.)",
+        keywords: [
+            Rush,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "054", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "054",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

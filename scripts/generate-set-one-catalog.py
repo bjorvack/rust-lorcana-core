@@ -67,12 +67,66 @@ def fetch_json(url: str) -> dict:
         return json.loads(response.read().decode())
 
 
+_LIGATURE_SPELLING = {
+    "\u00c6": "ae",
+    "\u00e6": "ae",
+    "\u0132": "ij",
+    "\u0133": "ij",
+    "\u0152": "oe",
+    "\u0153": "oe",
+    "\u00df": "ss",
+    "\u00de": "th",
+    "\u00fe": "th",
+}
+
+# Latin-1 Supplement and Latin Extended-A base letters, mirroring the
+# transliteration table in `slug_from_full_name` (schema.rs).
+_BASE_LETTER_RANGES = [
+    (0x00C0, 0x00C5, "a"), (0x00E0, 0x00E5, "a"), (0x0100, 0x0105, "a"),
+    (0x00C7, 0x00C7, "c"), (0x00E7, 0x00E7, "c"), (0x0106, 0x010D, "c"),
+    (0x00D0, 0x00D0, "d"), (0x00F0, 0x00F0, "d"), (0x010E, 0x0111, "d"),
+    (0x00C8, 0x00CB, "e"), (0x00E8, 0x00EB, "e"), (0x0112, 0x011B, "e"),
+    (0x011C, 0x0123, "g"),
+    (0x0124, 0x0127, "h"),
+    (0x00CC, 0x00CF, "i"), (0x00EC, 0x00EF, "i"), (0x0128, 0x0131, "i"),
+    (0x0134, 0x0135, "j"),
+    (0x0136, 0x0138, "k"),
+    (0x0139, 0x0142, "l"),
+    (0x00D1, 0x00D1, "n"), (0x00F1, 0x00F1, "n"), (0x0143, 0x014B, "n"),
+    (0x00D2, 0x00D6, "o"), (0x00D8, 0x00D8, "o"), (0x00F2, 0x00F6, "o"),
+    (0x00F8, 0x00F8, "o"), (0x014C, 0x0151, "o"),
+    (0x0154, 0x0159, "r"),
+    (0x015A, 0x0161, "s"), (0x017F, 0x017F, "s"),
+    (0x0162, 0x0167, "t"),
+    (0x00D9, 0x00DC, "u"), (0x00F9, 0x00FC, "u"), (0x0168, 0x0173, "u"),
+    (0x0174, 0x0175, "w"),
+    (0x00DD, 0x00DD, "y"), (0x00FD, 0x00FD, "y"), (0x00FF, 0x00FF, "y"),
+    (0x0176, 0x0178, "y"),
+    (0x0179, 0x017E, "z"),
+]
+
+
+def _base_letter(ch: str) -> str | None:
+    code = ord(ch)
+    for lo, hi, base in _BASE_LETTER_RANGES:
+        if lo <= code <= hi:
+            return base
+    return None
+
+
 def slug(full_name: str) -> str:
-    """Mirror `slug_from_full_name` in crates/lorcana-core/src/schema.rs."""
+    """Mirror `slug_from_full_name` in crates/lorcana-core/src/schema.rs.
+
+    Accented and ligature Latin letters map to their base spelling; an
+    unmapped alphabetic character raises instead of being dropped, so a
+    missing mapping can never silently change a definition ID.
+    """
     out = []
     last_hyphen = False
     for ch in full_name:
-        if "a" <= ch <= "z" or ch in "0123456789":
+        if ch in _LIGATURE_SPELLING:
+            mapped = _LIGATURE_SPELLING[ch]
+        elif "a" <= ch <= "z" or ch in "0123456789":
             mapped = ch
         elif "A" <= ch <= "Z":
             mapped = ch.lower()
@@ -82,12 +136,18 @@ def slug(full_name: str) -> str:
             mapped = "-"
         elif ch.isspace():
             mapped = "-"
+        elif ch.isalpha():
+            base = _base_letter(ch)
+            if base is None:
+                raise ValueError(f"no slug mapping for {ch!r} in {full_name!r}")
+            mapped = base
         else:
             continue
-        if mapped == "-" and last_hyphen:
-            continue
-        last_hyphen = mapped == "-"
-        out.append(mapped)
+        for part in mapped:
+            if part == "-" and last_hyphen:
+                continue
+            last_hyphen = part == "-"
+            out.append(part)
     return "".join(out).lstrip("-").rstrip("-")
 
 

@@ -2,18 +2,50 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "fishbone-quill",
-        name: CardName(name: "Fishbone Quill", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Fishbone Quill",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 3,
         inkable: true,
         kind: Item,
         classifications: [],
         text: "GO AHEAD AND SIGN {E} — Put any card from your hand into your inkwell facedown.",
         abilities: [
-            Activated(ActivatedAbility(id: "go_ahead_and_sign", cost: ExertSource, effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(1)), destination: Inkwell, placement: Top, destination_owner: CardOwner))),
+            Activated(ActivatedAbility(
+                id: "go_ahead_and_sign",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: You,
+                            card_type: Any,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Inkwell,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "168", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "168",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

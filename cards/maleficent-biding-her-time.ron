@@ -2,15 +2,34 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "maleficent-biding-her-time",
-        name: CardName(name: "Maleficent", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Maleficent",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 1,
         inkable: false,
-        kind: Character(version: "Biding Her Time", strength: 1, willpower: 1, lore: 2),
-        classifications: ["Dreamborn", "Villain", "Sorcerer"],
+        kind: Character(
+            version: "Biding Her Time",
+            strength: 1,
+            willpower: 1,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Sorcerer",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "048", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "048",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

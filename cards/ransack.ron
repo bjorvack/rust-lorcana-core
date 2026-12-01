@@ -2,18 +2,50 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "ransack",
-        name: CardName(name: "Ransack", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Ransack",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 2,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Draw 2 cards, then choose and discard 2 cards.",
         effects: [
-            Sequence([Draw(player: You, count: Fixed(2)), Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: You, card_type: Any), quantity: Exactly(2)))]),
+            Sequence([
+                Draw(
+                    player: You,
+                    count: Fixed(2),
+                    bind: None,
+                ),
+                Discard(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: You,
+                            card_type: Any,
+                        ),
+                        quantity: Exactly(2),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "199", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "199",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

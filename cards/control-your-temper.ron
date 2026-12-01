@@ -2,18 +2,52 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "control-your-temper",
-        name: CardName(name: "Control Your Temper!", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Control Your Temper!",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 1,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Chosen character gets -2 {S} this turn.",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), ApplyModifier(target: Binding("chosen"), characteristic: Strength, amount: Resolved(Fixed(2)), operation: Subtract, duration: ThisTurn)]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "026", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "026",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

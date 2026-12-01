@@ -2,18 +2,50 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "work-together",
-        name: CardName(name: "Work Together", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Work Together",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 1,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
-        text: "Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character's {S} this turn.)",
+        text: "Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Support, duration: ThisTurn)]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                GrantKeyword(
+                    target: Binding("chosen"),
+                    keyword: Support,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "165", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "165",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

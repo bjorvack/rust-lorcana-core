@@ -35,6 +35,9 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
+      - name: Check card file formatting
+        run: cargo run --quiet -p lorcana-cli -- fmt --check
+
       - name: Run tests
         run: cargo test --workspace --all-features
 

@@ -1017,8 +1017,23 @@ impl Resolver {
                 Ok(ClauseFlow::Pushed)
             }
             EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration } => {
-                self.apply_modifier(
-                    &target,
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        None,
+                        SelectionAction::ApplyModifier {
+                            characteristic,
+                            amount,
+                            operation,
+                            duration,
+                        },
+                        cursor,
+                        state,
+                    );
+                }
+                let objects = self.resolve_objects(&target, &context, state)?;
+                self.apply_modifier_to_objects(
+                    objects,
                     characteristic,
                     &amount,
                     operation,
@@ -1029,11 +1044,31 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::GrantAbility { target, ability, duration } => {
-                self.grant_ability(&target, &ability, &duration, &context, state)?;
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        None,
+                        SelectionAction::GrantAbility { ability, duration },
+                        cursor,
+                        state,
+                    );
+                }
+                let objects = self.resolve_objects(&target, &context, state)?;
+                Self::grant_ability_to_objects(objects, &ability, &duration, &context, state)?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::GrantKeyword { target, keyword, duration } => {
-                self.grant_keyword(&target, &keyword, &duration, &context, state)?;
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        None,
+                        SelectionAction::GrantKeyword { keyword, duration },
+                        cursor,
+                        state,
+                    );
+                }
+                let objects = self.resolve_objects(&target, &context, state)?;
+                Self::grant_keyword_to_objects(objects, &keyword, &duration, &context, state)?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::CreateTrigger { trigger, effect, duration } => {
@@ -1165,6 +1200,15 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Exert { target, bind } => {
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        bind,
+                        SelectionAction::Exert,
+                        cursor,
+                        state,
+                    );
+                }
                 let objects = self.resolve_objects(&target, &context, state)?;
                 let mut affected = Vec::new();
                 for object in objects {
@@ -1187,6 +1231,15 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Ready { target } => {
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        None,
+                        SelectionAction::Ready,
+                        cursor,
+                        state,
+                    );
+                }
                 let objects = self.resolve_objects(&target, &context, state)?;
                 for object in objects {
                     if state.objects.contains_key(&object) && state.ready_object(object).is_ok() {
@@ -1333,6 +1386,15 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Banish { target, bind } => {
+                if let ObjectTarget::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        bind,
+                        SelectionAction::Banish,
+                        cursor,
+                        state,
+                    );
+                }
                 let objects = self.resolve_object_target(&target, &context, state)?;
                 let mut affected = Vec::new();
                 for object in objects {
@@ -1562,6 +1624,56 @@ impl Resolver {
                         Self::apply_damage(&objects, *amount, *source, &context, state)?;
                         Ok(ChoiceFlow::Ran)
                     }
+                    Some(SelectionAction::Exert) => {
+                        let context = continuation.top_context();
+                        Self::exert_selected_objects(&cards, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::Ready) => {
+                        let context = continuation.top_context();
+                        Self::ready_selected_objects(&cards, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::Banish) => {
+                        let context = continuation.top_context();
+                        Self::banish_selected_objects(&cards, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::ApplyModifier {
+                        characteristic,
+                        amount,
+                        operation,
+                        duration,
+                    }) => {
+                        let context = continuation.top_context();
+                        let objects = Self::objects_of_cards(&cards, state);
+                        self.apply_modifier_to_objects(
+                            objects,
+                            *characteristic,
+                            amount,
+                            *operation,
+                            duration,
+                            &context,
+                            state,
+                        )?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::GrantKeyword { keyword, duration }) => {
+                        let context = continuation.top_context();
+                        let objects = Self::objects_of_cards(&cards, state);
+                        Self::grant_keyword_to_objects(
+                            objects, keyword, duration, &context, state,
+                        )?;
+                        Ok(ChoiceFlow::Ran)
+                    }
+                    Some(SelectionAction::GrantAbility { ability, duration }) => {
+                        let context = continuation.top_context();
+                        let objects = Self::objects_of_cards(&cards, state);
+                        Self::grant_ability_to_objects(
+                            objects, ability, duration, &context, state,
+                        )?;
+                        Ok(ChoiceFlow::Ran)
+                    }
                 }
             }
             ChoiceAnswer::Ordering(order) => {
@@ -1686,6 +1798,7 @@ impl Resolver {
     /// Applies an automatic selection's action without offering a subset
     /// choice. Deck moves still suspend for the required ordering decision.
     fn apply_immediate_selection_action(
+        &mut self,
         cards: Vec<CardInstanceId>,
         action: Option<SelectionAction>,
         cursor: &mut EffectCursor,
@@ -1700,15 +1813,43 @@ impl Resolver {
             }
             SelectionAction::Damage { amount, source } => {
                 let context = cursor.top_context();
-                let mut objects = Vec::new();
-                for card in &cards {
-                    if let Some(object) = state.object_for_instance(*card) {
-                        if !objects.contains(&object) {
-                            objects.push(object);
-                        }
-                    }
-                }
+                let objects = Self::objects_of_cards(&cards, state);
                 Self::apply_damage(&objects, amount, source, &context, state)?;
+            }
+            SelectionAction::Exert => {
+                let context = cursor.top_context();
+                Self::exert_selected_objects(&cards, &context, state)?;
+            }
+            SelectionAction::Ready => {
+                let context = cursor.top_context();
+                Self::ready_selected_objects(&cards, &context, state)?;
+            }
+            SelectionAction::Banish => {
+                let context = cursor.top_context();
+                Self::banish_selected_objects(&cards, &context, state)?;
+            }
+            SelectionAction::ApplyModifier { characteristic, amount, operation, duration } => {
+                let context = cursor.top_context();
+                let objects = Self::objects_of_cards(&cards, state);
+                self.apply_modifier_to_objects(
+                    objects,
+                    characteristic,
+                    &amount,
+                    operation,
+                    &duration,
+                    &context,
+                    state,
+                )?;
+            }
+            SelectionAction::GrantKeyword { keyword, duration } => {
+                let context = cursor.top_context();
+                let objects = Self::objects_of_cards(&cards, state);
+                Self::grant_keyword_to_objects(objects, &keyword, &duration, &context, state)?;
+            }
+            SelectionAction::GrantAbility { ability, duration } => {
+                let context = cursor.top_context();
+                let objects = Self::objects_of_cards(&cards, state);
+                Self::grant_ability_to_objects(objects, &ability, &duration, &context, state)?;
             }
             SelectionAction::Move {
                 destination,
@@ -1833,9 +1974,8 @@ impl Resolver {
             if let Some(name) = bind {
                 self.context.bind_cards(name, candidates.iter().copied());
             }
-            return Self::apply_immediate_selection_action(
-                candidates, action, cursor, chooser, state,
-            );
+            return self
+                .apply_immediate_selection_action(candidates, action, cursor, chooser, state);
         }
 
         let continuation = Self::sub_cursor(cursor, Vec::new());
@@ -2518,9 +2658,10 @@ impl Resolver {
     /// Applies a characteristic modifier to the referenced objects.
     #[allow(clippy::too_many_lines)]
     #[allow(clippy::too_many_arguments)]
-    fn apply_modifier(
+    /// Applies a modifier to the resolved objects.
+    fn apply_modifier_to_objects(
         &mut self,
-        target: &ObjectRef,
+        objects: Vec<ObjectInstanceId>,
         characteristic: ModifierCharacteristic,
         amount: &ValueTiming,
         operation: crate::expression::effects::ModifierOperation,
@@ -2554,7 +2695,6 @@ impl Resolver {
                     "granting rules permissions is not a meaningful generated modifier",
                 ));
             }
-            let objects = self.resolve_objects(target, context, state)?;
             for object in objects {
                 if !state.objects.contains_key(&object) {
                     continue;
@@ -2604,7 +2744,6 @@ impl Resolver {
                 ((**expr).clone(), crate::state::AmountTiming::Continuous)
             }
         };
-        let objects = self.resolve_objects(target, context, state)?;
         for object in objects {
             if !state.objects.contains_key(&object) {
                 continue;
@@ -2624,16 +2763,14 @@ impl Resolver {
         Ok(())
     }
 
-    /// Grants a complete named ability to the referenced objects.
-    fn grant_ability(
-        &mut self,
-        target: &ObjectRef,
+    /// Grants a complete named ability to the resolved objects.
+    fn grant_ability_to_objects(
+        objects: Vec<ObjectInstanceId>,
         ability: &crate::expression::ability::AbilityId,
         duration: &Duration,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
-        let objects = self.resolve_objects(target, context, state)?;
         for object in objects {
             if !state.objects.contains_key(&object) {
                 continue;
@@ -2652,17 +2789,15 @@ impl Resolver {
         Ok(())
     }
 
-    /// Grants a typed keyword instance to the referenced objects. The
+    /// Grants a typed keyword instance to the resolved objects. The
     /// granting object anchors `IndefiniteWhileSourceInPlay` grants.
-    fn grant_keyword(
-        &mut self,
-        target: &ObjectRef,
+    fn grant_keyword_to_objects(
+        objects: Vec<ObjectInstanceId>,
         keyword: &crate::expression::keyword::Keyword,
         duration: &Duration,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
-        let objects = self.resolve_objects(target, context, state)?;
         for object in objects {
             if !state.objects.contains_key(&object) {
                 continue;
@@ -2763,6 +2898,84 @@ impl Resolver {
             )?;
         }
         Ok(total)
+    }
+
+    /// The in-play objects for the answered cards, deduplicated.
+    fn objects_of_cards(cards: &[CardInstanceId], state: &GameState) -> Vec<ObjectInstanceId> {
+        let mut objects = Vec::new();
+        for card in cards {
+            if let Some(object) = state.object_for_instance(*card) {
+                if !objects.contains(&object) {
+                    objects.push(object);
+                }
+            }
+        }
+        objects
+    }
+
+    /// Exerts the selected objects, recording one event per exerted object.
+    fn exert_selected_objects(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            if state.objects.contains_key(&object) && state.exert_object(object).is_ok() {
+                Self::record_event(state, EventKind::ObjectExerted, context, &[object], &[])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Readies the selected objects, recording one event per readied object.
+    fn ready_selected_objects(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            if state.objects.contains_key(&object) && state.ready_object(object).is_ok() {
+                Self::record_event(state, EventKind::ObjectReadied, context, &[object], &[])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Banishes the selected objects with effect provenance, mirroring the
+    /// direct `Banish` clause's event details.
+    fn banish_selected_objects(
+        cards: &[CardInstanceId],
+        _context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            let Some(game_object) = state.objects.get(&object) else { continue };
+            let victim_controller = game_object.controller;
+            let Some(top) = game_object.top_instance() else { continue };
+            let mut subject_keywords = Vec::new();
+            for kind in KeywordKind::ALL {
+                if state.has_keyword(object, kind)? {
+                    subject_keywords.push(kind);
+                }
+            }
+            let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
+                continue;
+            };
+            if state.move_object(object, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
+                state
+                    .record_event_with_banishment_details(
+                        EventKind::Banished,
+                        Some(object),
+                        EventCause::Ability,
+                        victim_controller,
+                        vec![top],
+                        None,
+                        subject_keywords,
+                    )
+                    .map_err(ResolutionError::from)?;
+            }
+        }
+        Ok(())
     }
 
     /// Removes up to the valued amount of damage from the given objects,
@@ -3000,6 +3213,13 @@ impl Resolver {
                     push(object, &mut objects);
                 }
             }
+            // Inline selections suspend for a choice in their effect's clause
+            // arm and never reach direct resolution.
+            ObjectRef::Select(_) => {
+                return Err(ResolutionError::Unsupported(
+                    "an inline selection resolves through its effect's choice work",
+                ));
+            }
         }
         Ok(objects)
     }
@@ -3016,6 +3236,24 @@ impl Resolver {
             ObjectTarget::Select(_) => Err(ResolutionError::Unsupported(
                 "damage selections resolve with the choice work (task 2.1)",
             )),
+        }
+    }
+
+    /// Runs an inline single-target selection: the effect suspends for the
+    /// choice and the answered cards receive the action. An empty legal
+    /// selection (or an unsatisfiable mandatory one) completes with no
+    /// effect, matching the bound-selection behaviour.
+    fn inline_selection_step(
+        &mut self,
+        selection: &CardSelection,
+        bind: Option<BindingId>,
+        action: SelectionAction,
+        cursor: &mut EffectCursor,
+        state: &mut GameState,
+    ) -> Result<ClauseFlow, ResolutionError> {
+        match self.card_selection_step(selection, bind, Some(action), cursor, state)? {
+            Some(step) => Ok(ClauseFlow::Yield(Box::new(step))),
+            None => Ok(ClauseFlow::Continue),
         }
     }
 
@@ -4876,6 +5114,70 @@ mod choice_validation_tests {
             }),
             bind: BindingId::new(bind).expect("valid"),
         }
+    }
+
+    #[test]
+    fn an_inline_selection_resolves_like_the_bound_form() {
+        // The bound form selects into "chosen" and exerts the binding; the
+        // inline form exerts the selection directly. Both must produce the
+        // same choice, event, and final state.
+        let bound = EffectExpr::Sequence(vec![
+            select_effect(play_query(), Quantity::Exactly(1), "chosen"),
+            EffectExpr::Exert {
+                target: ObjectRef::Binding(BindingId::new("chosen").expect("valid")),
+                bind: None,
+            },
+        ]);
+        let inline = EffectExpr::Exert {
+            target: ObjectRef::Select(Box::new(CardSelection {
+                query: play_query(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            })),
+            bind: None,
+        };
+
+        let mut exerted_events = Vec::new();
+        for effect in [bound, inline] {
+            let (mut state, _) = play_state();
+            let other = state
+                .create_instance(
+                    "test-bear".parse::<CardDefinitionId>().expect("id"),
+                    PlayerId::new(1),
+                )
+                .expect("create");
+            state
+                .place_card(
+                    other,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+            let other_object = state.object_for_instance(other).expect("object");
+
+            let mut resolver = Resolver::for_effect(effect, context_for(other_object));
+            let outcome = resolver.run(&mut state).expect("runs to the choice");
+            assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+            resolver.submit_cards(&[other]).expect("choose the character");
+            resolver.run(&mut state).expect("the exert completes");
+
+            assert!(
+                !state.objects.get(&other_object).expect("object").ready,
+                "the chosen object is exerted"
+            );
+            exerted_events.push(
+                state
+                    .event_log
+                    .iter()
+                    .filter(|event| event.kind == EventKind::ObjectExerted)
+                    .count(),
+            );
+        }
+        assert_eq!(exerted_events[0], exerted_events[1], "both forms record one exert event");
     }
 
     fn play_query() -> CardQuery {

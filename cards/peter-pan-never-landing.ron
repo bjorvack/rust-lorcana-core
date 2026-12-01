@@ -2,16 +2,36 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "peter-pan-never-landing",
-        name: CardName(name: "Peter Pan", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Peter Pan",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Never Landing", strength: 3, willpower: 2, lore: 1),
-        classifications: ["Dreamborn", "Hero"],
+        kind: Character(
+            version: "Never Landing",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
         text: "Evasive (Only characters with Evasive can challenge this character.)",
-        keywords: [Evasive],
+        keywords: [
+            Evasive,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "091", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "091",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

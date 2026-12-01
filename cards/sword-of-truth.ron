@@ -2,18 +2,55 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "sword-of-truth",
-        name: CardName(name: "Sword of Truth", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Sword of Truth",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 4,
         inkable: false,
         kind: Item,
         classifications: [],
         text: "FINAL ENCHANTMENT Banish this item — Banish chosen Villain character.",
         abilities: [
-            Activated(ActivatedAbility(id: "final_enchantment", cost: BanishSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character, classifications: Some(["Villain"])), quantity: Exactly(1)), bind: "chosen"), Banish(target: Referenced(Binding("chosen")))]))),
+            Activated(ActivatedAbility(
+                id: "final_enchantment",
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                classifications: Some([
+                                    "Villain",
+                                ]),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Banish(
+                        target: Referenced(Binding("chosen")),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "136", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "136",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )
