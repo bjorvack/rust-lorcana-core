@@ -164,6 +164,7 @@ mod tests {
         let ability = TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,

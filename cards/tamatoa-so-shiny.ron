@@ -25,34 +25,11 @@ CardFile(
         abilities: [
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
-                condition_timing: AtTrigger,
-                effect: Optional(
-                    effect: MoveCards(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Discard,
-                                owner: You,
-                                card_type: Item,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        destination: Hand,
-                        placement: Top,
-                        destination_owner: CardOwner,
-                        enter_exerted: false,
-                        bind: None,
+                triggers: [
+                    CharacterQuested(
+                        card: Some(Source),
                     ),
-                    bind_outcome: None,
-                ),
-                usage_policy: Unlimited,
-            )),
-            Triggered(TriggeredAbility(
-                trigger: CharacterQuested(
-                    card: Some(Source),
-                ),
+                ],
                 condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveCards(

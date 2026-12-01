@@ -33,37 +33,11 @@ CardFile(
         abilities: [
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
-                condition_timing: AtTrigger,
-                effect: Optional(
-                    effect: Sequence([
-                        Select(
-                            selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: You,
-                                    card_type: Character,
-                                ),
-                                quantity: AllMatching,
-                                chooser: Controller,
-                                visibility: Public,
-                                distinct_by: CardInstance,
-                            ),
-                            bind: "chosen",
-                        ),
-                        RemoveDamage(
-                            target: Referenced(Binding("chosen")),
-                            amount: UpTo(Fixed(2)),
-                            bind: None,
-                        ),
-                    ]),
-                    bind_outcome: None,
-                ),
-                usage_policy: Unlimited,
-            )),
-            Triggered(TriggeredAbility(
-                trigger: CharacterQuested(
-                    card: Some(Source),
-                ),
+                triggers: [
+                    CharacterQuested(
+                        card: Some(Source),
+                    ),
+                ],
                 condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Sequence([

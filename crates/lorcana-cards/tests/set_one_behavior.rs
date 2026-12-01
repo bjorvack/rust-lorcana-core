@@ -1037,6 +1037,32 @@ fn rapunzel_gifted_with_healing_draws_for_removed_damage() {
 }
 
 #[test]
+fn jasmine_caretaker_triggers_once_for_play_and_once_for_quest() {
+    // CARETAKER is one ability with two trigger occurrences: "when you play
+    // this character and whenever she quests" both remove damage (CR 6.2).
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("ally", p1, "maui-demigod")
+        .arrange_object("ally", ObjectArrangement::new().damage(2))
+        .card_in_hand("jasmine", p1, "jasmine-queen-of-agrabah")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("jasmine"), ChoiceScript::accept()])
+        .play_card("jasmine")
+        .expect_object_state("ally", true, false, 0);
+
+    // Fresh damage after the play trigger; the quest occurrence fires the
+    // same named ability a second time.
+    scenario
+        .arrange_object("jasmine", ObjectArrangement::new().ready().dry())
+        .arrange_object("ally", ObjectArrangement::new().damage(2))
+        .script([ChoiceScript::bag_from_source("jasmine"), ChoiceScript::accept()])
+        .quest("jasmine")
+        .expect_object_state("ally", true, false, 0);
+}
+
+#[test]
 fn tamatoa_so_shiny_counts_items_and_returns_them() {
     let p1 = PlayerId::new(1);
     let mut scenario = BehaviorScenario::new();

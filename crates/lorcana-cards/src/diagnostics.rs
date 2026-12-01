@@ -77,6 +77,8 @@ pub enum DiagnosticCode {
     /// carry different expressions, which the single-condition model
     /// cannot represent without review.
     DivergentAbilityCondition,
+    /// A triggered ability lists the same trigger twice.
+    DuplicateAbilityTrigger,
 }
 
 impl DiagnosticCode {
@@ -115,6 +117,7 @@ impl DiagnosticCode {
             Self::InvalidTriggerScope => "invalid-trigger-scope",
             Self::MixedAbilityCondition => "mixed-ability-condition",
             Self::DivergentAbilityCondition => "divergent-ability-condition",
+            Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",
         }
     }
 }

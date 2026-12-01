@@ -53,6 +53,12 @@ pub struct TriggeredAbility {
     pub id: Option<AbilityId>,
     /// What causes the ability to trigger.
     pub trigger: TriggerExpr,
+    /// Additional independent trigger occurrences owned by the same
+    /// ability, for wordings like "when you play this character and
+    /// whenever he quests". Each occurrence is its own trigger
+    /// opportunity; the usage policy still applies per ability.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub triggers: Vec<TriggerExpr>,
     /// The single condition gating the ability, checked according to
     /// [`TriggeredAbility::condition_timing`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,6 +100,16 @@ pub enum ConditionTiming {
 }
 
 impl TriggeredAbility {
+    /// Every trigger occurrence: the `trigger` field plus each additional
+    /// `triggers` entry. After the schema-2 migration the primary field is
+    /// folded into the list and this is exactly the list.
+    #[must_use]
+    pub fn trigger_occurrences(&self) -> Vec<&TriggerExpr> {
+        let mut all = vec![&self.trigger];
+        all.extend(self.triggers.iter());
+        all
+    }
+
     /// The condition to evaluate when the trigger is queued, honoring the
     /// timing mode; the legacy `guard` field maps to a trigger-time check.
     #[must_use]

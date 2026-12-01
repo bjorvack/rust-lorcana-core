@@ -134,6 +134,7 @@ fn the_bag_exhausts_with_each_ability_resolved_once() {
         let ability = lorcana_core::expression::ability::TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
