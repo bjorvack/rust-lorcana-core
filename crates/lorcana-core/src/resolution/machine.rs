@@ -1077,6 +1077,7 @@ impl Resolver {
                     trigger,
                     triggers: Vec::new(),
                     origin: None,
+                    name: None,
                     condition: None,
                     condition_timing: ConditionTiming::AtTrigger,
                     guard: None,
@@ -2341,14 +2342,17 @@ impl Resolver {
         for (ability_index, triggered) in triggered_abilities {
             // Card data may omit optional local IDs. A positional ID is
             // stable for the loaded definition and keeps usage receipts
-            // distinct without silently dropping the ability.
-            let ability_id = match &triggered.id {
-                Some(id) => id.clone(),
-                None => crate::expression::ability::AbilityId::new(&format!(
-                    "triggered_{ability_index}"
-                ))
-                .map_err(|_| ResolutionError::Unsupported("cannot create positional ability id"))?,
-            };
+            // distinct without silently dropping the ability. A printed
+            // name addresses the ability through its derived ID.
+            let ability_id = crate::expression::ability::effective_ability_id(
+                triggered.id.as_ref(),
+                triggered.name.as_deref(),
+            )
+            .or_else(|| {
+                crate::expression::ability::AbilityId::new(&format!("triggered_{ability_index}"))
+                    .ok()
+            })
+            .ok_or(ResolutionError::Unsupported("cannot create positional ability id"))?;
             // Each listed occurrence is an independent trigger opportunity;
             // one event may satisfy several, queueing one entry each.
             for trigger in triggered.trigger_occurrences() {
@@ -4794,6 +4798,7 @@ mod tests {
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -5823,6 +5828,7 @@ mod trigger_and_bag_tests {
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,
@@ -5932,6 +5938,7 @@ mod trigger_and_bag_tests {
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition,
                 condition_timing: timing,
                 guard: None,
@@ -6149,6 +6156,7 @@ mod trigger_and_bag_tests {
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -6209,6 +6217,7 @@ mod trigger_and_bag_tests {
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -6429,6 +6438,7 @@ mod trigger_and_bag_tests {
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -6493,6 +6503,7 @@ mod trigger_and_bag_tests {
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -6592,6 +6603,7 @@ mod trigger_and_bag_tests {
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,

@@ -81,6 +81,8 @@ pub enum DiagnosticCode {
     DuplicateAbilityTrigger,
     /// A card-authored ability carries the engine-reserved `origin` field.
     ReservedAbilityOrigin,
+    /// Two abilities of one definition print the same name.
+    DuplicateAbilityName,
 }
 
 impl DiagnosticCode {
@@ -121,6 +123,7 @@ impl DiagnosticCode {
             Self::DivergentAbilityCondition => "divergent-ability-condition",
             Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",
             Self::ReservedAbilityOrigin => "reserved-ability-origin",
+            Self::DuplicateAbilityName => "duplicate-ability-name",
         }
     }
 }

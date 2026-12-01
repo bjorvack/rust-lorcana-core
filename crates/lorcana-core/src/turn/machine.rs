@@ -907,7 +907,12 @@ impl TurnMachine {
         let definition = self.definition_of_object(object)?;
         let activated = definition.abilities.iter().find_map(|expression| match expression {
             crate::expression::ability::AbilityExpr::Activated(activated)
-                if activated.id == ability =>
+                if activated.id == ability
+                    || activated
+                        .name
+                        .as_deref()
+                        .and_then(|name| AbilityId::from_name(name).ok())
+                        .is_some_and(|derived| derived == ability) =>
             {
                 Some(activated.clone())
             }

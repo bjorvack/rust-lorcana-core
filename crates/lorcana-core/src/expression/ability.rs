@@ -33,6 +33,39 @@ impl AbilityId {
         crate::expression::values::BindingId::new(id).map(Self::from_binding)
     }
 
+    /// Derives the ability ID from the printed ability name: lowercased,
+    /// apostrophes dropped, remaining non-alphanumeric characters become
+    /// underscores (`That's No Blizzard` -> `that_s_no_blizzard`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::expression::values::InvalidBindingId`] when the
+    /// name yields an empty or otherwise invalid identifier.
+    pub fn from_name(name: &str) -> Result<Self, crate::expression::values::InvalidBindingId> {
+        let mut derived = String::with_capacity(name.len());
+        let mut usable = false;
+        for ch in name.chars() {
+            match ch {
+                'a'..='z' | '0'..='9' | '_' => {
+                    usable = usable || ch != '_';
+                    derived.push(ch);
+                }
+                'A'..='Z' => {
+                    usable = true;
+                    derived.push(ch.to_ascii_lowercase());
+                }
+                '\u{0027}' | '\u{2019}' => {}
+                _ => derived.push('_'),
+            }
+        }
+        // A name without a single alphanumeric character (pure punctuation)
+        // yields a meaningless identifier such as `___`.
+        if !usable {
+            return Err(crate::expression::values::InvalidBindingId);
+        }
+        Self::new(&derived)
+    }
+
     /// The ability ID as a string slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -53,6 +86,16 @@ pub enum AbilityOrigin {
     Keyword(KeywordKind),
 }
 
+/// The ID an ability is addressable by: the explicit `id` when set,
+/// otherwise the ID derived from the printed name.
+#[must_use]
+pub fn effective_ability_id(id: Option<&AbilityId>, name: Option<&str>) -> Option<AbilityId> {
+    match id {
+        Some(id) => Some(id.clone()),
+        None => name.and_then(|name| AbilityId::from_name(name).ok()),
+    }
+}
+
 /// An ability that waits for its trigger and is queued according to trigger
 /// timing.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -61,6 +104,11 @@ pub struct TriggeredAbility {
     /// Stable local ID for grants and references, when the ability is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
+    /// The printed ability name (for example `LOVING HEART`). The ID is
+    /// derived from it unless `id` is set explicitly. Required in
+    /// version-2 files; optional until the migration rewrites the corpus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// What causes the ability to trigger.
     pub trigger: TriggerExpr,
     /// Additional independent trigger occurrences owned by the same
@@ -155,8 +203,13 @@ impl TriggeredAbility {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActivatedAbility {
-    /// Stable local ID for references.
+    /// Stable local ID for references; derived from `name` in version-2
+    /// files unless set explicitly.
     pub id: AbilityId,
+    /// The printed ability name. Required in version-2 files; optional
+    /// until the migration rewrites the corpus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// The cost paid before the effect resolves.
     pub cost: CostExpr,
     /// How often the ability may be used.
@@ -287,6 +340,10 @@ pub struct StaticAbility {
     /// Stable local ID for grants and references, when the ability is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
+    /// The printed ability name. Required in version-2 files; optional
+    /// until the migration rewrites the corpus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// When the ability applies; always when omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<ConditionExpr>,
@@ -304,6 +361,10 @@ pub struct ReplacementAbility {
     /// Stable local ID for grants and references, when the ability is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
+    /// The printed ability name. Required in version-2 files; optional
+    /// until the migration rewrites the corpus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// The proposed events this replacement may rewrite.
     pub applies_to: ConditionExpr,
     /// The rewriting clause.
@@ -329,6 +390,29 @@ pub enum AbilityExpr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ability_ids_derive_from_names_dropping_apostrophes() {
+        // The six explicit ids the corpus already carries keep deriving to
+        // themselves, so the migration can drop them.
+        let cases = [
+            ("Adoring Fans", "adoring_fans"),
+            ("Rousing Speech", "rousing_speech"),
+            ("Lead by Example", "lead_by_example"),
+            ("Durable", "durable"),
+            ("Here Comes the Smolder", "here_comes_the_smolder"),
+            ("That's No Blizzard", "thats_no_blizzard"),
+            ("You Got a Problem", "you_got_a_problem"),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(
+                AbilityId::from_name(name).expect("derives").as_str(),
+                expected,
+                "for {name:?}"
+            );
+        }
+        assert!(AbilityId::from_name("???").is_err(), "no usable characters");
+    }
 
     #[test]
     fn usage_policy_defaults_to_unlimited() {
