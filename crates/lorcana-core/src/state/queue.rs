@@ -167,6 +167,7 @@ mod tests {
             triggers: Vec::new(),
             origin: None,
             name: None,
+            text: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,

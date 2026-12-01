@@ -1322,6 +1322,7 @@ mod tests {
             triggers: Vec::new(),
             origin: None,
             name: None,
+            text: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -1344,6 +1345,7 @@ mod tests {
                 triggers: Vec::new(),
                 origin: None,
                 name: None,
+                text: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1378,6 +1380,7 @@ mod tests {
                 triggers: Vec::new(),
                 origin: None,
                 name: None,
+                text: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1494,6 +1497,7 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 name: Some("Loving Heart".to_owned()),
+                text: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
@@ -1511,6 +1515,7 @@ mod tests {
             AbilityExpr::Static(Box::new(lorcana_core::expression::ability::StaticAbility {
                 id: None,
                 name: None,
+                text: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
                 modifier: lorcana_core::expression::ability::StaticModifier::Characteristic {
@@ -1525,6 +1530,7 @@ mod tests {
         definition.abilities.push(AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: None,
             name: None,
+            text: None,
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
@@ -1547,6 +1553,7 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 name: Some("Loving Heart".to_owned()),
+                text: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
@@ -1564,6 +1571,7 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 name: Some("LOVING HEART".to_owned()),
+                text: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
@@ -1594,6 +1602,7 @@ mod tests {
                 triggers: Vec::new(),
                 origin: None,
                 name: None,
+                text: None,
                 condition,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,
@@ -1701,6 +1710,7 @@ mod tests {
             lorcana_core::expression::ability::ActivatedAbility {
                 id: AbilityId::new("known_ability").expect("valid"),
                 name: None,
+                text: None,
                 cost: CostExpr::None,
                 usage_policy: UsagePolicy::default(),
                 effect: EffectExpr::Sequence(vec![]),

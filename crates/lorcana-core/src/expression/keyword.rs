@@ -128,6 +128,7 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
     Ok(TriggeredAbility {
         id: None,
         name: None,
+        text: None,
         trigger: TriggerExpr::CharacterQuested {
             card: Some(Box::new(ReferenceExpr::ThisCard)),
             player: None,
