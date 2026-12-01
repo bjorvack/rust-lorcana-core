@@ -13,6 +13,10 @@
 //!   file is unformatted. Only top-level card files are touched; the
 //!   hand-maintained files under `cards/sets/` and test fixtures are never
 //!   rewritten, and files containing comments are refused.
+//! - `migrate`: rewrite version-1 `cards/*.ron` and the set manifest to
+//!   schema version 2 through `lorcana_cards::migrate`. Nothing is written
+//!   unless every card migrates and the loaded registry is semantically
+//!   equal before and after; otherwise each offending card is reported.
 //! - `primitives`: print the authoring vocabulary as example RON rendered
 //!   from typed sample values, so examples cannot drift from the schema.
 //!
@@ -47,6 +51,7 @@ commands:
   gaps [--strict]                    report unencoded and untested cards
   validate [--strict]                list unencoded placeholders; --strict exits nonzero
   fmt [--check]                      rewrite cards/*.ron in the canonical layout
+  migrate                            rewrite version-1 card files to schema version 2
   primitives                         print the authoring vocabulary";
 
 fn main() {
@@ -100,6 +105,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             let strict = rest.iter().skip(1).any(|arg| arg == "--strict");
             validate(&cards_dir, strict)
         }
+        "migrate" => migrate(&cards_dir),
         "primitives" => {
             primitives()?;
             Ok(0)
@@ -435,6 +441,72 @@ fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
     let after = load_catalog(cards_dir)?;
     if before != after {
         return Err("formatting changed the loaded registry; refusing to keep the files".to_owned());
+    }
+    Ok(0)
+}
+
+/// Migrates top-level `cards/*.ron` and `cards/sets/set-1.ron` from schema
+/// version 1 to 2. Every output is rendered before anything is written, so
+/// a refused migration leaves every file untouched.
+fn migrate(cards_dir: &Path) -> Result<i32, String> {
+    let entries = std::fs::read_dir(cards_dir)
+        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    paths.sort();
+    let mut files = Vec::new();
+    for path in &paths {
+        let file = loader::load_card_file(path).map_err(|diagnostic| diagnostic.to_string())?;
+        files.push((path.clone(), file));
+    }
+    let manifest_path = cards_dir.join("sets").join("set-1.ron");
+    let manifest_text = std::fs::read_to_string(&manifest_path)
+        .map_err(|error| format!("cannot read {}: {error}", manifest_path.display()))?;
+    let manifest = loader::parse_set_manifest(&manifest_path, &manifest_text)
+        .map_err(|diagnostic| diagnostic.to_string())?;
+
+    let migration =
+        lorcana_cards::migrate::migrate_corpus(&files, &[(manifest_path.clone(), manifest)])
+            .map_err(|diagnostics| {
+                let lines: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+                format!("migration refused; no file was written:\n{}", lines.join("\n"))
+            })?;
+
+    let mut outputs = Vec::with_capacity(migration.files.len() + 1);
+    for (path, file) in &migration.files {
+        outputs.push((path.clone(), lorcana_cards::format::to_canonical_ron(file)?));
+    }
+    // The manifest is hand-maintained, so only its version line changes.
+    let version_line = |version: u32| format!("schema_version: {version},");
+    let migrated_manifest = manifest_text.replacen(&version_line(1), &version_line(2), 1);
+    let reparsed = loader::parse_set_manifest(&manifest_path, &migrated_manifest)
+        .map_err(|diagnostic| diagnostic.to_string())?;
+    if migration.manifests.first().map(|(_, manifest)| manifest) != Some(&reparsed) {
+        return Err(format!(
+            "{}: the manifest version line is not `schema_version: 1,`",
+            manifest_path.display()
+        ));
+    }
+    outputs.push((manifest_path, migrated_manifest));
+
+    for (path, text) in &outputs {
+        std::fs::write(path, text)
+            .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    }
+    println!(
+        "migrated {} card files to schema version 2; legacy condition pairs ({}):",
+        migration.files.len(),
+        migration.conditions.len()
+    );
+    for mapping in &migration.conditions {
+        println!("  {} / {}: {:?}", mapping.card, mapping.ability, mapping.timing);
+    }
+    println!("abilities reordered into printed order ({}):", migration.reordered.len());
+    for card in &migration.reordered {
+        println!("  {card}");
     }
     Ok(0)
 }
@@ -1212,9 +1284,9 @@ mod tests {
         }
     }
 
-    const FMT_SAMPLE: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]),printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
+    const FMT_SAMPLE: &str = "CardFile(schema_version:2,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]),printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
 
-    const FMT_MANIFEST: &str = "SetDef(schema_version:1,number:1,code:Some(\"tfc\"),name:\"The First Chapter\",release_date:\"2023-08-18\",expected_gameplay_cards:Some(1))";
+    const FMT_MANIFEST: &str = "SetDef(schema_version:2,number:1,code:Some(\"tfc\"),name:\"The First Chapter\",release_date:\"2023-08-18\",expected_gameplay_cards:Some(1))";
 
     fn temp_cards_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("lorcana-fmt-{name}"));
@@ -1254,6 +1326,46 @@ mod tests {
         std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
         let error = fmt(&dir, false).expect_err("refused");
         assert!(error.contains("comments"), "{error}");
+    }
+
+    const MIGRATE_MANIFEST: &str = "SetDef(\n    schema_version: 1,\n    number: 1,\n    code: Some(\"tfc\"),\n    name: \"The First Chapter\",\n    release_date: \"2023-08-18\",\n    expected_gameplay_cards: Some(1),\n)\n";
+
+    /// A version-1 card whose guard and resolution condition differ.
+    const DIVERGENT_V1: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"divergent-sample-tester\",name:CardName(name:\"Divergent Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Character(version:\"Tester\",strength:2,willpower:2,lore:1),classifications:[],text:\"TEST RUN When you play this character, gain 1 lore.\",abilities:[Triggered(TriggeredAbility(trigger:ThisCardPlayed,guard:Some(Predicate(ControllerIsActive)),resolution_condition:Some(Not(Predicate(ControllerIsActive))),effect:GainLore(player:You,amount:Fixed(1))))]),printings:[Printing(set:1,collector_number:\"098\",rarity:Common,language:\"en\")])";
+
+    #[test]
+    fn a_failing_migration_names_the_card_and_writes_nothing() {
+        let dir = temp_cards_dir("migrate-refused");
+        let sample = FMT_SAMPLE.replacen("schema_version:2", "schema_version:1", 1);
+        std::fs::write(dir.join("fmt-sample.ron"), &sample).expect("write fixture");
+        std::fs::write(dir.join("divergent-sample-tester.ron"), DIVERGENT_V1)
+            .expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), MIGRATE_MANIFEST)
+            .expect("write manifest");
+        let error = migrate(&dir).expect_err("refused");
+        assert!(error.contains("divergent-sample-tester"), "{error}");
+        assert!(error.contains("divergent-ability-condition"), "{error}");
+        assert!(!error.contains("fmt-sample"), "only the offending card is reported: {error}");
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).expect("read");
+        assert_eq!(read("fmt-sample.ron"), sample, "a migratable card is not written either");
+        assert_eq!(read("divergent-sample-tester.ron"), DIVERGENT_V1);
+        assert_eq!(read("sets/set-1.ron"), MIGRATE_MANIFEST);
+    }
+
+    #[test]
+    fn migrate_rewrites_version_one_files_to_a_loadable_version_two_catalog() {
+        let dir = temp_cards_dir("migrate-ok");
+        let sample = FMT_SAMPLE.replacen("schema_version:2", "schema_version:1", 1);
+        std::fs::write(dir.join("fmt-sample.ron"), &sample).expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), MIGRATE_MANIFEST)
+            .expect("write manifest");
+        assert!(load_catalog(&dir).is_err(), "version 1 no longer loads");
+        assert_eq!(migrate(&dir), Ok(0));
+        let registry = load_catalog(&dir).expect("version 2 loads");
+        assert_eq!(registry.definition_count(), 1);
+        assert_eq!(fmt(&dir, true), Ok(0), "the output is canonically formatted");
+        let manifest = std::fs::read_to_string(dir.join("sets").join("set-1.ron")).expect("read");
+        assert_eq!(manifest, MIGRATE_MANIFEST.replace("schema_version: 1", "schema_version: 2"));
     }
 
     #[test]

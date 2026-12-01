@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
 use lorcana_core::schema::{
-    CardDefinition, CardDefinitionId, CardFile, CardKind, Printing, SetDef,
+    CardDefinition, CardDefinitionId, CardFile, CardKind, Printing, SchemaVersion, SetDef,
 };
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
@@ -29,6 +29,10 @@ pub enum Strictness {
     /// Unencoded placeholders are reported but tolerated, so an in-progress
     /// set can load for testing.
     Lenient,
+    /// The schema migration's before-snapshot: version-1 files and
+    /// manifests load (only their version is checked against the current
+    /// authoring shape), and placeholders are tolerated as in `Lenient`.
+    MigrationInput,
 }
 
 /// The validated, deterministically ordered card catalog.
@@ -70,6 +74,15 @@ impl CardRegistry {
         manifests: &[(PathBuf, SetDef)],
         strictness: Strictness,
     ) -> Result<Self, Vec<Diagnostic>> {
+        // The authoring shape is checked on the files as written, before
+        // the Sing expansion below. An older file is only checked for its
+        // version: its shape is the migration's input.
+        let mut diagnostics = Vec::new();
+        for (path, file) in files {
+            if file.schema_version.is_current() {
+                diagnostics.extend(semantic::validate_authoring_shape(path, &file.definition));
+            }
+        }
         // Load-time expansion: every song carries its Sing play option
         // derived from the song kind, replacing any explicit option, so the
         // singing rules have exactly one source. Non-song play options stay
@@ -79,7 +92,7 @@ impl CardRegistry {
             .iter()
             .map(|(path, file)| (path.clone(), derive_song_sing_option(file.clone())))
             .collect();
-        let mut diagnostics = validation::validate_corpus(&files);
+        diagnostics.extend(validation::validate_corpus(&files));
         for (path, manifest) in manifests {
             diagnostics.extend(validation::validate_set_manifest(path, manifest));
         }
@@ -128,10 +141,27 @@ impl CardRegistry {
             }
         }
 
+        if strictness == Strictness::MigrationInput {
+            let version_one: Vec<&Path> = files
+                .iter()
+                .filter(|(_, file)| file.schema_version == SchemaVersion::new(1))
+                .map(|(path, _)| path.as_path())
+                .chain(
+                    manifests
+                        .iter()
+                        .filter(|(_, manifest)| manifest.schema_version == SchemaVersion::new(1))
+                        .map(|(path, _)| path.as_path()),
+                )
+                .collect();
+            diagnostics.retain(|diagnostic| {
+                diagnostic.code != DiagnosticCode::UnsupportedSchemaVersion
+                    || !version_one.contains(&diagnostic.file.as_path())
+            });
+        }
         if !diagnostics.is_empty() {
-            // Lenient mode tolerates only placeholder diagnostics; every
+            // Lenient modes tolerate only placeholder diagnostics; every
             // other failure stays fatal.
-            let all_tolerated = strictness == Strictness::Lenient
+            let all_tolerated = strictness != Strictness::Strict
                 && diagnostics.iter().all(|d| d.code == DiagnosticCode::UnencodedAbility);
             if !all_tolerated {
                 return Err(diagnostics);
@@ -296,21 +326,16 @@ mod tests {
     }
 
     #[test]
-    fn an_explicit_sing_option_loads_as_the_derived_one() {
+    fn an_explicit_sing_option_on_a_song_is_rejected_as_redundant() {
         let files = vec![(
             PathBuf::from("cards/test-song.ron"),
             song_card("test-song", "Test Song", "001", true),
         )];
-        let registry =
+        let diagnostics =
             CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
-                .expect("valid corpus");
-        let definition =
-            registry.definition(&"test-song".parse().expect("id")).expect("definition");
-        assert_eq!(
-            definition.play_options,
-            vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }],
-            "the explicit option is replaced, not duplicated"
-        );
+                .expect_err("redundant option");
+        let codes: Vec<DiagnosticCode> = diagnostics.iter().map(|d| d.code).collect();
+        assert_eq!(codes, vec![DiagnosticCode::RedundantPlayOption]);
     }
 
     #[test]

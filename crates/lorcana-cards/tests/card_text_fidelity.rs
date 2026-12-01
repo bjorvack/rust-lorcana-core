@@ -103,7 +103,7 @@ fn ability_headers(text: &str) -> Vec<String> {
 #[test]
 fn every_printed_ability_name_has_an_encoded_ability_or_effect() {
     for definition in definitions() {
-        let headers = ability_headers(&definition.text);
+        let headers = ability_headers(&definition.rules_text());
         let encoded = definition.abilities.len() + definition.effects.len();
         assert!(
             headers.len() <= encoded,
@@ -187,10 +187,12 @@ fn contains_word(text: &str, word: &str) -> bool {
 /// `OtherThanSource`).
 fn word_to_field_markers() -> Vec<(&'static str, Vec<&'static str>)> {
     vec![
-        ("opposing", vec!["Opponent"]),
+        ("opposing", vec!["Opponent", "OpposingCharacter"]),
         ("may", vec!["Optional(", "UpTo("]),
         ("up to", vec!["UpTo("]),
-        ("your", vec!["You"]),
+        // `AnotherControlledVictim` is the typed "one of your other
+        // characters" trigger participation.
+        ("your", vec!["You", "AnotherControlledVictim"]),
         (
             "another",
             vec![
@@ -212,18 +214,40 @@ fn word_to_field_markers() -> Vec<(&'static str, Vec<&'static str>)> {
     ]
 }
 
+/// The definition without display text, so a marker can only be satisfied
+/// by typed data: printed text such as a Shift reminder's "You may pay"
+/// would otherwise satisfy the "your" rule by itself.
+fn typed_data(definition: &CardDefinition) -> CardDefinition {
+    use lorcana_core::expression::AbilityExpr;
+    let mut typed = definition.clone();
+    typed.text.clear();
+    for ability in &mut typed.abilities {
+        match ability {
+            AbilityExpr::Triggered(ability) => (ability.name, ability.text) = (None, None),
+            AbilityExpr::Activated(ability) => (ability.name, ability.text) = (None, None),
+            AbilityExpr::Static(ability) => (ability.name, ability.text) = (None, None),
+            AbilityExpr::Replacement(ability) => (ability.name, ability.text) = (None, None),
+            AbilityExpr::Unencoded { name, text, .. } => {
+                name.clear();
+                text.clear();
+            }
+        }
+    }
+    typed
+}
+
 #[test]
 fn wording_trigger_words_have_matching_typed_fields() {
     let allowlist = allowlisted_ids();
     let mut failures = Vec::new();
     let mut allowlisted_hits = Vec::new();
     for definition in definitions() {
-        let text =
-            strip_non_qualifier_wording(&strip_reminder_text(&definition.text)).to_lowercase();
+        let text = strip_non_qualifier_wording(&strip_reminder_text(&definition.rules_text()))
+            .to_lowercase();
         if text.trim().is_empty() {
             continue;
         }
-        let serialized = ron::to_string(&definition).expect("serialize definition");
+        let serialized = ron::to_string(&typed_data(&definition)).expect("serialize definition");
         for (word, markers) in word_to_field_markers() {
             if !contains_word(&text, word) {
                 continue;

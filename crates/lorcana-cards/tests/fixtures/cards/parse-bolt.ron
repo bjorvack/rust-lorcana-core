@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "parse-bolt",
         name: CardName(name: "Parse Bolt", also_named: []),

@@ -34,8 +34,10 @@ impl AbilityId {
     }
 
     /// Derives the ability ID from the printed ability name: lowercased,
-    /// apostrophes dropped, remaining non-alphanumeric characters become
-    /// underscores (`That's No Blizzard` -> `that_s_no_blizzard`).
+    /// apostrophes dropped, each run of other non-alphanumeric characters
+    /// becomes one underscore, and leading or trailing underscores are
+    /// trimmed (`THAT'S NO BLIZZARD` -> `thats_no_blizzard`,
+    /// `YOU GOT A PROBLEM?` -> `you_got_a_problem`).
     ///
     /// # Errors
     ///
@@ -43,27 +45,19 @@ impl AbilityId {
     /// name yields an empty or otherwise invalid identifier.
     pub fn from_name(name: &str) -> Result<Self, crate::expression::values::InvalidBindingId> {
         let mut derived = String::with_capacity(name.len());
-        let mut usable = false;
         for ch in name.chars() {
             match ch {
-                'a'..='z' | '0'..='9' | '_' => {
-                    usable = usable || ch != '_';
-                    derived.push(ch);
-                }
-                'A'..='Z' => {
-                    usable = true;
-                    derived.push(ch.to_ascii_lowercase());
-                }
+                'a'..='z' | '0'..='9' => derived.push(ch),
+                'A'..='Z' => derived.push(ch.to_ascii_lowercase()),
                 '\u{0027}' | '\u{2019}' => {}
-                _ => derived.push('_'),
+                _ if !derived.ends_with('_') => derived.push('_'),
+                _ => {}
             }
         }
-        // A name without a single alphanumeric character (pure punctuation)
-        // yields a meaningless identifier such as `___`.
-        if !usable {
-            return Err(crate::expression::values::InvalidBindingId);
-        }
-        Self::new(&derived)
+        // Printed names end in punctuation (`CLANG!`, `TAKE A BITE...`);
+        // a separator at either edge carries no meaning. A name without a
+        // single alphanumeric character trims to nothing and is rejected.
+        Self::new(derived.trim_matches('_'))
     }
 
     /// The ability ID as a string slice.
@@ -105,8 +99,9 @@ pub struct TriggeredAbility {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
     /// The printed ability name (for example `LOVING HEART`). The ID is
-    /// derived from it unless `id` is set explicitly. Required in
-    /// version-2 files; optional until the migration rewrites the corpus.
+    /// derived from it unless `id` is set explicitly. Required on every
+    /// card-authored ability (validation rejects a missing name); only
+    /// engine-synthesized abilities omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The printed rules text for this ability, for display and audit.
@@ -128,19 +123,16 @@ pub struct TriggeredAbility {
     /// [`TriggeredAbility::condition_timing`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<ConditionExpr>,
-    /// When `condition` is evaluated. The `AtTrigger` default only covers
-    /// the transition before the schema-2 migration rewrites the paired
-    /// `guard`/`resolution_condition` fields, which remain legal input
-    /// until then.
+    /// When `condition` is evaluated; irrelevant without a condition.
     #[serde(default)]
     pub condition_timing: ConditionTiming,
-    /// Legacy queue-time condition, superseded by `condition` with the
-    /// `AtTrigger` timing; kept so version-1 card files keep loading until
-    /// the migration rewrites them.
+    /// Legacy version-1 queue-time condition, superseded by `condition`.
+    /// Only `lorcana-cli migrate` reads it; validation rejects it in
+    /// version-2 files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<ConditionExpr>,
-    /// Legacy resolution-time condition, superseded by `condition` with the
-    /// `AtResolution` timing.
+    /// Legacy version-1 resolution-time condition, superseded by
+    /// `condition`; rejected in version-2 files like `guard`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution_condition: Option<ConditionExpr>,
     /// What the ability resolves.
@@ -166,8 +158,7 @@ pub enum ConditionTiming {
 
 impl TriggeredAbility {
     /// Every trigger occurrence: the `trigger` field plus each additional
-    /// `triggers` entry. After the schema-2 migration the primary field is
-    /// folded into the list and this is exactly the list.
+    /// `triggers` entry.
     #[must_use]
     pub fn trigger_occurrences(&self) -> Vec<&TriggerExpr> {
         let mut all = vec![&self.trigger];
@@ -206,11 +197,9 @@ impl TriggeredAbility {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActivatedAbility {
-    /// Stable local ID for references; derived from `name` in version-2
-    /// files unless set explicitly.
+    /// Stable local ID for references.
     pub id: AbilityId,
-    /// The printed ability name. Required in version-2 files; optional
-    /// until the migration rewrites the corpus.
+    /// The printed ability name, required on every card-authored ability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The printed rules text for this ability, for display and audit.
@@ -346,8 +335,7 @@ pub struct StaticAbility {
     /// Stable local ID for grants and references, when the ability is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
-    /// The printed ability name. Required in version-2 files; optional
-    /// until the migration rewrites the corpus.
+    /// The printed ability name, required on every card-authored ability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The printed rules text for this ability, for display and audit.
@@ -370,8 +358,7 @@ pub struct ReplacementAbility {
     /// Stable local ID for grants and references, when the ability is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<AbilityId>,
-    /// The printed ability name. Required in version-2 files; optional
-    /// until the migration rewrites the corpus.
+    /// The printed ability name, required on every card-authored ability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The printed rules text for this ability, for display and audit.
@@ -434,9 +421,11 @@ impl AbilityText for ReplacementAbility {
 }
 
 /// Generates the reminder sentence for a keyword instance from its typed
-/// parameters, matching the current official template wording.
+/// parameters, matching the current official template wording. The card
+/// name completes same-name Shift wording ("one of your characters named
+/// Aladdin").
 #[must_use]
-pub fn keyword_reminder_text(keyword: &crate::expression::Keyword) -> String {
+pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &str) -> String {
     use crate::expression::Keyword;
     match keyword {
         Keyword::Evasive => {
@@ -464,16 +453,30 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword) -> String {
         Keyword::Singer(amount) => {
             format!("Singer {amount} (This character counts as cost {amount} to sing songs.)")
         }
-        Keyword::Shift { cost, .. } => {
+        Keyword::Shift { cost, target_requirement } => {
             let amount = match cost.as_ref() {
                 CostExpr::Ink(ValueExpr::Fixed(fixed)) => *fixed,
                 _ => 0,
             };
+            let target = match target_requirement {
+                crate::expression::cost::ShiftTargetRequirement::SameName => {
+                    format!(" named {card_name}")
+                }
+                crate::expression::cost::ShiftTargetRequirement::Classification(_)
+                | crate::expression::cost::ShiftTargetRequirement::Any => String::new(),
+            };
             format!(
-                "Shift {amount} (You may pay {amount} {{I}} to play this on top of one of your characters.)"
+                "Shift {amount} (You may pay {amount} {{I}} to play this on top of one of your characters{target}.)"
             )
         }
     }
+}
+
+/// Generates the singing reminder sentence printed on every song, from the
+/// song's cost.
+#[must_use]
+pub fn song_reminder_text(cost: u8) -> String {
+    format!("(A character with cost {cost} or more can {{E}} to sing this song for free.)")
 }
 
 #[cfg(test)]
@@ -485,22 +488,35 @@ mod ability_text_tests {
 
     #[test]
     fn reminder_text_follows_the_typed_keyword() {
-        assert!(keyword_reminder_text(&Keyword::Evasive).contains("Evasive"));
-        assert!(keyword_reminder_text(&Keyword::Ward).contains("Opponents"));
+        assert!(keyword_reminder_text(&Keyword::Evasive, "Goofy").contains("Evasive"));
+        assert!(keyword_reminder_text(&Keyword::Ward, "Goofy").contains("Opponents"));
         assert_eq!(
-            keyword_reminder_text(&Keyword::Challenger(2)),
+            keyword_reminder_text(&Keyword::Challenger(2), "Goofy"),
             "Challenger +2 (While challenging, this character gets +2 {S}.)"
         );
         assert_eq!(
-            keyword_reminder_text(&Keyword::Singer(5)),
+            keyword_reminder_text(&Keyword::Singer(5), "Goofy"),
             "Singer 5 (This character counts as cost 5 to sing songs.)"
         );
-        let shift = keyword_reminder_text(&Keyword::Shift {
-            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(3))),
-            target_requirement: ShiftTargetRequirement::SameName,
-        });
-        assert!(shift.contains("Shift 3"), "{shift}");
-        assert!(shift.contains("3 {I}"), "{shift}");
+        let shift = keyword_reminder_text(
+            &Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(3))),
+                target_requirement: ShiftTargetRequirement::SameName,
+            },
+            "Jasmine",
+        );
+        assert_eq!(
+            shift,
+            "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)"
+        );
+    }
+
+    #[test]
+    fn song_reminder_text_follows_the_cost() {
+        assert_eq!(
+            super::song_reminder_text(7),
+            "(A character with cost 7 or more can {E} to sing this song for free.)"
+        );
     }
 }
 
@@ -528,6 +544,43 @@ pub enum AbilityExpr {
     },
 }
 
+impl AbilityExpr {
+    /// The printed name, for every ability kind including placeholders.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Triggered(ability) => ability.name.as_deref(),
+            Self::Activated(ability) => ability.name.as_deref(),
+            Self::Static(ability) => ability.name.as_deref(),
+            Self::Replacement(ability) => ability.name.as_deref(),
+            Self::Unencoded { name, .. } => Some(name),
+        }
+    }
+
+    /// The stored printed rules text, for every ability kind.
+    #[must_use]
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Triggered(ability) => ability.stored_text(),
+            Self::Activated(ability) => ability.stored_text(),
+            Self::Static(ability) => ability.stored_text(),
+            Self::Replacement(ability) => ability.stored_text(),
+            Self::Unencoded { text, .. } => Some(text),
+        }
+    }
+
+    /// The ability's printed line: its name followed by its rules text.
+    #[must_use]
+    pub fn printed_line(&self) -> Option<String> {
+        match (self.name(), self.text()) {
+            (Some(name), Some(text)) if !text.is_empty() => Some(format!("{name} {text}")),
+            (Some(name), _) => Some(name.to_owned()),
+            (None, Some(text)) => Some(text.to_owned()),
+            (None, None) => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -544,6 +597,10 @@ mod tests {
             ("Here Comes the Smolder", "here_comes_the_smolder"),
             ("That's No Blizzard", "thats_no_blizzard"),
             ("You Got a Problem", "you_got_a_problem"),
+            ("YOU GOT A PROBLEM?", "you_got_a_problem"),
+            ("TAKE A BITE...", "take_a_bite"),
+            ("SKIP THE DRAMA, STAY WITH MAMA", "skip_the_drama_stay_with_mama"),
+            ("I'M LATE!", "im_late"),
         ];
         for (name, expected) in cases {
             assert_eq!(

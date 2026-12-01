@@ -23,8 +23,11 @@ use crate::expression::{AbilityExpr, EffectExpr, Keyword, PlayOption};
 pub struct SchemaVersion(u32);
 
 impl SchemaVersion {
-    /// The schema version understood by this loader generation.
-    pub const CURRENT: Self = Self(1);
+    /// The schema version understood by this loader generation. Version 2
+    /// (simplify-card-expression-schema) names every ability, stores text
+    /// per ability, uses one timed trigger condition, and derives the Sing
+    /// option; `lorcana-cli migrate` rewrites version-1 files.
+    pub const CURRENT: Self = Self(2);
 
     /// Builds a schema version, for tests and future migration gates.
     #[must_use]
@@ -630,7 +633,11 @@ pub struct CardDefinition {
     pub kind: CardKind,
     /// Story classifications.
     pub classifications: Vec<Classification>,
-    /// Printed rules text; display and audit data only, never parsed.
+    /// Printed rules text owned by no ability: an action's effect text.
+    /// Ability text lives on each ability, and keyword and song reminder
+    /// text is generated, so [`CardDefinition::rules_text`] assembles the
+    /// full printed text. Display and audit data only, never parsed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
     /// Keyword instances configured on the card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -657,6 +664,25 @@ impl CardDefinition {
             }
             CardKind::Action { .. } | CardKind::Item => self.name.name.clone(),
         }
+    }
+
+    /// The full printed rules text, one line per printed block: the song
+    /// reminder, each keyword with its generated reminder, each ability's
+    /// name and text, then the action's effect text.
+    #[must_use]
+    pub fn rules_text(&self) -> String {
+        let mut lines = Vec::new();
+        if matches!(self.kind, CardKind::Action { song: true }) {
+            lines.push(crate::expression::song_reminder_text(self.cost));
+        }
+        for keyword in &self.keywords {
+            lines.push(crate::expression::keyword_reminder_text(keyword, &self.name.name));
+        }
+        lines.extend(self.abilities.iter().filter_map(AbilityExpr::printed_line));
+        if !self.text.is_empty() {
+            lines.push(self.text.clone());
+        }
+        lines.join("\n")
     }
 
     /// The ID this definition must carry given its full name; a mismatch
@@ -861,6 +887,62 @@ mod tests {
     }
 
     #[test]
+    fn rules_text_assembles_generated_reminders_and_ability_lines() {
+        let character = CardDefinition {
+            id: CardDefinitionId::from_str("jasmine-queen-of-agrabah").expect("valid id"),
+            name: CardName { name: "Jasmine".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Sapphire]).expect("inks"),
+            cost: 5,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "Queen of Agrabah".to_owned(),
+                strength: 2,
+                willpower: 5,
+                lore: 2,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![Keyword::Shift {
+                cost: Box::new(crate::expression::CostExpr::Ink(
+                    crate::expression::ValueExpr::Fixed(3),
+                )),
+                target_requirement: crate::expression::ShiftTargetRequirement::SameName,
+            }],
+            abilities: vec![AbilityExpr::Unencoded {
+                name: "CARETAKER".to_owned(),
+                kind: crate::expression::UnencodedAbilityKind::Triggered,
+                text: "When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters.".to_owned(),
+            }],
+            effects: vec![],
+            play_options: vec![],
+        };
+        assert_eq!(
+            character.rules_text(),
+            "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)\n\
+             CARETAKER When you play this character and whenever she quests, you may remove up to 2 damage from each of your characters."
+        );
+
+        let song = CardDefinition {
+            id: CardDefinitionId::from_str("be-prepared").expect("valid id"),
+            name: CardName { name: "Be Prepared".to_owned(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Ruby]).expect("inks"),
+            cost: 7,
+            inkable: false,
+            kind: CardKind::Action { song: true },
+            classifications: vec![],
+            text: "Banish all characters.".to_owned(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        };
+        assert_eq!(
+            song.rules_text(),
+            "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters."
+        );
+    }
+
+    #[test]
     fn action_full_name_is_the_plain_name() {
         let definition = CardDefinition {
             id: CardDefinitionId::from_str("smash").expect("valid id"),
@@ -894,9 +976,11 @@ mod tests {
     }
 
     #[test]
-    fn schema_version_current_is_version_one() {
+    fn schema_version_current_is_version_two() {
         assert!(SchemaVersion::CURRENT.is_current());
+        assert_eq!(SchemaVersion::CURRENT.get(), 2);
         assert_eq!(SchemaVersion::default(), SchemaVersion::CURRENT);
-        assert!(!SchemaVersion(2).is_current());
+        assert!(!SchemaVersion(1).is_current(), "version 1 needs the migration");
+        assert!(!SchemaVersion(3).is_current());
     }
 }

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "invalid-cost-bound",
         name: CardName(name: "Invalid Cost Bound", also_named: []),

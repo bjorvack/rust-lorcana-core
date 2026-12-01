@@ -36,7 +36,6 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
                 for trigger in triggered.trigger_occurrences() {
                     validate_trigger(path, context, trigger, &mut diagnostics);
                 }
-                validate_ability_condition(path, triggered, &mut diagnostics);
                 validate_ability_triggers(path, triggered, &mut diagnostics);
                 if triggered.origin.is_some() {
                     diagnostics.push(Diagnostic::at_file(
@@ -397,35 +396,62 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
     }
 }
 
-/// A triggered ability carries exactly one condition shape: the `condition`
-/// field alone, or the legacy paired fields alone with identical
-/// expressions. Mixing the forms, or pairing divergent legacy expressions,
-/// would silently pick one timing over a deliberate difference.
-fn validate_ability_condition(
-    path: &Path,
-    triggered: &TriggeredAbility,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    if triggered.condition.is_some()
-        && (triggered.guard.is_some() || triggered.resolution_condition.is_some())
-    {
-        diagnostics.push(Diagnostic::at_file(
-            DiagnosticCode::MixedAbilityCondition,
-            path,
-            "set `condition`, or the legacy `guard`/`resolution_condition` pair, not both",
-        ));
-        return;
-    }
-    if let (Some(guard), Some(resolution)) = (&triggered.guard, &triggered.resolution_condition) {
-        if guard != resolution {
+/// Validates the authoring shape a current-version card file must use:
+/// every card-authored ability carries its printed name, triggered
+/// abilities use the single timed `condition` instead of the legacy pair,
+/// a song lists no Sing play option (its song kind provides it), and only
+/// an action stores rules text outside its abilities. Runs on the authored
+/// definition before load-time expansion derives the Sing option.
+#[must_use]
+pub fn validate_authoring_shape(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for (index, ability) in definition.abilities.iter().enumerate() {
+        let (kind, named) = match ability {
+            AbilityExpr::Triggered(triggered) => {
+                if triggered.guard.is_some() || triggered.resolution_condition.is_some() {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::LegacyAbilityCondition,
+                        path,
+                        format!(
+                            "ability {index} uses the legacy `guard`/`resolution_condition` \
+                             pair; use `condition` with a `condition_timing` \
+                             (`lorcana-cli migrate` rewrites version-1 files)"
+                        ),
+                    ));
+                }
+                ("triggered", triggered.name.is_some())
+            }
+            AbilityExpr::Activated(activated) => ("activated", activated.name.is_some()),
+            AbilityExpr::Static(static_ability) => ("static", static_ability.name.is_some()),
+            AbilityExpr::Replacement(replacement) => ("replacement", replacement.name.is_some()),
+            AbilityExpr::Unencoded { .. } => ("unencoded", true),
+        };
+        if !named {
             diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::DivergentAbilityCondition,
+                DiagnosticCode::MissingAbilityName,
                 path,
-                "guard and resolution_condition differ; map them to reviewed condition \
-                 timings instead of keeping the pair",
+                format!("{kind} ability {index} has no `name`"),
             ));
         }
     }
+    if matches!(definition.kind, CardKind::Action { song: true })
+        && definition.play_options.iter().any(|option| option.kind == PlayOptionKind::Sing)
+    {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::RedundantPlayOption,
+            path,
+            "songs are singable by their song kind; remove the explicit Sing play option",
+        ));
+    }
+    if !matches!(definition.kind, CardKind::Action { .. }) && !definition.text.is_empty() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::MisplacedCardText,
+            path,
+            "only an action stores rules text on the definition; ability text belongs \
+             on its ability and reminder text is generated",
+        ));
+    }
+    diagnostics
 }
 
 /// The additional `triggers` list must not repeat the primary trigger or
@@ -1592,21 +1618,19 @@ mod tests {
     }
 
     #[test]
-    fn mixing_condition_forms_is_rejected_and_divergent_pairs_are_flagged() {
-        let ability = |condition: Option<ConditionExpr>,
-                       guard: Option<ConditionExpr>,
-                       resolution: Option<ConditionExpr>| {
+    fn authoring_shape_rejects_legacy_conditions_missing_names_and_redundant_sing() {
+        let ability = |name: Option<&str>, guard: Option<ConditionExpr>| {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
-                name: None,
+                name: name.map(str::to_owned),
                 text: None,
-                condition,
+                condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,
-                resolution_condition: resolution,
+                resolution_condition: None,
                 effect: EffectExpr::GainLore {
                     player: PlayerRef::You,
                     amount: Box::new(ValueExpr::Fixed(1)),
@@ -1616,33 +1640,37 @@ mod tests {
             }))
         };
         let active = || Some(ConditionExpr::Predicate(Predicate::ControllerIsActive));
+        let path = Path::new("cards/x.ron");
 
-        // Both forms at once is ambiguous about which timing applies.
         let mut definition = character();
-        definition.abilities = vec![ability(active(), active(), None)];
-        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
-        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::MixedAbilityCondition]);
+        definition.abilities = vec![ability(Some("TEST"), None)];
+        assert_eq!(validate_authoring_shape(path, &definition), Vec::new());
 
-        // A divergent legacy pair cannot become one timed condition
-        // silently; it must be reviewed and mapped explicitly.
-        let mut definition = character();
-        definition.abilities = vec![ability(
-            None,
-            active(),
-            Some(ConditionExpr::Predicate(Predicate::ValueComparison {
-                left: Box::new(ValueExpr::Fixed(1)),
-                op: lorcana_core::expression::values::ComparisonOp::Equal,
-                right: Box::new(ValueExpr::Fixed(0)),
-            })),
-        )];
-        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
-        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DivergentAbilityCondition]);
+        definition.abilities = vec![ability(Some("TEST"), active())];
+        assert_eq!(
+            codes(&validate_authoring_shape(path, &definition)),
+            vec![DiagnosticCode::LegacyAbilityCondition]
+        );
 
-        // An identical legacy pair is the intervening shape and stays legal
-        // until the migration rewrites it.
-        let mut definition = character();
-        definition.abilities = vec![ability(None, active(), active())];
-        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+        definition.abilities = vec![ability(None, None)];
+        let diagnostics = validate_authoring_shape(path, &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::MissingAbilityName]);
+        assert!(diagnostics[0].message.contains("ability 0"), "{}", diagnostics[0].message);
+
+        definition.abilities = Vec::new();
+        definition.text = "PRINTED Text that belongs on an ability.".to_owned();
+        assert_eq!(
+            codes(&validate_authoring_shape(path, &definition)),
+            vec![DiagnosticCode::MisplacedCardText]
+        );
+
+        let mut song = character();
+        song.kind = CardKind::Action { song: true };
+        song.play_options = vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }];
+        assert_eq!(
+            codes(&validate_authoring_shape(path, &song)),
+            vec![DiagnosticCode::RedundantPlayOption]
+        );
     }
 
     #[test]
