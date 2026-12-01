@@ -701,6 +701,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
+                origin: None,
                 condition: None,
                 condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
                 guard: None,

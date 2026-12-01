@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::expression::ability::{ConditionTiming, TriggeredAbility};
+use crate::expression::ability::{AbilityOrigin, ConditionTiming, TriggeredAbility};
 use crate::expression::cost::{CostExpr, ShiftTargetRequirement};
 use crate::expression::effects::{
     EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
@@ -132,6 +132,7 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
             player: None,
         },
         triggers: Vec::new(),
+        origin: Some(AbilityOrigin::Keyword(KeywordKind::Support)),
         condition: None,
         condition_timing: ConditionTiming::AtTrigger,
         guard: None,
@@ -143,23 +144,11 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
 
 /// Whether `triggered` is the engine-synthesized Support ability, used to
 /// replace a still-live quest carrier so each quest queues exactly one
-/// Support trigger (CR 8.13.1).
+/// Support trigger (CR 8.13.1). Detection reads the explicit origin marker
+/// so it survives any field the ability type gains or loses.
 #[must_use]
 pub fn is_support_trigger(triggered: &TriggeredAbility) -> bool {
-    let Ok(effect) = support_quest_effect() else { return false };
-    triggered.id.is_none()
-        && triggered.trigger
-            == TriggerExpr::CharacterQuested {
-                card: Some(Box::new(ReferenceExpr::ThisCard)),
-                player: None,
-            }
-        && triggered.triggers.is_empty()
-        && triggered.condition.is_none()
-        && triggered.condition_timing == ConditionTiming::AtTrigger
-        && triggered.guard.is_none()
-        && triggered.resolution_condition.is_none()
-        && triggered.usage_policy == UsagePolicy::Unlimited
-        && triggered.effect == effect
+    matches!(triggered.origin, Some(AbilityOrigin::Keyword(KeywordKind::Support)))
 }
 
 /// The Support resolution: optionally choose another character and add the
@@ -214,6 +203,25 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn support_detection_reads_the_origin_marker_not_the_field_set() {
+        let synthesized = support_triggered_ability().expect("support ability");
+        assert!(is_support_trigger(&synthesized));
+
+        // The marker survives any field the ability type gains: a Support
+        // ability with a condition is still the synthesized Support
+        // ability, unlike the old structural equality.
+        let mut conditioned = support_triggered_ability().expect("support ability");
+        conditioned.condition = Some(crate::expression::values::ConditionExpr::Predicate(
+            crate::expression::values::Predicate::ControllerIsActive,
+        ));
+        assert!(is_support_trigger(&conditioned));
+
+        // An authored quest trigger without the marker is never Support.
+        let authored = TriggeredAbility { origin: None, ..synthesized };
+        assert!(!is_support_trigger(&authored));
+    }
 
     #[test]
     fn shift_keyword_carries_cost_and_target_requirement() {
