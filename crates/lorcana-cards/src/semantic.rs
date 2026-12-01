@@ -33,8 +33,11 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
     for ability in &definition.abilities {
         match ability {
             AbilityExpr::Triggered(triggered) => {
-                validate_trigger(path, context, &triggered.trigger, &mut diagnostics);
+                for trigger in triggered.trigger_occurrences() {
+                    validate_trigger(path, context, trigger, &mut diagnostics);
+                }
                 validate_ability_condition(path, triggered, &mut diagnostics);
+                validate_ability_triggers(path, triggered, &mut diagnostics);
                 walk_effect(path, context, &triggered.effect, &mut diagnostics);
             }
             AbilityExpr::Activated(activated) => {
@@ -370,6 +373,27 @@ fn validate_ability_condition(
                  timings instead of keeping the pair",
             ));
         }
+    }
+}
+
+/// The additional `triggers` list must not repeat the primary trigger or
+/// itself: a repeated occurrence would queue twice for the same event with
+/// no printed wording behind it.
+fn validate_ability_triggers(
+    path: &Path,
+    triggered: &TriggeredAbility,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let mut seen: Vec<&TriggerExpr> = vec![&triggered.trigger];
+    for trigger in &triggered.triggers {
+        if seen.contains(&trigger) {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::DuplicateAbilityTrigger,
+                path,
+                "the same trigger is listed more than once on this ability",
+            ));
+        }
+        seen.push(trigger);
     }
 }
 
@@ -1236,6 +1260,7 @@ mod tests {
                 card: Some(Box::new(ReferenceExpr::Source)),
                 player: None,
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -1255,6 +1280,7 @@ mod tests {
                     player,
                     filter: None,
                 },
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1286,6 +1312,7 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::CharacterBanishedInChallenge { participation, filter: None },
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1403,6 +1430,7 @@ mod tests {
             AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
                 condition,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,

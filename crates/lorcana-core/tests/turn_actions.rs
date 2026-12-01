@@ -39,6 +39,7 @@ fn gain_lore_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr {
     AbilityExpr::Triggered(Box::new(TriggeredAbility {
         id: Some(AbilityId::new(id).expect("ability id")),
         trigger,
+        triggers: Vec::new(),
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -257,6 +258,7 @@ fn fixtures() -> Fixtures {
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("end_stat_lore").expect("ability id")),
             trigger: TriggerExpr::EndOfTurn,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -296,6 +298,7 @@ fn fixtures() -> Fixtures {
             trigger: TriggerExpr::ChallengeDeclared {
                 participation: ChallengeDeclarationParticipation::Defender,
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -1260,6 +1263,7 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
         trigger: TriggerExpr::ChallengeDeclared {
             participation: ChallengeDeclarationParticipation::Defender,
         },
+        triggers: Vec::new(),
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -1397,6 +1401,7 @@ fn readying_a_challenger_does_not_remove_it() {
             trigger: TriggerExpr::ChallengeDeclared {
                 participation: ChallengeDeclarationParticipation::Challenger,
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -1444,6 +1449,7 @@ fn return_triggering_card_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr
     AbilityExpr::Triggered(Box::new(TriggeredAbility {
         id: Some(AbilityId::new(id).expect("ability id")),
         trigger,
+        triggers: Vec::new(),
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         resolution_condition: None,
@@ -3018,6 +3024,7 @@ fn a_scoped_floating_quest_trigger_queues_each_matching_quest_and_ignores_oppone
     let trigger = TriggeredAbility {
         id: None,
         trigger: TriggerExpr::CharacterQuested { card: None, player: Some(PlayerRef::You) },
+        triggers: Vec::new(),
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -3068,6 +3075,7 @@ fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
     let trigger = TriggeredAbility {
         id: None,
         trigger: TriggerExpr::EndOfTurn,
+        triggers: Vec::new(),
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -3966,6 +3974,7 @@ fn play_kind_watcher(id: &str, kind: KindFilter, player: PlayerRef, amount: i32)
         vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
             id: Some(AbilityId::new("play_kind_lore").expect("ability id")),
             trigger: TriggerExpr::CardPlayed { kind, player, filter: None },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4149,6 +4158,7 @@ fn filtered_play_triggered(
                 player: PlayerRef::You,
                 filter: Some(filter),
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4248,6 +4258,7 @@ fn triggering_card_reference_targets_the_played_character() {
                 player: PlayerRef::You,
                 filter: None,
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4341,6 +4352,7 @@ fn challenge_banish_watcher(
                     participation: *participation,
                     filter: None,
                 },
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
                 guard: None,
@@ -4504,6 +4516,7 @@ fn a_challenge_banish_trigger_can_reference_the_banishing_character() {
                 participation: ChallengeParticipation::DefenderVictim,
                 filter: None,
             },
+            triggers: Vec::new(),
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,

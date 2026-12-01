@@ -1075,6 +1075,7 @@ impl Resolver {
                 let ability = TriggeredAbility {
                     id: None,
                     trigger,
+                    triggers: Vec::new(),
                     condition: None,
                     condition_timing: ConditionTiming::AtTrigger,
                     guard: None,
@@ -2347,39 +2348,37 @@ impl Resolver {
                 ))
                 .map_err(|_| ResolutionError::Unsupported("cannot create positional ability id"))?,
             };
-            if !event_matches_trigger(
-                state,
-                event,
-                &triggered.trigger,
-                Some(object_id),
-                controller,
-            )? {
-                continue;
+            // Each listed occurrence is an independent trigger opportunity;
+            // one event may satisfy several, queueing one entry each.
+            for trigger in triggered.trigger_occurrences() {
+                if !event_matches_trigger(state, event, trigger, Some(object_id), controller)? {
+                    continue;
+                }
+                let instance_id = if watcher.source_left_play {
+                    state.leaves_play_ability_instance(object_id, ability_id.clone(), controller)?
+                } else {
+                    state.ability_instance_for(object_id, ability_id.clone(), controller)?
+                };
+                let context = EffectContext {
+                    source: Some(object_id),
+                    controller,
+                    triggering_card: event.affected_cards.first().copied(),
+                    triggering_player: Some(event.controller),
+                    generation_event: Some(event.id),
+                    iterated_player: None,
+                    usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
+                };
+                if !self.evaluate_guard(triggered.queue_condition(), &context, state)? {
+                    continue;
+                }
+                let entry = crate::state::BagEntry::new(
+                    next_bag_entry_id(state)?,
+                    crate::state::QueuedPayload::Ability(Box::new(triggered.clone())),
+                    context,
+                );
+                state.zones.add_to_bag(entry, controller).map_err(ResolutionError::from)?;
+                queued = true;
             }
-            let instance_id = if watcher.source_left_play {
-                state.leaves_play_ability_instance(object_id, ability_id, controller)?
-            } else {
-                state.ability_instance_for(object_id, ability_id, controller)?
-            };
-            let context = EffectContext {
-                source: Some(object_id),
-                controller,
-                triggering_card: event.affected_cards.first().copied(),
-                triggering_player: Some(event.controller),
-                generation_event: Some(event.id),
-                iterated_player: None,
-                usage_key: Some(crate::state::UsageKey::Ability(instance_id)),
-            };
-            if !self.evaluate_guard(triggered.queue_condition(), &context, state)? {
-                continue;
-            }
-            let entry = crate::state::BagEntry::new(
-                next_bag_entry_id(state)?,
-                crate::state::QueuedPayload::Ability(Box::new(triggered)),
-                context,
-            );
-            state.zones.add_to_bag(entry, controller).map_err(ResolutionError::from)?;
-            queued = true;
         }
         Ok(queued)
     }
@@ -4792,6 +4791,7 @@ mod tests {
                     .expect("ability id"),
             ),
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -5819,6 +5819,7 @@ mod trigger_and_bag_tests {
             abilities: vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: Some(AbilityId::new("on_play").expect("valid")),
                 trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,
@@ -5926,6 +5927,7 @@ mod trigger_and_bag_tests {
             abilities: vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
                 id: Some(AbilityId::new("on_play").expect("valid")),
                 trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
                 condition,
                 condition_timing: timing,
                 guard: None,
@@ -6141,6 +6143,7 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: Some(AbilityId::new("on_play").expect("valid")),
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -6199,6 +6202,7 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: Some(AbilityId::new("on_play").expect("valid")),
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -6417,6 +6421,7 @@ mod trigger_and_bag_tests {
             let ability = crate::expression::ability::TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -6479,6 +6484,7 @@ mod trigger_and_bag_tests {
             let ability = crate::expression::ability::TriggeredAbility {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -6576,6 +6582,7 @@ mod trigger_and_bag_tests {
         let ability = crate::expression::ability::TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,

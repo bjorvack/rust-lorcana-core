@@ -131,6 +131,7 @@ pub fn support_triggered_ability() -> Result<TriggeredAbility, InvalidBindingId>
             card: Some(Box::new(ReferenceExpr::ThisCard)),
             player: None,
         },
+        triggers: Vec::new(),
         condition: None,
         condition_timing: ConditionTiming::AtTrigger,
         guard: None,
@@ -152,6 +153,7 @@ pub fn is_support_trigger(triggered: &TriggeredAbility) -> bool {
                 card: Some(Box::new(ReferenceExpr::ThisCard)),
                 player: None,
             }
+        && triggered.triggers.is_empty()
         && triggered.condition.is_none()
         && triggered.condition_timing == ConditionTiming::AtTrigger
         && triggered.guard.is_none()
