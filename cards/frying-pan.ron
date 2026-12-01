@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "frying-pan",
         name: CardName(
@@ -13,35 +13,26 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "CLANG! Banish this item — Chosen character can\'t challenge during their next turn.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "clang",
+                name: Some("CLANG!"),
+                text: Some("Banish this item — Chosen character can\'t challenge during their next turn."),
                 cost: BanishSource,
                 usage_policy: Unlimited,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: CanChallenge,
-                        amount: Resolved(Fixed(0)),
-                        operation: Set,
-                        duration: DuringNextTurnOfTargetController,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: CanChallenge,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: DuringNextTurnOfTargetController,
+                ),
             )),
         ],
     ),

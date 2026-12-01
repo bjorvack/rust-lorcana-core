@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "stitch-rock-star",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Hero",
             "Alien",
         ],
-        text: "Shift 4 (You may pay 4 {I} to play this on top of one of your characters named Stitch.)\nADORING FANS Whenever you play a character with cost 2 or less, you may exert them to draw a card.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(4)),
@@ -31,7 +30,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("adoring_fans"),
+                name: Some("ADORING FANS"),
+                text: Some("Whenever you play a character with cost 2 or less, you may exert them to draw a card."),
                 trigger: CardPlayed(
                     kind: Character,
                     player: You,

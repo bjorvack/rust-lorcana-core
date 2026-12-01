@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "maleficent-sorceress",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "CAST MY SPELL! When you play this character, you may draw a card.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("CAST MY SPELL!"),
+                text: Some("When you play this character, you may draw a card."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(

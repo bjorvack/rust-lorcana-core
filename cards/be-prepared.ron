@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "be-prepared",
         name: CardName(
@@ -15,33 +15,17 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters.",
+        text: "Banish all characters.",
         effects: [
-            Sequence([
-                Select(
-                    selection: CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: Any,
-                            card_type: Character,
-                        ),
-                        quantity: AllMatching,
-                        chooser: Controller,
-                        visibility: Public,
-                        distinct_by: CardInstance,
-                    ),
-                    bind: "chosen",
-                ),
-                Banish(
-                    target: Referenced(Binding("chosen")),
-                    bind: None,
-                ),
-            ]),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
+            Banish(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
             ),
         ],
     ),

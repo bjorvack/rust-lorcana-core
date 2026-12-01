@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "beast-wolfsbane",
         name: CardName(
@@ -22,12 +22,13 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "Rush (This character can challenge the turn they\'re played.)\nROAR When you play this character, exert all opposing damaged characters.",
         keywords: [
             Rush,
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("ROAR"),
+                text: Some("When you play this character, exert all opposing damaged characters."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([

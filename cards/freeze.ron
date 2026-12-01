@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "freeze",
         name: CardName(
@@ -17,26 +17,16 @@ CardFile(
         classifications: [],
         text: "Exert chosen opposing character.",
         effects: [
-            Sequence([
-                Select(
-                    selection: CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: Opponent,
-                            card_type: Character,
-                        ),
-                        quantity: Exactly(1),
-                        chooser: Controller,
-                        visibility: Public,
-                        distinct_by: CardInstance,
-                    ),
-                    bind: "chosen",
-                ),
-                Exert(
-                    target: Binding("chosen"),
-                    bind: None,
-                ),
-            ]),
+            Exert(
+                target: Select(CardSelection(
+                    query: OpposingCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
+            ),
         ],
     ),
     printings: [

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "moana-chosen-by-the-ocean",
         name: CardName(
@@ -22,36 +22,31 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "THIS IS NOT WHO YOU ARE When you play this character, you may banish chosen character named Te Kā.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("THIS IS NOT WHO YOU ARE"),
+                text: Some("When you play this character, you may banish chosen character named Te Kā."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(
-                    effect: Sequence([
-                        Select(
-                            selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: Any,
-                                    card_type: Character,
-                                    name: Some(NameFilter(
-                                        name: "Te Kā",
-                                        mode: AnyName,
-                                    )),
-                                ),
-                                quantity: Exactly(1),
-                                chooser: Controller,
-                                visibility: Public,
-                                distinct_by: CardInstance,
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                name: Some(NameFilter(
+                                    name: "Te Kā",
+                                    mode: AnyName,
+                                )),
                             ),
-                            bind: "chosen",
-                        ),
-                        Banish(
-                            target: Referenced(Binding("chosen")),
-                            bind: None,
-                        ),
-                    ]),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
                     bind_outcome: None,
                 ),
                 usage_policy: Unlimited,

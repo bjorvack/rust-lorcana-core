@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "maurice-world-famous-inventor",
         name: CardName(
@@ -22,9 +22,24 @@ CardFile(
             "Mentor",
             "Inventor",
         ],
-        text: "GIVE IT A TRY Whenever this character quests, you pay 2 {I} less for the next item you play this turn.\nIT WORKS! Whenever you play an item, you may draw a card.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("GIVE IT A TRY"),
+                text: Some("Whenever this character quests, you pay 2 {I} less for the next item you play this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(2),
+                    kind: Some(Item),
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Triggered(TriggeredAbility(
+                name: Some("IT WORKS!"),
+                text: Some("Whenever you play an item, you may draw a card."),
                 trigger: CardPlayed(
                     kind: Item,
                     player: You,
@@ -37,18 +52,6 @@ CardFile(
                         bind: None,
                     ),
                     bind_outcome: None,
-                ),
-                usage_policy: Unlimited,
-            )),
-            Triggered(TriggeredAbility(
-                trigger: CharacterQuested(
-                    card: Some(Source),
-                ),
-                condition_timing: AtTrigger,
-                effect: CreatePaymentReduction(
-                    amount: Fixed(2),
-                    kind: Some(Item),
-                    duration: ThisTurn,
                 ),
                 usage_policy: Unlimited,
             )),

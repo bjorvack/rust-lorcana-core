@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "timon-grub-rustler",
         name: CardName(
@@ -21,20 +21,17 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "TASTES LIKE CHICKEN When you play this character, you may remove up to 1 damage from chosen character.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("TASTES LIKE CHICKEN"),
+                text: Some("When you play this character, you may remove up to 1 damage from chosen character."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Sequence([
                         Select(
                             selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: Any,
-                                    card_type: Character,
-                                ),
+                                query: AnyCharacter,
                                 quantity: Exactly(1),
                                 chooser: Controller,
                                 visibility: Public,

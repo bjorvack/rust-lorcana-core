@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "musketeer-tabard",
         name: CardName(
@@ -13,9 +13,10 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "ALL FOR ONE AND ONE FOR ALL Whenever one of your characters with Bodyguard is banished, you may draw a card.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("ALL FOR ONE AND ONE FOR ALL"),
+                text: Some("Whenever one of your characters with Bodyguard is banished, you may draw a card."),
                 trigger: CharacterBanished(
                     filter: BanishedCardFilter(
                         source: Any,

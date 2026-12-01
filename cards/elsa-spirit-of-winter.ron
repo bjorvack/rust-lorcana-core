@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "elsa-spirit-of-winter",
         name: CardName(
@@ -23,7 +23,6 @@ CardFile(
             "Queen",
             "Sorcerer",
         ],
-        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Elsa.)\nDEEP FREEZE When you play this character, exert up to 2 chosen characters. They can\'t ready at the start of their next turn.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(6)),
@@ -32,16 +31,14 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DEEP FREEZE"),
+                text: Some("When you play this character, exert up to 2 chosen characters. They can\'t ready at the start of their next turn."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: UpTo(2),
                             chooser: Controller,
                             visibility: Public,

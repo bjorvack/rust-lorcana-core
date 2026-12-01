@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "aurora-dreaming-guardian",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Hero",
             "Princess",
         ],
-        text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Aurora.)\nPROTECTIVE EMBRACE Your other characters gain Ward. (Opponents can\'t choose them except to challenge.)",
         keywords: [
             Shift(
                 cost: Ink(Fixed(3)),
@@ -31,6 +30,8 @@ CardFile(
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("PROTECTIVE EMBRACE"),
+                text: Some("Your other characters gain Ward. (Opponents can\'t choose them except to challenge.)"),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(
                     target: Query(CardQuery(

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "reflection",
         name: CardName(
@@ -15,7 +15,7 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 1 or more can {E} to sing this song for free.)\nLook at the top 3 cards of your deck. Put them back on the top of your deck in any order.",
+        text: "Look at the top 3 cards of your deck. Put them back on the top of your deck in any order.",
         effects: [
             Sequence([
                 LookAt(
@@ -47,12 +47,6 @@ CardFile(
                     bind: None,
                 ),
             ]),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
-            ),
         ],
     ),
     printings: [

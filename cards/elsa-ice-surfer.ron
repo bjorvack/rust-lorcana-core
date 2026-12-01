@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "elsa-ice-surfer",
         name: CardName(
@@ -23,10 +23,10 @@ CardFile(
             "Queen",
             "Sorcerer",
         ],
-        text: "THAT\'S NO BLIZZARD Whenever you play a character named Anna, ready this character. This character can\'t quest for the rest of this turn.",
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("thats_no_blizzard"),
+                name: Some("THAT\'S NO BLIZZARD"),
+                text: Some("Whenever you play a character named Anna, ready this character. This character can\'t quest for the rest of this turn."),
                 trigger: CardPlayed(
                     kind: Character,
                     player: You,

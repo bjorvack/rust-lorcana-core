@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "maleficent-monstrous-dragon",
         name: CardName(
@@ -22,32 +22,23 @@ CardFile(
             "Villain",
             "Dragon",
         ],
-        text: "DRAGON FIRE When you play this character, you may banish chosen character.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DRAGON FIRE"),
+                text: Some("When you play this character, you may banish chosen character."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Optional(
-                    effect: Sequence([
-                        Select(
-                            selection: CardSelection(
-                                query: CardQuery(
-                                    zone: Play,
-                                    owner: Any,
-                                    card_type: Character,
-                                ),
-                                quantity: Exactly(1),
-                                chooser: Controller,
-                                visibility: Public,
-                                distinct_by: CardInstance,
-                            ),
-                            bind: "chosen",
-                        ),
-                        Banish(
-                            target: Referenced(Binding("chosen")),
-                            bind: None,
-                        ),
-                    ]),
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
                     bind_outcome: None,
                 ),
                 usage_policy: Unlimited,

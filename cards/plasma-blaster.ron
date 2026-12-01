@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "plasma-blaster",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "QUICK SHOT {E}, 2 {I} — Deal 1 damage to chosen character.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "quick_shot",
+                name: Some("QUICK SHOT"),
+                text: Some("{E}, 2 {I} — Deal 1 damage to chosen character."),
                 cost: All([
                     ExertSource,
                     Ink(Fixed(2)),
@@ -24,11 +25,7 @@ CardFile(
                 usage_policy: Unlimited,
                 effect: DealDamage(
                     target: Select(CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: Any,
-                            card_type: Character,
-                        ),
+                        query: AnyCharacter,
                         quantity: Exactly(1),
                         chooser: Controller,
                         visibility: Public,

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "tinker-bell-tiny-tactician",
         name: CardName(
@@ -22,10 +22,11 @@ CardFile(
             "Ally",
             "Fairy",
         ],
-        text: "BATTLE PLANS {E} — Draw a card, then choose and discard a card.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "battle_plans",
+                name: Some("BATTLE PLANS"),
+                text: Some("{E} — Draw a card, then choose and discard a card."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Sequence([
@@ -36,11 +37,7 @@ CardFile(
                     ),
                     Discard(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Hand,
-                                owner: You,
-                                card_type: Any,
-                            ),
+                            query: YourHand,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

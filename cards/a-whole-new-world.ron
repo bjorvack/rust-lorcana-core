@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "a-whole-new-world",
         name: CardName(
@@ -15,7 +15,7 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 5 or more can {E} to sing this song for free.)\nEach player discards their hand and draws 7 cards.",
+        text: "Each player discards their hand and draws 7 cards.",
         effects: [
             PhasedForEachPlayer(
                 players: All,
@@ -41,12 +41,6 @@ CardFile(
                     ),
                 ],
                 per_player_bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),

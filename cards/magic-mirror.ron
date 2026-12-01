@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "magic-mirror",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "SPEAK! {E}, 4 {I} — Draw a card.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "speak",
+                name: Some("SPEAK!"),
+                text: Some("{E}, 4 {I} — Draw a card."),
                 cost: All([
                     ExertSource,
                     Ink(Fixed(4)),

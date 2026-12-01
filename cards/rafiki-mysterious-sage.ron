@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "rafiki-mysterious-sage",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Mentor",
             "Sorcerer",
         ],
-        text: "Rush (This character can challenge the turn they\'re played.)",
         keywords: [
             Rush,
         ],

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "donald-duck-strutting-his-stuff",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Hero",
             "Inventor",
         ],
-        text: "Ward (Opponents can\'t choose this character except to challenge.)",
         keywords: [
             Ward,
         ],

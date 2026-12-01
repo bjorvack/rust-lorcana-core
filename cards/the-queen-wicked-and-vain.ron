@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "the-queen-wicked-and-vain",
         name: CardName(
@@ -22,10 +22,11 @@ CardFile(
             "Villain",
             "Queen",
         ],
-        text: "I SUMMON THEE {E} — Draw a card.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "i_summon_thee",
+                name: Some("I SUMMON THEE"),
+                text: Some("{E} — Draw a card."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Draw(

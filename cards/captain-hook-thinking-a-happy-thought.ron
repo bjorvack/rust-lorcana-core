@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "captain-hook-thinking-a-happy-thought",
         name: CardName(
@@ -23,7 +23,6 @@ CardFile(
             "Pirate",
             "Captain",
         ],
-        text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Captain Hook.)\nChallenger +3 (While challenging, this character gets +3 {S}.)\nSTOLEN DUST Characters with cost 3 or less can\'t challenge this character.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(3)),
@@ -33,6 +32,8 @@ CardFile(
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("STOLEN DUST"),
+                text: Some("Characters with cost 3 or less can\'t challenge this character."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: PreventChallenge(
                     challenger: CardQuery(

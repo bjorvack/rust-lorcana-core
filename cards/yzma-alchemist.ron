@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "yzma-alchemist",
         name: CardName(
@@ -22,9 +22,10 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "YOU\'RE EXCUSED Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("YOU\'RE EXCUSED"),
+                text: Some("Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "simba-protective-cub",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)",
         keywords: [
             Bodyguard,
         ],

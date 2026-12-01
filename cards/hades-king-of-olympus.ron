@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "hades-king-of-olympus",
         name: CardName(
@@ -23,7 +23,6 @@ CardFile(
             "King",
             "Deity",
         ],
-        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Hades.)\nSINISTER PLOT This character gets +1 {L} for each other Villain character you have in play.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(6)),
@@ -32,6 +31,8 @@ CardFile(
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("SINISTER PLOT"),
+                text: Some("This character gets +1 {L} for each other Villain character you have in play."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: Characteristic(
                     target: Source,

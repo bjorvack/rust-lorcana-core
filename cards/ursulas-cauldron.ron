@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "ursulas-cauldron",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "PEER INTO THE DEPTHS {E} — Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "peer_into_the_depths",
+                name: Some("PEER INTO THE DEPTHS"),
+                text: Some("{E} — Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Sequence([

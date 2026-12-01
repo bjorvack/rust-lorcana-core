@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "part-of-your-world",
         name: CardName(
@@ -15,7 +15,7 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 3 or more can {E} to sing this song for free.)\nReturn a character card from your discard to your hand.",
+        text: "Return a character card from your discard to your hand.",
         effects: [
             MoveCards(
                 selection: CardSelection(
@@ -34,12 +34,6 @@ CardFile(
                 destination_owner: CardOwner,
                 enter_exerted: false,
                 bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),

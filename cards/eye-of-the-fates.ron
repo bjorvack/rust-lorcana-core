@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "eye-of-the-fates",
         name: CardName(
@@ -13,35 +13,26 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "SEE THE FUTURE {E} — Chosen character gets +1 {L} this turn.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "see_the_future",
+                name: Some("SEE THE FUTURE"),
+                text: Some("{E} — Chosen character gets +1 {L} this turn."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    ApplyModifier(
-                        target: Binding("chosen"),
-                        characteristic: Lore,
-                        amount: Resolved(Fixed(1)),
-                        operation: Add,
-                        duration: ThisTurn,
-                    ),
-                ]),
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
             )),
         ],
     ),

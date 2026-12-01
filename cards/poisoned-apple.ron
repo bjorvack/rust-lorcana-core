@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "poisoned-apple",
         name: CardName(
@@ -13,10 +13,11 @@ CardFile(
         inkable: false,
         kind: Item,
         classifications: [],
-        text: "TAKE A BITE... 1 {I}, Banish this item — Exert chosen character. If a Princess character is chosen, banish her instead.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "take_a_bite",
+                name: Some("TAKE A BITE..."),
+                text: Some("1 {I}, Banish this item — Exert chosen character. If a Princess character is chosen, banish her instead."),
                 cost: All([
                     Ink(Fixed(1)),
                     BanishSource,
@@ -25,11 +26,7 @@ CardFile(
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

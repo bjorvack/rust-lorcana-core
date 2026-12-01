@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "merlin-self-appointed-mentor",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Mentor",
             "Sorcerer",
         ],
-        text: "Support (Whenever this character quests, you may add their {S} to another chosen character\'s {S} this turn.)",
         keywords: [
             Support,
         ],

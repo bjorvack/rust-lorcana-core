@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "dinglehopper",
         name: CardName(
@@ -13,20 +13,17 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "STRAIGHTEN HAIR {E} — Remove up to 1 damage from chosen character.",
         abilities: [
             Activated(ActivatedAbility(
                 id: "straighten_hair",
+                name: Some("STRAIGHTEN HAIR"),
+                text: Some("{E} — Remove up to 1 damage from chosen character."),
                 cost: ExertSource,
                 usage_policy: Unlimited,
                 effect: Sequence([
                     Select(
                         selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Character,
-                            ),
+                            query: AnyCharacter,
                             quantity: Exactly(1),
                             chooser: Controller,
                             visibility: Public,

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "marshmallow-persistent-guardian",
         name: CardName(
@@ -21,10 +21,10 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "DURABLE When this character is banished in a challenge, you may return this card to your hand.",
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("durable"),
+                name: Some("DURABLE"),
+                text: Some("When this character is banished in a challenge, you may return this card to your hand."),
                 trigger: CharacterBanishedInChallenge(
                     participation: Victim,
                 ),

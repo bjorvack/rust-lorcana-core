@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "grab-your-sword",
         name: CardName(
@@ -15,15 +15,11 @@ CardFile(
             song: true,
         ),
         classifications: [],
-        text: "(A character with cost 5 or more can {E} to sing this song for free.)\nDeal 2 damage to each opposing character.",
+        text: "Deal 2 damage to each opposing character.",
         effects: [
             DealDamage(
                 target: Select(CardSelection(
-                    query: CardQuery(
-                        zone: Play,
-                        owner: Opponent,
-                        card_type: Character,
-                    ),
+                    query: OpposingCharacter,
                     quantity: AllMatching,
                     chooser: Controller,
                     visibility: Public,
@@ -32,12 +28,6 @@ CardFile(
                 amount: Exactly(Fixed(2)),
                 source: None,
                 bind: None,
-            ),
-        ],
-        play_options: [
-            PlayOption(
-                kind: Sing,
-                cost: r#None,
             ),
         ],
     ),

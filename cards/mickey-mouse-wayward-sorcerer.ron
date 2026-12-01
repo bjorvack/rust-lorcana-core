@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "mickey-mouse-wayward-sorcerer",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Dreamborn",
             "Sorcerer",
         ],
-        text: "ANIMATE BROOM You pay 1 {I} less to play Broom characters.\nCEASELESS WORKER Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.",
         abilities: [
             Static(StaticAbility(
+                name: Some("ANIMATE BROOM"),
+                text: Some("You pay 1 {I} less to play Broom characters."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: PaymentReduction(
                     target: Cards(CardQuery(
@@ -38,6 +39,8 @@ CardFile(
                 ),
             )),
             Triggered(TriggeredAbility(
+                name: Some("CEASELESS WORKER"),
+                text: Some("Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand."),
                 trigger: CharacterBanishedInChallenge(
                     participation: AnotherControlledVictim,
                     filter: Some(BanishedCardFilter(

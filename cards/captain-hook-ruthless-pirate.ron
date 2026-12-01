@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "captain-hook-ruthless-pirate",
         name: CardName(
@@ -23,12 +23,13 @@ CardFile(
             "Pirate",
             "Captain",
         ],
-        text: "Rush (This character can challenge the turn they\'re played.)\nYOU COWARD! While this character is exerted, opposing characters with Evasive gain Reckless. (They can\'t quest and must challenge if able.)",
         keywords: [
             Rush,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("YOU COWARD!"),
+                text: Some("While this character is exerted, opposing characters with Evasive gain Reckless. (They can\'t quest and must challenge if able.)"),
                 condition: Some(Predicate(SourceState(Exerted))),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(

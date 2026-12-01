@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "flotsam-ursulas-spy",
         name: CardName(
@@ -21,12 +21,13 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "Rush (This character can challenge the turn they\'re played.)\nDEXTEROUS LUNGE Your characters named Jetsam gain Rush.",
         keywords: [
             Rush,
         ],
         abilities: [
             Static(StaticAbility(
+                name: Some("DEXTEROUS LUNGE"),
+                text: Some("Your characters named Jetsam gain Rush."),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: GrantKeyword(
                     target: Query(CardQuery(

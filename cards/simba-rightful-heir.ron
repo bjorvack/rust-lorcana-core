@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "simba-rightful-heir",
         name: CardName(
@@ -22,15 +22,15 @@ CardFile(
             "Hero",
             "Prince",
         ],
-        text: "I KNOW WHAT I HAVE TO DO During your turn, whenever this character banishes another character in a challenge, you gain 1 lore.",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("I KNOW WHAT I HAVE TO DO"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you gain 1 lore."),
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
-                condition_timing: AtTrigger,
-                guard: Some(Predicate(ControllerIsActive)),
-                resolution_condition: Some(Predicate(ControllerIsActive)),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
                 effect: GainLore(
                     player: You,
                     amount: Fixed(1),

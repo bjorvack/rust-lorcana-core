@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "kuzco-temperamental-emperor",
         name: CardName(
@@ -21,12 +21,13 @@ CardFile(
             "Storyborn",
             "King",
         ],
-        text: "Ward (Opponents can\'t choose this character except to challenge.)\nNO TOUCHY! When this character is challenged and banished, you may banish the challenging character.",
         keywords: [
             Ward,
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("NO TOUCHY!"),
+                text: Some("When this character is challenged and banished, you may banish the challenging character."),
                 trigger: CharacterBanishedInChallenge(
                     participation: DefenderVictim,
                 ),

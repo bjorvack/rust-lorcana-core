@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "jafar-wicked-sorcerer",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "Challenger +3 (While challenging, this character gets +3 {S}.)",
         keywords: [
             Challenger(3),
         ],

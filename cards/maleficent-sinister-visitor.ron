@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "maleficent-sinister-visitor",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "Sorcerer",
         ],
-        text: "",
     ),
     printings: [
         Printing(

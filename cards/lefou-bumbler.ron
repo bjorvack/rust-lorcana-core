@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "lefou-bumbler",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "LOYAL If you have a character named Gaston in play, you pay 1 {I} less to play this character.",
         abilities: [
             Static(StaticAbility(
+                name: Some("LOYAL"),
+                text: Some("If you have a character named Gaston in play, you pay 1 {I} less to play this character."),
                 condition: Some(Predicate(CardExists(CardQuery(
                     zone: Play,
                     owner: You,

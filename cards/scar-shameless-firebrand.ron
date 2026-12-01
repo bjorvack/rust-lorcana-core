@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "scar-shameless-firebrand",
         name: CardName(
@@ -22,7 +22,6 @@ CardFile(
             "Villain",
             "King",
         ],
-        text: "Shift 6 (You may pay 6 {I} to play this on top of one of your characters named Scar.)\nROUSING SPEECH When you play this character, ready your characters with cost 3 or less. They can\'t quest for the rest of this turn.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(6)),
@@ -31,7 +30,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
-                id: Some("rousing_speech"),
+                name: Some("ROUSING SPEECH"),
+                text: Some("When you play this character, ready your characters with cost 3 or less. They can\'t quest for the rest of this turn."),
                 trigger: ThisCardPlayed,
                 condition_timing: AtTrigger,
                 effect: Sequence([

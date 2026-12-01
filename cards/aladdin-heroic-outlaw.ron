@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "aladdin-heroic-outlaw",
         name: CardName(
@@ -21,7 +21,6 @@ CardFile(
             "Floodborn",
             "Hero",
         ],
-        text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Aladdin.)\nDARING EXPLOIT During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore.",
         keywords: [
             Shift(
                 cost: Ink(Fixed(5)),
@@ -30,12 +29,13 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("DARING EXPLOIT"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you gain 2 lore and each opponent loses 2 lore."),
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
-                condition_timing: AtTrigger,
-                guard: Some(Predicate(ControllerIsActive)),
-                resolution_condition: Some(Predicate(ControllerIsActive)),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
                 effect: Sequence([
                     GainLore(
                         player: You,

@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "pongo-ol-rascal",
         name: CardName(
@@ -21,7 +21,6 @@ CardFile(
             "Storyborn",
             "Hero",
         ],
-        text: "Evasive (Only characters with Evasive can challenge this character.)",
         keywords: [
             Evasive,
         ],

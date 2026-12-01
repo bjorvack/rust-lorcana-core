@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "john-silver-alien-pirate",
         name: CardName(
@@ -24,9 +24,10 @@ CardFile(
             "Pirate",
             "Captain",
         ],
-        text: "PICK YOUR FIGHTS When you play this character and whenever he quests, chosen opposing character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)",
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("PICK YOUR FIGHTS"),
+                text: Some("When you play this character and whenever he quests, chosen opposing character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)"),
                 trigger: ThisCardPlayed,
                 triggers: [
                     CharacterQuested(
@@ -34,27 +35,17 @@ CardFile(
                     ),
                 ],
                 condition_timing: AtTrigger,
-                effect: Sequence([
-                    Select(
-                        selection: CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Opponent,
-                                card_type: Character,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        ),
-                        bind: "chosen",
-                    ),
-                    GrantKeyword(
-                        target: Binding("chosen"),
-                        keyword: Reckless,
-                        duration: DuringNextTurnOfTargetController,
-                    ),
-                ]),
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Reckless,
+                    duration: DuringNextTurnOfTargetController,
+                ),
                 usage_policy: Unlimited,
             )),
         ],

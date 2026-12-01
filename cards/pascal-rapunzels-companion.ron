@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "pascal-rapunzels-companion",
         name: CardName(
@@ -21,9 +21,10 @@ CardFile(
             "Storyborn",
             "Ally",
         ],
-        text: "CAMOUFLAGE While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)",
         abilities: [
             Static(StaticAbility(
+                name: Some("CAMOUFLAGE"),
+                text: Some("While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)"),
                 condition: Some(Predicate(CardExists(CardQuery(
                     zone: Play,
                     owner: You,
