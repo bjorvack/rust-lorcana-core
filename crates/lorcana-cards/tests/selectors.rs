@@ -3,7 +3,21 @@
 //! an unknown name fails naming the selector, and explicit queries keep
 //! parsing with unknown-field rejection.
 
+#![expect(clippy::expect_used, reason = "integration fixtures stay loud by design")]
+
 use lorcana_core::expression::values::{CardQuery, KindFilter, PlayerRef, Zone};
+
+/// A minimal valid set manifest for one-off registry builds.
+pub(crate) fn support_manifest() -> lorcana_core::schema::SetDef {
+    lorcana_core::schema::SetDef {
+        schema_version: lorcana_core::schema::SchemaVersion::CURRENT,
+        number: lorcana_core::schema::SetNumber::new(1).expect("set"),
+        code: None,
+        name: "Test Set".to_owned(),
+        release_date: "2023-08-18".to_owned(),
+        expected_gameplay_cards: None,
+    }
+}
 
 #[test]
 fn named_selector_expands_to_the_identical_explicit_query() {
@@ -19,6 +33,66 @@ fn unknown_selector_name_fails_naming_the_selector() {
     let error = ron::from_str::<CardQuery>("EveryCharacter").expect_err("unknown selector");
     let message = error.to_string();
     assert!(message.contains("EveryCharacter"), "{message}");
+}
+
+#[test]
+fn placeholders_are_visible_data_for_the_loader_and_the_engine() {
+    // A card with a placeholder loads leniently, reports the placeholder
+    // with the card and ability name, and is rejected at game setup.
+    let placeholder = "CardFile(schema_version:1,definition:CardDefinition(id:\"placeholder-sample-busy\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Character(version:\"Busy\",strength:2,willpower:2,lore:1),classifications:[],text:\"CEASELESS WORKER Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.\",abilities:[Unencoded(name:\"CEASELESS WORKER\",kind:Triggered,text:\"Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.\")]),printings:[Printing(set:1,collector_number:\"001\",rarity:Common,language:\"en\")])";
+    let card: lorcana_core::schema::CardFile =
+        ron::from_str(placeholder).expect("placeholder parses");
+
+    // Strict loading reports the placeholder as the only failure.
+    let files = vec![(std::path::PathBuf::from("cards/placeholder-sample-busy.ron"), card.clone())];
+    let manifest = support_manifest();
+    let strict = lorcana_cards::registry::CardRegistry::build_with(
+        &files,
+        &[(std::path::PathBuf::from("sets/set-1.ron"), manifest.clone())],
+        lorcana_cards::registry::Strictness::Strict,
+    );
+    let errors = strict.expect_err("strict build fails on the placeholder");
+    assert!(
+        errors
+            .iter()
+            .all(|d| d.code == lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility),
+        "only placeholder diagnostics are reported: {errors:?}"
+    );
+    assert!(
+        errors[0].message.contains("CEASELESS WORKER"),
+        "the diagnostic names the ability: {}",
+        errors[0].message
+    );
+
+    // Lenient loading succeeds so an in-progress set can be tested.
+    let lenient = lorcana_cards::registry::CardRegistry::build_with(
+        &files,
+        &[(std::path::PathBuf::from("sets/set-1.ron"), manifest)],
+        lorcana_cards::registry::Strictness::Lenient,
+    )
+    .expect("lenient build tolerates the placeholder");
+    assert!(lenient.definition(&"placeholder-sample-busy".parse().expect("id")).is_some());
+
+    // Game setup rejects a deck containing the placeholder, naming the
+    // card and ability, and creates no game state.
+    let error = lorcana_core::turn::TurnMachine::setup(
+        7,
+        &[lorcana_core::state::Player::new(lorcana_core::state::PlayerId::new(1))],
+        vec![card.definition],
+        &std::collections::BTreeMap::from([(
+            lorcana_core::state::PlayerId::new(1),
+            vec!["placeholder-sample-busy".parse().expect("id"); 10],
+        )]),
+    )
+    .expect_err("setup rejects placeholders");
+    let lorcana_core::turn::TurnError::State(error) = error else {
+        panic!("expected a state error, got {error:?}");
+    };
+    let message = error.to_string();
+    assert!(
+        message.contains("placeholder-sample") && message.contains("CEASELESS WORKER"),
+        "the typed error names the card and ability: {message}"
+    );
 }
 
 #[test]

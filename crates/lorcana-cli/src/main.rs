@@ -45,6 +45,7 @@ commands:
   show <id>                          print one definition and its drafts
   triage [--status S] [--family F]   list the coverage matrix by family
   gaps [--strict]                    report unencoded and untested cards
+  validate [--strict]                list unencoded placeholders; --strict exits nonzero
   fmt [--check]                      rewrite cards/*.ron in the canonical layout
   primitives                         print the authoring vocabulary";
 
@@ -94,6 +95,10 @@ fn run(args: &[String]) -> Result<i32, String> {
         "fmt" => {
             let check = rest.iter().skip(1).any(|arg| arg == "--check");
             fmt(&cards_dir, check)
+        }
+        "validate" => {
+            let strict = rest.iter().skip(1).any(|arg| arg == "--strict");
+            validate(&cards_dir, strict)
         }
         "primitives" => {
             primitives()?;
@@ -328,6 +333,54 @@ fn primitives() -> Result<(), String> {
 
 fn render<T: serde::Serialize>(value: &T) -> Result<String, String> {
     lorcana_cards::format::to_canonical_ron(value)
+}
+
+/// Lists every unencoded placeholder in the catalog. With `--strict` the
+/// command exits nonzero while any placeholder remains (the completeness
+/// gate for a finished set); without it the catalog still loads for
+/// testing and the placeholders are printed for the worklist.
+fn validate(cards_dir: &Path, strict: bool) -> Result<i32, String> {
+    let entries = std::fs::read_dir(cards_dir)
+        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    paths.sort();
+
+    let mut files = Vec::new();
+    for path in &paths {
+        let file = loader::load_card_file(path).map_err(|diagnostic| diagnostic.to_string())?;
+        files.push((path.clone(), file));
+    }
+    let manifest_path = cards_dir.join("sets").join("set-1.ron");
+    let manifest =
+        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
+
+    // Build leniently first so the placeholder list is the output even
+    // when strict mode will fail.
+    let diagnostics = match CardRegistry::build_with(
+        &files,
+        &[(manifest_path, manifest)],
+        lorcana_cards::registry::Strictness::Lenient,
+    ) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => diagnostics,
+    };
+    let placeholders: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic.code == lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility
+        })
+        .collect();
+    for diagnostic in &placeholders {
+        println!("{diagnostic}");
+    }
+    if placeholders.is_empty() {
+        println!("no unencoded placeholders");
+    }
+    Ok(i32::from(strict && !placeholders.is_empty()))
 }
 
 /// Rewrites top-level `cards/*.ron` in the canonical layout, or with

@@ -231,6 +231,26 @@ impl TurnMachine {
             state.add_definition(definition);
         }
         let player_ids: Vec<PlayerId> = state.players.all().to_vec();
+        // CR 2.1: a deck with an unencoded placeholder never reaches game
+        // state — a missing ability is visible data, never a silent no-op.
+        for definition in state.definitions.values() {
+            for ability in &definition.abilities {
+                if let crate::expression::ability::AbilityExpr::Unencoded { name, .. } = ability {
+                    return Err(TurnError::State(GameStateError::UnencodedAbility {
+                        definition: definition.id.clone(),
+                        ability: name.clone(),
+                    }));
+                }
+            }
+            if definition.effects.iter().any(|effect| {
+                matches!(effect, crate::expression::effects::EffectExpr::Unencoded { .. })
+            }) {
+                return Err(TurnError::State(GameStateError::UnencodedAbility {
+                    definition: definition.id.clone(),
+                    ability: "<action effect>".to_owned(),
+                }));
+            }
+        }
         for player in &player_ids {
             let Some(deck) = decks.get(player) else {
                 return Err(TurnError::State(GameStateError::UnknownPlayer(*player)));

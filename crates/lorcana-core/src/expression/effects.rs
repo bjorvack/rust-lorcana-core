@@ -525,6 +525,12 @@ pub enum EffectExpr {
         /// Whose zone, by player reference or by bound-card owners.
         owner: ShuffleScope,
     },
+    /// A placeholder for an action effect the research source names but
+    /// whose behavior is not encoded yet.
+    Unencoded {
+        /// The printed rules text, for review.
+        text: String,
+    },
 }
 
 /// What a damage-family operation acts on.

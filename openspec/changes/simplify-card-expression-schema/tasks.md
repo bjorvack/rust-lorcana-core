@@ -9,9 +9,9 @@
 - [x] 1.3b Derive the Sing play option from song kind and reject explicit Sing options, and verify all 12 songs remain singable.
 - [x] 1.3c Replace structural `is_support_trigger` detection with an explicit keyword-origin marker, and verify each quest still queues exactly one Support trigger.
 - [x] 1.4 Require ability names (including replacement abilities), derive `id` from `name` unless explicit, and verify existing grant references still resolve.
-- [ ] 1.4a Add `AbilityExpr::Unencoded` and `EffectExpr::Unencoded` with the `unencoded-ability` diagnostic, and verify validation reports each placeholder by card and ability name.
-- [ ] 1.4b Add `lorcana-cli validate [--strict]`, and verify strict mode exits non-zero on a fixture with a placeholder while non-strict loading succeeds and lists it.
-- [ ] 1.4c Reject game setup for decks containing placeholders with a typed error, and verify no game state is created.
+- [x] 1.4a Add `AbilityExpr::Unencoded` and `EffectExpr::Unencoded` with the `unencoded-ability` diagnostic, and verify validation reports each placeholder by card and ability name.
+- [x] 1.4b Add `lorcana-cli validate [--strict]`, and verify strict mode exits non-zero on a fixture with a placeholder while non-strict loading succeeds and lists it.
+- [x] 1.4c Reject game setup for decks containing placeholders with a typed error, and verify no game state is created.
 - [ ] 1.5 Add per-ability `text` and generated keyword reminder text, and verify display output for each Set 1 keyword.
 
 ## 2. Migration

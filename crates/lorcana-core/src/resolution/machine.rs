@@ -910,6 +910,12 @@ impl Resolver {
         state: &mut GameState,
     ) -> Result<ClauseFlow, ResolutionError> {
         match clause {
+            // Placeholders are rejected at game setup and can never reach
+            // resolution; reaching this arm means a placeholder slipped
+            // through, so it fails loudly instead of resolving as a no-op.
+            EffectExpr::Unencoded { .. } => Err(ResolutionError::Unsupported(
+                "an unencoded placeholder cannot resolve; encode the effect first",
+            )),
             EffectExpr::Sequence(clauses) => {
                 cursor.push_frame(clauses);
                 Ok(ClauseFlow::Pushed)
