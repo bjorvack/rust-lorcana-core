@@ -2,15 +2,34 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "maui-demigod",
-        name: CardName(name: "Maui", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Maui",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 8,
         inkable: true,
-        kind: Character(version: "Demigod", strength: 8, willpower: 8, lore: 3),
-        classifications: ["Storyborn", "Hero", "Deity"],
+        kind: Character(
+            version: "Demigod",
+            strength: 8,
+            willpower: 8,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "185", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "185",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

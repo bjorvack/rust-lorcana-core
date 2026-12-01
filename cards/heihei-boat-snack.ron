@@ -2,16 +2,36 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "heihei-boat-snack",
-        name: CardName(name: "HeiHei", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "HeiHei",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 1,
         inkable: true,
-        kind: Character(version: "Boat Snack", strength: 1, willpower: 2, lore: 1),
-        classifications: ["Storyborn", "Ally"],
-        text: "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
-        keywords: [Support],
+        kind: Character(
+            version: "Boat Snack",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        text: "Support (Whenever this character quests, you may add their {S} to another chosen character\'s {S} this turn.)",
+        keywords: [
+            Support,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "007", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "007",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

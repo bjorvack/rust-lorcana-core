@@ -2,18 +2,38 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "tangle",
-        name: CardName(name: "Tangle", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Tangle",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 2,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Each opponent loses 1 lore.",
         effects: [
-            ForEachPlayer(players: AllOpponents, effect: LoseLore(player: Iterated, amount: Fixed(1))),
+            ForEachPlayer(
+                players: AllOpponents,
+                effect: LoseLore(
+                    player: Iterated,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                per_player_bind: None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "133", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "133",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

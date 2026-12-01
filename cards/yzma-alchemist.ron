@@ -2,18 +2,97 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "yzma-alchemist",
-        name: CardName(name: "Yzma", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Yzma",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Alchemist", strength: 2, willpower: 2, lore: 1),
-        classifications: ["Dreamborn", "Villain", "Sorcerer"],
-        text: "YOU'RE EXCUSED Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
+        kind: Character(
+            version: "Alchemist",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        text: "YOU\'RE EXCUSED Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterQuested(card: Some(Source)), effect: Sequence([LookAt(from: TopOfDeck(count: 1, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), ChooseOne(modes: [MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)], chooser: Controller)]))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 1,
+                            owner: You,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        bind: "looked",
+                    ),
+                    ChooseOne(
+                        modes: [
+                            MoveCards(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Deck,
+                                        owner: You,
+                                        card_type: Any,
+                                        filter_group: Some("looked"),
+                                    ),
+                                    quantity: AllMatching,
+                                    chooser: Controller,
+                                    visibility: Public,
+                                    distinct_by: CardInstance,
+                                ),
+                                destination: Deck,
+                                placement: Top,
+                                destination_owner: EffectController,
+                                enter_exerted: false,
+                                bind: None,
+                            ),
+                            MoveCards(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Deck,
+                                        owner: You,
+                                        card_type: Any,
+                                        filter_group: Some("looked"),
+                                    ),
+                                    quantity: AllMatching,
+                                    chooser: Controller,
+                                    visibility: Public,
+                                    distinct_by: CardInstance,
+                                ),
+                                destination: Deck,
+                                placement: Bottom,
+                                destination_owner: EffectController,
+                                enter_exerted: false,
+                                bind: None,
+                            ),
+                        ],
+                        bind_mode: None,
+                        chooser: Controller,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "060", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "060",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

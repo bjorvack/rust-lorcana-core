@@ -162,6 +162,45 @@ fn mickey_wayward_sorcerer_discounts_brooms_only_while_in_play() {
 }
 
 #[test]
+fn mickey_wayward_sorcerer_returns_a_banished_broom_to_hand() {
+    // CEASELESS WORKER: when one of your Broom characters is banished in a
+    // challenge, you may return that card to your hand (CR 4.6.9).
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("mickey", p1(), "mickey-mouse-wayward-sorcerer")
+        .card_in_play("broom", p1(), "magic-broom-bucket-brigade")
+        .arrange_object("broom", ObjectArrangement::new().exerted().dry())
+        .card_in_play("attacker", p2(), "maui-demigod")
+        .active_player(p2())
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mickey"), ChoiceScript::accept()])
+        .challenge("attacker", "broom")
+        .pump()
+        .expect("the banish trigger resolves");
+
+    scenario.expect_in_zone("broom", Zone::Hand, p1());
+}
+
+#[test]
+fn mickey_wayward_sorcerer_ignores_non_broom_banishments() {
+    // CEASELESS WORKER names Broom characters; other banishments of your
+    // characters must not trigger it.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("mickey", p1(), "mickey-mouse-wayward-sorcerer")
+        .card_in_play("victim", p1(), "abu-mischievous-monkey")
+        .arrange_object("victim", ObjectArrangement::new().exerted().dry())
+        .card_in_play("attacker", p2(), "maui-demigod")
+        .active_player(p2())
+        .begin_behavior()
+        .challenge("attacker", "victim")
+        .pump()
+        .expect("the challenge resolves without a trigger");
+
+    scenario.expect_not_in_zone("victim", Zone::Hand, p1());
+}
+
+#[test]
 fn lefou_loyal_discount_requires_gaston_in_play() {
     let mut scenario = BehaviorScenario::new();
     scenario.card_in_hand("lefou", p1(), "lefou-bumbler").card_in_hand(

@@ -2,18 +2,47 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "you-have-forgotten-me",
-        name: CardName(name: "You Have Forgotten Me", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "You Have Forgotten Me",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 4,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
         text: "Each opponent chooses and discards 2 cards.",
         effects: [
-            ForEachPlayer(players: AllOpponents, effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Iterated, card_type: Any), quantity: Exactly(2), chooser: Specific(Iterated), visibility: PrivateToChooser))),
+            ForEachPlayer(
+                players: AllOpponents,
+                effect: Discard(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: Iterated,
+                            card_type: Any,
+                        ),
+                        quantity: Exactly(2),
+                        chooser: Specific(Iterated),
+                        visibility: PrivateToChooser,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: None,
+                ),
+                per_player_bind: None,
+            ),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "031", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "031",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

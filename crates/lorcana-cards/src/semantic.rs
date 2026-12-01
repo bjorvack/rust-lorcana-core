@@ -350,6 +350,11 @@ fn read_object_ref(
         ObjectRef::Binding(binding) | ObjectRef::PerPlayer(binding) => {
             check_resolved(path, binding, scope, diagnostics);
         }
+        ObjectRef::Select(selection) => {
+            // An inline selection is its own binding: it is used by exactly
+            // this effect and cannot be referenced by name later.
+            read_selection(path, selection, scope, diagnostics);
+        }
         ObjectRef::Source
         | ObjectRef::ThisCard
         | ObjectRef::TriggeringChallengeBanisher
@@ -1001,8 +1006,6 @@ fn target_references_this_definition(target: &ObjectTarget) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
-
     use super::*;
     use lorcana_core::expression::ability::TriggeredAbility;
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
@@ -1023,8 +1026,7 @@ mod tests {
             _ => "Parse Proof".to_owned(),
         };
         CardDefinition {
-            id: CardDefinitionId::from_str(&lorcana_core::schema::slug_from_full_name(&name))
-                .expect("valid id"),
+            id: CardDefinitionId::from_full_name(&name).expect("valid id"),
             name: CardName { name, also_named: vec![] },
             inks: InkSet::from_vec(vec![Ink::Amethyst]).expect("inks"),
             cost: 3,
@@ -1351,6 +1353,47 @@ mod tests {
             },
         ];
         let diagnostics = validate_references(Path::new("cards/x.ron"), &leaked);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn an_inline_selection_cannot_be_referenced_by_name() {
+        // An inline selection is used by exactly its own effect; a later
+        // step referencing a binding that was never established fails.
+        let mut definition = character();
+        definition.effects = vec![
+            EffectExpr::Exert {
+                target: ObjectRef::Select(Box::new(CardSelection {
+                    query: CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::Opponent,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    },
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                })),
+                bind: None,
+            },
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::BoundValue(BindingId::new("chosen").expect("valid"))),
+                bind: None,
+            },
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
     }
 

@@ -2,15 +2,33 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "jasmine-disguised",
-        name: CardName(name: "Jasmine", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Jasmine",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Disguised", strength: 3, willpower: 3, lore: 2),
-        classifications: ["Storyborn", "Princess"],
+        kind: Character(
+            version: "Disguised",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Princess",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "148", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "148",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

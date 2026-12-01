@@ -2,18 +2,114 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "dr-facilier-remarkable-gentleman",
-        name: CardName(name: "Dr. Facilier", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Dr. Facilier",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 3,
         inkable: true,
-        kind: Character(version: "Remarkable Gentleman", strength: 2, willpower: 4, lore: 1),
-        classifications: ["Storyborn", "Villain", "Sorcerer"],
+        kind: Character(
+            version: "Remarkable Gentleman",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
         text: "DREAMS MADE REAL Whenever you play a song, you may look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CardPlayed(kind: Song, player: You), effect: Optional(effect: Sequence([LookAt(from: TopOfDeck(count: 2, owner: You), quantity: AllMatching, chooser: Controller, bind: "looked"), Select(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked")), quantity: Exactly(1), visibility: PrivateToChooser), bind: "top_card"), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("top_card")), quantity: AllMatching), destination: Deck, placement: Top, destination_owner: EffectController), MoveCards(selection: CardSelection(query: CardQuery(zone: Deck, owner: You, card_type: Any, filter_group: Some("looked"), group: Some(GroupFilter(group: "top_card", require_member: false))), quantity: AllMatching), destination: Deck, placement: Bottom, destination_owner: EffectController)]), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CardPlayed(
+                    kind: Song,
+                    player: You,
+                ),
+                effect: Optional(
+                    effect: Sequence([
+                        LookAt(
+                            from: TopOfDeck(
+                                count: 2,
+                                owner: You,
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            bind: "looked",
+                        ),
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Deck,
+                                    owner: You,
+                                    card_type: Any,
+                                    filter_group: Some("looked"),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: PrivateToChooser,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "top_card",
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Deck,
+                                    owner: You,
+                                    card_type: Any,
+                                    filter_group: Some("top_card"),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Deck,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Deck,
+                                    owner: You,
+                                    card_type: Any,
+                                    group: Some(GroupFilter(
+                                        group: "top_card",
+                                        require_member: false,
+                                    )),
+                                    filter_group: Some("looked"),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Deck,
+                            placement: Bottom,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "039", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "039",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

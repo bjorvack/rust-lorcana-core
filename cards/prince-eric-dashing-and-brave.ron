@@ -2,16 +2,37 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "prince-eric-dashing-and-brave",
-        name: CardName(name: "Prince Eric", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Prince Eric",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Dashing and Brave", strength: 1, willpower: 3, lore: 1),
-        classifications: ["Storyborn", "Hero", "Prince"],
+        kind: Character(
+            version: "Dashing and Brave",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
         text: "Challenger +2 (While challenging, this character gets +2 {S}.)",
-        keywords: [Challenger(2)],
+        keywords: [
+            Challenger(2),
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "187", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "187",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

@@ -2,16 +2,37 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "zeus-god-of-lightning",
-        name: CardName(name: "Zeus", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Zeus",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 4,
         inkable: false,
-        kind: Character(version: "God of Lightning", strength: 0, willpower: 4, lore: 2),
-        classifications: ["Storyborn", "Deity"],
-        text: "Rush (This character can challenge the turn they're played.)\nChallenger +4 (While challenging, this character gets +4 {S}.)",
-        keywords: [Rush, Challenger(4)],
+        kind: Character(
+            version: "God of Lightning",
+            strength: 0,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Deity",
+        ],
+        text: "Rush (This character can challenge the turn they\'re played.)\nChallenger +4 (While challenging, this character gets +4 {S}.)",
+        keywords: [
+            Rush,
+            Challenger(4),
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "061", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "061",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

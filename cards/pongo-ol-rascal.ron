@@ -2,16 +2,36 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "pongo-ol-rascal",
-        name: CardName(name: "Pongo", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Pongo",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "Ol' Rascal", strength: 2, willpower: 3, lore: 2),
-        classifications: ["Storyborn", "Hero"],
+        kind: Character(
+            version: "Ol\' Rascal",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
         text: "Evasive (Only characters with Evasive can challenge this character.)",
-        keywords: [Evasive],
+        keywords: [
+            Evasive,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "120", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "120",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

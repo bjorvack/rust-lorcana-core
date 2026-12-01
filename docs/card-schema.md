@@ -37,7 +37,9 @@ cards/
 
 ### Slug algorithm
 
-Lowercase; drop apostrophes (`Merlin's Wand` → `merlins-wand`); drop `&` and join the surrounding names (`Sulley & Boo` → `sulley-boo`); en and em dashes become `-`; strip remaining non-alphanumeric characters (`I2I` stays `i2i`); collapse whitespace and hyphen runs to a single `-`.
+Lowercase; map Latin-1 Supplement and Latin Extended-A letters to their base letter or ligature spelling (`ā` → `a`, `æ` → `ae`, `ß` → `ss`, `ø` → `o`; uppercase forms lowercase together with them); drop apostrophes (`Merlin's Wand` → `merlins-wand`); drop `&` and join the surrounding names (`Sulley & Boo` → `sulley-boo`); en and em dashes become `-`; strip remaining non-alphanumeric characters (`I2I` stays `i2i`); collapse whitespace and hyphen runs to a single `-`.
+
+No letter is ever dropped silently: an alphabetic character outside ASCII and the mapping table fails slug derivation with the character named (`InvalidDefinitionId.unmapped`), both in Rust (`slug_from_full_name` in `crates/lorcana-core/src/schema.rs`) and in the Python mirror (`slug()` in `scripts/generate-set-one-catalog.py`). A new accented letter in a later set is a one-line table addition.
 
 | Card | Slug |
 | --- | --- |
@@ -45,6 +47,7 @@ Lowercase; drop apostrophes (`Merlin's Wand` → `merlins-wand`); drop `&` and j
 | Merlin's Wand | `merlins-wand` |
 | Sulley & Boo – Scare Buddies | `sulley-boo-scare-buddies` |
 | A Whole New World | `a-whole-new-world` |
+| Te Kā – The Burning One | `te-ka-the-burning-one` |
 
 ## Identity
 

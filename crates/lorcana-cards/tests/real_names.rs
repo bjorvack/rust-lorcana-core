@@ -160,7 +160,7 @@ fn documented_slug_edge_cases_come_from_real_cards() {
         ("Control Your Temper!", None, "control-your-temper"),
         ("Dr. Facilier", Some("Agent Provocateur"), "dr-facilier-agent-provocateur"),
         ("Dr. Facilier's Cards", None, "dr-faciliers-cards"),
-        ("Te K\u{101}", Some("The Burning One"), "te-k-the-burning-one"),
+        ("Te K\u{101}", Some("The Burning One"), "te-ka-the-burning-one"),
         ("Hundred Acre Island", Some("Pooh's Home"), "hundred-acre-island-poohs-home"),
         ("A Whole New World", None, "a-whole-new-world"),
     ];
@@ -182,4 +182,26 @@ fn slugs_are_separator_agnostic_between_dash_styles() {
     let hyphen = CardDefinitionId::from_full_name("Ariel - On Human Legs");
     let en_dash = CardDefinitionId::from_full_name("Ariel \u{2013} On Human Legs");
     assert_eq!(hyphen, en_dash);
+}
+
+#[test]
+fn slugs_transliterate_latin_letters_instead_of_dropping_them() {
+    let cases = [
+        ("\u{00C6}mber Hunt", "aember-hunt"),
+        ("Stra\u{00DF}e", "strasse"),
+        ("S\u{00F8}ren's Sky", "sorens-sky"),
+    ];
+    for (full_name, expected) in cases {
+        assert_eq!(
+            lorcana_core::schema::slug_from_full_name(full_name),
+            Ok(expected.to_owned()),
+            "for {full_name:?}"
+        );
+    }
+    // A letter outside ASCII and the mapping table must fail loudly instead
+    // of being dropped from the identity.
+    assert_eq!(
+        lorcana_core::schema::slug_from_full_name("Te \u{0416}"),
+        Err(lorcana_core::schema::InvalidDefinitionId { unmapped: Some('\u{0416}') })
+    );
 }

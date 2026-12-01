@@ -2,20 +2,60 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "aurora-dreaming-guardian",
-        name: CardName(name: "Aurora", also_named: []),
-        inks: [Sapphire],
+        name: CardName(
+            name: "Aurora",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
         cost: 5,
         inkable: true,
-        kind: Character(version: "Dreaming Guardian", strength: 3, willpower: 5, lore: 2),
-        classifications: ["Floodborn", "Hero", "Princess"],
-        text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Aurora.)\nPROTECTIVE EMBRACE Your other characters gain Ward. (Opponents can't choose them except to challenge.)",
-        keywords: [Shift(cost: Ink(Fixed(3)), target_requirement: SameName)],
+        kind: Character(
+            version: "Dreaming Guardian",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        text: "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Aurora.)\nPROTECTIVE EMBRACE Your other characters gain Ward. (Opponents can\'t choose them except to challenge.)",
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))), keyword: Ward))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                    keyword: Ward,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "139", rarity: SuperRare, language: "en"),
-        Printing(set: 1, collector_number: "213", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "139",
+            rarity: SuperRare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "213",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

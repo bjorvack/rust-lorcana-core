@@ -2,18 +2,50 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "cut-to-the-chase",
-        name: CardName(name: "Cut to the Chase", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Cut to the Chase",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 2,
         inkable: true,
-        kind: Action(song: false),
+        kind: Action(
+            song: false,
+        ),
         classifications: [],
-        text: "Chosen character gains Rush this turn. (They can challenge the turn they're played.)",
+        text: "Chosen character gains Rush this turn. (They can challenge the turn they\'re played.)",
         effects: [
-            Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), GrantKeyword(target: Binding("chosen"), keyword: Rush, duration: ThisTurn)]),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                GrantKeyword(
+                    target: Binding("chosen"),
+                    keyword: Rush,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "129", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "129",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

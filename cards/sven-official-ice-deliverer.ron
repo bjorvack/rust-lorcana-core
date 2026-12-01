@@ -2,15 +2,33 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "sven-official-ice-deliverer",
-        name: CardName(name: "Sven", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Sven",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 6,
         inkable: true,
-        kind: Character(version: "Official Ice Deliverer", strength: 5, willpower: 7, lore: 1),
-        classifications: ["Storyborn", "Ally"],
+        kind: Character(
+            version: "Official Ice Deliverer",
+            strength: 5,
+            willpower: 7,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "055", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "055",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

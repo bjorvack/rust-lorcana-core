@@ -2,19 +2,74 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "stitch-carefree-surfer",
-        name: CardName(name: "Stitch", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Stitch",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 7,
         inkable: true,
-        kind: Character(version: "Carefree Surfer", strength: 4, willpower: 8, lore: 2),
-        classifications: ["Dreamborn", "Hero", "Alien"],
+        kind: Character(
+            version: "Carefree Surfer",
+            strength: 4,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Alien",
+        ],
         text: "OHANA When you play this character, if you have 2 or more other characters in play, you may draw 2 cards.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Draw(player: You, count: Fixed(2)), bind_outcome: None), guard: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2)))), resolution_condition: Some(Predicate(ValueComparison(left: Count(Query(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source)))), op: GreaterOrEqual, right: Fixed(2)))))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                guard: Some(Predicate(ValueComparison(
+                    left: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    ))),
+                    op: GreaterOrEqual,
+                    right: Fixed(2),
+                ))),
+                resolution_condition: Some(Predicate(ValueComparison(
+                    left: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    ))),
+                    op: GreaterOrEqual,
+                    right: Fixed(2),
+                ))),
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(2),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "021", rarity: Legendary, language: "en"),
-        Printing(set: 1, collector_number: "206", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "021",
+            rarity: Legendary,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "206",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

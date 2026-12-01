@@ -4,6 +4,7 @@
 //! validated registry.
 
 pub mod diagnostics;
+pub mod format;
 pub mod loader;
 pub mod registry;
 pub mod semantic;

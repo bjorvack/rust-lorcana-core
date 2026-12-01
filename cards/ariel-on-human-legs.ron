@@ -2,18 +2,43 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "ariel-on-human-legs",
-        name: CardName(name: "Ariel", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Ariel",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "On Human Legs", strength: 3, willpower: 4, lore: 2),
-        classifications: ["Storyborn", "Hero", "Princess"],
-        text: "VOICELESS This character can't {E} to sing songs.",
+        kind: Character(
+            version: "On Human Legs",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        text: "VOICELESS This character can\'t {E} to sing songs.",
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: Prevent(target: Source, permission: SingSongs))),
+            Static(StaticAbility(
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Prevent(
+                    target: Source,
+                    permission: SingSongs,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "001", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "001",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

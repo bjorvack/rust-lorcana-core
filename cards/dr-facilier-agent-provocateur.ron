@@ -2,19 +2,61 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "dr-facilier-agent-provocateur",
-        name: CardName(name: "Dr. Facilier", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Dr. Facilier",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 7,
         inkable: false,
-        kind: Character(version: "Agent Provocateur", strength: 4, willpower: 5, lore: 3),
-        classifications: ["Floodborn", "Villain", "Sorcerer"],
+        kind: Character(
+            version: "Agent Provocateur",
+            strength: 4,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Sorcerer",
+        ],
         text: "Shift 5 (You may pay 5 {I} to play this on top of one of your characters named Dr. Facilier.)\nINTO THE SHADOWS Whenever one of your other characters is banished in a challenge, you may return that card to your hand.",
-        keywords: [Shift(cost: Ink(Fixed(5)), target_requirement: SameName)],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: AnotherControlledVictim), effect: Optional(effect: MoveReferencedCards(reference: TriggeringCard, destination: Hand, placement: Top, destination_owner: CardOwner, reveal: false, enter_exerted: false), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: AnotherControlledVictim,
+                ),
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "037", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "037",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

@@ -2,15 +2,32 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "tamatoa-drab-little-crab",
-        name: CardName(name: "Tamatoa", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Tamatoa",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Drab Little Crab", strength: 1, willpower: 4, lore: 1),
-        classifications: ["Dreamborn"],
+        kind: Character(
+            version: "Drab Little Crab",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "092", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "092",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

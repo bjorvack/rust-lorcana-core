@@ -2,19 +2,64 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "beast-wolfsbane",
-        name: CardName(name: "Beast", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Beast",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 5,
         inkable: false,
-        kind: Character(version: "Wolfsbane", strength: 4, willpower: 4, lore: 2),
-        classifications: ["Dreamborn", "Hero", "Prince"],
-        text: "Rush (This character can challenge the turn they're played.)\nROAR When you play this character, exert all opposing damaged characters.",
-        keywords: [Rush],
+        kind: Character(
+            version: "Wolfsbane",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Prince",
+        ],
+        text: "Rush (This character can challenge the turn they\'re played.)\nROAR When you play this character, exert all opposing damaged characters.",
+        keywords: [
+            Rush,
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Opponent, card_type: Character, state: Some(Damaged)), quantity: AllMatching), bind: "exerted"), Exert(target: Binding("exerted"))]))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                                state: Some(Damaged),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "exerted",
+                    ),
+                    Exert(
+                        target: Binding("exerted"),
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "070", rarity: Legendary, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "070",
+            rarity: Legendary,
+            language: "en",
+        ),
     ],
 )

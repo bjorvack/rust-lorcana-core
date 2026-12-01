@@ -2,15 +2,33 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "scar-fiery-usurper",
-        name: CardName(name: "Scar", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Scar",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 4,
         inkable: true,
-        kind: Character(version: "Fiery Usurper", strength: 5, willpower: 3, lore: 1),
-        classifications: ["Dreamborn", "Villain"],
+        kind: Character(
+            version: "Fiery Usurper",
+            strength: 5,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "122", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "122",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

@@ -2,20 +2,69 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "genie-on-the-job",
-        name: CardName(name: "Genie", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Genie",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 6,
         inkable: false,
-        kind: Character(version: "On the Job", strength: 3, willpower: 4, lore: 2),
-        classifications: ["Storyborn", "Ally"],
-        text: "Evasive (Only characters with Evasive can challenge this character.)\nDISAPPEAR When you play this character, you may return chosen character to their player's hand.",
-        keywords: [Evasive],
+        kind: Character(
+            version: "On the Job",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        text: "Evasive (Only characters with Evasive can challenge this character.)\nDISAPPEAR When you play this character, you may return chosen character to their player\'s hand.",
+        keywords: [
+            Evasive,
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: Optional(
+                    effect: MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "075", rarity: SuperRare, language: "en"),
-        Printing(set: 1, collector_number: "209", rarity: Enchanted, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "075",
+            rarity: SuperRare,
+            language: "en",
+        ),
+        Printing(
+            set: 1,
+            collector_number: "209",
+            rarity: Enchanted,
+            language: "en",
+        ),
     ],
 )

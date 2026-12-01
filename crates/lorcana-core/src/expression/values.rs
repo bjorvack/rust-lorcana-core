@@ -572,7 +572,12 @@ pub enum ConditionExpr {
 }
 
 /// A query over cards in zones.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+///
+/// RON accepts either an explicit query or one of the closed-set named
+/// selectors (for example `OpposingCharacter`) wherever a query value
+/// appears; the selector is expanded at parse time, so the engine and all
+/// Rust construction sites only ever see explicit queries.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardQuery {
     /// Which zone to look in.
@@ -619,6 +624,235 @@ pub struct CardQuery {
     /// "another" in queries.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclude: Option<Box<ReferenceExpr>>,
+}
+
+/// The closed set of named reusable query shapes (design decision 1 of
+/// simplify-card-expression-schema). Anything outside the set stays an
+/// explicit query; a new frequent shape is a one-variant addition here.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum NamedSelector {
+    /// Any character in play, either side.
+    AnyCharacter,
+    /// The controller's characters in play.
+    YourCharacter,
+    /// An opposing player's characters in play.
+    OpposingCharacter,
+    /// The controller's hand.
+    YourHand,
+    /// The controller's deck.
+    YourDeck,
+    /// The controller's items in the discard pile.
+    YourDiscardItems,
+}
+
+/// The explicit query a named selector stands for.
+///
+/// # Errors
+///
+/// Returns an error naming the selector when it is outside the closed
+/// set, so an unknown name fails loudly instead of parsing as something
+/// else.
+pub fn selector_query(name: &str) -> Result<CardQuery, String> {
+    let (zone, owner, card_type) = match name {
+        "AnyCharacter" => (Zone::Play, PlayerRef::Any, KindFilter::Character),
+        "YourCharacter" => (Zone::Play, PlayerRef::You, KindFilter::Character),
+        "OpposingCharacter" => (Zone::Play, PlayerRef::Opponent, KindFilter::Character),
+        "YourHand" => (Zone::Hand, PlayerRef::You, KindFilter::Any),
+        "YourDeck" => (Zone::Deck, PlayerRef::You, KindFilter::Any),
+        "YourDiscardItems" => (Zone::Discard, PlayerRef::You, KindFilter::Item),
+        other => return Err(format!("unknown named selector {other:?}")),
+    };
+    Ok(CardQuery {
+        keyword: None,
+        zone,
+        owner,
+        card_type,
+        classifications: None,
+        name: None,
+        inks: None,
+        cost: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+    })
+}
+
+/// The explicit-query fields as written inside `CardQuery(...)`; RON's
+/// variant content is a map (`(zone: Play, ...)`), so the fields are
+/// parsed with a map visitor that keeps unknown-field rejection.
+#[derive(Default)]
+struct ExplicitQueryFields {
+    zone: Option<Zone>,
+    owner: Option<PlayerRef>,
+    card_type: Option<KindFilter>,
+    classifications: Option<Vec<Classification>>,
+    name: Option<NameFilter>,
+    inks: Option<InkSet>,
+    cost: Option<PrintedCostFilter>,
+    keyword: Option<KeywordKind>,
+    state: Option<StateFilter>,
+    stack_position: Option<StackPosition>,
+    stat: Option<StatFilter>,
+    group: Option<GroupFilter>,
+    filter_group: Option<BindingId>,
+    exclude: Option<Box<ReferenceExpr>>,
+}
+
+struct ExplicitQueryFieldsVisitor(ExplicitQueryFields);
+
+impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
+    type Value = ExplicitQueryFields;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a card query field map")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(
+        mut self,
+        mut map: A,
+    ) -> Result<Self::Value, A::Error> {
+        const FIELDS: &[&str] = &[
+            "zone",
+            "owner",
+            "card_type",
+            "classifications",
+            "name",
+            "inks",
+            "cost",
+            "keyword",
+            "state",
+            "stack_position",
+            "stat",
+            "group",
+            "filter_group",
+            "exclude",
+        ];
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "zone" => self.0.zone = Some(map.next_value()?),
+                "owner" => self.0.owner = Some(map.next_value()?),
+                "card_type" => self.0.card_type = Some(map.next_value()?),
+                "classifications" => self.0.classifications = map.next_value()?,
+                "name" => self.0.name = map.next_value()?,
+                "inks" => self.0.inks = map.next_value()?,
+                "cost" => self.0.cost = map.next_value()?,
+                "keyword" => self.0.keyword = map.next_value()?,
+                "state" => self.0.state = map.next_value()?,
+                "stack_position" => self.0.stack_position = map.next_value()?,
+                "stat" => self.0.stat = map.next_value()?,
+                "group" => self.0.group = map.next_value()?,
+                "filter_group" => self.0.filter_group = map.next_value()?,
+                "exclude" => self.0.exclude = map.next_value()?,
+                other => return Err(serde::de::Error::unknown_field(other, FIELDS)),
+            }
+        }
+        Ok(self.0)
+    }
+}
+
+/// Builds a [`CardQuery`] from parsed explicit fields, requiring the three
+/// identity fields so an explicit query can never silently default them.
+fn explicit_query_from_fields(fields: ExplicitQueryFields) -> Result<CardQuery, String> {
+    let zone = fields.zone.ok_or("explicit query is missing `zone`")?;
+    let owner = fields.owner.ok_or("explicit query is missing `owner`")?;
+    let card_type = fields.card_type.ok_or("explicit query is missing `card_type`")?;
+    Ok(CardQuery {
+        keyword: fields.keyword,
+        zone,
+        owner,
+        card_type,
+        classifications: fields.classifications,
+        name: fields.name,
+        inks: fields.inks,
+        cost: fields.cost,
+        state: fields.state,
+        stack_position: fields.stack_position,
+        stat: fields.stat,
+        group: fields.group,
+        filter_group: fields.filter_group,
+        exclude: fields.exclude,
+    })
+}
+
+/// A variant-name tag: RON delivers enum tags as identifiers, which
+/// `String` cannot deserialise directly.
+struct VariantTag(String);
+
+impl<'de> Deserialize<'de> for VariantTag {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct TagVisitor;
+        impl serde::de::Visitor<'_> for TagVisitor {
+            type Value = VariantTag;
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a variant name")
+            }
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(VariantTag(value.to_owned()))
+            }
+        }
+        deserializer.deserialize_identifier(TagVisitor)
+    }
+}
+
+impl<'de> Deserialize<'de> for CardQuery {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct QueryVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for QueryVisitor {
+            type Value = CardQuery;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a named selector or an explicit card query")
+            }
+
+            fn visit_enum<A: serde::de::EnumAccess<'de>>(
+                self,
+                access: A,
+            ) -> Result<Self::Value, A::Error> {
+                use serde::de::VariantAccess;
+                const FIELDS: &[&str] = &[
+                    "zone",
+                    "owner",
+                    "card_type",
+                    "classifications",
+                    "name",
+                    "inks",
+                    "cost",
+                    "keyword",
+                    "state",
+                    "stack_position",
+                    "stat",
+                    "group",
+                    "filter_group",
+                    "exclude",
+                ];
+                let (VariantTag(name), variant) = access.variant::<VariantTag>()?;
+                match name.as_str() {
+                    // The explicit form: CardQuery(zone: ..., ...), whose
+                    // content RON delivers as a struct-variant field map.
+                    "CardQuery" => variant
+                        .struct_variant(
+                            FIELDS,
+                            ExplicitQueryFieldsVisitor(ExplicitQueryFields::default()),
+                        )
+                        .and_then(|fields| {
+                            explicit_query_from_fields(fields).map_err(serde::de::Error::custom)
+                        }),
+                    // A named selector: the bare closed-set name.
+                    selector => {
+                        let query = selector_query(selector).map_err(serde::de::Error::custom)?;
+                        variant.unit_variant()?;
+                        Ok(query)
+                    }
+                }
+            }
+        }
+
+        deserializer.deserialize_enum("CardQuery", &[], QueryVisitor)
+    }
 }
 
 /// A name filter for queries.
@@ -993,6 +1227,21 @@ mod tests {
         assert!(Quantity::Between { min: 0, max: 2 }.allows_zero());
         assert!(Quantity::AnyNumber.allows_zero());
         assert!(Quantity::AllMatching.allows_zero());
+    }
+
+    #[test]
+    fn every_closed_set_selector_expands() {
+        for name in [
+            "AnyCharacter",
+            "YourCharacter",
+            "OpposingCharacter",
+            "YourHand",
+            "YourDeck",
+            "YourDiscardItems",
+        ] {
+            assert!(selector_query(name).is_ok(), "{name} must expand");
+        }
+        assert!(selector_query("EveryCharacter").is_err(), "outside the closed set");
     }
 
     #[test]

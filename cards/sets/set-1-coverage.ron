@@ -218,7 +218,7 @@ CoverageMatrix(
             family: "Movement",
             status: "Authored",
             reference: "TFC 062",
-            interpretation: None,
+            interpretation: Some("Errata: current official text reads \"Return chosen character or item with cost 2 or less to their player's hand.\" (originally \"a character or item\"); the encoded selection (owner Any, cost filter) already matches the errata wording."),
             tests: [
                 "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
                 "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
@@ -239,7 +239,7 @@ CoverageMatrix(
             family: "Stats",
             status: "Authored",
             reference: "TFC 142, 214",
-            interpretation: None,
+            interpretation: Some("Display text updated to current official wording (\"you may ink an additional card.\"); mechanics unchanged."),
             tests: [
                 "set_one_behavior::belle_strange_but_special_permits_one_extra_ink_action",
             ],
@@ -775,7 +775,7 @@ CoverageMatrix(
             family: "Banish + Movement",
             status: "Authored",
             reference: "TFC 146",
-            interpretation: None,
+            interpretation: Some("\"put this card into your inkwell\" is encoded as destination Inkwell with destination_owner CardOwner: the card moves itself, so its owner is the controller and no owner query is needed."),
             tests: [
                 "set_one_behavior::gramma_tala_returns_to_her_inkwell_exerted_when_banished",
             ],
@@ -1219,7 +1219,7 @@ CoverageMatrix(
             family: "Banish + Movement",
             status: "Authored",
             reference: "TFC 050",
-            interpretation: None,
+            interpretation: Some("\"return this card to your hand\" is encoded as destination Hand with destination_owner CardOwner: the card moves itself, so its owner is the controller and no owner query is needed."),
             tests: [
                 "set_one_abilities::marshmallow_durable_returns_to_hand_when_banished_in_a_challenge",
             ],
@@ -1372,9 +1372,11 @@ CoverageMatrix(
             family: "Banish + Movement",
             status: "Authored",
             reference: "TFC 051, 208",
-            interpretation: None,
+            interpretation: Some("ANIMATE BROOM's reduction is restricted to Broom characters (the printed wording names Broom characters; the Broom classification does not appear on non-characters in Set 1). CEASELESS WORKER uses AnotherControlledVictim: Mickey is not a Broom, so 'one of your Broom characters' is fully covered."),
             tests: [
                 "set_one_abilities::mickey_wayward_sorcerer_discounts_brooms_only_while_in_play",
+                "set_one_abilities::mickey_wayward_sorcerer_returns_a_banished_broom_to_hand",
+                "set_one_abilities::mickey_wayward_sorcerer_ignores_non_broom_banishments",
             ],
         ),
         CoverageEntry(
@@ -1956,7 +1958,7 @@ CoverageMatrix(
             ],
         ),
         CoverageEntry(
-            id: "te-k-heartless",
+            id: "te-ka-heartless",
             family: "Banish + Lore",
             status: "Authored",
             reference: "TFC 192",
@@ -1966,7 +1968,7 @@ CoverageMatrix(
             ],
         ),
         CoverageEntry(
-            id: "te-k-the-burning-one",
+            id: "te-ka-the-burning-one",
             family: "Keywords: Reckless",
             status: "Authored",
             reference: "TFC 126",

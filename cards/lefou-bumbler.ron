@@ -2,18 +2,51 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "lefou-bumbler",
-        name: CardName(name: "LeFou", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "LeFou",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Bumbler", strength: 1, willpower: 2, lore: 2),
-        classifications: ["Storyborn", "Ally"],
+        kind: Character(
+            version: "Bumbler",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
         text: "LOYAL If you have a character named Gaston in play, you pay 1 {I} less to play this character.",
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: PaymentReduction(target: ThisCard, amount: Fixed(1)), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, name: Some(NameFilter(name: "Gaston", mode: PrintedName)))))))),
+            Static(StaticAbility(
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Gaston",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: ThisCard,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "008", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "008",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

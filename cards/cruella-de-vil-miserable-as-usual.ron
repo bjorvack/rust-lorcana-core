@@ -2,18 +2,62 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "cruella-de-vil-miserable-as-usual",
-        name: CardName(name: "Cruella De Vil", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Cruella De Vil",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Miserable as Usual", strength: 1, willpower: 3, lore: 1),
-        classifications: ["Storyborn", "Villain"],
-        text: "YOU'LL BE SORRY! When this character is challenged and banished, you may return chosen character to their player's hand.",
+        kind: Character(
+            version: "Miserable as Usual",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        text: "YOU\'LL BE SORRY! When this character is challenged and banished, you may return chosen character to their player\'s hand.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: DefenderVictim), effect: Optional(effect: MoveCards(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), destination: Hand, placement: Top, destination_owner: CardOwner), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: DefenderVictim,
+                ),
+                effect: Optional(
+                    effect: MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "072", rarity: Rare, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "072",
+            rarity: Rare,
+            language: "en",
+        ),
     ],
 )

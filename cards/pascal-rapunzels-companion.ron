@@ -2,18 +2,48 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "pascal-rapunzels-companion",
-        name: CardName(name: "Pascal", also_named: []),
-        inks: [Amethyst],
+        name: CardName(
+            name: "Pascal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
         cost: 1,
         inkable: true,
-        kind: Character(version: "Rapunzel's Companion", strength: 1, willpower: 1, lore: 1),
-        classifications: ["Storyborn", "Ally"],
+        kind: Character(
+            version: "Rapunzel\'s Companion",
+            strength: 1,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
         text: "CAMOUFLAGE While you have another character in play, this character gains Evasive. (Only characters with Evasive can challenge them.)",
         abilities: [
-            Static(StaticAbility(duration: IndefiniteWhileSourceInPlay, modifier: GrantKeyword(target: Source, keyword: Evasive), condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: You, card_type: Character, exclude: Some(Source))))))),
+            Static(StaticAbility(
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    exclude: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "053", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "053",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

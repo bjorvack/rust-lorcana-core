@@ -2,19 +2,70 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "goofy-musketeer",
-        name: CardName(name: "Goofy", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Goofy",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 5,
         inkable: true,
-        kind: Character(version: "Musketeer", strength: 3, willpower: 6, lore: 1),
-        classifications: ["Dreamborn", "Hero", "Musketeer"],
+        kind: Character(
+            version: "Musketeer",
+            strength: 3,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Musketeer",
+        ],
         text: "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nAND TWO FOR TEA! When you play this character, you may remove up to 2 damage from each of your Musketeer characters.",
-        keywords: [Bodyguard],
+        keywords: [
+            Bodyguard,
+        ],
         abilities: [
-            Triggered(TriggeredAbility(trigger: ThisCardPlayed, effect: Optional(effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: You, card_type: Character, classifications: Some(["Musketeer"])), quantity: AllMatching), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(2)))]), bind_outcome: None))),
+            Triggered(TriggeredAbility(
+                trigger: ThisCardPlayed,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Character,
+                                    classifications: Some([
+                                        "Musketeer",
+                                    ]),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        RemoveDamage(
+                            target: Referenced(Binding("chosen")),
+                            amount: UpTo(Fixed(2)),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "004", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "004",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

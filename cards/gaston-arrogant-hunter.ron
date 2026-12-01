@@ -2,16 +2,36 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "gaston-arrogant-hunter",
-        name: CardName(name: "Gaston", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Gaston",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Arrogant Hunter", strength: 4, willpower: 2, lore: 0),
-        classifications: ["Storyborn", "Villain"],
-        text: "Reckless (This character can't quest and must challenge each turn if able.)",
-        keywords: [Reckless],
+        kind: Character(
+            version: "Arrogant Hunter",
+            strength: 4,
+            willpower: 2,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        text: "Reckless (This character can\'t quest and must challenge each turn if able.)",
+        keywords: [
+            Reckless,
+        ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "110", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "110",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

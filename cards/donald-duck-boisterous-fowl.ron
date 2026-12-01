@@ -2,15 +2,32 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "donald-duck-boisterous-fowl",
-        name: CardName(name: "Donald Duck", also_named: []),
-        inks: [Ruby],
+        name: CardName(
+            name: "Donald Duck",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Boisterous Fowl", strength: 2, willpower: 3, lore: 1),
-        classifications: ["Storyborn"],
+        kind: Character(
+            version: "Boisterous Fowl",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
         text: "",
     ),
     printings: [
-        Printing(set: 1, collector_number: "108", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "108",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

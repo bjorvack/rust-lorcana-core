@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 1,
+    definition: CardDefinition(
+        id: "te-ka-the-burning-one",
+        name: CardName(
+            name: "Te Kā",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "The Burning One",
+            strength: 8,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Deity",
+        ],
+        text: "Reckless (This character can\'t quest and must challenge each turn if able.)",
+        keywords: [
+            Reckless,
+        ],
+    ),
+    printings: [
+        Printing(
+            set: 1,
+            collector_number: "126",
+            rarity: SuperRare,
+            language: "en",
+        ),
+    ],
+)

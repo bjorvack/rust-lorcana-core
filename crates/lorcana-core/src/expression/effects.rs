@@ -16,7 +16,7 @@ use crate::expression::values::{
 use crate::schema::Classification;
 
 /// A reference to a game object as an effect target.
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ObjectRef {
     /// The card the ability or effect is on.
     Source,
@@ -32,6 +32,10 @@ pub enum ObjectRef {
     /// The object for the card that caused the triggering event, while it
     /// remains in play.
     TriggeringCard,
+    /// Perform a selection now and act on the selected objects: the inline
+    /// single-target form. An inline selection is used by exactly that
+    /// effect; reusing one across steps requires an explicit `bind`.
+    Select(Box<CardSelection>),
 }
 
 /// How much of something an operation applies: exactly the value, or up to

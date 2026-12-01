@@ -2,18 +2,49 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "simba-rightful-heir",
-        name: CardName(name: "Simba", also_named: []),
-        inks: [Steel],
+        name: CardName(
+            name: "Simba",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
         cost: 5,
         inkable: false,
-        kind: Character(version: "Rightful Heir", strength: 3, willpower: 5, lore: 2),
-        classifications: ["Storyborn", "Hero", "Prince"],
+        kind: Character(
+            version: "Rightful Heir",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
         text: "I KNOW WHAT I HAVE TO DO During your turn, whenever this character banishes another character in a challenge, you gain 1 lore.",
         abilities: [
-            Triggered(TriggeredAbility(trigger: CharacterBanishedInChallenge(participation: Banisher), effect: GainLore(player: You, amount: Fixed(1)), guard: Some(Predicate(ControllerIsActive)), resolution_condition: Some(Predicate(ControllerIsActive)))),
+            Triggered(TriggeredAbility(
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                guard: Some(Predicate(ControllerIsActive)),
+                resolution_condition: Some(Predicate(ControllerIsActive)),
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "190", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "190",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )

@@ -8,6 +8,11 @@
 //!   grouped by behavior family.
 //! - `gaps [--strict]`: report unencoded and untested cards; `--strict`
 //!   exits nonzero while gaps remain (the completion gate).
+//! - `fmt [--check]`: rewrite `cards/*.ron` in the canonical layout
+//!   produced by `lorcana_cards::format`; `--check` exits nonzero while any
+//!   file is unformatted. Only top-level card files are touched; the
+//!   hand-maintained files under `cards/sets/` and test fixtures are never
+//!   rewritten, and files containing comments are refused.
 //! - `primitives`: print the authoring vocabulary as example RON rendered
 //!   from typed sample values, so examples cannot drift from the schema.
 //!
@@ -40,6 +45,7 @@ commands:
   show <id>                          print one definition and its drafts
   triage [--status S] [--family F]   list the coverage matrix by family
   gaps [--strict]                    report unencoded and untested cards
+  fmt [--check]                      rewrite cards/*.ron in the canonical layout
   primitives                         print the authoring vocabulary";
 
 fn main() {
@@ -84,6 +90,10 @@ fn run(args: &[String]) -> Result<i32, String> {
             let strict = rest.iter().any(|arg| arg == "--strict");
             let gaps_remain = gaps(&cards_dir)?;
             Ok(i32::from(strict && gaps_remain))
+        }
+        "fmt" => {
+            let check = rest.iter().skip(1).any(|arg| arg == "--check");
+            fmt(&cards_dir, check)
         }
         "primitives" => {
             primitives()?;
@@ -146,8 +156,7 @@ fn show(cards_dir: &Path, id: &str) -> Result<(), String> {
     }
     print_keywords(definition);
     println!();
-    let rendered = ron::ser::to_string_pretty(definition, ron::ser::PrettyConfig::default())
-        .map_err(|error| format!("cannot render definition: {error}"))?;
+    let rendered = lorcana_cards::format::to_canonical_ron(definition)?;
     println!("{rendered}");
 
     let drafts = load_drafts(&cards_dir.join("sets").join("set-1-drafts.ron"))?;
@@ -318,8 +327,63 @@ fn primitives() -> Result<(), String> {
 }
 
 fn render<T: serde::Serialize>(value: &T) -> Result<String, String> {
-    ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default())
-        .map_err(|error| format!("cannot render sample: {error}"))
+    lorcana_cards::format::to_canonical_ron(value)
+}
+
+/// Rewrites top-level `cards/*.ron` in the canonical layout, or with
+/// `--check` exits nonzero while any file is unformatted.
+///
+/// The walk is deliberately top-level only: `cards/sets/` holds the
+/// hand-maintained manifest, coverage matrix and drafts catalog (the latter
+/// two carry comments the formatter refuses to drop), and the fixtures tree
+/// holds intentionally malformed files that must never be rewritten.
+fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
+    let canonical = cards_dir.canonicalize().unwrap_or_else(|_| cards_dir.to_path_buf());
+    if canonical.components().any(|component| component.as_os_str() == "fixtures") {
+        return Err("fmt never touches test fixtures".to_owned());
+    }
+    let entries = std::fs::read_dir(cards_dir)
+        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    paths.sort();
+
+    let read = |path: &Path| -> Result<String, String> {
+        std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))
+    };
+
+    if check {
+        let mut unformatted = Vec::new();
+        for path in &paths {
+            let input = read(path)?;
+            if lorcana_cards::format::format_card_file_text(path, &input)? != input {
+                unformatted.push(path.clone());
+            }
+        }
+        for path in &unformatted {
+            println!("not canonically formatted: {}", path.display());
+        }
+        return Ok(i32::from(!unformatted.is_empty()));
+    }
+
+    let before = load_catalog(cards_dir)?;
+    for path in &paths {
+        let input = read(path)?;
+        let formatted = lorcana_cards::format::format_card_file_text(path, &input)?;
+        if formatted != input {
+            std::fs::write(path, formatted)
+                .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+        }
+    }
+    let after = load_catalog(cards_dir)?;
+    if before != after {
+        return Err("formatting changed the loaded registry; refusing to keep the files".to_owned());
+    }
+    Ok(0)
 }
 
 fn binding(name: &str) -> Result<BindingId, String> {
@@ -1077,5 +1141,58 @@ mod tests {
             interpretation: None,
             tests,
         }
+    }
+
+    const FMT_SAMPLE: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]),printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
+
+    const FMT_MANIFEST: &str = "SetDef(schema_version:1,number:1,code:Some(\"tfc\"),name:\"The First Chapter\",release_date:\"2023-08-18\",expected_gameplay_cards:Some(1))";
+
+    fn temp_cards_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("lorcana-fmt-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sets")).expect("create temp cards dir");
+        dir
+    }
+
+    #[test]
+    fn fmt_check_fails_on_a_compact_fixture() {
+        let dir = temp_cards_dir("check");
+        std::fs::write(dir.join("fmt-sample.ron"), FMT_SAMPLE).expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        assert_eq!(fmt(&dir, true), Ok(1));
+        // Check mode reports without rewriting.
+        assert_eq!(std::fs::read_to_string(dir.join("fmt-sample.ron")).expect("read"), FMT_SAMPLE);
+    }
+
+    #[test]
+    fn fmt_writes_the_canonical_layout_and_preserves_the_registry() {
+        let dir = temp_cards_dir("write");
+        std::fs::write(dir.join("fmt-sample.ron"), FMT_SAMPLE).expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        assert_eq!(fmt(&dir, false), Ok(0));
+        let formatted = std::fs::read_to_string(dir.join("fmt-sample.ron")).expect("read");
+        assert_ne!(formatted, FMT_SAMPLE, "the compact fixture was rewritten");
+        // A second pass is a no-op and the check gate accepts the layout.
+        assert_eq!(fmt(&dir, true), Ok(0));
+        assert_eq!(std::fs::read_to_string(dir.join("fmt-sample.ron")).expect("read"), formatted);
+    }
+
+    #[test]
+    fn fmt_refuses_files_with_comments() {
+        let dir = temp_cards_dir("comments");
+        std::fs::write(dir.join("fmt-sample.ron"), format!("// provenance\n{FMT_SAMPLE}"))
+            .expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        let error = fmt(&dir, false).expect_err("refused");
+        assert!(error.contains("comments"), "{error}");
+    }
+
+    #[test]
+    fn fmt_refuses_the_fixtures_tree() {
+        let dir = temp_cards_dir("fixtures-guard");
+        let nested = dir.join("fixtures");
+        std::fs::create_dir_all(&nested).expect("create nested");
+        let error = fmt(&nested, true).expect_err("refused");
+        assert!(error.contains("fixtures"), "{error}");
     }
 }

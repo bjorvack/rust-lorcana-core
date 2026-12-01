@@ -2,18 +2,53 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "dinglehopper",
-        name: CardName(name: "Dinglehopper", also_named: []),
-        inks: [Amber],
+        name: CardName(
+            name: "Dinglehopper",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
         cost: 1,
         inkable: true,
         kind: Item,
         classifications: [],
         text: "STRAIGHTEN HAIR {E} — Remove up to 1 damage from chosen character.",
         abilities: [
-            Activated(ActivatedAbility(id: "straighten_hair", cost: ExertSource, effect: Sequence([Select(selection: CardSelection(query: CardQuery(zone: Play, owner: Any, card_type: Character), quantity: Exactly(1)), bind: "chosen"), RemoveDamage(target: Referenced(Binding("chosen")), amount: UpTo(Fixed(1)))]))),
+            Activated(ActivatedAbility(
+                id: "straighten_hair",
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: UpTo(Fixed(1)),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "032", rarity: Common, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "032",
+            rarity: Common,
+            language: "en",
+        ),
     ],
 )

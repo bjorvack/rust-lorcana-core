@@ -2,18 +2,57 @@ CardFile(
     schema_version: 1,
     definition: CardDefinition(
         id: "flynn-rider-charming-rogue",
-        name: CardName(name: "Flynn Rider", also_named: []),
-        inks: [Emerald],
+        name: CardName(
+            name: "Flynn Rider",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
         cost: 2,
         inkable: true,
-        kind: Character(version: "Charming Rogue", strength: 1, willpower: 2, lore: 2),
-        classifications: ["Storyborn", "Hero", "Prince"],
+        kind: Character(
+            version: "Charming Rogue",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
         text: "HERE COMES THE SMOLDER Whenever this character is challenged, the challenging player chooses and discards a card.",
         abilities: [
-            Triggered(TriggeredAbility(id: Some("here_comes_the_smolder"), trigger: ChallengeDeclared(participation: Defender), effect: Discard(selection: CardSelection(query: CardQuery(zone: Hand, owner: Any, card_type: Any), quantity: Exactly(1), chooser: TriggeringPlayer, visibility: Public)))),
+            Triggered(TriggeredAbility(
+                id: Some("here_comes_the_smolder"),
+                trigger: ChallengeDeclared(
+                    participation: Defender,
+                ),
+                effect: Discard(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: Any,
+                            card_type: Any,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: TriggeringPlayer,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
     printings: [
-        Printing(set: 1, collector_number: "074", rarity: Uncommon, language: "en"),
+        Printing(
+            set: 1,
+            collector_number: "074",
+            rarity: Uncommon,
+            language: "en",
+        ),
     ],
 )
