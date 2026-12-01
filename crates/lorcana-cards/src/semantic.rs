@@ -187,18 +187,51 @@ fn walk_clause(
 #[must_use]
 pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    let defined_abilities: BTreeSet<&str> = definition
-        .abilities
-        .iter()
-        .filter_map(|ability| match ability {
-            AbilityExpr::Triggered(triggered) => triggered.id.as_ref().map(AbilityId::as_str),
-            AbilityExpr::Activated(activated) => Some(activated.id.as_str()),
+    let mut defined_abilities: BTreeSet<String> = BTreeSet::new();
+    for ability in &definition.abilities {
+        let (explicit, name) = match ability {
+            AbilityExpr::Triggered(triggered) => (triggered.id.as_ref(), triggered.name.as_deref()),
+            AbilityExpr::Activated(activated) => (Some(&activated.id), activated.name.as_deref()),
             AbilityExpr::Static(static_ability) => {
-                static_ability.id.as_ref().map(AbilityId::as_str)
+                (static_ability.id.as_ref(), static_ability.name.as_deref())
             }
-            AbilityExpr::Replacement(replacement) => replacement.id.as_ref().map(AbilityId::as_str),
-        })
-        .collect();
+            AbilityExpr::Replacement(replacement) => {
+                (replacement.id.as_ref(), replacement.name.as_deref())
+            }
+        };
+        // An ability is addressable by its explicit ID and by the ID
+        // derived from its printed name.
+        if let Some(id) = explicit {
+            defined_abilities.insert(id.as_str().to_owned());
+        }
+        if let Some(derived) = name.and_then(|value| AbilityId::from_name(value).ok()) {
+            defined_abilities.insert(derived.as_str().to_owned());
+        }
+    }
+    // Two abilities printing the same name cannot both be addressed by the
+    // derived ID.
+    let mut printed_names: BTreeSet<String> = BTreeSet::new();
+    for ability in &definition.abilities {
+        let name = match ability {
+            AbilityExpr::Triggered(triggered) => triggered.name.as_deref(),
+            AbilityExpr::Activated(activated) => activated.name.as_deref(),
+            AbilityExpr::Static(static_ability) => static_ability.name.as_deref(),
+            AbilityExpr::Replacement(replacement) => replacement.name.as_deref(),
+        };
+        if let Some(name) = name {
+            // A printed name that derives to nothing has no duplicate
+            // concerns; the name-only check above already ran.
+            if let Ok(derived) = AbilityId::from_name(name) {
+                if !printed_names.insert(derived.as_str().to_owned()) {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::DuplicateAbilityName,
+                        path,
+                        format!("the ability name {name:?} is printed twice"),
+                    ));
+                }
+            }
+        }
+    }
     for ability in &definition.abilities {
         match ability {
             AbilityExpr::Triggered(triggered) => {
@@ -232,7 +265,7 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
 fn check_grants(
     path: &Path,
     effect: &EffectExpr,
-    defined: &BTreeSet<&str>,
+    defined: &BTreeSet<String>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     match effect {
@@ -1269,6 +1302,7 @@ mod tests {
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -1290,6 +1324,7 @@ mod tests {
                 },
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1323,6 +1358,7 @@ mod tests {
                 trigger: TriggerExpr::CharacterBanishedInChallenge { participation, filter: None },
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1433,6 +1469,102 @@ mod tests {
     }
 
     #[test]
+    fn named_abilities_are_addressable_by_the_derived_id() {
+        let mut definition = character();
+        definition.abilities = vec![
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                name: Some("Loving Heart".to_owned()),
+                trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
+                origin: None,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::default(),
+            })),
+            AbilityExpr::Static(Box::new(lorcana_core::expression::ability::StaticAbility {
+                id: None,
+                name: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: lorcana_core::expression::ability::StaticModifier::Characteristic {
+                    target: lorcana_core::expression::ability::StaticTarget::Source,
+                    characteristic: ModifierCharacteristic::Strength,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    operation: ModifierOperation::Add,
+                },
+            })),
+        ];
+        // A grant referencing the derived ID of the named ability resolves.
+        definition.abilities.push(AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GrantAbility {
+                target: ObjectRef::Source,
+                ability: AbilityId::new("loving_heart").expect("derived id"),
+                duration: Duration::ThisTurn,
+            },
+            usage_policy: UsagePolicy::default(),
+        })));
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        // Two abilities printing the same name cannot share the derived ID.
+        let mut definition = character();
+        definition.abilities = vec![
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                name: Some("Loving Heart".to_owned()),
+                trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
+                origin: None,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::default(),
+            })),
+            AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                name: Some("LOVING HEART".to_owned()),
+                trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
+                origin: None,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::default(),
+            })),
+        ];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::DuplicateAbilityName]);
+    }
+
+    #[test]
     fn mixing_condition_forms_is_rejected_and_divergent_pairs_are_flagged() {
         let ability = |condition: Option<ConditionExpr>,
                        guard: Option<ConditionExpr>,
@@ -1442,6 +1574,7 @@ mod tests {
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,
@@ -1548,6 +1681,7 @@ mod tests {
         definition.abilities = vec![AbilityExpr::Activated(Box::new(
             lorcana_core::expression::ability::ActivatedAbility {
                 id: AbilityId::new("known_ability").expect("valid"),
+                name: None,
                 cost: CostExpr::None,
                 usage_policy: UsagePolicy::default(),
                 effect: EffectExpr::Sequence(vec![]),

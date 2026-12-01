@@ -41,6 +41,7 @@ fn gain_lore_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr {
         trigger,
         triggers: Vec::new(),
         origin: None,
+        name: None,
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -160,6 +161,7 @@ fn fixtures() -> Fixtures {
         [1, 3, 1],
         vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
             id: AbilityId::new("ping").expect("ability id"),
+            name: None,
             cost: CostExpr::Ink(ValueExpr::Fixed(1)),
             usage_policy: UsagePolicy::Unlimited,
             effect: EffectExpr::GainLore {
@@ -177,6 +179,7 @@ fn fixtures() -> Fixtures {
         [1, 3, 1],
         vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
             id: AbilityId::new("drain").expect("ability id"),
+            name: None,
             cost: CostExpr::Ink(ValueExpr::Fixed(5)),
             usage_policy: UsagePolicy::Unlimited,
             effect: EffectExpr::GainLore {
@@ -261,6 +264,7 @@ fn fixtures() -> Fixtures {
             trigger: TriggerExpr::EndOfTurn,
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -302,6 +306,7 @@ fn fixtures() -> Fixtures {
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -900,6 +905,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
             [2, 4, 1],
             vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
                 id: AbilityId::new("deploy").expect("ability id"),
+                name: None,
                 cost: CostExpr::Ink(ValueExpr::Fixed(1)),
                 usage_policy: UsagePolicy::Unlimited,
                 effect: EffectExpr::MoveCards {
@@ -1268,6 +1274,7 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
         },
         triggers: Vec::new(),
         origin: None,
+        name: None,
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -1407,6 +1414,7 @@ fn readying_a_challenger_does_not_remove_it() {
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -1456,6 +1464,7 @@ fn return_triggering_card_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr
         trigger,
         triggers: Vec::new(),
         origin: None,
+        name: None,
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         resolution_condition: None,
@@ -1878,6 +1887,7 @@ fn self_protecting_character(id: &str, challenger_cost_ceiling: u8) -> CardDefin
         [3, 5, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::PreventChallenge {
@@ -1903,6 +1913,7 @@ fn team_protecting_character(id: &str, challenger_cost_ceiling: u8) -> CardDefin
         [4, 6, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::PreventChallenge {
@@ -2928,6 +2939,7 @@ fn broom_discount_source(id: &str) -> CardDefinition {
         [3, 4, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::PaymentReduction {
@@ -2953,6 +2965,7 @@ fn self_discount_character(id: &str) -> CardDefinition {
         [1, 3, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(gaston)))),
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::PaymentReduction {
@@ -3032,6 +3045,7 @@ fn a_scoped_floating_quest_trigger_queues_each_matching_quest_and_ignores_oppone
         trigger: TriggerExpr::CharacterQuested { card: None, player: Some(PlayerRef::You) },
         triggers: Vec::new(),
         origin: None,
+        name: None,
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -3084,6 +3098,7 @@ fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
         trigger: TriggerExpr::EndOfTurn,
         triggers: Vec::new(),
         origin: None,
+        name: None,
         condition: None,
         condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
         guard: None,
@@ -3184,6 +3199,7 @@ fn additional_ink_character(id: &str) -> CardDefinition {
         [2, 4, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::AdditionalInk { player: PlayerRef::You, amount: 1 },
@@ -3250,6 +3266,7 @@ fn an_applied_modifier_keeps_its_resolution_target_set_while_continuous_statics_
         [2, 4, 1],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -3984,6 +4001,7 @@ fn play_kind_watcher(id: &str, kind: KindFilter, player: PlayerRef, amount: i32)
             trigger: TriggerExpr::CardPlayed { kind, player, filter: None },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4169,6 +4187,7 @@ fn filtered_play_triggered(
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4270,6 +4289,7 @@ fn triggering_card_reference_targets_the_played_character() {
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4365,6 +4385,7 @@ fn challenge_banish_watcher(
                 },
                 triggers: Vec::new(),
                 origin: None,
+                name: None,
                 condition: None,
                 condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
                 guard: None,
@@ -4530,6 +4551,7 @@ fn a_challenge_banish_trigger_can_reference_the_banishing_character() {
             },
             triggers: Vec::new(),
             origin: None,
+            name: None,
             condition: None,
             condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
             guard: None,
@@ -4877,6 +4899,7 @@ fn self_static_character(id: &str, name: &str, stats: [i32; 3], bonus: i32) -> C
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -4902,6 +4925,7 @@ fn ally_static_character(id: &str, name: &str, stats: [i32; 3], bonus: i32) -> C
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -5078,6 +5102,7 @@ fn hand_count_static(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -5107,6 +5132,7 @@ fn villain_count_static(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -5138,6 +5164,7 @@ fn captain_conditional_static(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
                 Predicate::CardExists(Box::new(captains)),
             )),
@@ -5309,6 +5336,7 @@ fn willpower_counting_strength_static(id: &str, stats: [i32; 3]) -> CardDefiniti
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -5334,6 +5362,7 @@ fn cyclic_strength_static(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
@@ -5398,6 +5427,7 @@ fn ally_keyword_static(id: &str, stats: [i32; 3], keyword: Keyword) -> CardDefin
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::GrantKeyword {
@@ -5420,6 +5450,7 @@ fn active_turn_self_keyword_static(id: &str, stats: [i32; 3], keyword: Keyword) 
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
                 Predicate::ControllerIsActive,
             )),
@@ -5559,6 +5590,7 @@ fn opposing_quest_preventer(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
                 Predicate::SourceState(StateFilter::Exerted),
             )),
@@ -5582,6 +5614,7 @@ fn voiceless_character(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Prevent {
@@ -5707,6 +5740,7 @@ fn ruthless_hook_like(id: &str, stats: [i32; 3]) -> CardDefinition {
         stats,
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
                 Predicate::SourceState(StateFilter::Exerted),
             )),
@@ -5803,6 +5837,7 @@ fn keyword_filtered_grants_chain_through_other_statics_but_cycles_fail_loudly() 
         [2, 2, 2],
         vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
+            name: None,
             condition: None,
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::GrantKeyword {
