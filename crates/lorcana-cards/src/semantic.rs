@@ -38,6 +38,13 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
                 }
                 validate_ability_condition(path, triggered, &mut diagnostics);
                 validate_ability_triggers(path, triggered, &mut diagnostics);
+                if triggered.origin.is_some() {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::ReservedAbilityOrigin,
+                        path,
+                        "`origin` is reserved for engine-synthesized abilities",
+                    ));
+                }
                 walk_effect(path, context, &triggered.effect, &mut diagnostics);
             }
             AbilityExpr::Activated(activated) => {
@@ -1261,6 +1268,7 @@ mod tests {
                 player: None,
             },
             triggers: Vec::new(),
+            origin: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,
@@ -1281,6 +1289,7 @@ mod tests {
                     filter: None,
                 },
                 triggers: Vec::new(),
+                origin: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1313,6 +1322,7 @@ mod tests {
                 id: None,
                 trigger: TriggerExpr::CharacterBanishedInChallenge { participation, filter: None },
                 triggers: Vec::new(),
+                origin: None,
                 condition: None,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard: None,
@@ -1431,6 +1441,7 @@ mod tests {
                 id: None,
                 trigger: TriggerExpr::ThisCardPlayed,
                 triggers: Vec::new(),
+                origin: None,
                 condition,
                 condition_timing: ConditionTiming::AtTrigger,
                 guard,

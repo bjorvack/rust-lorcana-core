@@ -7,7 +7,7 @@
 - [x] 1.3 Add `condition` plus `ConditionTiming`, and verify trigger-time, resolution and intervening scenarios against the golden matrix cases.
 - [x] 1.3a Add `triggers: Vec<TriggerExpr>` with one trigger opportunity per occurrence, and verify Jasmine, John Silver and Tamatoa behave as before once merged.
 - [x] 1.3b Derive the Sing play option from song kind and reject explicit Sing options, and verify all 12 songs remain singable.
-- [ ] 1.3c Replace structural `is_support_trigger` detection with an explicit keyword-origin marker, and verify each quest still queues exactly one Support trigger.
+- [x] 1.3c Replace structural `is_support_trigger` detection with an explicit keyword-origin marker, and verify each quest still queues exactly one Support trigger.
 - [ ] 1.4 Require ability names (including replacement abilities), derive `id` from `name` unless explicit, and verify existing grant references still resolve.
 - [ ] 1.4a Add `AbilityExpr::Unencoded` and `EffectExpr::Unencoded` with the `unencoded-ability` diagnostic, and verify validation reports each placeholder by card and ability name.
 - [ ] 1.4b Add `lorcana-cli validate [--strict]`, and verify strict mode exits non-zero on a fixture with a placeholder while non-strict loading succeeds and lists it.

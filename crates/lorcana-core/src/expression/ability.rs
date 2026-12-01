@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::expression::cost::CostExpr;
 use crate::expression::effects::{EffectExpr, ModifierCharacteristic, ModifierOperation};
+use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
     CardQuery, ConditionExpr, Duration, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
 };
@@ -43,6 +44,15 @@ impl AbilityId {
     }
 }
 
+/// Where an ability came from. Engine-synthesized abilities (such as the
+/// Support quest ability) carry their origin so detection never depends on
+/// structural equality with a builder's current field set.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum AbilityOrigin {
+    /// The ability is synthesized for a keyword instance.
+    Keyword(KeywordKind),
+}
+
 /// An ability that waits for its trigger and is queued according to trigger
 /// timing.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -59,6 +69,10 @@ pub struct TriggeredAbility {
     /// opportunity; the usage policy still applies per ability.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub triggers: Vec<TriggerExpr>,
+    /// The engine synthesis that produced this ability, when it was not
+    /// authored on a card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<AbilityOrigin>,
     /// The single condition gating the ability, checked according to
     /// [`TriggeredAbility::condition_timing`].
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -2879,6 +2879,7 @@ mod tests {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
+            origin: None,
             condition: None,
             condition_timing: ConditionTiming::AtTrigger,
             guard: None,

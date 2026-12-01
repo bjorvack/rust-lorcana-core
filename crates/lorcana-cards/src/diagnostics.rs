@@ -79,6 +79,8 @@ pub enum DiagnosticCode {
     DivergentAbilityCondition,
     /// A triggered ability lists the same trigger twice.
     DuplicateAbilityTrigger,
+    /// A card-authored ability carries the engine-reserved `origin` field.
+    ReservedAbilityOrigin,
 }
 
 impl DiagnosticCode {
@@ -118,6 +120,7 @@ impl DiagnosticCode {
             Self::MixedAbilityCondition => "mixed-ability-condition",
             Self::DivergentAbilityCondition => "divergent-ability-condition",
             Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",
+            Self::ReservedAbilityOrigin => "reserved-ability-origin",
         }
     }
 }
