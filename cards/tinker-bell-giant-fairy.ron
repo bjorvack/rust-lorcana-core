@@ -32,6 +32,7 @@ CardFile(
         abilities: [
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
                 effect: DealDamage(
                     target: Select(CardSelection(
                         query: CardQuery(
@@ -54,6 +55,7 @@ CardFile(
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
+                condition_timing: AtTrigger,
                 guard: Some(Predicate(ControllerIsActive)),
                 resolution_condition: Some(Predicate(ControllerIsActive)),
                 effect: Optional(

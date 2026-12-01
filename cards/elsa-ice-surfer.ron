@@ -37,6 +37,7 @@ CardFile(
                         )),
                     )),
                 ),
+                condition_timing: AtTrigger,
                 effect: Sequence([
                     Ready(
                         target: Source,

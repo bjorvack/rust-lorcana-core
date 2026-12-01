@@ -29,6 +29,7 @@ CardFile(
                     kind: Item,
                     player: You,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Ready(
                         target: Source,

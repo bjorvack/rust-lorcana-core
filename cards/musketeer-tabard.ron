@@ -23,6 +23,7 @@ CardFile(
                         keyword: Some(Bodyguard),
                     ),
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Draw(
                         player: You,

@@ -29,6 +29,7 @@ CardFile(
                 trigger: CharacterBanishedInChallenge(
                     participation: Banisher,
                 ),
+                condition_timing: AtTrigger,
                 guard: Some(Predicate(ControllerIsActive)),
                 resolution_condition: Some(Predicate(ControllerIsActive)),
                 effect: Sequence([

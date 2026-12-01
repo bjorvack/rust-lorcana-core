@@ -28,6 +28,7 @@ CardFile(
         abilities: [
             Triggered(TriggeredAbility(
                 trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveCards(
                         selection: CardSelection(

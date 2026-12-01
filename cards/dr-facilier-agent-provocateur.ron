@@ -34,6 +34,7 @@ CardFile(
                 trigger: CharacterBanishedInChallenge(
                     participation: AnotherControlledVictim,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveReferencedCards(
                         reference: TriggeringCard,

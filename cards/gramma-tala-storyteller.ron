@@ -29,6 +29,7 @@ CardFile(
                         source: Source,
                     ),
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: MoveReferencedCards(
                         reference: TriggeringCard,

@@ -53,12 +53,23 @@ pub struct TriggeredAbility {
     pub id: Option<AbilityId>,
     /// What causes the ability to trigger.
     pub trigger: TriggerExpr,
-    /// Whether the ability is currently allowed to trigger; a false guard
-    /// blocks queueing entirely.
+    /// The single condition gating the ability, checked according to
+    /// [`TriggeredAbility::condition_timing`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<ConditionExpr>,
+    /// When `condition` is evaluated. The `AtTrigger` default only covers
+    /// the transition before the schema-2 migration rewrites the paired
+    /// `guard`/`resolution_condition` fields, which remain legal input
+    /// until then.
+    #[serde(default)]
+    pub condition_timing: ConditionTiming,
+    /// Legacy queue-time condition, superseded by `condition` with the
+    /// `AtTrigger` timing; kept so version-1 card files keep loading until
+    /// the migration rewrites them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<ConditionExpr>,
-    /// Whether the condition still holds when the ability resolves, checked
-    /// late rather than at queue time.
+    /// Legacy resolution-time condition, superseded by `condition` with the
+    /// `AtResolution` timing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution_condition: Option<ConditionExpr>,
     /// What the ability resolves.
@@ -66,6 +77,48 @@ pub struct TriggeredAbility {
     /// How often the ability may resolve.
     #[serde(default)]
     pub usage_policy: UsagePolicy,
+}
+
+/// When a triggered ability's condition is evaluated.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum ConditionTiming {
+    /// Checked only when the trigger is queued; later changes do not
+    /// affect an already-queued ability.
+    #[default]
+    AtTrigger,
+    /// Checked only when the ability resolves; queueing ignores it.
+    AtResolution,
+    /// Checked at queue time and again at resolution (the CR
+    /// intervening-if reading).
+    Intervening,
+}
+
+impl TriggeredAbility {
+    /// The condition to evaluate when the trigger is queued, honoring the
+    /// timing mode; the legacy `guard` field maps to a trigger-time check.
+    #[must_use]
+    pub fn queue_condition(&self) -> Option<&ConditionExpr> {
+        if let Some(condition) = &self.condition {
+            return match self.condition_timing {
+                ConditionTiming::AtTrigger | ConditionTiming::Intervening => Some(condition),
+                ConditionTiming::AtResolution => None,
+            };
+        }
+        self.guard.as_ref()
+    }
+
+    /// The condition to evaluate when the ability resolves; the legacy
+    /// `resolution_condition` field maps to a resolution-time check.
+    #[must_use]
+    pub fn resolve_condition(&self) -> Option<&ConditionExpr> {
+        if let Some(condition) = &self.condition {
+            return match self.condition_timing {
+                ConditionTiming::AtResolution | ConditionTiming::Intervening => Some(condition),
+                ConditionTiming::AtTrigger => None,
+            };
+        }
+        self.resolution_condition.as_ref()
+    }
 }
 
 /// An ability a player activates by paying its cost.

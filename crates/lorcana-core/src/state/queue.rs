@@ -125,6 +125,7 @@ impl BagEntry {
 mod tests {
     use super::*;
     use crate::expression::values::TriggerExpr;
+    use crate::expression::ConditionTiming;
 
     fn payload() -> QueuedPayload {
         QueuedPayload::Effect(Box::new(EffectExpr::GainLore {
@@ -163,6 +164,8 @@ mod tests {
         let ability = TriggeredAbility {
             id: None,
             trigger: TriggerExpr::ThisCardPlayed,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::GainLore {

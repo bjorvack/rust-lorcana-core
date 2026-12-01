@@ -28,6 +28,7 @@ CardFile(
                 trigger: CharacterBanishedInChallenge(
                     participation: ChallengerVictim,
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Banish(
                         target: Referenced(TriggeringChallengeBanisher),

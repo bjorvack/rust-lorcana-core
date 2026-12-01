@@ -28,6 +28,7 @@ CardFile(
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),
+                condition_timing: AtTrigger,
                 effect: Optional(
                     effect: Sequence([
                         Select(
