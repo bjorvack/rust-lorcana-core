@@ -56,6 +56,13 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
             AbilityExpr::Replacement(replacement) => {
                 walk_effect(path, context, &replacement.effect, &mut diagnostics);
             }
+            AbilityExpr::Unencoded { name, .. } => {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::UnencodedAbility,
+                    path,
+                    format!("ability {name:?} is not encoded yet"),
+                ));
+            }
         }
     }
     for effect in &definition.effects {
@@ -198,6 +205,8 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
             AbilityExpr::Replacement(replacement) => {
                 (replacement.id.as_ref(), replacement.name.as_deref())
             }
+            // A placeholder is named but carries no addressable encoding.
+            AbilityExpr::Unencoded { .. } => (None, None),
         };
         // An ability is addressable by its explicit ID and by the ID
         // derived from its printed name.
@@ -217,6 +226,7 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
             AbilityExpr::Activated(activated) => activated.name.as_deref(),
             AbilityExpr::Static(static_ability) => static_ability.name.as_deref(),
             AbilityExpr::Replacement(replacement) => replacement.name.as_deref(),
+            AbilityExpr::Unencoded { name, .. } => Some(name.as_str()),
         };
         if let Some(name) = name {
             // A printed name that derives to nothing has no duplicate
@@ -246,7 +256,9 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
                 walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
                 check_grants(path, &replacement.effect, &defined_abilities, &mut diagnostics);
             }
-            AbilityExpr::Static(_) => {}
+            // Static abilities carry no clauses, bindings, or grants, and
+            // neither do placeholders.
+            AbilityExpr::Static(_) | AbilityExpr::Unencoded { .. } => {}
         }
     }
     // Action effects resolve as one ordered sequence of clauses, so each
@@ -1054,6 +1066,13 @@ fn walk_effect(
         EffectExpr::MoveDamage { from, to, .. } => {
             check_damage_target(path, context, from, diagnostics);
             check_damage_target(path, context, to, diagnostics);
+        }
+        EffectExpr::Unencoded { text } => {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::UnencodedAbility,
+                path,
+                format!("action effect is not encoded yet: {text:?}"),
+            ));
         }
         _ => {}
     }

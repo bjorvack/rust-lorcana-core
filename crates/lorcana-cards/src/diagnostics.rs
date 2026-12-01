@@ -83,6 +83,12 @@ pub enum DiagnosticCode {
     ReservedAbilityOrigin,
     /// Two abilities of one definition print the same name.
     DuplicateAbilityName,
+    /// A card carries an unencoded placeholder, reported with the card and
+    /// ability name so a missing encoding is visible data.
+    UnencodedAbility,
+    /// A placeholder reached effect resolution; placeholders are rejected
+    /// at game setup and can never resolve.
+    UnencodedEffect,
 }
 
 impl DiagnosticCode {
@@ -124,6 +130,8 @@ impl DiagnosticCode {
             Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",
             Self::ReservedAbilityOrigin => "reserved-ability-origin",
             Self::DuplicateAbilityName => "duplicate-ability-name",
+            Self::UnencodedAbility => "unencoded-ability",
+            Self::UnencodedEffect => "unencoded-effect",
         }
     }
 }

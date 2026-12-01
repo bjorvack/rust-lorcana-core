@@ -190,6 +190,14 @@ pub enum GameStateError {
     IntegerOverflow,
     /// The card definition is not loaded in this game state.
     UnknownDefinition(CardDefinitionId),
+    /// A deck definition still carries an unencoded placeholder, so no
+    /// game state can be created for it.
+    UnencodedAbility {
+        /// The card that still carries the placeholder.
+        definition: CardDefinitionId,
+        /// The printed ability or effect name that is not encoded.
+        ability: String,
+    },
     /// The value expression cannot be evaluated in the current engine state.
     UnsupportedValue(&'static str),
     /// The referenced event does not exist in the event log.
@@ -216,6 +224,9 @@ impl fmt::Display for GameStateError {
             Self::UnknownPlayer(id) => write!(f, "unknown player {id}"),
             Self::IntegerOverflow => f.write_str("integer overflow"),
             Self::UnknownDefinition(id) => write!(f, "unknown definition {id}"),
+            Self::UnencodedAbility { definition, ability } => {
+                write!(f, "card {definition} still has an unencoded placeholder for {ability:?}")
+            }
             Self::UnsupportedValue(msg) => write!(f, "unsupported value: {msg}"),
             Self::UnknownEvent(id) => write!(f, "unknown event {id}"),
             Self::InsufficientInkDropCounters { available, requested } => write!(

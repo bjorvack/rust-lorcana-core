@@ -21,6 +21,16 @@ use crate::diagnostics::{Diagnostic, DiagnosticCode};
 use crate::semantic;
 use crate::validation;
 
+/// How a registry build treats unencoded placeholders.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Strictness {
+    /// Any diagnostic fails the build; the default for completed sets.
+    Strict,
+    /// Unencoded placeholders are reported but tolerated, so an in-progress
+    /// set can load for testing.
+    Lenient,
+}
+
 /// The validated, deterministically ordered card catalog.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CardRegistry {
@@ -42,6 +52,23 @@ impl CardRegistry {
     pub fn build(
         files: &[(PathBuf, CardFile)],
         manifests: &[(PathBuf, SetDef)],
+    ) -> Result<Self, Vec<Diagnostic>> {
+        Self::build_with(files, manifests, Strictness::Strict)
+    }
+
+    /// Builds a registry with the given strictness. Strict mode fails on
+    /// every diagnostic; lenient mode tolerates only unencoded
+    /// placeholders, so a set that is still being encoded can be loaded
+    /// and tested while every other failure stays fatal.
+    ///
+    /// # Errors
+    ///
+    /// Returns every diagnostic when strict, or every diagnostic that is
+    /// not an unencoded placeholder when lenient.
+    pub fn build_with(
+        files: &[(PathBuf, CardFile)],
+        manifests: &[(PathBuf, SetDef)],
+        strictness: Strictness,
     ) -> Result<Self, Vec<Diagnostic>> {
         // Load-time expansion: every song carries its Sing play option
         // derived from the song kind, replacing any explicit option, so the
@@ -102,7 +129,13 @@ impl CardRegistry {
         }
 
         if !diagnostics.is_empty() {
-            return Err(diagnostics);
+            // Lenient mode tolerates only placeholder diagnostics; every
+            // other failure stays fatal.
+            let all_tolerated = strictness == Strictness::Lenient
+                && diagnostics.iter().all(|d| d.code == DiagnosticCode::UnencodedAbility);
+            if !all_tolerated {
+                return Err(diagnostics);
+            }
         }
 
         let mut definitions = BTreeMap::new();

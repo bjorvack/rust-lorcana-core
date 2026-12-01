@@ -375,6 +375,20 @@ pub struct ReplacementAbility {
 
 /// One of the four ability categories, each with its own timing and
 /// application behavior.
+/// The kind of ability an unencoded placeholder stands in for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum UnencodedAbilityKind {
+    /// A triggered ability.
+    Triggered,
+    /// An activated ability.
+    Activated,
+    /// A static ability.
+    Static,
+    /// A replacement ability.
+    Replacement,
+}
+
+/// The ability categories a card can carry.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum AbilityExpr {
     /// Waits for its trigger.
@@ -385,6 +399,17 @@ pub enum AbilityExpr {
     Static(Box<StaticAbility>),
     /// Rewrites proposed events before they occur.
     Replacement(Box<ReplacementAbility>),
+    /// A placeholder for an ability the research source names but whose
+    /// behavior is not encoded yet. A missing ability is data the loader,
+    /// validator, and engine can all see instead of an absence.
+    Unencoded {
+        /// The printed ability name.
+        name: String,
+        /// Which kind of ability the source declares.
+        kind: UnencodedAbilityKind,
+        /// The printed rules text, for review.
+        text: String,
+    },
 }
 
 #[cfg(test)]
