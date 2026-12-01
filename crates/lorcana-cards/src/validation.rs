@@ -531,10 +531,16 @@ mod tests {
     }
 
     #[test]
-    fn future_schema_versions_fail_with_a_stable_code() {
+    fn other_schema_versions_fail_with_a_stable_code() {
         let path = Path::new("cards/future-version.ron");
         let mut card = card_file(character_definition());
-        card.schema_version = SchemaVersion::new(2);
+        card.schema_version = SchemaVersion::new(3);
+        let diagnostics = validate_card_file(path, &card);
+        assert!(codes(&diagnostics).contains(&DiagnosticCode::UnsupportedSchemaVersion));
+
+        // Version 1 is rejected once the version-2 loader lands; only
+        // `lorcana-cli migrate` reads it.
+        card.schema_version = SchemaVersion::new(1);
         let diagnostics = validate_card_file(path, &card);
         assert!(codes(&diagnostics).contains(&DiagnosticCode::UnsupportedSchemaVersion));
 

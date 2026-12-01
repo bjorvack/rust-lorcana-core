@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "invalid-dangling-reference",
         name: CardName(name: "Invalid Dangling Reference", also_named: []),

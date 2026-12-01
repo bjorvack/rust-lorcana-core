@@ -576,9 +576,10 @@ pub enum ConditionExpr {
 /// RON accepts either an explicit query or one of the closed-set named
 /// selectors (for example `OpposingCharacter`) wherever a query value
 /// appears; the selector is expanded at parse time, so the engine and all
-/// Rust construction sites only ever see explicit queries.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
+/// Rust construction sites only ever see explicit queries. Serialization
+/// writes the selector name back whenever a query equals a selector's
+/// expansion, so canonical card files keep ownership words visible.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CardQuery {
     /// Which zone to look in.
     pub zone: Zone,
@@ -587,42 +588,31 @@ pub struct CardQuery {
     /// Which kinds to match.
     pub card_type: KindFilter,
     /// Required classifications, all of which must match.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub classifications: Option<Vec<Classification>>,
     /// A name filter with its matching mode.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<NameFilter>,
     /// Inks the card's ink set must contain.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inks: Option<InkSet>,
     /// A printed-cost comparison, independent of payment modifiers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<PrintedCostFilter>,
     /// A required keyword. In play this reads the effective keyword set —
     /// printed keywords plus active effect-created grants and continuous
     /// static grants (CR 8.1.2, CR 8.2.2); outside play only printed
     /// keywords can match because grants never apply there (CR 6.4.2.3).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keyword: Option<KeywordKind>,
     /// A required card state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<StateFilter>,
     /// A required position underneath or on top of a stack.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stack_position: Option<StackPosition>,
     /// A characteristic comparison the card must satisfy.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stat: Option<StatFilter>,
     /// Bound-group membership requirement.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<GroupFilter>,
     /// When set, the query filters an already-bound group instead of
     /// scanning a zone; zone and owner are then ignored.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter_group: Option<BindingId>,
     /// Objects matching this reference are excluded, encoding words such as
     /// "another" in queries.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclude: Option<Box<ReferenceExpr>>,
 }
 
@@ -643,6 +633,109 @@ pub enum NamedSelector {
     YourDeck,
     /// The controller's items in the discard pile.
     YourDiscardItems,
+}
+
+impl NamedSelector {
+    /// Every selector, in declaration order.
+    pub const ALL: [Self; 6] = [
+        Self::AnyCharacter,
+        Self::YourCharacter,
+        Self::OpposingCharacter,
+        Self::YourHand,
+        Self::YourDeck,
+        Self::YourDiscardItems,
+    ];
+
+    /// The selector's name as written in card files.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::AnyCharacter => "AnyCharacter",
+            Self::YourCharacter => "YourCharacter",
+            Self::OpposingCharacter => "OpposingCharacter",
+            Self::YourHand => "YourHand",
+            Self::YourDeck => "YourDeck",
+            Self::YourDiscardItems => "YourDiscardItems",
+        }
+    }
+}
+
+impl CardQuery {
+    /// The named selector this query is exactly the expansion of, if any.
+    #[must_use]
+    pub fn named_selector(&self) -> Option<NamedSelector> {
+        NamedSelector::ALL
+            .into_iter()
+            .find(|selector| selector_query(selector.name()).is_ok_and(|query| &query == self))
+    }
+}
+
+/// The explicit serialized form, a `CardQuery(..)` struct variant: the
+/// deserializer reads queries as an enum whose variants are the selector
+/// names plus `CardQuery`, so writing the same shape keeps every RON
+/// output (pretty or compact) round-trippable.
+#[derive(Serialize)]
+#[serde(rename = "CardQuery")]
+enum ExplicitQueryForm<'a> {
+    CardQuery {
+        zone: &'a Zone,
+        owner: &'a PlayerRef,
+        card_type: &'a KindFilter,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        classifications: Option<&'a Vec<Classification>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a NameFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        inks: Option<&'a InkSet>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cost: Option<&'a PrintedCostFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        keyword: Option<&'a KeywordKind>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        state: Option<&'a StateFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stack_position: Option<&'a StackPosition>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stat: Option<&'a StatFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        group: Option<&'a GroupFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        filter_group: Option<&'a BindingId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        exclude: Option<&'a ReferenceExpr>,
+    },
+}
+
+impl Serialize for CardQuery {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if let Some(selector) = self.named_selector() {
+            // The variant index is informational for RON, which writes the
+            // name; `ALL` order keeps it stable for index-based formats.
+            let index = NamedSelector::ALL
+                .iter()
+                .position(|candidate| *candidate == selector)
+                .and_then(|position| u32::try_from(position + 1).ok())
+                .unwrap_or(0);
+            return serializer.serialize_unit_variant("CardQuery", index, selector.name());
+        }
+        ExplicitQueryForm::CardQuery {
+            zone: &self.zone,
+            owner: &self.owner,
+            card_type: &self.card_type,
+            classifications: self.classifications.as_ref(),
+            name: self.name.as_ref(),
+            inks: self.inks.as_ref(),
+            cost: self.cost.as_ref(),
+            keyword: self.keyword.as_ref(),
+            state: self.state.as_ref(),
+            stack_position: self.stack_position.as_ref(),
+            stat: self.stat.as_ref(),
+            group: self.group.as_ref(),
+            filter_group: self.filter_group.as_ref(),
+            exclude: self.exclude.as_deref(),
+        }
+        .serialize(serializer)
+    }
 }
 
 /// The explicit query a named selector stands for.

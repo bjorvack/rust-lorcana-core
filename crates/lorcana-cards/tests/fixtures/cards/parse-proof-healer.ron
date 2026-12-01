@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "parse-proof-healer",
         name: CardName(name: "Parse Proof", also_named: []),
@@ -8,10 +8,11 @@ CardFile(
         inkable: true,
         kind: Character(version: "Healer", strength: 2, willpower: 3, lore: 1),
         classifications: ["Dreamborn"],
-        text: "Gleam and Glow - When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way.",
         keywords: [Rush],
         abilities: [
             Triggered(TriggeredAbility(
+                name: Some("GLEAM AND GLOW"),
+                text: Some("When you play this character, remove up to 3 damage from one of your characters. Draw a card for each 1 damage removed this way."),
                 trigger: ThisCardPlayed,
                 effect: Sequence([
                     RemoveDamage(

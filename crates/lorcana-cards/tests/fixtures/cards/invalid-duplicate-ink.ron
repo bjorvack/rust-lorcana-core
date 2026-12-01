@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "invalid-duplicate-ink",
         name: CardName(name: "Invalid Duplicate Ink", also_named: []),

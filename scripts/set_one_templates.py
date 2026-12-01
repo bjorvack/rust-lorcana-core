@@ -20,8 +20,43 @@ import re
 # --- RON emitter ---------------------------------------------------------
 
 
+# Named selectors (crates/lorcana-core/src/expression/values.rs): a query of
+# exactly these three fields renders as the selector name, matching the
+# canonical card-file layout.
+NAMED_SELECTORS = {
+    ("Play", "Any", "Character"): "AnyCharacter",
+    ("Play", "You", "Character"): "YourCharacter",
+    ("Play", "Opponent", "Character"): "OpposingCharacter",
+    ("Hand", "You", "Any"): "YourHand",
+    ("Deck", "You", "Any"): "YourDeck",
+    ("Discard", "You", "Item"): "YourDiscardItems",
+}
+
+
+def named_selector(value: dict) -> str | None:
+    if value.get("__variant") != "CardQuery" or set(value) != {"__variant", "zone", "owner", "card_type"}:
+        return None
+    fields = (value["zone"], value["owner"], value["card_type"])
+    if not all(isinstance(field, dict) and "__unit" in field for field in fields):
+        return None
+    return NAMED_SELECTORS.get(tuple(field["__unit"] for field in fields))
+
+
+def with_ability_name(rendered: str, name: str | None) -> str:
+    """Adds the printed ability name, required by schema version 2, as the
+    first field of a rendered triggered, activated, or static ability."""
+    if not name:
+        return rendered
+    for opening in ("TriggeredAbility(", "ActivatedAbility(", "StaticAbility("):
+        if opening in rendered:
+            return rendered.replace(opening, f"{opening}name: Some({ron(name)}), ", 1)
+    return rendered
+
+
 def ron(value) -> str:
     if isinstance(value, dict):
+        if (selector := named_selector(value)) is not None:
+            return selector
         if "__unit" in value:
             return value["__unit"]
         if "__some" in value:
@@ -1652,8 +1687,10 @@ def triggered_ron(trigger: dict, effect: dict, condition: dict | None = None) ->
         "effect": effect,
     }
     if condition is not None:
-        ability["guard"] = some(condition)
-        ability["resolution_condition"] = some(condition)
+        # The drafted conditions are intervening ifs: checked when the
+        # trigger is queued and again at resolution.
+        ability["condition"] = some(condition)
+        ability["condition_timing"] = unit("Intervening")
     return ron({"__variant": "Triggered", "__tuple": [ability]})
 
 
@@ -1882,6 +1919,7 @@ def selftest() -> None:
             drafted = draft_ability(text)
         assert drafted is not None, f"template example stopped matching: {text!r}"
         assert "None()" not in drafted, f"rendered a broken unit in {drafted!r}"
+        assert "guard:" not in drafted, f"rendered a legacy guard in {drafted!r}"
     # The Anna wording hides "opposing" in a separate sentence; the template
     # chain must carry it through or it renders owner Any (the bug that
     # produced the Anna data error).
@@ -1889,6 +1927,6 @@ def selftest() -> None:
         "When you play this character, if you have a character named Elsa in play, "
         "choose an opposing character. The chosen character doesn't ready at the start of their next turn."
     )
-    assert anna is not None and "owner: Opponent" in anna, (
+    assert anna is not None and "OpposingCharacter" in anna, (
         f"Anna template lost the opposing qualifier: {anna!r}"
     )

@@ -349,13 +349,27 @@ def main() -> None:
         if source is not None and keyword_names(source):
             keywords_line = f"        keywords: [{keyword_ron(source)}],\n"
 
-        play_options_line = ""
-        if kind == "Action(song: true)":
-            play_options_line = (
-                "        play_options: [\n"
-                "            PlayOption(kind: Sing, cost: None),\n"
-                "        ],\n"
+        # Schema version 2: songs are singable by kind and their reminder
+        # text is generated, keyword reminders are generated, and printed
+        # abilities start as named placeholders carrying their own text.
+        # Only an action stores rules text on the definition.
+        text_line = ""
+        if kind.startswith("Action("):
+            effect_lines = [line for line in text.split("\n") if not line.startswith("(A character with cost")]
+            if any(line.strip() for line in effect_lines):
+                text_line = f"        text: {ron_str(chr(10).join(effect_lines))},\n"
+        abilities_line = ""
+        placeholders = []
+        for ability in (source or {}).get("abilities") or []:
+            if ability["type"] == "keyword" or "sing this song" in (ability.get("effect") or ""):
+                continue
+            placeholders.append(
+                f"            Unencoded(name: {ron_str(ability.get('name') or '')}, "
+                f"kind: {ability['type'].capitalize()}, "
+                f"text: {ron_str(ability.get('effect') or ability.get('fullText') or '')}),\n"
             )
+        if placeholders and not kind.startswith("Action("):
+            abilities_line = "        abilities: [\n" + "".join(placeholders) + "        ],\n"
 
         printings_sorted = sorted(printings, key=lambda p: int(p["collector_number"]))
         printing_lines = ",\n".join(
@@ -366,7 +380,7 @@ def main() -> None:
         classifications_str = ", ".join(ron_str(c) for c in classifications)
 
         body = f"""CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: {ron_str(card_id)},
         name: CardName(name: {ron_str(name)}, also_named: []),
@@ -375,8 +389,7 @@ def main() -> None:
         inkable: {str(base["inkwell"]).lower()},
         kind: {kind},
         classifications: [{classifications_str}],
-        text: {ron_str(text)},
-{keywords_line}{play_options_line}    ),
+{text_line}{keywords_line}{abilities_line}    ),
     printings: [
 {printing_lines},
     ],
@@ -439,7 +452,7 @@ def main() -> None:
     cards_sets.mkdir(parents=True, exist_ok=True)
 
     manifest = """SetDef(
-    schema_version: 1,
+    schema_version: 2,
     number: 1,
     code: Some("tfc"),
     name: "The First Chapter",
@@ -513,6 +526,7 @@ def draft_clauses(source: dict) -> list[dict]:
             static = templates.draft_static(ability)
             rendered = [static] if static is not None else []
         for ron in rendered:
+            ron = templates.with_ability_name(ron, ability.get("name"))
             clauses.append({"text": effect_text, "target": "Abilities", "ron": ron})
     return clauses
 

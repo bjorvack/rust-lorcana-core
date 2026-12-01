@@ -6,6 +6,7 @@
 pub mod diagnostics;
 pub mod format;
 pub mod loader;
+pub mod migrate;
 pub mod registry;
 pub mod semantic;
 pub mod validation;

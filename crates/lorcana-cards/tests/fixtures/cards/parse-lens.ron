@@ -1,5 +1,5 @@
 CardFile(
-    schema_version: 1,
+    schema_version: 2,
     definition: CardDefinition(
         id: "parse-lens",
         name: CardName(name: "Parse Lens", also_named: []),
@@ -8,7 +8,6 @@ CardFile(
         inkable: true,
         kind: Item,
         classifications: [],
-        text: "Opponents must pay 1 more to play actions.",
     ),
     printings: [
         Printing(set: 1, collector_number: "176", rarity: Common, language: "en"),

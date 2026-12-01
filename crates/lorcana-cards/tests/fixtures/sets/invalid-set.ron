@@ -1,5 +1,5 @@
 SetDef(
-    schema_version: 1,
+    schema_version: 2,
     number: 1,
     code: Some("TFC"),
     name: "Invalid Set",

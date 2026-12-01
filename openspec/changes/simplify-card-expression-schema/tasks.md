@@ -15,9 +15,9 @@
 - [x] 1.5 Add per-ability `text` and generated keyword reminder text, and verify display output for each Set 1 keyword.
 ## 2. Migration
 
-- [ ] 2.1 Bump the schema to version 2 and add `lorcana-cli migrate` with a loaded-semantics equality gate, and verify a failing migration reports the card.
-- [ ] 2.2 Produce the per-card report of cards whose guard and resolution conditions differ, review each against official text, and resolve every entry.
-- [ ] 2.3 Migrate all card files, drafts output and `scripts/set_one_templates.py`, and verify the full Set 1 behavior suite is unchanged.
+- [x] 2.1 Bump the schema to version 2 and add `lorcana-cli migrate` with a loaded-semantics equality gate, and verify a failing migration reports the card.
+- [x] 2.2 Produce the per-card report of cards whose guard and resolution conditions differ, review each against official text, and resolve every entry.
+- [x] 2.3 Migrate all card files, drafts output and `scripts/set_one_templates.py`, and verify the full Set 1 behavior suite is unchanged.
 
 ## 3. Documentation and gate
 

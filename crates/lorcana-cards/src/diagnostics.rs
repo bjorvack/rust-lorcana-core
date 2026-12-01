@@ -70,13 +70,28 @@ pub enum DiagnosticCode {
     /// A trigger predicate uses a player scope that cannot be resolved
     /// when triggers match events, such as the iterated player.
     InvalidTriggerScope,
-    /// A triggered ability sets both the `condition` field and the legacy
-    /// `guard`/`resolution_condition` fields.
+    /// A version-1 triggered ability sets both the `condition` field and
+    /// the legacy `guard`/`resolution_condition` fields, so the migration
+    /// cannot tell which timing was meant.
     MixedAbilityCondition,
-    /// A triggered ability's legacy `guard` and `resolution_condition`
-    /// carry different expressions, which the single-condition model
-    /// cannot represent without review.
+    /// A version-1 triggered ability's legacy `guard` and
+    /// `resolution_condition` carry different expressions, which the
+    /// single-condition model cannot represent without review; the
+    /// migration refuses the card.
     DivergentAbilityCondition,
+    /// A current-version triggered ability still uses the legacy
+    /// `guard`/`resolution_condition` fields instead of `condition`.
+    LegacyAbilityCondition,
+    /// A card-authored ability has no printed name.
+    MissingAbilityName,
+    /// A song lists the Sing play option, which its song kind already
+    /// provides.
+    RedundantPlayOption,
+    /// A non-action definition stores rules text outside its abilities.
+    MisplacedCardText,
+    /// The schema migration could not rewrite a card without changing its
+    /// loaded semantics or its printed text.
+    MigrationMismatch,
     /// A triggered ability lists the same trigger twice.
     DuplicateAbilityTrigger,
     /// A card-authored ability carries the engine-reserved `origin` field.
@@ -127,6 +142,11 @@ impl DiagnosticCode {
             Self::InvalidTriggerScope => "invalid-trigger-scope",
             Self::MixedAbilityCondition => "mixed-ability-condition",
             Self::DivergentAbilityCondition => "divergent-ability-condition",
+            Self::LegacyAbilityCondition => "legacy-ability-condition",
+            Self::MissingAbilityName => "missing-ability-name",
+            Self::RedundantPlayOption => "redundant-play-option",
+            Self::MisplacedCardText => "misplaced-card-text",
+            Self::MigrationMismatch => "migration-mismatch",
             Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",
             Self::ReservedAbilityOrigin => "reserved-ability-origin",
             Self::DuplicateAbilityName => "duplicate-ability-name",
