@@ -12,7 +12,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardFile, Printing, SetDef};
+use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
+use lorcana_core::schema::{
+    CardDefinition, CardDefinitionId, CardFile, CardKind, Printing, SetDef,
+};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
 use crate::semantic;
@@ -40,11 +43,20 @@ impl CardRegistry {
         files: &[(PathBuf, CardFile)],
         manifests: &[(PathBuf, SetDef)],
     ) -> Result<Self, Vec<Diagnostic>> {
-        let mut diagnostics = validation::validate_corpus(files);
+        // Load-time expansion: every song carries its Sing play option
+        // derived from the song kind, replacing any explicit option, so the
+        // singing rules have exactly one source. Non-song play options stay
+        // explicit; a Sing option on a non-song is left for validation to
+        // reject.
+        let files: Vec<(PathBuf, CardFile)> = files
+            .iter()
+            .map(|(path, file)| (path.clone(), derive_song_sing_option(file.clone())))
+            .collect();
+        let mut diagnostics = validation::validate_corpus(&files);
         for (path, manifest) in manifests {
             diagnostics.extend(validation::validate_set_manifest(path, manifest));
         }
-        for (path, file) in files {
+        for (path, file) in &files {
             diagnostics.extend(semantic::validate_kind_semantics(path, &file.definition));
             diagnostics.extend(semantic::validate_references(path, &file.definition));
         }
@@ -62,7 +74,7 @@ impl CardRegistry {
         }
 
         let mut printings: BTreeMap<(u16, &str), &Path> = BTreeMap::new();
-        for (path, file) in files {
+        for (path, file) in &files {
             for printing in &file.printings {
                 let set = printing.set.get();
                 if !sets.contains_key(&set) {
@@ -96,7 +108,7 @@ impl CardRegistry {
         let mut definitions = BTreeMap::new();
         let mut printings_by_definition: BTreeMap<CardDefinitionId, Vec<Printing>> =
             BTreeMap::new();
-        for (_, file) in files {
+        for (_, file) in &files {
             let id = file.definition.id.clone();
             definitions.insert(id.clone(), file.definition.clone());
             let mut for_definition = file.printings.clone();
@@ -158,11 +170,25 @@ impl CardRegistry {
     }
 }
 
+/// Replaces any explicit Sing play option on a song with the derived
+/// option, so the singing rules come from the song kind alone.
+fn derive_song_sing_option(mut file: CardFile) -> CardFile {
+    if !matches!(file.definition.kind, CardKind::Action { song: true }) {
+        return file;
+    }
+    file.definition.play_options.retain(|option| option.kind != PlayOptionKind::Sing);
+    file.definition
+        .play_options
+        .push(PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None });
+    file
+}
+
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
 
     use super::*;
+    use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
     use lorcana_core::expression::values::{BindingId, PlayerRef, ValueExpr};
     use lorcana_core::expression::EffectExpr;
     use lorcana_core::schema::{CardKind, CardName, Ink, InkSet, Rarity, SchemaVersion, SetNumber};
@@ -206,6 +232,52 @@ mod tests {
 
     fn file_pair(id: &str, name: &str, collector: &str) -> (PathBuf, CardFile) {
         (PathBuf::from(format!("cards/{id}.ron")), minimal_card(id, name, collector))
+    }
+
+    fn song_card(id: &str, name: &str, collector: &str, explicit_sing: bool) -> CardFile {
+        let mut file = minimal_card(id, name, collector);
+        file.definition.kind = CardKind::Action { song: true };
+        if explicit_sing {
+            file.definition.play_options =
+                vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }];
+        }
+        file
+    }
+
+    #[test]
+    fn a_song_without_options_gains_the_derived_sing_option() {
+        let files = vec![(
+            PathBuf::from("cards/test-song.ron"),
+            song_card("test-song", "Test Song", "001", false),
+        )];
+        let registry =
+            CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+                .expect("valid corpus");
+        let definition =
+            registry.definition(&"test-song".parse().expect("id")).expect("definition");
+        assert_eq!(
+            definition.play_options,
+            vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }],
+            "the Sing option is derived from the song kind"
+        );
+    }
+
+    #[test]
+    fn an_explicit_sing_option_loads_as_the_derived_one() {
+        let files = vec![(
+            PathBuf::from("cards/test-song.ron"),
+            song_card("test-song", "Test Song", "001", true),
+        )];
+        let registry =
+            CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+                .expect("valid corpus");
+        let definition =
+            registry.definition(&"test-song".parse().expect("id")).expect("definition");
+        assert_eq!(
+            definition.play_options,
+            vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }],
+            "the explicit option is replaced, not duplicated"
+        );
     }
 
     #[test]
