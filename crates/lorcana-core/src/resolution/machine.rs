@@ -29,8 +29,8 @@ use crate::state::planner::{
 use crate::state::queue::EffectContext;
 use crate::state::EvalScope;
 use crate::state::{
-    Binding, CardInstanceId, EffectOutcome, GameState, ObjectInstanceId, PlayerId,
-    ResolutionContext, Visibility,
+    Binding, CardInstanceId, EffectOutcome, GameEndReason, GameResult, GameState, ObjectInstanceId,
+    PlayerId, ResolutionContext, Visibility,
 };
 
 use super::error::ResolutionError;
@@ -538,6 +538,10 @@ impl Resolver {
     /// operations applied so far.
     pub fn run(&mut self, state: &mut GameState) -> Result<ResolutionOutcome, ResolutionError> {
         loop {
+            // The game has ended; no further resolution happens (CR 1.8.1).
+            if state.result.is_some() {
+                return Ok(ResolutionOutcome::Completed);
+            }
             if self.steps_consumed >= self.limits.max_steps {
                 return Err(ResolutionError::StepLimitExceeded { limit: self.limits.max_steps });
             }
@@ -2446,10 +2450,26 @@ impl Resolver {
         Ok(queued)
     }
 
-    /// Applies all state-based results found in the check: in-play objects
-    /// whose damage has reached their willpower are banished. Returns
-    /// whether anything was applied.
+    /// Applies all state-based results found in the check: the 20-lore
+    /// victory (CR 1.8.1.1), and in-play objects whose damage has reached
+    /// their willpower (CR 1.8.1.4). Returns whether anything was applied.
     fn apply_state_conditions(state: &mut GameState) -> Result<bool, ResolutionError> {
+        // CR 1.8.1.1 with CR 1.8.5: the condition is met when the check
+        // occurs, so current lore totals decide; event history is not
+        // consulted. Several eligible players resolve in turn order
+        // (CR 1.8.4).
+        if state.result.is_none() {
+            let eligible = state
+                .players
+                .all()
+                .iter()
+                .copied()
+                .find(|&player| state.lore_of(player).is_ok_and(|lore| lore >= 20));
+            if let Some(winner) = eligible {
+                state.result = Some(GameResult { winner, reason: GameEndReason::LoreReached20 });
+                return Ok(false);
+            }
+        }
         let mut lethal = Vec::new();
         for (object_id, object) in &state.objects {
             if !object.is_in_play() || object.damage == 0 {

@@ -20,11 +20,12 @@ use crate::resolution::{
 };
 use crate::schema::{CardDefinition, CardDefinitionId, CardKind};
 use crate::state::planner::{self, DeterministicChoices, PaymentContext, ResolvedPlayOption};
+use crate::state::player::PlayerOrderError;
 use crate::state::queue::EffectContext;
 use crate::state::stack::Object;
 use crate::state::{
-    CardInstanceId, EventCause, GameState, GameStateError, ObjectInstanceId, Player, PlayerId,
-    TurnPhase, Visibility, ZoneError,
+    CardInstanceId, EventCause, GameEndReason, GameResult, GameState, GameStateError,
+    ObjectInstanceId, Player, PlayerId, TurnPhase, Visibility, ZoneError,
 };
 
 use super::command::{ActionRejection, RejectionKind, TurnCommand, TurnOutcome, UnsupportedAction};
@@ -318,6 +319,10 @@ impl TurnMachine {
     /// changed. Returns the engine error variants when processing fails
     /// after the action committed.
     pub fn submit(&mut self, command: TurnCommand) -> TurnResult {
+        // CR 2.3.3: the game has ended; nothing is accepted afterwards.
+        if let Some(result) = self.state.result {
+            return Err(RejectionKind::GameEnded { result }.into());
+        }
         match command {
             TurnCommand::Mulligan { player, cards } => self.mulligan(player, &cards),
             TurnCommand::Ink { card } => self.ink(card),
@@ -1621,6 +1626,32 @@ impl TurnMachine {
                 Ok(Some(EndStep::Final))
             }
             EndStep::Final => {
+                // CR 1.8.1.2 with CR 3.4.2: the turn ends with a final
+                // game-state check; a player whose turn ends with no cards
+                // in their deck loses. Several remaining players resolve in
+                // turn order (CR 1.8.4, CR 2.3.3.3).
+                let active = self.state.players.active();
+                if self.state.result.is_none()
+                    && self.state.zones.cards_in_zone(Zone::Deck, active)?.is_empty()
+                {
+                    // Games have at least two players (CR 1.3.1), so a
+                    // single-player order cannot record a winner; report it
+                    // as the state failure it is instead of guessing.
+                    let winner = self
+                        .state
+                        .players
+                        .all()
+                        .iter()
+                        .copied()
+                        .find(|player| *player != active)
+                        .ok_or(GameStateError::Player(PlayerOrderError::Empty))?;
+                    self.state.result = Some(GameResult { winner, reason: GameEndReason::DeckOut });
+                }
+                if self.state.result.is_some() {
+                    // drive() surfaces the ended game; the turn does not
+                    // advance past its final check.
+                    return Ok(None);
+                }
                 // CR 3.4.2: the turn ends and the next player starts their
                 // turn.
                 self.state.advance_turn()?;
@@ -1740,6 +1771,11 @@ impl TurnMachine {
     /// open for commands.
     fn drive(&mut self) -> TurnResult {
         loop {
+            // A state-based result ended the game; surface it instead of
+            // continuing the stage machine (CR 1.8.1, CR 2.3.3).
+            if let Some(result) = self.state.result {
+                return Ok(TurnOutcome::GameEnded { result });
+            }
             if let Some(resolver) = self.resolution.as_mut() {
                 match resolver.run(&mut self.state)? {
                     ResolutionOutcome::Completed => {

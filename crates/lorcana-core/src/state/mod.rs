@@ -25,8 +25,8 @@ pub use events::{
     CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
 };
 pub use game::{
-    AbilityInstance, CardInstance, GameState, GameStateError, GeneratedEffect, TurnPhase,
-    TurnState, ZoneLocation, ZoneTransition, ZoneTransitionBatch,
+    AbilityInstance, CardInstance, GameEndReason, GameResult, GameState, GameStateError,
+    GeneratedEffect, TurnPhase, TurnState, ZoneLocation, ZoneTransition, ZoneTransitionBatch,
 };
 pub use id::{
     AbilityInstanceId, CardInstanceId, EffectInstanceId, EventId, IdExhausted, IdGenerator,

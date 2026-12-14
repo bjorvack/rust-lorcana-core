@@ -266,6 +266,28 @@ impl From<ZoneError> for GameStateError {
     }
 }
 
+/// Why the game ended (CR 2.3.3).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GameEndReason {
+    /// A player reached 20 or more lore at a game-state check
+    /// (CR 1.8.1.1).
+    LoreReached20,
+    /// The active player ended their turn with no cards in their deck
+    /// (CR 1.8.1.2).
+    DeckOut,
+}
+
+/// The recorded end of the game. When several players' results are met in
+/// the same check, turn order picks the winner (CR 1.8.4); for a deck-out,
+/// the winner is the first remaining player in turn order (CR 2.3.3.2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GameResult {
+    /// The player who won.
+    pub winner: PlayerId,
+    /// Why the game ended.
+    pub reason: GameEndReason,
+}
+
 /// The full deterministic game state.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GameState {
@@ -310,6 +332,9 @@ pub struct GameState {
     pub usage_receipts: BTreeMap<super::context::UsageKey, u32>,
     /// Current lore totals per player.
     pub lore: BTreeMap<PlayerId, u32>,
+    /// The end of the game, once a state-based result has occurred. Terminal:
+    /// the turn machine rejects every command afterwards.
+    pub result: Option<GameResult>,
     /// Committed event log.
     pub event_log: Vec<EventRecord>,
     /// Event sequence number within the turn.
@@ -361,6 +386,7 @@ impl GameState {
             payment_history: Vec::new(),
             usage_receipts: BTreeMap::new(),
             lore,
+            result: None,
             event_log: Vec::new(),
             event_sequence: 0,
             rng: DeterministicRng::new(seed),
