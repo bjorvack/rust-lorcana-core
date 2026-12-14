@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     BindingId, CardQuery, CardSelection, KindFilter, PlayerRef, Zone,
 };
@@ -30,6 +31,15 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
     validate_keywords(path, context, definition, &mut diagnostics);
     validate_play_options(path, definition, &mut diagnostics);
 
+    // Costs are validated with the same shape walk as effects
+    // (docs/card-schema.md): a Shift keyword's cost starts from an empty
+    // scope because a cost cannot read effect bindings.
+    for keyword in &definition.keywords {
+        if let Keyword::Shift { cost, .. } = keyword {
+            read_cost(path, cost, &Scope::default(), &mut diagnostics);
+        }
+    }
+
     for ability in &definition.abilities {
         match ability {
             AbilityExpr::Triggered(triggered) => {
@@ -47,6 +57,9 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
                 walk_effect(path, context, &triggered.effect, &mut diagnostics);
             }
             AbilityExpr::Activated(activated) => {
+                // The activated cost is validated before the effect, from
+                // an empty scope: a cost cannot read effect bindings.
+                read_cost(path, &activated.cost, &Scope::default(), &mut diagnostics);
                 walk_effect(path, context, &activated.effect, &mut diagnostics);
             }
             AbilityExpr::Static(static_ability) => {
@@ -800,6 +813,9 @@ fn validate_play_options(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for option in &definition.play_options {
+        // A play option's cost is validated like any other declared cost,
+        // from an empty scope (costs cannot read effect bindings).
+        read_cost(path, &option.cost, &Scope::default(), diagnostics);
         match &option.kind {
             PlayOptionKind::Shift { .. }
                 if !matches!(definition.kind, CardKind::Character { .. }) =>
@@ -1149,7 +1165,7 @@ fn target_references_this_definition(target: &ObjectTarget) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lorcana_core::expression::ability::{ConditionTiming, TriggeredAbility};
+    use lorcana_core::expression::ability::{ActivatedAbility, ConditionTiming, TriggeredAbility};
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
@@ -1734,16 +1750,14 @@ mod tests {
     #[test]
     fn ability_grants_must_reference_carried_abilities() {
         let mut definition = character();
-        definition.abilities = vec![AbilityExpr::Activated(Box::new(
-            lorcana_core::expression::ability::ActivatedAbility {
-                id: AbilityId::new("known_ability").expect("valid"),
-                name: None,
-                text: None,
-                cost: CostExpr::None,
-                usage_policy: UsagePolicy::default(),
-                effect: EffectExpr::Sequence(vec![]),
-            },
-        ))];
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("known_ability").expect("valid"),
+            name: None,
+            text: None,
+            cost: CostExpr::None,
+            usage_policy: UsagePolicy::default(),
+            effect: EffectExpr::Sequence(vec![]),
+        }))];
         definition.effects = vec![
             EffectExpr::GrantAbility {
                 target: ObjectRef::ThisCard,
@@ -1793,6 +1807,89 @@ mod tests {
             visibility: SelectionVisibility::default(),
             distinct_by: Distinctness::default(),
         }
+    }
+
+    #[test]
+    fn activated_ability_costs_are_shape_validated() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("costly_activation").expect("valid"),
+            name: Some("COSTLY".to_owned()),
+            text: None,
+            cost: CostExpr::All(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::EmptyCostSet]);
+    }
+
+    #[test]
+    fn play_option_costs_are_shape_validated() {
+        let mut definition = character();
+        definition.play_options = vec![PlayOption {
+            kind: PlayOptionKind::Shift { target_requirement: ShiftTargetRequirement::SameName },
+            cost: CostExpr::Ink(ValueExpr::Fixed(-1)),
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::NegativeCostAmount]);
+    }
+
+    #[test]
+    fn shift_keyword_costs_are_shape_validated() {
+        let mut definition = character();
+        definition.keywords = vec![Keyword::Shift {
+            cost: Box::new(CostExpr::All(vec![])),
+            target_requirement: ShiftTargetRequirement::SameName,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::EmptyCostSet]);
+    }
+
+    #[test]
+    fn activated_ability_costs_are_reference_checked() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("costly_activation").expect("valid"),
+            name: Some("COSTLY".to_owned()),
+            text: None,
+            cost: CostExpr::Exert(Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Hand,
+                    owner: PlayerRef::You,
+                    card_type: KindFilter::Character,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            })),
+            usage_policy: UsagePolicy::Unlimited,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+        }))];
+        // An exert cost must exert from the play zone, not from a hand
+        // (CR 3.1.2 zone rules for costs).
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CostSelectionZone]);
     }
 
     #[test]
