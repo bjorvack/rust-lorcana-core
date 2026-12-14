@@ -87,6 +87,9 @@ pub enum DiagnosticCode {
     /// A song lists the Sing play option, which its song kind already
     /// provides.
     RedundantPlayOption,
+    /// A definition lists a Shift play option without carrying the Shift
+    /// keyword that provides it.
+    ShiftOptionWithoutKeyword,
     /// A non-action definition stores rules text outside its abilities.
     MisplacedCardText,
     /// The schema migration could not rewrite a card without changing its
@@ -145,6 +148,7 @@ impl DiagnosticCode {
             Self::LegacyAbilityCondition => "legacy-ability-condition",
             Self::MissingAbilityName => "missing-ability-name",
             Self::RedundantPlayOption => "redundant-play-option",
+            Self::ShiftOptionWithoutKeyword => "shift-option-without-keyword",
             Self::MisplacedCardText => "misplaced-card-text",
             Self::MigrationMismatch => "migration-mismatch",
             Self::DuplicateAbilityTrigger => "duplicate-ability-trigger",

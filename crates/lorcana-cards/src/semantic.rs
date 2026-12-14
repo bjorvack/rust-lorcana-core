@@ -485,6 +485,26 @@ pub fn validate_authoring_shape(path: &Path, definition: &CardDefinition) -> Vec
             "songs are singable by their song kind; remove the explicit Sing play option",
         ));
     }
+    let has_shift_keyword =
+        definition.keywords.iter().any(|keyword| matches!(keyword, Keyword::Shift { .. }));
+    let has_explicit_shift_option = definition
+        .play_options
+        .iter()
+        .any(|option| matches!(option.kind, PlayOptionKind::Shift { .. }));
+    if has_shift_keyword && has_explicit_shift_option {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::RedundantPlayOption,
+            path,
+            "a Shift character shifts by its keyword; remove the explicit Shift play option",
+        ));
+    }
+    if !has_shift_keyword && has_explicit_shift_option {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::ShiftOptionWithoutKeyword,
+            path,
+            "a Shift play option requires the Shift keyword on the same definition",
+        ));
+    }
     if !matches!(definition.kind, CardKind::Action { .. }) && !definition.text.is_empty() {
         diagnostics.push(Diagnostic::at_file(
             DiagnosticCode::MisplacedCardText,
@@ -1904,6 +1924,32 @@ mod tests {
             visibility: SelectionVisibility::default(),
             distinct_by: Distinctness::default(),
         }
+    }
+
+    #[test]
+    fn an_explicit_shift_option_on_a_shift_keyword_is_redundant() {
+        let mut definition = character();
+        definition.keywords = vec![Keyword::Shift {
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(4))),
+            target_requirement: ShiftTargetRequirement::SameName,
+        }];
+        definition.play_options = vec![PlayOption {
+            kind: PlayOptionKind::Shift { target_requirement: ShiftTargetRequirement::SameName },
+            cost: CostExpr::None,
+        }];
+        let diagnostics = validate_authoring_shape(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::RedundantPlayOption]);
+    }
+
+    #[test]
+    fn an_explicit_shift_option_without_the_keyword_is_reported() {
+        let mut definition = character();
+        definition.play_options = vec![PlayOption {
+            kind: PlayOptionKind::Shift { target_requirement: ShiftTargetRequirement::SameName },
+            cost: CostExpr::Ink(ValueExpr::Fixed(4)),
+        }];
+        let diagnostics = validate_authoring_shape(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::ShiftOptionWithoutKeyword]);
     }
 
     #[test]

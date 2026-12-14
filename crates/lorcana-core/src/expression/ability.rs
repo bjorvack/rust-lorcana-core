@@ -462,8 +462,12 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
                 crate::expression::cost::ShiftTargetRequirement::SameName => {
                     format!(" named {card_name}")
                 }
-                crate::expression::cost::ShiftTargetRequirement::Classification(_)
-                | crate::expression::cost::ShiftTargetRequirement::Any => String::new(),
+                crate::expression::cost::ShiftTargetRequirement::Classification(
+                    classification,
+                ) => {
+                    format!(" that has the {} classification", classification.as_str())
+                }
+                crate::expression::cost::ShiftTargetRequirement::Any => String::new(),
             };
             format!(
                 "Shift {amount} (You may pay {amount} {{I}} to play this on top of one of your characters{target}.)"
@@ -485,6 +489,7 @@ mod ability_text_tests {
     use crate::expression::cost::{CostExpr, ShiftTargetRequirement};
     use crate::expression::keyword::Keyword;
     use crate::expression::values::ValueExpr;
+    use crate::schema::Classification;
 
     #[test]
     fn reminder_text_follows_the_typed_keyword() {
@@ -508,6 +513,20 @@ mod ability_text_tests {
         assert_eq!(
             shift,
             "Shift 3 (You may pay 3 {I} to play this on top of one of your characters named Jasmine.)"
+        );
+        let classification_shift = keyword_reminder_text(
+            &Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(3))),
+                target_requirement: ShiftTargetRequirement::Classification(
+                    Classification::from_unchecked("Fairy".to_owned()),
+                ),
+            },
+            "Tinker Bell",
+        );
+        assert_eq!(
+            classification_shift,
+            "Shift 3 (You may pay 3 {I} to play this on top of one of your characters that has \
+             the Fairy classification.)"
         );
     }
 

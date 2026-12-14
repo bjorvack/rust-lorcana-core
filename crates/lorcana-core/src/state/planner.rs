@@ -1806,7 +1806,12 @@ pub fn shift_targets(
             crate::expression::cost::ShiftTargetRequirement::SameName => {
                 target_definition.name.name == definition.name.name
             }
-            crate::expression::cost::ShiftTargetRequirement::Classification(_) => false,
+            crate::expression::cost::ShiftTargetRequirement::Classification(classification) => {
+                target_definition
+                    .classifications
+                    .iter()
+                    .any(|candidate| candidate == classification)
+            }
             crate::expression::cost::ShiftTargetRequirement::Any => true,
         };
         if satisfies {
@@ -1935,7 +1940,7 @@ mod tests {
     use crate::expression::cost::{CounterId, CounterSelection, ShiftTargetRequirement};
     use crate::expression::keyword::Keyword;
     use crate::expression::values::{Distinctness, SelectionVisibility};
-    use crate::schema::{CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::schema::{CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet};
     use crate::state::player::Player;
 
     type TestResult = Result<(), GameStateError>;
@@ -2943,6 +2948,50 @@ mod tests {
         let plan =
             plan_shift(&state, PlayerId::new(1), shifting_ink, target, &mut DeterministicChoices)?;
         assert_eq!(plan.quoted_ink, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn shift_matches_a_classification_target_requirement() -> TestResult {
+        // CR 8.10.3: a classification requirement is satisfied by a target
+        // carrying that classification, not by an empty match.
+        let mut state = two_players();
+        let mut shifter = character_with("fairy-champion", 4, vec![]);
+        shifter.keywords = vec![Keyword::Shift {
+            cost: Box::new(ink(2)),
+            target_requirement: ShiftTargetRequirement::Classification(
+                Classification::from_unchecked("Fairy".to_owned()),
+            ),
+        }];
+        load(&mut state, shifter);
+        let mut target = named_character("fairy-elder", "Elder Fairy", 2);
+        target.classifications = vec![Classification::from_unchecked("Fairy".to_owned())];
+        load(&mut state, target);
+        let other = named_character("plain-elder", "Elder Bear", 2);
+        load(&mut state, other);
+
+        let shifting = hand_card(&mut state, "fairy-champion".parse().expect("id"));
+        let (_, target_object) = in_play(&mut state, "fairy-elder".parse().expect("id"));
+        let (_, other_object) = in_play(&mut state, "plain-elder".parse().expect("id"));
+        let _ink1 = inkwell_card(&mut state, "fairy-champion".parse().expect("id"));
+        let _ink2 = inkwell_card(&mut state, "fairy-champion".parse().expect("id"));
+
+        let record = pay_shift(
+            &mut state,
+            PlayerId::new(1),
+            shifting,
+            target_object,
+            &mut DeterministicChoices,
+        )?;
+        assert_eq!(record.purpose, PaymentPurpose::AlternateCost);
+
+        let second = hand_card(&mut state, "fairy-champion".parse().expect("id"));
+        assert!(matches!(
+            plan_shift(&state, PlayerId::new(1), second, other_object, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove(
+                "shift target does not satisfy the keyword's requirement"
+            ))
+        ));
         Ok(())
     }
 
