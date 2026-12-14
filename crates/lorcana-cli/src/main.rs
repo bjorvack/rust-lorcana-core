@@ -271,15 +271,17 @@ fn group_by_family<'a>(
 fn gaps(cards_dir: &Path) -> Result<bool, String> {
     let registry = load_catalog(cards_dir)?;
     let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
+    let workspace = cards_dir.parent().ok_or("cards dir has no parent")?;
+    let bodies = test_function_bodies(workspace)?;
     let full_name_of = |id: &str| {
         registry
             .definitions()
             .find(|definition| definition.id.to_string() == id)
             .map_or_else(|| id.to_owned(), CardDefinition::full_name)
     };
-    let (pending, untested) = compute_gaps(&matrix.entries);
+    let (pending, untested) = compute_gaps(&matrix.entries, &bodies);
     println!(
-        "Set 1 gaps: {} cards with unencoded mechanics, {} cards without behavior tests",
+        "Set 1 gaps: {} cards with unencoded mechanics, {} cards whose referenced tests do not exercise them",
         pending.len(),
         untested.len()
     );
@@ -298,14 +300,60 @@ fn gaps(cards_dir: &Path) -> Result<bool, String> {
     Ok(!pending.is_empty() || !untested.is_empty())
 }
 
-fn compute_gaps(entries: &[CoverageEntry]) -> (Vec<String>, Vec<String>) {
+/// The behavior-test sources a coverage-matrix entry may reference, keyed
+/// by module name, relative to the workspace root.
+fn test_function_bodies(
+    workspace: &Path,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let files = [
+        ("set_one_behavior", "crates/lorcana-cards/tests/set_one_behavior.rs"),
+        ("set_one_abilities", "crates/lorcana-cards/tests/set_one_abilities.rs"),
+        ("behavior_harness", "crates/lorcana-cards/tests/behavior_harness.rs"),
+        ("set_one_shift", "crates/lorcana-cards/tests/set_one_shift.rs"),
+        ("set_one_catalog", "crates/lorcana-cards/tests/set_one_catalog.rs"),
+        ("turn_actions", "crates/lorcana-core/tests/turn_actions.rs"),
+    ];
+    let mut bodies = std::collections::BTreeMap::new();
+    for (module, relative) in files {
+        let source = std::fs::read_to_string(workspace.join(relative))
+            .map_err(|error| format!("cannot read {relative}: {error}"))?;
+        let mut current: Option<(String, String)> = None;
+        for line in source.lines() {
+            if let Some(rest) = line.strip_prefix("fn ") {
+                if let Some((name, body)) = current.take() {
+                    bodies.insert(format!("{module}::{name}"), body);
+                }
+                let name = rest.split('(').next().unwrap_or_default().trim().to_owned();
+                current = Some((name, String::new()));
+            } else if let Some((_, body)) = current.as_mut() {
+                body.push_str(line);
+                body.push('\n');
+            }
+        }
+        if let Some((name, body)) = current.take() {
+            bodies.insert(format!("{module}::{name}"), body);
+        }
+    }
+    Ok(bodies)
+}
+
+fn compute_gaps(
+    entries: &[CoverageEntry],
+    bodies: &std::collections::BTreeMap<String, String>,
+) -> (Vec<String>, Vec<String>) {
     let mut pending = Vec::new();
     let mut untested = Vec::new();
     for entry in entries {
         if entry.status == "Pending" {
             pending.push(entry.id.clone());
         }
-        if entry.tests.is_empty() {
+        // A card counts as tested only when a referenced test exists AND
+        // its body mentions the card: a family test that never plays the
+        // card is not evidence of the card's behavior.
+        let exercised = entry.tests.iter().any(|test| {
+            bodies.get(test).is_some_and(|body| body.contains(&format!("\"{}\"", entry.id)))
+        });
+        if !exercised {
             untested.push(entry.id.clone());
         }
     }
@@ -1247,14 +1295,23 @@ mod tests {
 
     #[test]
     fn gap_computation_splits_pending_and_untested() {
+        let mut bodies = std::collections::BTreeMap::new();
+        bodies.insert(
+            "set_one_behavior::exercises_c".to_owned(),
+            "scenario.card_in_hand(\"c\", p1, \"c\");".to_owned(),
+        );
         let entries = vec![
             entry("a", "Vanilla", "Encoded", vec![]),
             entry("b", "Damage", "Pending", vec![]),
-            entry("c", "Damage", "Authored", vec!["t1".to_owned()]),
+            entry("c", "Damage", "Authored", vec!["set_one_behavior::exercises_c".to_owned()]),
+            entry("d", "Damage", "Authored", vec!["set_one_behavior::missing".to_owned()]),
         ];
-        let (pending, untested) = compute_gaps(&entries);
+        let (pending, untested) = compute_gaps(&entries, &bodies);
         assert_eq!(pending, vec!["b".to_owned()]);
-        assert_eq!(untested, vec!["a".to_owned(), "b".to_owned()]);
+        // A card is untested when no referenced test exercises it: an
+        // empty list, a dangling reference, and an unmentioned card all
+        // count.
+        assert_eq!(untested, vec!["a".to_owned(), "b".to_owned(), "d".to_owned()]);
     }
 
     #[test]

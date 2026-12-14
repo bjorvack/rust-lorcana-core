@@ -560,7 +560,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::an_activated_ability_driver_scripts_its_card_choice",
+                "behavior_harness::an_activated_ability_driver_scripts_its_card_choice",
             ],
         ),
         CoverageEntry(
