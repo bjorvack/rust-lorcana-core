@@ -10,9 +10,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use lorcana_core::expression::ability::{PaymentReductionTarget, StaticModifier, StaticTarget};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
-    BindingId, CardQuery, CardSelection, KindFilter, PlayerRef, Zone,
+    BindingId, CardQuery, CardSelection, Duration, KindFilter, NameMatchMode, PlayerRef, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
@@ -259,18 +260,42 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
             AbilityExpr::Triggered(triggered) => {
                 walk_clause_in_sequence(path, &triggered.effect, &mut diagnostics);
                 check_grants(path, &triggered.effect, &defined_abilities, &mut diagnostics);
+                // A condition is checked outside the effect sequence and
+                // reads no effect bindings, so it starts from an empty
+                // scope.
+                if let Some(condition) = &triggered.condition {
+                    read_condition(path, condition, &Scope::default(), &mut diagnostics);
+                }
+                if let Some(condition) = &triggered.guard {
+                    read_condition(path, condition, &Scope::default(), &mut diagnostics);
+                }
+                if let Some(condition) = &triggered.resolution_condition {
+                    read_condition(path, condition, &Scope::default(), &mut diagnostics);
+                }
             }
             AbilityExpr::Activated(activated) => {
                 walk_clause_in_sequence(path, &activated.effect, &mut diagnostics);
                 check_grants(path, &activated.effect, &defined_abilities, &mut diagnostics);
             }
+            AbilityExpr::Static(static_ability) => {
+                // A static's condition, target query, and amount
+                // re-evaluate continuously; they read no effect bindings.
+                if let Some(condition) = &static_ability.condition {
+                    read_condition(path, condition, &Scope::default(), &mut diagnostics);
+                }
+                read_static_modifier(path, &static_ability.modifier, &mut diagnostics);
+                let scope = Scope::default();
+                read_duration(path, &static_ability.duration, &scope, &mut diagnostics);
+            }
             AbilityExpr::Replacement(replacement) => {
+                read_condition(path, &replacement.applies_to, &Scope::default(), &mut diagnostics);
                 walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
                 check_grants(path, &replacement.effect, &defined_abilities, &mut diagnostics);
+                let scope = Scope::default();
+                read_duration(path, &replacement.duration, &scope, &mut diagnostics);
             }
-            // Static abilities carry no clauses, bindings, or grants, and
-            // neither do placeholders.
-            AbilityExpr::Static(_) | AbilityExpr::Unencoded { .. } => {}
+            // Placeholders carry no addressable encoding.
+            AbilityExpr::Unencoded { .. } => {}
         }
     }
     // Action effects resolve as one ordered sequence of clauses, so each
@@ -344,7 +369,7 @@ fn walk_clause_in_sequence(path: &Path, effect: &EffectExpr, diagnostics: &mut V
 /// clauses are checked by [`walk_clause`] as it recurses.
 fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
     match effect {
-        EffectExpr::ApplyModifier { target, amount, .. } => {
+        EffectExpr::ApplyModifier { target, amount, duration, .. } => {
             read_object_ref(path, target, scope, diagnostics);
             read_value(
                 path,
@@ -355,10 +380,14 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
                 scope,
                 diagnostics,
             );
+            read_duration(path, duration, scope, diagnostics);
         }
-        EffectExpr::GrantAbility { target, .. }
-        | EffectExpr::Exert { target, .. }
-        | EffectExpr::Ready { target, .. } => {
+        EffectExpr::GrantAbility { target, duration, .. }
+        | EffectExpr::GrantKeyword { target, duration, .. } => {
+            read_object_ref(path, target, scope, diagnostics);
+            read_duration(path, duration, scope, diagnostics);
+        }
+        EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. } => {
             read_object_ref(path, target, scope, diagnostics);
         }
         EffectExpr::Banish { target, .. }
@@ -597,6 +626,62 @@ fn read_group(path: &Path, group: &GroupRef, scope: &Scope, diagnostics: &mut Ve
     }
 }
 
+/// Reads a duration: a `While` duration re-evaluates its condition, so it
+/// may reference bindings; other durations carry no references.
+fn read_duration(
+    path: &Path,
+    duration: &Duration,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let Duration::While(condition) = duration {
+        read_condition(path, condition, scope, diagnostics);
+    }
+}
+
+/// Reads a continuous static modifier: its target query and amount are
+/// re-evaluated continuously and may reference bindings.
+fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mut Vec<Diagnostic>) {
+    let scope = Scope::default();
+    match modifier {
+        StaticModifier::Characteristic { target, amount, .. } => {
+            read_static_target(path, target, &scope, diagnostics);
+            read_value(path, amount, &scope, diagnostics);
+        }
+        StaticModifier::PaymentReduction { target, amount, .. } => {
+            match target {
+                PaymentReductionTarget::Cards(query) => {
+                    read_query(path, query, &scope, diagnostics);
+                }
+                PaymentReductionTarget::ThisCard => {}
+            }
+            read_value(path, amount, &scope, diagnostics);
+        }
+        StaticModifier::GrantKeyword { target, .. } | StaticModifier::Prevent { target, .. } => {
+            read_static_target(path, target, &scope, diagnostics);
+        }
+        // No references: the allowance is a per-player constant.
+        StaticModifier::AdditionalInk { .. } => {}
+        // Both sides of the relational restriction are queries and may
+        // reference bindings.
+        StaticModifier::PreventChallenge { challenger, protected } => {
+            read_query(path, challenger, &scope, diagnostics);
+            read_static_target(path, protected, &scope, diagnostics);
+        }
+    }
+}
+
+fn read_static_target(
+    path: &Path,
+    target: &StaticTarget,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if let StaticTarget::Query(query) = target {
+        read_query(path, query, scope, diagnostics);
+    }
+}
+
 fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut Vec<Diagnostic>) {
     if let Some(group) = &query.filter_group {
         check_resolved(path, group, scope, diagnostics);
@@ -606,6 +691,16 @@ fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut V
     }
     if let Some(stat) = &query.stat {
         read_value(path, &stat.value, scope, diagnostics);
+    }
+    // An any-name filter and the exclusion read references: a dangling
+    // binding there would silently match nothing at evaluation time.
+    if let Some(name) = &query.name {
+        if let NameMatchMode::AnyNameOf(reference) = &name.mode {
+            read_reference(path, reference, scope, diagnostics);
+        }
+    }
+    if let Some(exclude) = &query.exclude {
+        read_reference(path, exclude, scope, diagnostics);
     }
     if let Some(classifications) = &query.classifications {
         for classification in classifications {
@@ -940,7 +1035,7 @@ fn validate_banished_filter(
 /// kinds that carry statistics.
 fn check_static_modifier(
     path: &Path,
-    modifier: &lorcana_core::expression::ability::StaticModifier,
+    modifier: &StaticModifier,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     use lorcana_core::expression::ability::{StaticModifier, StaticTarget};
@@ -1165,12 +1260,14 @@ fn target_references_this_definition(target: &ObjectTarget) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lorcana_core::expression::ability::{ActivatedAbility, ConditionTiming, TriggeredAbility};
+    use lorcana_core::expression::ability::{
+        ActivatedAbility, ConditionTiming, ReplacementAbility, StaticAbility, TriggeredAbility,
+    };
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
-        BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Distinctness, Duration,
-        EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate, Quantity,
+        BindingId, CardQuery, CardSelection, Chooser, ComparisonOp, ConditionExpr, Distinctness,
+        Duration, EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate, Quantity,
         SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
@@ -1554,14 +1651,14 @@ mod tests {
                 },
                 usage_policy: UsagePolicy::default(),
             })),
-            AbilityExpr::Static(Box::new(lorcana_core::expression::ability::StaticAbility {
+            AbilityExpr::Static(Box::new(StaticAbility {
                 id: None,
                 name: None,
                 text: None,
                 condition: None,
                 duration: Duration::IndefiniteWhileSourceInPlay,
-                modifier: lorcana_core::expression::ability::StaticModifier::Characteristic {
-                    target: lorcana_core::expression::ability::StaticTarget::Source,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Source,
                     characteristic: ModifierCharacteristic::Strength,
                     amount: Box::new(ValueExpr::Fixed(1)),
                     operation: ModifierOperation::Add,
@@ -1890,6 +1987,152 @@ mod tests {
         // (CR 3.1.2 zone rules for costs).
         let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CostSelectionZone]);
+    }
+
+    #[test]
+    fn a_trigger_condition_with_an_unknown_binding_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("CONDITIONAL".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            triggers: vec![],
+            origin: None,
+            condition: Some(unknown_binding_condition("missing")),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_static_amount_with_an_unknown_binding_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("BOOST".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::ThisTurn,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::BoundValue(BindingId::new("missing").expect("valid"))),
+            },
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_static_target_query_exclude_reference_is_checked() {
+        let mut definition = character();
+        let mut query = CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: Some(Box::new(ReferenceExpr::Binding(
+                BindingId::new("missing").expect("valid"),
+            ))),
+        };
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("OTHERS".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::ThisTurn,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(query.clone())),
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+
+        // The any-name filter reads its reference the same way.
+        query.exclude = None;
+        query.name = Some(lorcana_core::expression::values::NameFilter {
+            name: String::new(),
+            mode: NameMatchMode::AnyNameOf(Box::new(ReferenceExpr::Binding(
+                BindingId::new("missing").expect("valid"),
+            ))),
+        });
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("NAMED".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::ThisTurn,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(query)),
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_replacement_applies_to_condition_is_reference_checked() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Replacement(Box::new(ReplacementAbility {
+            id: None,
+            name: Some("REWRITE".to_owned()),
+            text: None,
+            applies_to: unknown_binding_condition("missing"),
+            effect: EffectExpr::Sequence(vec![]),
+            duration: Duration::ThisTurn,
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_while_duration_condition_is_reference_checked() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("WHILE".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::While(Box::new(unknown_binding_condition("missing"))),
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    fn unknown_binding_condition(binding: &str) -> ConditionExpr {
+        ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::BoundValue(BindingId::new(binding).expect("valid"))),
+            op: ComparisonOp::Equal,
+            right: Box::new(ValueExpr::Fixed(1)),
+        })
     }
 
     #[test]
