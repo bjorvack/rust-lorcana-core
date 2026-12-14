@@ -1206,18 +1206,46 @@ impl TurnMachine {
         Ok(false)
     }
 
-    /// The first ready Reckless character of `player` with a legal opposing
-    /// character to challenge, if any (CR 8.7.3). Locations have no runtime
-    /// in this milestone.
+    /// The first ready Reckless character of `player` that can legally
+    /// challenge right now, if any (CR 8.7.3). The probe must apply exactly
+    /// the legality the challenge command applies — including the drying
+    /// restriction (CR 8.9.1), generated prevention (CR 4.6.4.3), the
+    /// Evasive limiter (CR 8.6.1), and the Bodyguard limiter (CR 8.3.3) —
+    /// because a character that cannot challenge cannot block the end of
+    /// the turn either.
     fn ready_reckless_with_target(
         &self,
         player: PlayerId,
     ) -> Result<Option<ObjectInstanceId>, TurnError> {
-        for (&object_id, object) in &self.state.objects {
-            if object.controller != player || !object.is_in_play() || !object.ready {
+        let mut candidates: Vec<ObjectInstanceId> = self
+            .state
+            .objects
+            .iter()
+            .filter(|(_, object)| {
+                object.controller == player && object.is_in_play() && object.ready
+            })
+            .map(|(&object_id, _)| object_id)
+            .collect();
+        // The rejection names one character, so the choice must not depend
+        // on map iteration order.
+        candidates.sort_unstable();
+        for object_id in candidates {
+            if !self.state.has_keyword(object_id, KeywordKind::Reckless)? {
                 continue;
             }
-            if !self.state.has_keyword(object_id, KeywordKind::Reckless)? {
+            // CR 8.9.1 with CR 4.6.4.1: a drying challenger without Rush
+            // cannot challenge, so it cannot satisfy the requirement.
+            if self.state.objects.get(&object_id).is_some_and(|object| object.drying)
+                && !self.state.has_keyword(object_id, KeywordKind::Rush)?
+            {
+                continue;
+            }
+            // CR 4.6.4.3 with CR 1.2.2: generated challenge prevention is
+            // checked at declaration, so it also lifts the requirement.
+            if self.state.rule_modifier_prevents(
+                object_id,
+                crate::expression::ability::Permission::Challenge,
+            )? {
                 continue;
             }
             if self.can_challenge_an_opposing_character(object_id)? {
@@ -1228,8 +1256,10 @@ impl TurnMachine {
     }
 
     /// Whether `challenger` has a legal opposing character to challenge
-    /// (CR 4.6.4.2, CR 8.6.1): an exerted opposing character whose Evasive
-    /// limiter the challenger satisfies.
+    /// (CR 4.6.4.2): an exerted opposing character satisfying the Evasive
+    /// limiter (CR 8.6.1), relational challenge prevention (CR 4.6.4.3),
+    /// and the Bodyguard limiter (CR 8.3.3) — the same checks the challenge
+    /// command applies to a chosen pair.
     fn can_challenge_an_opposing_character(
         &self,
         challenger: ObjectInstanceId,
@@ -1238,16 +1268,31 @@ impl TurnMachine {
             return Ok(false);
         };
         let challenging_player = challenger_object.controller;
-        for (&object_id, object) in &self.state.objects {
-            if object.controller == challenging_player || !object.is_in_play() || object.ready {
-                continue;
-            }
+        let mut defenders: Vec<ObjectInstanceId> = self
+            .state
+            .objects
+            .iter()
+            .filter(|(_, object)| {
+                object.controller != challenging_player && object.is_in_play() && !object.ready
+            })
+            .map(|(&object_id, _)| object_id)
+            .collect();
+        defenders.sort_unstable();
+        for object_id in defenders {
             let Some(definition) = self.state.definition_of_object(object_id) else { continue };
             if !matches!(definition.kind, CardKind::Character { .. }) {
                 continue;
             }
             if self.state.has_keyword(object_id, KeywordKind::Evasive)?
                 && !self.state.has_keyword(challenger, KeywordKind::Evasive)?
+            {
+                continue;
+            }
+            if self.state.relational_challenge_prevention_applies(challenger, object_id)? {
+                continue;
+            }
+            if !self.state.has_keyword(object_id, KeywordKind::Bodyguard)?
+                && self.other_bodyguard_available(challenging_player, challenger, object_id)?
             {
                 continue;
             }
