@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
+use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::schema::{
     CardDefinition, CardDefinitionId, CardFile, CardKind, Printing, SchemaVersion, SetDef,
 };
@@ -90,7 +91,7 @@ impl CardRegistry {
         // reject.
         let files: Vec<(PathBuf, CardFile)> = files
             .iter()
-            .map(|(path, file)| (path.clone(), derive_song_sing_option(file.clone())))
+            .map(|(path, file)| (path.clone(), derive_play_options(file.clone())))
             .collect();
         diagnostics.extend(validation::validate_corpus(&files));
         for (path, manifest) in manifests {
@@ -234,15 +235,33 @@ impl CardRegistry {
 }
 
 /// Replaces any explicit Sing play option on a song with the derived
-/// option, so the singing rules come from the song kind alone.
-fn derive_song_sing_option(mut file: CardFile) -> CardFile {
-    if !matches!(file.definition.kind, CardKind::Action { song: true }) {
-        return file;
+/// option, so the singing rules come from the song kind alone, and gives
+/// every Shift character the Shift play option derived from its keyword,
+/// so the shifting rules come from the keyword alone. A character without
+/// the keyword keeps its authored option: dropping it would silently
+/// discard the mechanic, so the authoring shape check reports it instead.
+fn derive_play_options(mut file: CardFile) -> CardFile {
+    let is_song = matches!(file.definition.kind, CardKind::Action { song: true });
+    let has_shift_keyword =
+        file.definition.keywords.iter().any(|keyword| matches!(keyword, Keyword::Shift { .. }));
+    if is_song {
+        file.definition.play_options.retain(|option| option.kind != PlayOptionKind::Sing);
+        file.definition
+            .play_options
+            .push(PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None });
+    } else if has_shift_keyword {
+        file.definition
+            .play_options
+            .retain(|option| !matches!(option.kind, PlayOptionKind::Shift { .. }));
+        for keyword in &file.definition.keywords {
+            if let Keyword::Shift { cost, target_requirement } = keyword {
+                file.definition.play_options.push(PlayOption {
+                    kind: PlayOptionKind::Shift { target_requirement: target_requirement.clone() },
+                    cost: (**cost).clone(),
+                });
+            }
+        }
     }
-    file.definition.play_options.retain(|option| option.kind != PlayOptionKind::Sing);
-    file.definition
-        .play_options
-        .push(PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None });
     file
 }
 
@@ -251,7 +270,10 @@ mod tests {
     use std::str::FromStr;
 
     use super::*;
-    use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
+    use lorcana_core::expression::cost::{
+        CostExpr, PlayOption, PlayOptionKind, ShiftTargetRequirement,
+    };
+    use lorcana_core::expression::keyword::Keyword;
     use lorcana_core::expression::values::{BindingId, PlayerRef, ValueExpr};
     use lorcana_core::expression::EffectExpr;
     use lorcana_core::schema::{CardKind, CardName, Ink, InkSet, Rarity, SchemaVersion, SetNumber};
@@ -323,6 +345,72 @@ mod tests {
             vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }],
             "the Sing option is derived from the song kind"
         );
+    }
+
+    fn shift_card(id: &str, name: &str, collector: &str, explicit_option: bool) -> CardFile {
+        let mut file = minimal_card(id, name, collector);
+        file.definition.kind =
+            CardKind::Character { version: "Shift".to_owned(), strength: 1, willpower: 1, lore: 1 };
+        file.definition.keywords = vec![Keyword::Shift {
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(4))),
+            target_requirement: ShiftTargetRequirement::SameName,
+        }];
+        if explicit_option {
+            file.definition.play_options = vec![PlayOption {
+                kind: PlayOptionKind::Shift {
+                    target_requirement: ShiftTargetRequirement::SameName,
+                },
+                cost: CostExpr::None,
+            }];
+        }
+        file
+    }
+
+    #[test]
+    fn a_shift_character_gains_the_derived_shift_option() {
+        let files = vec![(
+            PathBuf::from("cards/test-shift.ron"),
+            shift_card("test-shift", "Test", "001", false),
+        )];
+        let registry =
+            CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+                .expect("valid corpus");
+        let definition =
+            registry.definition(&"test-shift".parse().expect("id")).expect("definition");
+        assert_eq!(
+            definition.play_options,
+            vec![PlayOption {
+                kind: PlayOptionKind::Shift {
+                    target_requirement: ShiftTargetRequirement::SameName
+                },
+                cost: CostExpr::Ink(ValueExpr::Fixed(4)),
+            }],
+            "the Shift option is derived from the Shift keyword with its cost"
+        );
+    }
+
+    #[test]
+    fn an_explicit_shift_option_on_a_shift_character_is_rejected_as_redundant() {
+        let files = vec![(
+            PathBuf::from("cards/test-shift.ron"),
+            shift_card("test-shift", "Test", "001", true),
+        )];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("redundant option");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::RedundantPlayOption));
+    }
+
+    #[test]
+    fn an_explicit_shift_option_without_the_keyword_is_kept_and_reported() {
+        // Dropping the authored option would silently discard the
+        // mechanic; derivation keeps it and the authoring shape check
+        // reports the mismatch.
+        let mut file = shift_card("test-shift", "Test", "001", true);
+        file.definition.keywords = vec![];
+        let files = vec![(PathBuf::from("cards/test-shift.ron"), file)];
+        let error = CardRegistry::build(&files, &[(PathBuf::from("sets/set-1.ron"), manifest(1))])
+            .expect_err("shift option without keyword");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::ShiftOptionWithoutKeyword));
     }
 
     #[test]
