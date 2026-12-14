@@ -95,6 +95,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
+                "set_one_behavior::archimedes_highly_educated_owl_plays_and_quests",
                 "set_one_catalog::full_catalog_validates_and_counts",
             ],
         ),
@@ -159,6 +160,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
+                "set_one_behavior::aurora_regal_princess_plays_and_quests",
                 "set_one_catalog::full_catalog_validates_and_counts",
             ],
         ),
@@ -266,6 +268,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
+                "set_one_behavior::captain_colonels_lieutenant_plays_and_quests",
                 "set_one_catalog::full_catalog_validates_and_counts",
             ],
         ),
@@ -322,6 +325,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
+                "set_one_behavior::cerberus_three_headed_dog_plays_and_quests",
                 "set_one_catalog::full_catalog_validates_and_counts",
             ],
         ),
@@ -436,6 +440,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
+                "set_one_behavior::donald_duck_boisterous_fowl_plays_and_quests",
                 "set_one_catalog::full_catalog_validates_and_counts",
             ],
         ),
