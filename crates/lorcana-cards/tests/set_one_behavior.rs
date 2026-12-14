@@ -1087,3 +1087,23 @@ fn tamatoa_so_shiny_counts_items_and_returns_them() {
         2,
     );
 }
+
+#[test]
+fn break_banishes_the_chosen_item() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("victim", p2, "dinglehopper")
+        .card_in_hand("break", p1, "break")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["victim"])])
+        .play_card("break");
+
+    // Banish: the victim leaves play.
+    scenario.expect_behavior_event(
+        EventExpectation::new().kind(EventKind::Banished).affected(&["victim"]),
+    );
+    assert!(scenario.machine().state().object_for_instance(scenario.card("victim")).is_none());
+}
