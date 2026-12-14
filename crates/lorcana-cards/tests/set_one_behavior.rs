@@ -1088,6 +1088,135 @@ fn tamatoa_so_shiny_counts_items_and_returns_them() {
     );
 }
 
+// ----------------------------------------------------------------------
+// Vanilla character tests (batch processing)
+// ----------------------------------------------------------------------
+
+#[test]
+fn archimedes_highly_educated_owl_plays_and_quests() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("archimedes", p1, "archimedes-highly-educated-owl")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 1)
+        .begin_behavior()
+        .play_card("archimedes");
+
+    // Character is drying after play, cannot quest this turn.
+    let archimedes = scenario.object("archimedes");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: archimedes });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario.end_turn(p1).end_turn(p2);
+
+    scenario.expect_in_play("archimedes", p1);
+    scenario.quest("archimedes").expect_lore(p1, 1);
+}
+
+#[test]
+fn aurora_regal_princess_plays_and_quests() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("aurora", p1, "aurora-regal-princess")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .play_card("aurora");
+
+    // Character is drying after play, cannot quest this turn.
+    let aurora = scenario.object("aurora");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: aurora });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario.end_turn(p1).end_turn(p2);
+
+    scenario.expect_in_play("aurora", p1);
+    scenario.quest("aurora").expect_lore(p1, 2);
+}
+
+#[test]
+fn captain_colonels_lieutenant_plays_and_quests() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("captain", p1, "captain-colonels-lieutenant")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+        .begin_behavior()
+        .play_card("captain");
+
+    // Character is drying after play, cannot quest this turn.
+    let captain = scenario.object("captain");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: captain });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario.end_turn(p1).end_turn(p2);
+
+    scenario.expect_in_play("captain", p1);
+    scenario.quest("captain").expect_lore(p1, 1);
+}
+
+#[test]
+fn cerberus_three_headed_dog_plays_and_quests() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("cerberus", p1, "cerberus-three-headed-dog")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
+        .begin_behavior()
+        .play_card("cerberus");
+
+    // Character is drying after play, cannot quest this turn.
+    let cerberus = scenario.object("cerberus");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: cerberus });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario.end_turn(p1).end_turn(p2);
+
+    scenario.expect_in_play("cerberus", p1);
+    scenario.quest("cerberus").expect_lore(p1, 1);
+}
+
+#[test]
+fn donald_duck_boisterous_fowl_plays_and_quests() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("donald", p1, "donald-duck-boisterous-fowl")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .play_card("donald");
+
+    // Character is drying after play, cannot quest this turn.
+    let donald = scenario.object("donald");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: donald });
+    assert!(matches!(
+        rejection.kind,
+        lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+    ));
+
+    scenario.end_turn(p1).end_turn(p2);
+
+    scenario.expect_in_play("donald", p1);
+    scenario.quest("donald").expect_lore(p1, 1);
+}
+
 #[test]
 fn break_banishes_the_chosen_item() {
     let p1 = PlayerId::new(1);

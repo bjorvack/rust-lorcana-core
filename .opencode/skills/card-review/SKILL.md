@@ -106,6 +106,11 @@ string appears in that test's function body):
    must pay the card's real cost from the inkwell; script every pending
    choice; assert the behavior (zone/state changes and the key
    `EventKind`), and never assert through a card id the test does not set up.
+   Turn-timing rule (CR 5.1.1.11, CR 8.9.1): a newly played character enters
+   play drying and CANNOT quest or challenge during the turn it was played —
+   cross the turn boundary first (see
+   `vanilla_representatives_play_and_resolve_across_the_turn_boundary` for
+   the pattern) before questing. Never script a same-turn quest.
 4. Run `cargo test -p lorcana-cards --test set_one_behavior <filter>`. Fix
    failures from the actual compiler output, max 6 rounds, each round
    changing code based on the real error. If still failing: `git checkout`
@@ -131,6 +136,79 @@ read. Both failure modes look like output; neither survives these rules:
 - **Run the gates, paste the output.** "Tests pass" without the actual test
   output is not evidence. Small honest gaps ("check.sh not run") beat big
   silent assumptions.
+
+## Uncertainty protocol
+
+When unsure, stop and say so — never guess. Record the card in the report's
+**Unsure** section with the exact reason, change nothing for that card, and
+move on to the next. Genuine unsure reasons include:
+
+- a clause has no clean mapping to the typed vocabulary (no plausible
+  `EffectExpr`/selection), or two mappings are equally defensible;
+- the printed text needs an interpretation (errata ambiguity, "the rest",
+  ordering) that is not already recorded in the coverage matrix;
+- the behavior test keeps failing after the bounded rounds, or the failure
+  looks like an engine gap rather than a test mistake;
+- the card's data looks wrong against the text (stats, keywords) in a way
+  only official sources can settle.
+
+An unsure card is a handoff, not a failure: it is queued for a stronger
+model with the reason attached. Forcing a mapping or a passing test is the
+one unrecoverable mistake in this workflow.
+
+## Bounded edits (destructive-write protection)
+
+A review run once rewrote the 2195-line coverage matrix from partial memory,
+wiping all 204 entries. These rules make that failure impossible to repeat:
+
+- **Edit, never write.** Changes to shared files (coverage matrix, test
+  file) are small `edit` operations anchored on unique context — for a
+  matrix entry, the `id: "<card>"` line plus its `tests:` block. Never
+  rewrite a whole file, never use a whole-file write on anything you did
+  not fully read in this run.
+- **A failed match is never widened.** If `oldString` is not found, do not
+  grow the match window or fall back to rewriting the file. Re-read the
+  exact lines and retry with tighter context, or mark the card Unsure.
+- **Verify the blast radius after every shared-file edit.** After each
+  matrix edit run
+  `cargo test -p lorcana-cards --test set_one_catalog`; after each test-file
+  edit run the full `set_one_behavior` suite. If the matrix loses entries
+  or the suite breaks in code you did not write, restore immediately with
+  `git checkout -- <file>` and record the incident in the report.
+
+## Linting and formatting
+
+Run the narrow tool first, the full gate only when declaring a card done.
+The full gate is `./scripts/check.sh`, which runs, in order:
+
+```sh
+openspec validate --all --strict --no-interactive   # change/spec docs
+cargo fmt --all -- --check                          # rustfmt on all crates
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo run --quiet -p lorcana-cli -- fmt --check     # card-file layout gate
+cargo test --workspace --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
+```
+
+Per-surface commands:
+
+- **Card RON files** — `cargo run -q -p lorcana-cli -- fmt <file>` rewrites
+  the canonical layout; `fmt --check` is the gate. `fmt` only touches
+  top-level `cards/*.ron`: it refuses files with comments, never touches
+  `cards/sets/*.ron` (hand-formatted, they carry provenance) and never
+  touches test fixtures. After hand-editing a card file, run
+  `fmt --check` on it; a diff means you edited in a non-canonical shape.
+- **Single-card semantics** — `cargo run -q -p lorcana-cli -- validate <id>`
+  (prints `no unencoded placeholders` when clean).
+- **Test code (Rust)** — after writing a test:
+  `cargo fmt --all` then
+  `cargo clippy -p lorcana-cards --all-targets --all-features -- -D warnings`
+  before running the test; clippy warnings are errors in the gate.
+- **Coverage matrix edits** — `cargo test -p lorcana-cards --test
+  set_one_catalog` re-checks entry shape, id matching, and references.
+- **Before declaring any card or batch done** — the full
+  `./scripts/check.sh` must pass; it aborts on the first failing stage, so
+  reaching the rustdoc stage at the end means everything passed.
 
 ## Report format
 
