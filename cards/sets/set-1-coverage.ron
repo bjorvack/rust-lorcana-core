@@ -64,6 +64,7 @@ CoverageMatrix(
             tests: [
                 "turn_actions::ward_blocks_an_opponents_target_choice",
                 "turn_actions::ward_does_not_block_its_controller",
+                "set_one_behavior::befuddle_cannot_choose_an_opposing_ward_character",
             ],
         ),
         CoverageEntry(
@@ -115,6 +116,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::ariel_on_human_legs_cannot_sing_but_can_quest",
+                "behavior_harness::a_play_driver_scripts_look_reveal_and_ordering_choices",
             ],
         ),
         CoverageEntry(
@@ -222,6 +224,7 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
                 "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "set_one_behavior::befuddle_cannot_choose_an_opposing_ward_character",
             ],
         ),
         CoverageEntry(
@@ -247,11 +250,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "break",
             family: "Banish",
-            status: "Authored",
+            status: "Encoded",
             reference: "TFC 196",
             interpretation: None,
             tests: [
                 "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "set_one_behavior::break_banishes_the_chosen_item",
             ],
         ),
         CoverageEntry(
@@ -955,7 +959,7 @@ CoverageMatrix(
             reference: "TFC 149",
             interpretation: None,
             tests: [
-            
+                "set_one_behavior::jasmine_caretaker_triggers_once_for_play_and_once_for_quest",
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
                 "turn_actions::shift_inherits_drying_from_a_drying_target",],
         ),
@@ -978,6 +982,7 @@ CoverageMatrix(
             tests: [
                 "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
                 "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_behavior::flotsam_and_jetsam_grant_each_other_across_names",
             ],
         ),
         CoverageEntry(
@@ -1647,7 +1652,7 @@ CoverageMatrix(
         CoverageEntry(
             id: "rapunzel-gifted-with-healing",
             family: "Healing + Draw/discard + Movement",
-            status: "Authored",
+            status: "Encoded",
             reference: "TFC 018",
             interpretation: None,
             tests: [
@@ -1657,11 +1662,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "rapunzel-letting-down-her-hair",
             family: "Lore",
-            status: "Authored",
+            status: "Encoded",
             reference: "TFC 121",
             interpretation: None,
             tests: [
                 "set_one_behavior::lore_gain_and_loss_moves_both_directions",
+                "set_one_behavior::rapunzel_tangle_makes_each_opponent_lose_one_lore",
             ],
         ),
         CoverageEntry(
