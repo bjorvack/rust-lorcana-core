@@ -4,11 +4,13 @@
 //!
 //! The mechanical gap report is the ignored
 //! `set_one_completeness_reports_outstanding_gaps` test: it fails while any
-//! card is unencoded or untested and is enforced at the Set 1 completion
-//! gate (add-set-one-content tasks 1.2, 6.2). Run it with
+//! card is unencoded or its referenced tests do not exercise it (a
+//! referenced family test that never plays the card is not coverage), and
+//! it is enforced at the Set 1 completion gate (add-set-one-content tasks
+//! 1.2, 6.2). Run it with
 //! `cargo test -p lorcana-cards --test set_one_catalog -- --ignored --nocapture`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -19,6 +21,53 @@ use lorcana_core::schema::{CardDefinition, CardKind, SetDef};
 
 fn cards_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards").canonicalize()?)
+}
+
+/// The behavior-test sources a coverage-matrix entry may reference, keyed
+/// by module name, read from the workspace's test directories.
+fn test_sources() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let files = [
+        ("set_one_behavior", "crates/lorcana-cards/tests/set_one_behavior.rs"),
+        ("set_one_abilities", "crates/lorcana-cards/tests/set_one_abilities.rs"),
+        ("behavior_harness", "crates/lorcana-cards/tests/behavior_harness.rs"),
+        ("set_one_shift", "crates/lorcana-cards/tests/set_one_shift.rs"),
+        ("set_one_catalog", "crates/lorcana-cards/tests/set_one_catalog.rs"),
+        ("turn_actions", "crates/lorcana-core/tests/turn_actions.rs"),
+    ];
+    files
+        .into_iter()
+        .map(|(module, relative)| {
+            let source = std::fs::read_to_string(workspace.join(relative))?;
+            Ok((module.to_owned(), source))
+        })
+        .collect()
+}
+
+/// Extracts the body of every top-level `fn` per module, keyed by
+/// `"module::function"`. A body runs to the next top-level `fn`; this is a
+/// smoke check, not a control-flow analysis.
+fn function_bodies(sources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut bodies = BTreeMap::new();
+    for (module, source) in sources {
+        let mut current: Option<(String, String)> = None;
+        for line in source.lines() {
+            if let Some(rest) = line.strip_prefix("fn ") {
+                if let Some((name, body)) = current.take() {
+                    bodies.insert(format!("{module}::{name}"), body);
+                }
+                let name = rest.split('(').next().unwrap_or_default().trim().to_owned();
+                current = Some((name, String::new()));
+            } else if let Some((_, body)) = current.as_mut() {
+                body.push_str(line);
+                body.push('\n');
+            }
+        }
+        if let Some((name, body)) = current.take() {
+            bodies.insert(format!("{module}::{name}"), body);
+        }
+    }
+    bodies
 }
 
 fn load_catalog() -> Result<(CardRegistry, Vec<PathBuf>), Box<dyn std::error::Error>> {
@@ -265,6 +314,20 @@ fn coverage_matrix_covers_every_definition() {
             assert!(!note.trim().is_empty(), "{} has an empty interpretation note", entry.id);
         }
     }
+
+    // Every referenced test must exist: a dangling reference silently
+    // claims coverage that is not there.
+    let bodies = function_bodies(&test_sources().expect("read test sources"));
+    for entry in &matrix.entries {
+        for test in &entry.tests {
+            assert!(
+                bodies.contains_key(test),
+                "{} references {}, which does not exist",
+                entry.id,
+                test
+            );
+        }
+    }
 }
 
 /// The completion-gate gap report. Ignored so the gate stays green while
@@ -284,13 +347,19 @@ fn set_one_completeness_reports_outstanding_gaps() {
 
     let mut pending: Vec<String> = Vec::new();
     let mut untested: Vec<String> = Vec::new();
+    let bodies = function_bodies(&test_sources().expect("read test sources"));
     for entry in &matrix.entries {
-        // Pending = abilities or effects not yet encoded; anything without
-        // test locations still owes behavior coverage.
+        // Pending = abilities or effects not yet encoded.
         if entry.status == "Pending" {
             pending.push(full_name_of(&entry.id));
         }
-        if entry.tests.is_empty() {
+        // A card counts as tested only when a referenced test exists AND
+        // its body mentions the card: a family test that never plays the
+        // card is not evidence of the card's behavior.
+        let exercised = entry.tests.iter().any(|test| {
+            bodies.get(test).is_some_and(|body| body.contains(&format!("\"{}\"", entry.id)))
+        });
+        if !exercised {
             untested.push(full_name_of(&entry.id));
         }
     }

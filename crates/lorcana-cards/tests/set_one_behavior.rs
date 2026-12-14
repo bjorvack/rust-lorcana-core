@@ -531,6 +531,27 @@ fn lore_gain_and_loss_moves_both_directions() {
     );
 }
 
+#[test]
+fn rapunzel_tangle_makes_each_opponent_lose_one_lore() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("rapunzel", p1, "rapunzel-letting-down-her-hair")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 6)
+        .lore(p2, 3)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("rapunzel")])
+        .play_card("rapunzel");
+
+    // TANGLE: each opponent loses 1 lore when Rapunzel is played, and the
+    // controller loses none (CR 6.2).
+    scenario.expect_lore(p2, 2).expect_lore(p1, 0);
+    scenario.expect_behavior_event(
+        EventExpectation::new().kind(EventKind::LoreLost).affecting_players(&[p2]).affected(&[]),
+    );
+}
+
 // ----------------------------------------------------------------------
 // Task 3.1–3.4: the newly unblocked ability families in the real catalog
 // ----------------------------------------------------------------------
