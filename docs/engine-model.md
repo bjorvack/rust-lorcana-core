@@ -225,8 +225,14 @@ scan watermark on the resolver), evaluates trigger conditions with `AtTrigger` o
 and applies all lethal-damage results found in a pass together before
 repeating. Play events carry the created in-play object as event-time
 provenance, so trigger matching does not depend on where the card is when
-the check runs. State-based conditions currently cover lethal damage
-(damage at or above effective willpower banishes).
+the check runs. State-based conditions cover lethal damage (damage at or
+above effective willpower banishes, CR 1.8.1.4), the 20-lore victory
+(read from current totals when the check occurs, CR 1.8.1.1 with
+CR 1.8.5, several eligible players resolving in turn order per
+CR 1.8.4), and the turn-end deck-out loss (CR 1.8.1.2). The first result
+that occurs ends the game: `GameState::result` records the winner and
+reason, the machine returns `TurnOutcome::GameEnded`, and every later
+command is rejected with `RejectionKind::GameEnded` (CR 2.3.3).
 
 ## Resolution machine
 

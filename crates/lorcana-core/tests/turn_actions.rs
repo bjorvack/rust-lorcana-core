@@ -24,8 +24,8 @@ use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
 use lorcana_core::state::events::{ChallengeRole, EventCause};
 use lorcana_core::state::{
-    AmountTiming, ApplicationMode, CardInstanceId, EffectInstanceId, ModifierOperation,
-    ObjectInstanceId, Player, PlayerId, TurnPhase, Visibility,
+    AmountTiming, ApplicationMode, CardInstanceId, EffectInstanceId, GameEndReason,
+    ModifierOperation, ObjectInstanceId, Player, PlayerId, TurnPhase, Visibility,
 };
 use lorcana_core::turn::{ActionRejection, RejectionKind, TurnCommand, TurnMachine, TurnOutcome};
 
@@ -3730,6 +3730,52 @@ fn reckless_blocks_the_end_of_turn_only_while_a_target_exists() {
     // Exerting the Reckless character resolves the requirement.
     machine.state_mut().exert_object(reckless).expect("exert reckless");
     machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+}
+
+#[test]
+fn reaching_twenty_lore_ends_the_game_at_the_checkpoint() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, quester) = arrange_in_play(&mut machine, p1, &f.quester);
+    machine.state_mut().gain_lore(p1, 18).expect("arrange lore");
+
+    // CR 1.8.1.1 with CR 1.8.5: the quest's game-state check sees 20 lore
+    // and ends the game at the checkpoint, not at the end of the turn.
+    let outcome = machine.submit(TurnCommand::Quest { object: quester }).expect("quest");
+    let TurnOutcome::GameEnded { result } = outcome else {
+        panic!("expected the game to end, got {outcome:?}");
+    };
+    assert_eq!(result.winner, p1);
+    assert_eq!(result.reason, GameEndReason::LoreReached20);
+
+    // CR 2.3.3: the ended game rejects every command.
+    let rejected = rejection(machine.submit(TurnCommand::EndTurn { player: p1 }));
+    assert!(matches!(rejected.kind, RejectionKind::GameEnded { .. }));
+}
+
+#[test]
+fn ending_the_turn_with_an_empty_deck_loses_the_game() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    // CR 1.8.1.2 with CR 2.3.3.2: a player whose turn ends with no cards
+    // in their deck loses the game.
+    let deck: Vec<_> = machine.state().zones.cards_in_zone(Zone::Deck, p1).expect("deck").to_vec();
+    for card in deck {
+        machine
+            .state_mut()
+            .move_card(card, Zone::Discard, p1, Visibility::FaceUp, None)
+            .expect("discard deck card");
+    }
+
+    let outcome = machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+    let TurnOutcome::GameEnded { result } = outcome else {
+        panic!("expected the game to end, got {outcome:?}");
+    };
+    assert_eq!(result.winner, p2);
+    assert_eq!(result.reason, GameEndReason::DeckOut);
+
+    let rejected = rejection(machine.submit(TurnCommand::EndTurn { player: p2 }));
+    assert!(matches!(rejected.kind, RejectionKind::GameEnded { .. }));
 }
 
 #[test]

@@ -6,7 +6,7 @@
 
 use crate::expression::ability::AbilityId;
 use crate::resolution::{PendingChoice, PendingPayment};
-use crate::state::{CardInstanceId, ObjectInstanceId, PlayerId};
+use crate::state::{CardInstanceId, GameResult, ObjectInstanceId, PlayerId};
 
 /// A player command to the turn machine.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -84,6 +84,11 @@ pub enum TurnOutcome {
     AwaitingChoice(PendingChoice),
     /// A payment branch decision is pending.
     AwaitingPayment(PendingPayment),
+    /// The game has ended; no further commands are accepted (CR 2.3.3).
+    GameEnded {
+        /// The recorded end of the game.
+        result: GameResult,
+    },
 }
 
 /// An action whose runtime is not implemented in this milestone.
@@ -181,6 +186,9 @@ impl std::fmt::Display for ActionRejection {
                     "object {object} is ready with Reckless and a legal challenge target exists"
                 )
             }
+            RejectionKind::GameEnded { result } => {
+                write!(f, "the game has ended: {result:?}")
+            }
         }
     }
 }
@@ -209,6 +217,12 @@ pub enum RejectionKind {
     ResolutionPending,
     /// The bag still holds pending abilities (CR 3.3.2.1).
     BagNotEmpty,
+    /// The game has ended; no commands are accepted afterwards
+    /// (CR 2.3.3).
+    GameEnded {
+        /// The recorded end of the game.
+        result: GameResult,
+    },
     /// The once-per-turn ink action was already used (CR 4.2.3).
     AlreadyInkedThisTurn,
     /// The card has no inkwell symbol (CR 4.2.1.1).
