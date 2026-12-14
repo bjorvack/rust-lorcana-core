@@ -3733,6 +3733,29 @@ fn reckless_blocks_the_end_of_turn_only_while_a_target_exists() {
 }
 
 #[test]
+fn a_drying_reckless_character_does_not_block_the_end_of_turn() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    // The Reckless character was played this turn, so it is drying; the
+    // exerted opposing character exists but cannot legally be challenged
+    // by a drying character without Rush (CR 8.9.1 with CR 8.7.3).
+    let (_, reckless) = arrange_in_play(&mut machine, p1, &f.reckless_pinger);
+    machine.state_mut().objects.get_mut(&reckless).expect("reckless").drying = true;
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("drying reckless allows end turn");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end p2's turn");
+
+    // Once the character is dry it must challenge if able again: re-exert
+    // a defender (it readied during its controller's turn) and the same
+    // position blocks the end of the turn (CR 8.7.3).
+    machine.state_mut().exert_object(defender).expect("re-exert defender");
+    let blocked = rejection(machine.submit(TurnCommand::EndTurn { player: p1 }));
+    assert!(matches!(blocked.kind, RejectionKind::RecklessChallengeRequired { .. }));
+}
+
+#[test]
 fn reckless_allows_the_end_of_turn_when_no_legal_target_exists() {
     let (p1, p2) = player_ids();
     let (mut machine, f) = machine();
