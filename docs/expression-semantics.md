@@ -74,8 +74,9 @@ A `CardQuery` may be written as a named selector (`AnyCharacter`, `YourCharacter
 
 Important distinctions:
 
-- “Up to 2 chosen characters” selects distinct card instances.
-- Two separate instances of “chosen” are independent selections and may allow the same object.
+- "Up to 2 chosen characters" selects distinct card instances.
+- Two separate instances of "chosen" are independent selections and may allow the same object.
+- Damage amounts apply per target: "deal 2 damage to each" and "remove up to 3 damage from each" apply the amount to every referenced object independently, never as one shared budget.
 - “Any number of characters with total cost 6 or more” has an aggregate constraint.
 - “Exactly 4 items named X” is equality, not “at least four”.
 - `AllMatching` is automatic, not a player-facing subset choice: every matching candidate is selected. Ward's choice protection does not filter it because nothing is chosen, although multi-card deck moves still ask only for the required ordering.

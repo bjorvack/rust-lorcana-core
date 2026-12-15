@@ -3016,8 +3016,16 @@ impl Resolver {
         Ok(())
     }
 
-    /// Removes up to the valued amount of damage from the given objects,
-    /// returning the amount actually removed.
+    /// Removes damage from each of the given objects, returning the total
+    /// amount actually removed.
+    ///
+    /// The amount applies per object, mirroring the dealing side: "remove
+    /// up to 3 damage from each of your characters" lets every character
+    /// lose up to 3 independently (CR 5.2.4 "each" wording). Removal is
+    /// beneficial-only, so the deterministic amount is the maximum the
+    /// object's damage allows; no Set 1 interaction rewards removing less.
+    /// Dealing damage up to N stays a loud unsupported case because choosing
+    /// less can be strategic.
     fn remove_damage(
         &mut self,
         objects: &[ObjectInstanceId],
@@ -3025,25 +3033,17 @@ impl Resolver {
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<u32, ResolutionError> {
-        // "Remove/move up to N" is beneficial-only, so the deterministic
-        // amount is the maximum the objects' damage allows; no Set 1
-        // interaction rewards removing less. Dealing damage up to N stays a
-        // loud unsupported case because choosing less can be strategic.
         let expr = match amount {
             AmountSpec::Exactly(expr) | AmountSpec::UpTo(expr) => expr,
         };
         let evaluated = self.evaluate_value(expr, context, state)?;
-        let mut budget = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+        let limit = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
         let mut removed_total: u32 = 0;
         let mut damaged_objects = Vec::new();
         for object in objects {
-            if budget == 0 {
-                break;
-            }
             let Some(game_object) = state.objects.get_mut(object) else { continue };
-            let removed = game_object.damage.min(budget);
+            let removed = game_object.damage.min(limit);
             game_object.damage -= removed;
-            budget -= removed;
             removed_total += removed;
             if removed > 0 {
                 damaged_objects.push(*object);
@@ -4517,6 +4517,64 @@ mod tests {
             Some(Binding::Value(amount)) => assert_eq!(*amount, 2, "capped at the damage present"),
             other => panic!("expected the removed amount, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn up_to_removal_takes_its_amount_from_each_target_independently() {
+        let (mut state, first_card, first_object, second_card, second_object) =
+            two_damaged_characters();
+        let effect = EffectExpr::RemoveDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                BindingId::new("friends").expect("valid"),
+            ))),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(3))),
+            bind: Some(BindingId::new("removed").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(first_object));
+        resolver
+            .context
+            .bind_cards(BindingId::new("friends").expect("valid"), [first_card, second_card]);
+        resolver.run(&mut state).expect("resolves");
+
+        // "Remove up to 3 damage from each of your characters": every
+        // character heals up to the full amount, not a shared budget.
+        assert_eq!(state.objects.get(&first_object).expect("object").damage, 0);
+        assert_eq!(state.objects.get(&second_object).expect("object").damage, 2);
+        match resolver.context().binding(&BindingId::new("removed").expect("valid")) {
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 5, "2 + 3 across both targets"),
+            other => panic!("expected the removed amount, got {other:?}"),
+        }
+    }
+
+    /// Two damaged in-play characters (2 and 5 damage) with their cards
+    /// returned for binding setup.
+    fn two_damaged_characters(
+    ) -> (GameState, CardInstanceId, ObjectInstanceId, CardInstanceId, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character("test-bear", 3, 3);
+        let id = def.id.clone();
+        state.add_definition(def);
+        let mut cards = Vec::new();
+        for _ in 0..2 {
+            let card = state.create_instance(id.clone(), PlayerId::new(1)).expect("create");
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+            cards.push(card);
+        }
+        let first_object = state.object_for_instance(cards[0]).expect("object");
+        let second_object = state.object_for_instance(cards[1]).expect("object");
+        state.objects.get_mut(&first_object).expect("object").damage = 2;
+        state.objects.get_mut(&second_object).expect("object").damage = 5;
+        (state, cards[0], first_object, cards[1], second_object)
     }
 
     #[test]
