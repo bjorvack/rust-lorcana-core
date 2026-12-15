@@ -1,21 +1,21 @@
-// Set 1 card-coverage matrix. Machine-checked by
-// crates/lorcana-cards/tests/set_one_catalog.rs: entry IDs must exactly match
-// the configured card files, and every entry needs a behavior family, an
-// official reference, and test locations before Set 1 completion. Data
-// derived from the Lorcast Set 1 API and LorcanaJSON (official app data) as
-// research sources (see scripts/generate-set-one-catalog.py); neither is
-// authoritative, so every non-vanilla card needs official-text review
-// (task 5.2) before its behavior batch. `status`: Encoded = mechanics data
-// complete and covered; Authored = keyword data complete, behavior tests
-// still outstanding; Pending = abilities or effects not yet encoded. The
-// set_one_completeness_reports_outstanding_gaps test reports the remaining
-// gaps and is enforced (un-ignored) at the Set 1 completion gate.
+// Set 1 card-coverage matrix: the single committed card-status source.
+// Machine-checked by crates/lorcana-cards/tests/set_one_catalog.rs: entry IDs
+// exactly match the configured card files, family tags and statuses are typed,
+// and every referenced test exists. Data was derived from the Lorcast Set 1
+// API and LorcanaJSON as research sources; official card text is authoritative.
+// `status` is derived from evidence, not from review claims: Pending = any
+// ability or effect still has an Unencoded placeholder; Encoded = no
+// placeholder remains, but no referenced test body exercises the card;
+// Verified = no placeholder remains and at least one referenced test body
+// exercises the card. The completeness report stays ignored until every card
+// is Verified; the ordinary matrix test rejects statuses that contradict this
+// evidence in the meantime.
 CoverageMatrix(
     entries: [
         CoverageEntry(
             id: "a-whole-new-world",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 195",
             interpretation: None,
             tests: [
@@ -24,8 +24,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "abu-mischievous-monkey",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 103",
             interpretation: None,
             tests: [
@@ -35,8 +35,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "aladdin-cornered-swordsman",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 171",
             interpretation: None,
             tests: [
@@ -46,19 +46,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "aladdin-heroic-outlaw",
-            family: "Banish + Lore",
-            status: "Authored",
+            family: [Banish, Lore],
+            status: Encoded,
             reference: "TFC 104, 211",
             interpretation: None,
             tests: [
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "aladdin-prince-ali",
-            family: "Keywords: Ward",
-            status: "Authored",
+            family: [Ward],
+            status: Verified,
             reference: "TFC 069",
             interpretation: None,
             tests: [
@@ -69,8 +69,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "aladdin-street-rat",
-            family: "Lore",
-            status: "Authored",
+            family: [Lore],
+            status: Verified,
             reference: "TFC 105",
             interpretation: None,
             tests: [
@@ -79,8 +79,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "anna-heir-to-arendelle",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Verified,
             reference: "TFC 035",
             interpretation: None,
             tests: [
@@ -89,8 +89,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "archimedes-highly-educated-owl",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 036",
             interpretation: None,
             tests: [
@@ -101,8 +101,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ariel-on-human-legs",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 001",
             interpretation: None,
             tests: [
@@ -111,8 +111,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ariel-spectacular-singer",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Verified,
             reference: "TFC 002",
             interpretation: None,
             tests: [
@@ -122,8 +122,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ariel-whoseit-collector",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 137",
             interpretation: None,
             tests: [
@@ -132,8 +132,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "aurora-briar-rose",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 138",
             interpretation: None,
             tests: [
@@ -142,20 +142,20 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "aurora-dreaming-guardian",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 139, 213",
             interpretation: None,
             tests: [
                 "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "aurora-regal-princess",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 140",
             interpretation: None,
             tests: [
@@ -166,8 +166,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "be-our-guest",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 025",
             interpretation: None,
             tests: [
@@ -177,8 +177,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "be-prepared",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Verified,
             reference: "TFC 128",
             interpretation: None,
             tests: [
@@ -187,8 +187,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "beast-hardheaded",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 172",
             interpretation: None,
             tests: [
@@ -197,8 +197,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "beast-wolfsbane",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 070",
             interpretation: None,
             tests: [
@@ -208,8 +208,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "beasts-mirror",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 201",
             interpretation: None,
             tests: [
@@ -219,8 +219,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "befuddle",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Verified,
             reference: "TFC 062",
             interpretation: Some("Errata: current official text reads \"Return chosen character or item with cost 2 or less to their player's hand.\" (originally \"a character or item\"); the encoded selection (owner Any, cost filter) already matches the errata wording."),
             tests: [
@@ -231,8 +231,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "belle-inventive-engineer",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 141",
             interpretation: None,
             tests: [
@@ -241,8 +241,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "belle-strange-but-special",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 142, 214",
             interpretation: Some("Display text updated to current official wording (\"you may ink an additional card.\"); mechanics unchanged."),
             tests: [
@@ -251,8 +251,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "break",
-            family: "Banish",
-            status: "Encoded",
+            family: [Banish],
+            status: Verified,
             reference: "TFC 196",
             interpretation: None,
             tests: [
@@ -262,8 +262,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "captain-colonels-lieutenant",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 106",
             interpretation: None,
             tests: [
@@ -274,8 +274,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "captain-hook-captain-of-the-jolly-roger",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 173",
             interpretation: None,
             tests: [
@@ -284,8 +284,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "captain-hook-forceful-duelist",
-            family: "Keywords: Challenger",
-            status: "Authored",
+            family: [Challenger],
+            status: Encoded,
             reference: "TFC 174",
             interpretation: None,
             tests: [
@@ -294,8 +294,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "captain-hook-ruthless-pirate",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 107",
             interpretation: None,
             tests: [
@@ -306,21 +306,21 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "captain-hook-thinking-a-happy-thought",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 175",
             interpretation: None,
             tests: [
                 "set_one_behavior::captain_hook_blocks_cheap_challengers_only_against_himself",
                 "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "cerberus-three-headed-dog",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 176",
             interpretation: None,
             tests: [
@@ -331,8 +331,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "cheshire-cat-not-all-there",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Verified,
             reference: "TFC 071",
             interpretation: None,
             tests: [
@@ -341,8 +341,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "chief-tui-respected-leader",
-            family: "Keywords: Support",
-            status: "Authored",
+            family: [Support],
+            status: Encoded,
             reference: "TFC 143",
             interpretation: None,
             tests: [
@@ -352,8 +352,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "cinderella-gentle-and-kind",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 003",
             interpretation: None,
             tests: [
@@ -362,8 +362,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "coconut-basket",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 166",
             interpretation: None,
             tests: [
@@ -372,8 +372,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "control-your-temper",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 026",
             interpretation: None,
             tests: [
@@ -382,8 +382,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "cruella-de-vil-miserable-as-usual",
-            family: "Banish + Movement",
-            status: "Authored",
+            family: [Banish, Movement],
+            status: Encoded,
             reference: "TFC 072",
             interpretation: None,
             tests: [
@@ -392,8 +392,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "cut-to-the-chase",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 129",
             interpretation: None,
             tests: [
@@ -403,8 +403,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "develop-your-brain",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 161",
             interpretation: None,
             tests: [
@@ -414,8 +414,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "dinglehopper",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Verified,
             reference: "TFC 032",
             interpretation: None,
             tests: [
@@ -424,8 +424,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "do-it-again",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 094",
             interpretation: None,
             tests: [
@@ -434,8 +434,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "donald-duck-boisterous-fowl",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 108",
             interpretation: None,
             tests: [
@@ -446,8 +446,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "donald-duck-musketeer",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 177",
             interpretation: None,
             tests: [
@@ -458,8 +458,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "donald-duck-strutting-his-stuff",
-            family: "Keywords: Ward",
-            status: "Authored",
+            family: [Ward],
+            status: Encoded,
             reference: "TFC 144",
             interpretation: None,
             tests: [
@@ -469,20 +469,20 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "dr-facilier-agent-provocateur",
-            family: "Banish + Movement",
-            status: "Authored",
+            family: [Banish, Movement],
+            status: Verified,
             reference: "TFC 037",
             interpretation: None,
             tests: [
                 "set_one_abilities::dr_facilier_returns_a_banished_ally_to_hand",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "dr-facilier-charlatan",
-            family: "Keywords: Challenger",
-            status: "Authored",
+            family: [Challenger],
+            status: Encoded,
             reference: "TFC 038",
             interpretation: None,
             tests: [
@@ -491,8 +491,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "dr-facilier-remarkable-gentleman",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 039",
             interpretation: None,
             tests: [
@@ -502,8 +502,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "dr-faciliers-cards",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 101",
             interpretation: None,
             tests: [
@@ -512,8 +512,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "dragon-fire",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Verified,
             reference: "TFC 130",
             interpretation: None,
             tests: [
@@ -522,8 +522,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "duke-of-weselton-opportunistic-official",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 073",
             interpretation: None,
             tests: [
@@ -533,8 +533,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "elsa-ice-surfer",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 109",
             interpretation: None,
             tests: [
@@ -543,8 +543,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "elsa-queen-regent",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 040",
             interpretation: None,
             tests: [
@@ -554,8 +554,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "elsa-snow-queen",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Verified,
             reference: "TFC 041",
             interpretation: None,
             tests: [
@@ -565,19 +565,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "elsa-spirit-of-winter",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 042, 207",
             interpretation: None,
             tests: [
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "eye-of-the-fates",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 167",
             interpretation: None,
             tests: [
@@ -586,8 +586,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "fan-the-flames",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 131",
             interpretation: None,
             tests: [
@@ -596,8 +596,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "fire-the-cannons",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Verified,
             reference: "TFC 197",
             interpretation: None,
             tests: [
@@ -606,8 +606,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "fishbone-quill",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 168",
             interpretation: None,
             tests: [
@@ -617,8 +617,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "flotsam-ursulas-spy",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 043",
             interpretation: None,
             tests: [
@@ -629,8 +629,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "flounder-voice-of-reason",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 145",
             interpretation: None,
             tests: [
@@ -640,8 +640,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "flynn-rider-charming-rogue",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 074",
             interpretation: None,
             tests: [
@@ -651,8 +651,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "freeze",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Verified,
             reference: "TFC 063",
             interpretation: None,
             tests: [
@@ -661,8 +661,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "friends-on-the-other-side",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 064",
             interpretation: None,
             tests: [
@@ -671,8 +671,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "frying-pan",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 202",
             interpretation: None,
             tests: [
@@ -681,8 +681,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "gantu-galactic-federation-captain",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 178",
             interpretation: None,
             tests: [
@@ -691,8 +691,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "gaston-arrogant-hunter",
-            family: "Keywords: Reckless",
-            status: "Authored",
+            family: [Reckless],
+            status: Verified,
             reference: "TFC 110",
             interpretation: None,
             tests: [
@@ -703,8 +703,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "genie-on-the-job",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 075, 209",
             interpretation: None,
             tests: [
@@ -714,22 +714,22 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "genie-powers-unleashed",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 076",
             interpretation: None,
             tests: [
                 "set_one_behavior::genie_plays_a_cheap_action_for_free",
                 "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
                 "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "genie-the-ever-impressive",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 077",
             interpretation: None,
             tests: [
@@ -739,8 +739,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "goofy-daredevil",
-            family: "Keywords: Evasive",
-            status: "Authored",
+            family: [Evasive],
+            status: Encoded,
             reference: "TFC 111",
             interpretation: None,
             tests: [
@@ -750,8 +750,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "goofy-musketeer",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 004",
             interpretation: None,
             tests: [
@@ -761,8 +761,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "goons-maleficents-underlings",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 179",
             interpretation: None,
             tests: [
@@ -771,8 +771,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "grab-your-sword",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Encoded,
             reference: "TFC 198",
             interpretation: None,
             tests: [
@@ -781,8 +781,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "gramma-tala-storyteller",
-            family: "Banish + Movement",
-            status: "Authored",
+            family: [Banish, Movement],
+            status: Verified,
             reference: "TFC 146",
             interpretation: Some("\"put this card into your inkwell\" is encoded as destination Inkwell with destination_owner CardOwner: the card moves itself, so its owner is the controller and no owner query is needed."),
             tests: [
@@ -791,8 +791,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hades-infernal-schemer",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 147",
             interpretation: None,
             tests: [
@@ -802,20 +802,20 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hades-king-of-olympus",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 005, 205",
             interpretation: None,
             tests: [
                 "set_one_behavior::hades_king_of_olympus_counts_other_villains_once_each",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "hades-lord-of-the-underworld",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 006",
             interpretation: None,
             tests: [
@@ -824,8 +824,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hakuna-matata",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 027",
             interpretation: None,
             tests: [
@@ -834,8 +834,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hans-scheming-prince",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 078",
             interpretation: None,
             tests: [
@@ -845,8 +845,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hans-thirteenth-in-line",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Encoded,
             reference: "TFC 180",
             interpretation: None,
             tests: [
@@ -855,8 +855,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hes-got-a-sword",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 132",
             interpretation: None,
             tests: [
@@ -865,8 +865,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "healing-glow",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Verified,
             reference: "TFC 028",
             interpretation: None,
             tests: [
@@ -875,8 +875,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "heihei-boat-snack",
-            family: "Keywords: Support",
-            status: "Authored",
+            family: [Support],
+            status: Encoded,
             reference: "TFC 007",
             interpretation: None,
             tests: [
@@ -886,8 +886,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hercules-true-hero",
-            family: "Keywords: Bodyguard",
-            status: "Authored",
+            family: [Bodyguard],
+            status: Encoded,
             reference: "TFC 181",
             interpretation: None,
             tests: [
@@ -897,8 +897,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "horace-no-good-scoundrel",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 079",
             interpretation: None,
             tests: [
@@ -908,8 +908,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "iago-loud-mouthed-parrot",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Verified,
             reference: "TFC 080",
             interpretation: None,
             tests: [
@@ -918,8 +918,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "if-its-not-baroque",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 162",
             interpretation: Some("Official English name capitalizes the second word only: If it's Not Baroque (lorcast API, set 1). Card text matches the official text verbatim; recorded for the official-text review (task 5.2)."),
             tests: [
@@ -928,8 +928,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jafar-keeper-of-secrets",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 044",
             interpretation: None,
             tests: [
@@ -938,8 +938,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jafar-wicked-sorcerer",
-            family: "Keywords: Challenger",
-            status: "Authored",
+            family: [Challenger],
+            status: Encoded,
             reference: "TFC 045",
             interpretation: None,
             tests: [
@@ -948,8 +948,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jasmine-disguised",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 148",
             interpretation: None,
             tests: [
@@ -959,19 +959,20 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jasmine-queen-of-agrabah",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Verified,
             reference: "TFC 149",
             interpretation: None,
             tests: [
                 "set_one_behavior::jasmine_caretaker_triggers_once_for_play_and_once_for_quest",
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "jasper-common-crook",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 081",
             interpretation: None,
             tests: [
@@ -980,8 +981,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jetsam-ursulas-spy",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 046",
             interpretation: None,
             tests: [
@@ -992,8 +993,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "john-silver-alien-pirate",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 082",
             interpretation: None,
             tests: [
@@ -1003,8 +1004,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jumba-jookiba-renegade-scientist",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 083",
             interpretation: None,
             tests: [
@@ -1014,8 +1015,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "just-in-time",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 029",
             interpretation: None,
             tests: [
@@ -1024,8 +1025,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "kristoff-official-ice-master",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 182",
             interpretation: None,
             tests: [
@@ -1035,8 +1036,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "kronk-right-hand-man",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 183",
             interpretation: None,
             tests: [
@@ -1046,8 +1047,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "kuzco-temperamental-emperor",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 084",
             interpretation: None,
             tests: [
@@ -1057,8 +1058,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lady-tremaine-wicked-stepmother",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 085",
             interpretation: None,
             tests: [
@@ -1067,8 +1068,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lantern",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 033",
             interpretation: None,
             tests: [
@@ -1077,8 +1078,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lefou-bumbler",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 008",
             interpretation: None,
             tests: [
@@ -1087,8 +1088,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lefou-instigator",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 112",
             interpretation: None,
             tests: [
@@ -1097,8 +1098,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "let-it-go",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Verified,
             reference: "TFC 163",
             interpretation: None,
             tests: [
@@ -1107,8 +1108,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lilo-galactic-hero",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 184",
             interpretation: None,
             tests: [
@@ -1118,8 +1119,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "lilo-making-a-wish",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 009",
             interpretation: None,
             tests: [
@@ -1129,8 +1130,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mad-hatter-gracious-host",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 086",
             interpretation: None,
             tests: [
@@ -1140,8 +1141,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "magic-broom-bucket-brigade",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 047",
             interpretation: None,
             tests: [
@@ -1151,8 +1152,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "magic-golden-flower",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 169",
             interpretation: None,
             tests: [
@@ -1161,8 +1162,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "magic-mirror",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 066",
             interpretation: None,
             tests: [
@@ -1172,8 +1173,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maleficent-biding-her-time",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 048",
             interpretation: None,
             tests: [
@@ -1183,8 +1184,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maleficent-monstrous-dragon",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 113",
             interpretation: None,
             tests: [
@@ -1193,8 +1194,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maleficent-sinister-visitor",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 150",
             interpretation: None,
             tests: [
@@ -1204,8 +1205,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maleficent-sorceress",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 049",
             interpretation: None,
             tests: [
@@ -1215,8 +1216,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maleficent-uninvited",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 151",
             interpretation: None,
             tests: [
@@ -1226,8 +1227,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "marshmallow-persistent-guardian",
-            family: "Banish + Movement",
-            status: "Authored",
+            family: [Banish, Movement],
+            status: Verified,
             reference: "TFC 050",
             interpretation: Some("\"return this card to your hand\" is encoded as destination Hand with destination_owner CardOwner: the card moves itself, so its owner is the controller and no owner query is needed."),
             tests: [
@@ -1236,8 +1237,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maui-demigod",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 185",
             interpretation: None,
             tests: [
@@ -1246,8 +1247,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maui-hero-to-all",
-            family: "Keywords: Rush, Reckless",
-            status: "Authored",
+            family: [Rush, Reckless],
+            status: Encoded,
             reference: "TFC 114, 212",
             interpretation: None,
             tests: [
@@ -1259,8 +1260,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maurice-world-famous-inventor",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 152",
             interpretation: None,
             tests: [
@@ -1269,8 +1270,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maximus-palace-horse",
-            family: "Keywords: Bodyguard, Support",
-            status: "Authored",
+            family: [Bodyguard, Support],
+            status: Encoded,
             reference: "TFC 010",
             interpretation: None,
             tests: [
@@ -1282,8 +1283,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "maximus-relentless-pursuer",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 011",
             interpretation: None,
             tests: [
@@ -1292,8 +1293,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "megara-pulling-the-strings",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 087",
             interpretation: None,
             tests: [
@@ -1302,8 +1303,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "merlin-self-appointed-mentor",
-            family: "Keywords: Support",
-            status: "Authored",
+            family: [Support],
+            status: Encoded,
             reference: "TFC 153",
             interpretation: None,
             tests: [
@@ -1313,20 +1314,20 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-artful-rogue",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 088, 210",
             interpretation: None,
             tests: [
                 "set_one_abilities::mickey_artful_rogue_misdirection_blocks_the_targets_next_quest_only",
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "mickey-mouse-brave-little-tailor",
-            family: "Keywords: Evasive",
-            status: "Authored",
+            family: [Evasive],
+            status: Encoded,
             reference: "TFC 115",
             interpretation: None,
             tests: [
@@ -1336,8 +1337,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-detective",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Verified,
             reference: "TFC 154",
             interpretation: None,
             tests: [
@@ -1346,8 +1347,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-musketeer",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 186",
             interpretation: None,
             tests: [
@@ -1357,8 +1358,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-steamboat-pilot",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 089",
             interpretation: None,
             tests: [
@@ -1368,8 +1369,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-true-friend",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Verified,
             reference: "TFC 012",
             interpretation: None,
             tests: [
@@ -1379,8 +1380,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mickey-mouse-wayward-sorcerer",
-            family: "Banish + Movement",
-            status: "Authored",
+            family: [Banish, Movement],
+            status: Verified,
             reference: "TFC 051, 208",
             interpretation: Some("ANIMATE BROOM's reduction is restricted to Broom characters (the printed wording names Broom characters; the Broom classification does not appear on non-characters in Set 1). CEASELESS WORKER uses AnotherControlledVictim: Mickey is not a Broom, so 'one of your Broom characters' is fully covered."),
             tests: [
@@ -1391,8 +1392,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "minnie-mouse-always-classy",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 116",
             interpretation: None,
             tests: [
@@ -1402,8 +1403,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "minnie-mouse-beloved-princess",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 013",
             interpretation: None,
             tests: [
@@ -1413,8 +1414,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "moana-chosen-by-the-ocean",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 117",
             interpretation: None,
             tests: [
@@ -1423,8 +1424,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "moana-of-motunui",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Verified,
             reference: "TFC 014",
             interpretation: None,
             tests: [
@@ -1433,8 +1434,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mother-gothel-selfish-manipulator",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Verified,
             reference: "TFC 090",
             interpretation: None,
             tests: [
@@ -1443,8 +1444,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mother-knows-best",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 095",
             interpretation: None,
             tests: [
@@ -1454,8 +1455,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mr-smee-loyal-first-mate",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 015",
             interpretation: None,
             tests: [
@@ -1465,8 +1466,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mufasa-king-of-the-pride-lands",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 155",
             interpretation: None,
             tests: [
@@ -1476,8 +1477,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mulan-imperial-soldier",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 118",
             interpretation: None,
             tests: [
@@ -1486,8 +1487,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "musketeer-tabard",
-            family: "Draw/discard + Banish",
-            status: "Authored",
+            family: [DrawDiscard, Banish],
+            status: Verified,
             reference: "TFC 203",
             interpretation: None,
             tests: [
@@ -1497,8 +1498,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "olaf-friendly-snowman",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 052",
             interpretation: None,
             tests: [
@@ -1508,8 +1509,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "one-jump-ahead",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Verified,
             reference: "TFC 164",
             interpretation: None,
             tests: [
@@ -1518,8 +1519,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "part-of-your-world",
-            family: "Draw/discard + Movement",
-            status: "Authored",
+            family: [DrawDiscard, Movement],
+            status: Encoded,
             reference: "TFC 030",
             interpretation: None,
             tests: [
@@ -1528,8 +1529,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "pascal-rapunzels-companion",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Verified,
             reference: "TFC 053",
             interpretation: None,
             tests: [
@@ -1539,8 +1540,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "peter-pan-fearless-fighter",
-            family: "Keywords: Rush",
-            status: "Authored",
+            family: [Rush],
+            status: Encoded,
             reference: "TFC 119",
             interpretation: None,
             tests: [
@@ -1550,8 +1551,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "peter-pan-never-landing",
-            family: "Keywords: Evasive",
-            status: "Authored",
+            family: [Evasive],
+            status: Encoded,
             reference: "TFC 091",
             interpretation: None,
             tests: [
@@ -1561,8 +1562,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "philoctetes-trainer-of-heroes",
-            family: "Keywords: Support",
-            status: "Authored",
+            family: [Support],
+            status: Encoded,
             reference: "TFC 156",
             interpretation: None,
             tests: [
@@ -1572,8 +1573,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "plasma-blaster",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Encoded,
             reference: "TFC 204",
             interpretation: None,
             tests: [
@@ -1582,8 +1583,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "poisoned-apple",
-            family: "Banish + Ready/exert",
-            status: "Authored",
+            family: [Banish, ReadyExert],
+            status: Verified,
             reference: "TFC 134",
             interpretation: None,
             tests: [
@@ -1592,8 +1593,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "pongo-ol-rascal",
-            family: "Keywords: Evasive",
-            status: "Authored",
+            family: [Evasive],
+            status: Encoded,
             reference: "TFC 120",
             interpretation: None,
             tests: [
@@ -1603,8 +1604,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "prince-eric-dashing-and-brave",
-            family: "Keywords: Challenger",
-            status: "Authored",
+            family: [Challenger],
+            status: Encoded,
             reference: "TFC 187",
             interpretation: None,
             tests: [
@@ -1613,8 +1614,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "prince-phillip-dragonslayer",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 016",
             interpretation: None,
             tests: [
@@ -1623,8 +1624,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "pumbaa-friendly-warthog",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 017",
             interpretation: None,
             tests: [
@@ -1634,8 +1635,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "rafiki-mysterious-sage",
-            family: "Keywords: Rush",
-            status: "Authored",
+            family: [Rush],
+            status: Encoded,
             reference: "TFC 054",
             interpretation: None,
             tests: [
@@ -1645,8 +1646,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ransack",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 199",
             interpretation: None,
             tests: [
@@ -1656,8 +1657,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "rapunzel-gifted-with-healing",
-            family: "Healing + Draw/discard + Movement",
-            status: "Encoded",
+            family: [Healing, DrawDiscard, Movement],
+            status: Verified,
             reference: "TFC 018",
             interpretation: None,
             tests: [
@@ -1666,8 +1667,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "rapunzel-letting-down-her-hair",
-            family: "Lore",
-            status: "Encoded",
+            family: [Lore],
+            status: Verified,
             reference: "TFC 121",
             interpretation: None,
             tests: [
@@ -1677,8 +1678,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "reflection",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 065",
             interpretation: None,
             tests: [
@@ -1688,8 +1689,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "robin-hood-unrivaled-archer",
-            family: "Draw/discard + Keyword grant",
-            status: "Authored",
+            family: [DrawDiscard, KeywordGrant],
+            status: Verified,
             reference: "TFC 157",
             interpretation: None,
             tests: [
@@ -1698,8 +1699,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "scar-fiery-usurper",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 122",
             interpretation: None,
             tests: [
@@ -1709,8 +1710,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "scar-mastermind",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 158",
             interpretation: None,
             tests: [
@@ -1719,19 +1720,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "scar-shameless-firebrand",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 123",
             interpretation: None,
             tests: [
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "scepter-of-arendelle",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 170",
             interpretation: None,
             tests: [
@@ -1741,8 +1742,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sebastian-court-composer",
-            family: "Keywords: Singer",
-            status: "Authored",
+            family: [Singer],
+            status: Encoded,
             reference: "TFC 019",
             interpretation: None,
             tests: [
@@ -1751,8 +1752,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sergeant-tibbs-courageous-cat",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 124",
             interpretation: None,
             tests: [
@@ -1762,8 +1763,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "shield-of-virtue",
-            family: "Ready/exert",
-            status: "Authored",
+            family: [ReadyExert],
+            status: Encoded,
             reference: "TFC 135",
             interpretation: None,
             tests: [
@@ -1772,8 +1773,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "simba-future-king",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 188",
             interpretation: None,
             tests: [
@@ -1783,8 +1784,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "simba-protective-cub",
-            family: "Keywords: Bodyguard",
-            status: "Authored",
+            family: [Bodyguard],
+            status: Encoded,
             reference: "TFC 020",
             interpretation: None,
             tests: [
@@ -1794,8 +1795,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "simba-returned-king",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 189, 215",
             interpretation: None,
             tests: [
@@ -1804,8 +1805,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "simba-rightful-heir",
-            family: "Banish + Lore",
-            status: "Authored",
+            family: [Banish, Lore],
+            status: Encoded,
             reference: "TFC 190",
             interpretation: None,
             tests: [
@@ -1814,8 +1815,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "smash",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Encoded,
             reference: "TFC 200",
             interpretation: None,
             tests: [
@@ -1824,8 +1825,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "stampede",
-            family: "Damage",
-            status: "Authored",
+            family: [Damage],
+            status: Encoded,
             reference: "TFC 096",
             interpretation: None,
             tests: [
@@ -1834,8 +1835,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "starkey-hooks-henchman",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 191",
             interpretation: None,
             tests: [
@@ -1844,8 +1845,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "steal-from-the-rich",
-            family: "Lore",
-            status: "Authored",
+            family: [Lore],
+            status: Verified,
             reference: "TFC 097",
             interpretation: None,
             tests: [
@@ -1854,8 +1855,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "stitch-abomination",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 125",
             interpretation: None,
             tests: [
@@ -1865,8 +1866,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "stitch-carefree-surfer",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 021, 206",
             interpretation: None,
             tests: [
@@ -1875,8 +1876,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "stitch-new-dog",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 022",
             interpretation: None,
             tests: [
@@ -1886,19 +1887,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "stitch-rock-star",
-            family: "Draw/discard + Ready/exert",
-            status: "Authored",
+            family: [DrawDiscard, ReadyExert],
+            status: Encoded,
             reference: "TFC 023",
             interpretation: None,
             tests: [
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "stolen-scimitar",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Encoded,
             reference: "TFC 102",
             interpretation: None,
             tests: [
@@ -1907,8 +1908,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sudden-chill",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Verified,
             reference: "TFC 098",
             interpretation: None,
             tests: [
@@ -1918,8 +1919,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sven-official-ice-deliverer",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 055",
             interpretation: None,
             tests: [
@@ -1929,8 +1930,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sword-of-truth",
-            family: "Banish",
-            status: "Authored",
+            family: [Banish],
+            status: Encoded,
             reference: "TFC 136",
             interpretation: None,
             tests: [
@@ -1939,8 +1940,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tamatoa-drab-little-crab",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 092",
             interpretation: None,
             tests: [
@@ -1950,8 +1951,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tamatoa-so-shiny",
-            family: "Draw/discard + Movement + Stats",
-            status: "Authored",
+            family: [DrawDiscard, Movement, Stats],
+            status: Verified,
             reference: "TFC 159",
             interpretation: None,
             tests: [
@@ -1960,8 +1961,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tangle",
-            family: "Lore",
-            status: "Authored",
+            family: [Lore],
+            status: Encoded,
             reference: "TFC 133",
             interpretation: None,
             tests: [
@@ -1970,8 +1971,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "te-ka-heartless",
-            family: "Banish + Lore",
-            status: "Authored",
+            family: [Banish, Lore],
+            status: Encoded,
             reference: "TFC 192",
             interpretation: None,
             tests: [
@@ -1980,8 +1981,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "te-ka-the-burning-one",
-            family: "Keywords: Reckless",
-            status: "Authored",
+            family: [Reckless],
+            status: Encoded,
             reference: "TFC 126",
             interpretation: None,
             tests: [
@@ -1991,8 +1992,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "the-beast-is-mine",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 099",
             interpretation: None,
             tests: [
@@ -2002,8 +2003,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "the-queen-wicked-and-vain",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 056",
             interpretation: None,
             tests: [
@@ -2013,8 +2014,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "the-wardrobe-belles-confidant",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 057",
             interpretation: None,
             tests: [
@@ -2024,8 +2025,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tigger-wonderful-thing",
-            family: "Keywords: Evasive",
-            status: "Authored",
+            family: [Evasive],
+            status: Encoded,
             reference: "TFC 127",
             interpretation: None,
             tests: [
@@ -2035,8 +2036,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "timon-grub-rustler",
-            family: "Healing + Movement",
-            status: "Authored",
+            family: [Healing, Movement],
+            status: Encoded,
             reference: "TFC 024",
             interpretation: None,
             tests: [
@@ -2045,19 +2046,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tinker-bell-giant-fairy",
-            family: "Damage + Banish",
-            status: "Authored",
+            family: [Damage, Banish],
+            status: Encoded,
             reference: "TFC 193, 216",
             interpretation: None,
             tests: [
-            
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",],
+                "turn_actions::shift_inherits_drying_from_a_drying_target",
+            ],
         ),
         CoverageEntry(
             id: "tinker-bell-most-helpful",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 093",
             interpretation: None,
             tests: [
@@ -2067,8 +2068,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tinker-bell-peter-pans-ally",
-            family: "Unclassified",
-            status: "Authored",
+            family: [Unclassified],
+            status: Encoded,
             reference: "TFC 058",
             interpretation: None,
             tests: [
@@ -2078,8 +2079,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "tinker-bell-tiny-tactician",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 194",
             interpretation: None,
             tests: [
@@ -2089,8 +2090,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "triton-the-sea-king",
-            family: "Vanilla",
-            status: "Encoded",
+            family: [Vanilla],
+            status: Encoded,
             reference: "TFC 160",
             interpretation: None,
             tests: [
@@ -2100,8 +2101,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ursula-power-hungry",
-            family: "Draw/discard + Lore",
-            status: "Authored",
+            family: [DrawDiscard, Lore],
+            status: Verified,
             reference: "TFC 059",
             interpretation: None,
             tests: [
@@ -2110,8 +2111,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ursulas-cauldron",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 067",
             interpretation: None,
             tests: [
@@ -2121,8 +2122,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ursulas-shell-necklace",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 034",
             interpretation: None,
             tests: [
@@ -2132,8 +2133,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "vicious-betrayal",
-            family: "Stats",
-            status: "Authored",
+            family: [Stats],
+            status: Verified,
             reference: "TFC 100",
             interpretation: None,
             tests: [
@@ -2142,8 +2143,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "white-rabbits-pocket-watch",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 068",
             interpretation: None,
             tests: [
@@ -2153,8 +2154,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "work-together",
-            family: "Keyword grant",
-            status: "Authored",
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "TFC 165",
             interpretation: None,
             tests: [
@@ -2164,8 +2165,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "you-have-forgotten-me",
-            family: "Draw/discard",
-            status: "Authored",
+            family: [DrawDiscard],
+            status: Encoded,
             reference: "TFC 031",
             interpretation: None,
             tests: [
@@ -2175,8 +2176,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "yzma-alchemist",
-            family: "Movement",
-            status: "Authored",
+            family: [Movement],
+            status: Encoded,
             reference: "TFC 060",
             interpretation: None,
             tests: [
@@ -2186,8 +2187,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "zeus-god-of-lightning",
-            family: "Keywords: Rush, Challenger",
-            status: "Authored",
+            family: [Rush, Challenger],
+            status: Encoded,
             reference: "TFC 061",
             interpretation: None,
             tests: [

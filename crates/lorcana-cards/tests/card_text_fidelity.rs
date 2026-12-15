@@ -18,8 +18,7 @@ mod support;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde::Deserialize;
-
+use lorcana_cards::coverage::CoverageMatrix;
 use lorcana_cards::registry::CardRegistry;
 use lorcana_core::schema::CardDefinition;
 
@@ -31,32 +30,6 @@ fn definitions() -> Vec<CardDefinition> {
 }
 
 fn allowlisted_ids() -> BTreeSet<String> {
-    #[derive(Deserialize, Debug)]
-    #[serde(deny_unknown_fields)]
-    struct CoverageMatrix {
-        entries: Vec<CoverageEntry>,
-    }
-
-    #[derive(Deserialize, Debug)]
-    #[serde(deny_unknown_fields)]
-    struct CoverageEntry {
-        id: String,
-        #[serde(default)]
-        #[expect(dead_code)]
-        family: String,
-        #[serde(default)]
-        #[expect(dead_code)]
-        status: String,
-        #[serde(default)]
-        #[expect(dead_code)]
-        reference: String,
-        #[serde(default)]
-        interpretation: Option<String>,
-        #[serde(default)]
-        #[expect(dead_code)]
-        tests: Vec<String>,
-    }
-
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")

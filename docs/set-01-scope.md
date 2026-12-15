@@ -135,9 +135,9 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 - Do not create separate gameplay definitions for Enchanted alternate arts.
 - Card files must be in the canonical layout produced by
   `lorcana-cli fmt` (the `fmt --check` gate enforces it). `fmt` only rewrites
-  top-level `cards/*.ron`; `cards/sets/set-1.ron`, `set-1-coverage.ron`, and
-  `set-1-drafts.ron` stay hand-formatted because they carry comments and
-  provenance the formatter would drop, and test fixtures are never touched.
+  top-level `cards/*.ron`; `cards/sets/set-1.ron` and `set-1-coverage.ron`
+  stay hand-formatted because they carry comments and provenance the
+  formatter would drop, and test fixtures are never touched.
 - Display-text fidelity is audited by
   `crates/lorcana-cards/tests/card_text_fidelity.rs` over
   `CardDefinition::rules_text()`: a hard ability-name
@@ -151,40 +151,39 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 
 The catalog scaffold (`cards/` with the `set-1.ron` manifest and one file per
 base gameplay card, plus the machine-checked coverage matrix at
-`cards/sets/set-1-coverage.ron`) is generated from the Lorcast Set 1 API and
-LorcanaJSON (official app data) by `scripts/generate-set-one-catalog.py` and
-verified by `crates/lorcana-cards/tests/set_one_catalog.rs`. Generated
-statistics, printings, and text are research data until the official-text
-review (task 5.2). The script emits typed keyword instances (the nine Set 1
-keywords with their printed values), song play options, and the manual-encoding worklist
-`cards/sets/set-1-triage.md` (typed abilities, effects, clarifications, and
-errata per card). High-confidence typed clauses can be auto-applied by
-`scripts/apply-set-one-drafts.py`; unsupported or ambiguous abilities still
-require hand encoding in behavior-family batches.
+`cards/sets/set-1-coverage.ron`) was initially generated from the Lorcast Set
+1 API and LorcanaJSON (official app data) by
+`scripts/generate-set-one-catalog.py`. It is verified by
+`crates/lorcana-cards/tests/set_one_catalog.rs`. Generated statistics,
+printings, and text are research data until official-text review; unsupported
+or ambiguous abilities still require hand encoding in behavior-family
+batches.
 
-The encoding workflow is tool-assisted but human-gated:
+The coverage matrix is the single committed source for per-card status. Its
+status and behavior families are typed enums, and every entry links an
+official reference plus behavior tests. Statuses have evidence-based meanings:
 
-- The worklist marks machine-drafted RON snippets for templatable ability
-  and effect text as `draft:`. A regression test parses every draft block
-  through the real effect and ability types, so a draft that no longer
-  matches the schema fails CI. `Pending` → `Authored` means the typed
-  mechanics data is present; `Authored` → `Encoded` still requires verified
-  official text, linked behavior tests, and completion review (task 5.2).
-- `lorcana-cli` is the development entry point: `show` inspects one
-  definition, `triage` lists outstanding cards by behavior family,
-  `gaps` reports unencoded or untested cards, and `primitives` prints the
-  effect, trigger, cost, and play-option vocabulary as example RON
-  generated from typed sample values.
-- Text-pattern matching exists only in offline tooling; the engine never
-  parses card text at runtime.
+- `Pending`: any ability or effect still has an `Unencoded` placeholder.
+- `Encoded`: no placeholder remains, but no referenced test body exercises
+  the card.
+- `Verified`: no placeholder remains and at least one referenced test body
+  exercises the card.
 
-Templates are wording-keyed and set-agnostic: they match normalized
-mechanics text, never set-specific data, so a template written for Set 1
-carries into later sets unchanged (later sets reuse the same effect
-wording and add keywords additively). Template extension is
-coverage-driven — the generator reports unmatched text clusters — and
-each template keeps an example fixture so it stays tested even when no
-current card matches it.
+A referenced test must exist and its body must mention the quoted definition
+ID; naming a family test that never plays the card is not coverage. The
+ordinary matrix test rejects dangling references and statuses that contradict
+this evidence. `set_one_completeness_reports_outstanding_gaps` reports every
+non-`Verified` card and remains ignored until all 204 entries are `Verified`,
+at which point it becomes the enforced completion gate.
+
+`lorcana-cli` computes worklists from the current matrix, card files, and test
+sources on demand: `show` inspects one definition, `triage` groups entries by
+behavior family and filters by typed status, `gaps` reports `Pending` and
+`Encoded` cards, and `primitives` prints the effect, trigger, cost, and
+play-option vocabulary as example RON generated from typed sample values.
+Generated triage reports and machine-draft catalogs are not committed, so no
+second status source can drift from the matrix. Text-pattern matching exists
+only in offline tooling; the engine never parses card text at runtime.
 
 The generation write model is append-only: once a card file exists, the
 generator may add missing printing entries but never rewrites the

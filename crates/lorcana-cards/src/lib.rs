@@ -3,6 +3,7 @@
 //! This crate owns filesystem access. The core engine consumes an already
 //! validated registry.
 
+pub mod coverage;
 pub mod diagnostics;
 pub mod format;
 pub mod loader;
