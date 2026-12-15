@@ -1,0 +1,839 @@
+//! Effect primitives: the state mutations one resolving clause performs,
+//! from payments and damage to movement, reveals, and play-for-effect.
+
+use super::PaymentFlow;
+use super::Resolver;
+use crate::expression::cost::{CostExpr, Placement};
+use crate::expression::effects::{
+    AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, ModifierCharacteristic, ObjectTarget,
+    RevealSource, ValueTiming,
+};
+use crate::expression::keyword::KeywordKind;
+use crate::expression::values::{
+    BindingId, Characteristic, Duration, EffectStepId, EventKind, PaymentPurpose, PlayerRef,
+    Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
+};
+use crate::resolution::error::ResolutionError;
+use crate::resolution::step::{EffectCursor, ResolutionStep, SelectionAction};
+use crate::state::events::EventCause;
+use crate::state::planner::{pay_cost, DeterministicChoices, PaymentChoices, PaymentContext};
+use crate::state::queue::EffectContext;
+use crate::state::{
+    Binding, CardInstanceId, GameState, ObjectInstanceId, PlayerId, ResolutionContext, Visibility,
+};
+
+impl Resolver {
+    /// Moves the answered cards to the destination zone, recording events.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn move_cards(
+        cards: &[CardInstanceId],
+        destination: Zone,
+        placement: Placement,
+        destination_owner: DestinationOwner,
+        reveal: bool,
+        enter_exerted: bool,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let visibility = match destination {
+            Zone::Play | Zone::Discard => Visibility::FaceUp,
+            Zone::Hand | Zone::Deck | Zone::Inkwell => Visibility::FaceDown,
+            Zone::Bag => {
+                return Err(ResolutionError::Unsupported(
+                    "cards never move into the bag; the bag holds resolving effects",
+                ));
+            }
+        };
+        let visibility = if reveal { Visibility::Revealed } else { visibility };
+        // Bottom placement lands the group underneath the existing contents,
+        // in the submitted order from bottom to top.
+        if destination == Zone::Deck && placement == Placement::Bottom {
+            let mut bottom_first: Vec<CardInstanceId> = cards.to_vec();
+            bottom_first.reverse();
+            for card in bottom_first {
+                Self::move_one_card(
+                    card,
+                    destination,
+                    destination_owner,
+                    visibility,
+                    enter_exerted,
+                    context,
+                    state,
+                )?;
+                let owner = state.instances.get(&card).map(|instance| instance.owner).ok_or(
+                    ResolutionError::State(crate::state::GameStateError::UnknownCard(card)),
+                )?;
+                state.zones.move_to_deck_bottom(card, owner).map_err(ResolutionError::from)?;
+            }
+            return Ok(());
+        }
+        for card in cards {
+            Self::move_one_card(
+                *card,
+                destination,
+                destination_owner,
+                visibility,
+                enter_exerted,
+                context,
+                state,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Moves one card, resolving the destination owner and recording the
+    /// zone-change event. Ink landing exerted cannot pay until it is
+    /// legally readied (CR 7.5.6).
+    #[allow(clippy::too_many_arguments)]
+    fn move_one_card(
+        card: CardInstanceId,
+        destination: Zone,
+        destination_owner: DestinationOwner,
+        visibility: Visibility,
+        enter_exerted: bool,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let Some(instance) = state.instances.get(&card) else {
+            return Err(ResolutionError::State(crate::state::GameStateError::UnknownCard(card)));
+        };
+        let origin = instance.location;
+        let owner = match destination_owner {
+            DestinationOwner::EffectController => context.controller,
+            DestinationOwner::CardOwner => instance.owner,
+            DestinationOwner::IteratedPlayer => {
+                context.iterated_player.unwrap_or(context.controller)
+            }
+        };
+        let controller = if destination == Zone::Play { Some(context.controller) } else { None };
+        state.move_card(card, destination, owner, visibility, controller)?;
+        if destination == Zone::Inkwell && enter_exerted {
+            state.set_ink_ready_in_place(card, false)?;
+        }
+        let kind = match (origin.map(|l| l.zone), destination) {
+            (Some(Zone::Play), _) => EventKind::CardLeftPlay,
+            (_, Zone::Play) => EventKind::PlayedCard,
+            _ => EventKind::CardMoved,
+        };
+        // A play's event provenance names the in-play object created for
+        // the card, matching command-driven plays.
+        let event_source =
+            if destination == Zone::Play { state.object_for_instance(card) } else { None };
+        Self::record_card_event(state, kind, context, event_source, &[card])?;
+        Ok(())
+    }
+
+    /// Discards the answered cards to their owners' discard piles.
+    pub(super) fn discard_cards(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for card in cards {
+            let Some(instance) = state.instances.get(card) else { continue };
+            let owner = instance.owner;
+            state.move_card(*card, Zone::Discard, owner, Visibility::FaceUp, None)?;
+            Self::record_card_event(state, EventKind::CardDiscarded, context, None, &[*card])?;
+        }
+        Ok(())
+    }
+
+    /// Attempts a pay-then cost through the payment planner.
+    pub(super) fn pay_for_effect(
+        cost: &CostExpr,
+        context: &EffectContext,
+        state: &mut GameState,
+        branch: Option<usize>,
+    ) -> Result<PaymentFlow, ResolutionError> {
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            context.controller,
+            context.source,
+            EventCause::Ability,
+        );
+        let mut choices: Box<dyn PaymentChoices> = match branch {
+            Some(index) => Box::new(FixedBranchChoice::new(index)),
+            None => Box::new(DeterministicChoices),
+        };
+        match pay_cost(state, cost, &ctx, choices.as_mut()) {
+            Ok(record) => Ok(PaymentFlow::Paid(Box::new(record))),
+            // A cost the player cannot pay is a recorded outcome, not a
+            // machine failure (CR 6.1.5.1). Cost shapes the planner cannot
+            // express stay loud as unsupported values.
+            Err(crate::state::GameStateError::InvalidMove(reason)) => {
+                Ok(PaymentFlow::Unpayable(reason))
+            }
+            Err(error) => Err(ResolutionError::State(error)),
+        }
+    }
+
+    /// Applies a characteristic modifier to the referenced objects.
+    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_arguments)]
+    /// Applies a modifier to the resolved objects.
+    pub(super) fn apply_modifier_to_objects(
+        &mut self,
+        objects: Vec<ObjectInstanceId>,
+        characteristic: ModifierCharacteristic,
+        amount: &ValueTiming,
+        operation: crate::expression::effects::ModifierOperation,
+        duration: &Duration,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let rule_permission = match characteristic {
+            ModifierCharacteristic::CanQuest => Some(crate::expression::ability::Permission::Quest),
+            ModifierCharacteristic::CanChallenge => {
+                Some(crate::expression::ability::Permission::Challenge)
+            }
+            ModifierCharacteristic::CanReady => Some(crate::expression::ability::Permission::Ready),
+            ModifierCharacteristic::Strength
+            | ModifierCharacteristic::Willpower
+            | ModifierCharacteristic::Lore => None,
+        };
+        if let Some(permission) = rule_permission {
+            if operation != crate::expression::effects::ModifierOperation::Set {
+                return Err(ResolutionError::Unsupported(
+                    "rule modifiers only support setting permission to false",
+                ));
+            }
+            let ValueTiming::Resolved(value) = amount else {
+                return Err(ResolutionError::Unsupported(
+                    "rule modifiers require a resolved false permission value",
+                ));
+            };
+            if self.evaluate_value(value, context, state)? != 0 {
+                return Err(ResolutionError::Unsupported(
+                    "granting rules permissions is not a meaningful generated modifier",
+                ));
+            }
+            for object in objects {
+                if !state.objects.contains_key(&object) {
+                    continue;
+                }
+                state.add_rule_modifier(
+                    object,
+                    permission,
+                    None,
+                    duration.clone(),
+                    context.generation_event,
+                )?;
+            }
+            return Ok(());
+        }
+        let characteristic = match characteristic {
+            ModifierCharacteristic::Strength => Characteristic::Strength,
+            ModifierCharacteristic::Willpower => Characteristic::Willpower,
+            ModifierCharacteristic::Lore => Characteristic::Lore,
+            ModifierCharacteristic::CanQuest
+            | ModifierCharacteristic::CanChallenge
+            | ModifierCharacteristic::CanReady => unreachable!("rule modifiers returned above"),
+        };
+        let operation = match operation {
+            crate::expression::effects::ModifierOperation::Add => {
+                crate::state::ModifierOperation::Add
+            }
+            crate::expression::effects::ModifierOperation::Subtract => {
+                crate::state::ModifierOperation::Subtract
+            }
+            crate::expression::effects::ModifierOperation::Set => {
+                crate::state::ModifierOperation::Set
+            }
+        };
+        // Resolved amounts are evaluated once here, with the resolution
+        // context available, then stored as a constant. Continuous amounts
+        // re-evaluate from state; bindings do not outlive the resolution, so
+        // a continuous expression that needs one fails loudly at query time.
+        let (amount_expr, timing) = match amount {
+            ValueTiming::Resolved(expr) => {
+                let evaluated = self.evaluate_value(expr, context, state)?;
+                let fixed = i32::try_from(evaluated).map_err(|_| {
+                    ResolutionError::State(crate::state::GameStateError::IntegerOverflow)
+                })?;
+                (ValueExpr::Fixed(fixed), crate::state::AmountTiming::ResolvedOnce)
+            }
+            ValueTiming::Current(expr) => {
+                ((**expr).clone(), crate::state::AmountTiming::Continuous)
+            }
+        };
+        for object in objects {
+            if !state.objects.contains_key(&object) {
+                continue;
+            }
+            state.add_modifier(
+                object,
+                characteristic,
+                operation,
+                amount_expr.clone(),
+                timing,
+                None,
+                duration.clone(),
+                crate::state::ApplicationMode::AppliedAtResolution,
+                context.generation_event,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Grants a complete named ability to the resolved objects.
+    pub(super) fn grant_ability_to_objects(
+        objects: Vec<ObjectInstanceId>,
+        ability: &crate::expression::ability::AbilityId,
+        duration: &Duration,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in objects {
+            if !state.objects.contains_key(&object) {
+                continue;
+            }
+            state.create_ability_instance(object, ability.clone(), context.controller)?;
+            // The grant's duration is tracked as a generated effect so the
+            // duration work (task 4.1) can expire it.
+            state.create_generated_effect(
+                Some(object),
+                context.controller,
+                duration.clone(),
+                None,
+                context.generation_event,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Grants a typed keyword instance to the resolved objects. The
+    /// granting object anchors `IndefiniteWhileSourceInPlay` grants.
+    pub(super) fn grant_keyword_to_objects(
+        objects: Vec<ObjectInstanceId>,
+        keyword: &crate::expression::keyword::Keyword,
+        duration: &Duration,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in objects {
+            if !state.objects.contains_key(&object) {
+                continue;
+            }
+            state.grant_keyword(
+                object,
+                keyword.clone(),
+                context.source,
+                duration.clone(),
+                context.controller,
+                context.generation_event,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Deals or puts damage on the targeted objects.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parameters mirror the damage effect node's fields"
+    )]
+    pub(super) fn damage_step(
+        &mut self,
+        target: &ObjectTarget,
+        amount: &AmountSpec,
+        source: Option<ObjectInstanceId>,
+        bind: Option<BindingId>,
+        step_id: EffectStepId,
+        cursor: &mut EffectCursor,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
+        if let ObjectTarget::Select(selection) = target {
+            let AmountSpec::Exactly(expr) = amount else {
+                return Err(ResolutionError::Unsupported(
+                    "up-to damage amounts need the choice work (task 2.1)",
+                ));
+            };
+            let evaluated = self.evaluate_value(expr, context, state)?;
+            let amount = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+            let step = self.card_selection_step(
+                selection,
+                bind,
+                Some(SelectionAction::Damage { amount, source }),
+                cursor,
+                state,
+            )?;
+            return Ok(step);
+        }
+        let objects = self.resolve_object_target(target, context, state)?;
+        let AmountSpec::Exactly(expr) = amount else {
+            return Err(ResolutionError::Unsupported(
+                "up-to damage amounts need the choice work (task 2.1)",
+            ));
+        };
+        let evaluated = self.evaluate_value(expr, context, state)?;
+        let damage = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+        let total = Self::apply_damage(&objects, damage, source, context, state)?;
+        let affected_cards = Self::top_cards_of(&objects, state);
+        self.record_outcome(step_id, |outcome| {
+            outcome.amount_gained = i64::from(total);
+            outcome.affected = affected_cards;
+        });
+        self.bind_value(bind, i64::from(total));
+        Ok(None)
+    }
+
+    /// Applies `amount` damage to each object, returning the total actually
+    /// dealt, with one provenance-bearing event for the batch.
+    pub(super) fn apply_damage(
+        objects: &[ObjectInstanceId],
+        amount: u32,
+        source: Option<ObjectInstanceId>,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<u32, ResolutionError> {
+        let mut total: u32 = 0;
+        for object in objects {
+            let Some(game_object) = state.objects.get_mut(object) else { continue };
+            let before = game_object.damage;
+            game_object.damage = before.saturating_add(amount);
+            if game_object.damage > before {
+                total += game_object.damage - before;
+            }
+        }
+        if total > 0 {
+            let affected_cards: Vec<CardInstanceId> =
+                Self::top_cards_of(objects, state).into_iter().collect();
+            // An explicit damage source is the event's provenance; absent
+            // one, the effect's own source is responsible for the damage.
+            Self::record_event_parts(
+                state,
+                EventKind::DamageDealt,
+                source.or(context.source),
+                context,
+                affected_cards,
+                &[],
+            )?;
+        }
+        Ok(total)
+    }
+
+    /// The in-play objects for the answered cards, deduplicated.
+    pub(super) fn objects_of_cards(
+        cards: &[CardInstanceId],
+        state: &GameState,
+    ) -> Vec<ObjectInstanceId> {
+        let mut objects = Vec::new();
+        for card in cards {
+            if let Some(object) = state.object_for_instance(*card) {
+                if !objects.contains(&object) {
+                    objects.push(object);
+                }
+            }
+        }
+        objects
+    }
+
+    /// Exerts the selected objects, recording one event per exerted object.
+    pub(super) fn exert_selected_objects(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            if state.objects.contains_key(&object) && state.exert_object(object).is_ok() {
+                Self::record_event(state, EventKind::ObjectExerted, context, &[object], &[])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Readies the selected objects, recording one event per readied object.
+    pub(super) fn ready_selected_objects(
+        cards: &[CardInstanceId],
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            if state.objects.contains_key(&object) && state.ready_object(object).is_ok() {
+                Self::record_event(state, EventKind::ObjectReadied, context, &[object], &[])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Banishes the selected objects with effect provenance, mirroring the
+    /// direct `Banish` clause's event details.
+    pub(super) fn banish_selected_objects(
+        cards: &[CardInstanceId],
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        for object in Self::objects_of_cards(cards, state) {
+            let Some(game_object) = state.objects.get(&object) else { continue };
+            let victim_controller = game_object.controller;
+            let Some(top) = game_object.top_instance() else { continue };
+            let mut subject_keywords = Vec::new();
+            for kind in KeywordKind::ALL {
+                if state.has_keyword(object, kind)? {
+                    subject_keywords.push(kind);
+                }
+            }
+            let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
+                continue;
+            };
+            if state.move_object(object, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
+                state
+                    .record_event_with_banishment_details(
+                        EventKind::Banished,
+                        Some(object),
+                        EventCause::Ability,
+                        victim_controller,
+                        vec![top],
+                        None,
+                        subject_keywords,
+                    )
+                    .map_err(ResolutionError::from)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes damage from each of the given objects, returning the total
+    /// amount actually removed.
+    ///
+    /// The amount applies per object, mirroring the dealing side: "remove
+    /// up to 3 damage from each of your characters" lets every character
+    /// lose up to 3 independently (CR 5.2.4 "each" wording). Removal is
+    /// beneficial-only, so the deterministic amount is the maximum the
+    /// object's damage allows; no Set 1 interaction rewards removing less.
+    /// Dealing damage up to N stays a loud unsupported case because choosing
+    /// less can be strategic.
+    pub(super) fn remove_damage(
+        &mut self,
+        objects: &[ObjectInstanceId],
+        amount: &AmountSpec,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<u32, ResolutionError> {
+        let expr = match amount {
+            AmountSpec::Exactly(expr) | AmountSpec::UpTo(expr) => expr,
+        };
+        let evaluated = self.evaluate_value(expr, context, state)?;
+        let limit = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+        let mut removed_total: u32 = 0;
+        let mut damaged_objects = Vec::new();
+        for object in objects {
+            let Some(game_object) = state.objects.get_mut(object) else { continue };
+            let removed = game_object.damage.min(limit);
+            game_object.damage -= removed;
+            removed_total += removed;
+            if removed > 0 {
+                damaged_objects.push(*object);
+            }
+        }
+        if !damaged_objects.is_empty() {
+            Self::record_event(state, EventKind::DamageRemoved, context, &damaged_objects, &[])?;
+        }
+        Ok(removed_total)
+    }
+
+    /// Looks at cards from a source, privately known to the chooser, and
+    /// returns them for binding.
+    pub(super) fn look_at_cards(
+        from: &RevealSource,
+        quantity: Quantity,
+        resolution: &ResolutionContext,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<Vec<CardInstanceId>, ResolutionError> {
+        // Both bounded quantities look at up to the counted cards.
+        let wanted = match quantity {
+            Quantity::Exactly(n) | Quantity::UpTo(n) => usize::try_from(n).unwrap_or(usize::MAX),
+            _ => usize::MAX,
+        };
+        let mut cards: Vec<CardInstanceId> = match from {
+            RevealSource::TopOfDeck { count, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let deck = state.zones.cards_in_zone(Zone::Deck, owner_player)?;
+                let count = usize::try_from(*count).unwrap_or(usize::MAX).min(deck.len());
+                deck[deck.len() - count..].to_vec()
+            }
+            RevealSource::Group(name) => match resolution.binding(name) {
+                Some(Binding::Cards(cards)) => cards.iter().copied().collect(),
+                _ => return Err(ResolutionError::UnknownBinding(name.clone())),
+            },
+            RevealSource::Zone { zone, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                state
+                    .zones
+                    .cards_in_zone(*zone, owner_player)?
+                    .iter()
+                    .rev()
+                    .copied()
+                    .take(wanted)
+                    .collect()
+            }
+        };
+        cards.truncate(wanted);
+        for card in &cards {
+            state.set_visibility(*card, Visibility::PrivatelyKnown(context.controller))?;
+        }
+        Ok(cards)
+    }
+
+    /// Reveals cards from a zone, the top of a deck, or a bound group.
+    pub(super) fn reveal_cards(
+        &mut self,
+        from: &RevealSource,
+        visibility: SelectionVisibility,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<Vec<CardInstanceId>, ResolutionError> {
+        let cards: Vec<CardInstanceId> = match from {
+            RevealSource::Zone { zone, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                state
+                    .zones
+                    .cards_in_zone(*zone, owner_player)
+                    .map_err(ResolutionError::from)?
+                    .to_vec()
+            }
+            RevealSource::TopOfDeck { count, owner } => {
+                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let deck = state
+                    .zones
+                    .cards_in_zone(Zone::Deck, owner_player)
+                    .map_err(ResolutionError::from)?;
+                let count = usize::try_from(*count).unwrap_or(usize::MAX).min(deck.len());
+                deck[deck.len() - count..].to_vec()
+            }
+            RevealSource::Group(name) => match self.context.binding(name) {
+                Some(Binding::Cards(cards)) => cards.iter().copied().collect(),
+                _ => return Err(ResolutionError::UnknownBinding(name.clone())),
+            },
+        };
+        let viewer = match visibility {
+            SelectionVisibility::Public => None,
+            SelectionVisibility::PrivateToChooser => Some(context.controller),
+        };
+        for card in &cards {
+            state.reveal(*card, viewer)?;
+        }
+        // Reveals are observable: the provenance event lists exactly the
+        // cards that became known, while private looks record nothing.
+        Self::record_card_event(state, EventKind::CardRevealed, context, None, &cards)?;
+        Ok(cards)
+    }
+
+    /// Plays referenced cards through the shared payment algebra and the
+    /// normal entered-play event shape. Actions become nested work with a
+    /// follow-up move to the discard after their effects finish. Every
+    /// candidate is validated against the play's typed restrictions before
+    /// any candidate pays or moves, so a refused candidate never leaves a
+    /// partial play behind (CR 1.5.5.3).
+    pub(super) fn play_cards_for_effect(
+        &mut self,
+        reference: &ReferenceExpr,
+        player: PlayerRef,
+        play_cost: &EffectPlayCost,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let player = Self::resolve_player(player, context, state)?;
+        let cards = self.resolve_reference_cards(reference, context, state)?;
+        let source_zone = restrictions.source_zone.unwrap_or(Zone::Hand);
+        if source_zone != Zone::Hand {
+            return Err(ResolutionError::Unsupported(
+                "effect-initiated plays from zones other than the hand are not implemented",
+            ));
+        }
+        let mut resolved = Vec::with_capacity(cards.len());
+        for card in cards {
+            let (definition_id, owner, location) = {
+                let instance = state.instances.get(&card).ok_or(ResolutionError::State(
+                    crate::state::GameStateError::UnknownCard(card),
+                ))?;
+                (
+                    instance.definition_id.clone(),
+                    instance.owner,
+                    instance.location.ok_or(ResolutionError::State(
+                        crate::state::GameStateError::NotInZone(card),
+                    ))?,
+                )
+            };
+            if location.zone != source_zone || location.owner != player {
+                return Err(ResolutionError::Unsupported(
+                    "effect-initiated plays currently require the referenced card in its player's hand",
+                ));
+            }
+            let definition = state
+                .definitions
+                .get(&definition_id)
+                .ok_or_else(|| {
+                    ResolutionError::State(crate::state::GameStateError::UnknownDefinition(
+                        definition_id.clone(),
+                    ))
+                })?
+                .clone();
+            Self::check_play_restrictions(card, &definition, restrictions)?;
+            resolved.push((card, owner, location, definition));
+        }
+        for (card, owner, location, definition) in resolved {
+            self.play_one_card_for_effect(
+                card,
+                owner,
+                location,
+                &definition,
+                play_cost,
+                player,
+                context,
+                state,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Pays for, moves, and announces one already-validated candidate, and
+    /// schedules an action's effect as nested work.
+    #[allow(clippy::too_many_arguments)]
+    fn play_one_card_for_effect(
+        &mut self,
+        card: CardInstanceId,
+        owner: PlayerId,
+        location: crate::state::ZoneLocation,
+        definition: &crate::schema::CardDefinition,
+        play_cost: &EffectPlayCost,
+        player: PlayerId,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let (cost, purpose) = match play_cost {
+            EffectPlayCost::Normal => (
+                CostExpr::Ink(ValueExpr::Fixed(i32::from(definition.cost))),
+                PaymentPurpose::PlayCard,
+            ),
+            EffectPlayCost::Free => (CostExpr::None, PaymentPurpose::AlternateCost),
+            EffectPlayCost::AlternateCost(cost) => {
+                ((**cost).clone(), PaymentPurpose::AlternateCost)
+            }
+        };
+        let payment_context = PaymentContext::play(purpose, player, card, EventCause::Ability);
+        pay_cost(state, &cost, &payment_context, &mut DeterministicChoices)?;
+        state.move_card_in_place(card, Zone::Play, owner, Visibility::FaceUp, Some(player))?;
+        let object = state.object_for_instance(card);
+        if matches!(definition.kind, crate::schema::CardKind::Character { .. }) {
+            if let Some(object_id) = object {
+                if let Some(object) = state.objects.get_mut(&object_id) {
+                    object.drying = true;
+                }
+            }
+        }
+        let generated_effect = match context.usage_key {
+            Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
+            _ => None,
+        };
+        state.record_event(
+            EventKind::PlayedCard,
+            object,
+            EventCause::Ability,
+            player,
+            vec![card],
+            Vec::new(),
+            Some(location),
+            Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
+            None,
+            generated_effect,
+            None,
+        )?;
+
+        if matches!(definition.kind, crate::schema::CardKind::Action { .. }) {
+            let mut clauses = definition.effects.clone();
+            clauses.push(EffectExpr::MoveReferencedCards {
+                reference: ReferenceExpr::TriggeringCard,
+                expected_zone: Some(Zone::Play),
+                destination: Zone::Discard,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                reveal: false,
+                enter_exerted: false,
+                bind: None,
+            });
+            let nested_context = EffectContext {
+                source: object,
+                controller: player,
+                triggering_card: Some(card),
+                triggering_player: Some(player),
+                generation_event: None,
+                iterated_player: None,
+                usage_key: None,
+            };
+            self.schedule_nested_action(EffectExpr::Sequence(clauses), nested_context);
+        }
+        Ok(())
+    }
+
+    /// Checks one candidate against the play's typed restrictions. The
+    /// printed cost decides legality: payment modifiers and free plays
+    /// adjust the amount paid only (CR 1.5.4, CR 4.3.5, CR 4.3.6).
+    fn check_play_restrictions(
+        card: CardInstanceId,
+        definition: &crate::schema::CardDefinition,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+    ) -> Result<(), ResolutionError> {
+        if let Some(kind) = restrictions.kind {
+            let matches = match kind {
+                crate::expression::values::KindFilter::Any => true,
+                crate::expression::values::KindFilter::Character => {
+                    matches!(definition.kind, crate::schema::CardKind::Character { .. })
+                }
+                crate::expression::values::KindFilter::Action => {
+                    matches!(definition.kind, crate::schema::CardKind::Action { .. })
+                }
+                crate::expression::values::KindFilter::Song => {
+                    matches!(definition.kind, crate::schema::CardKind::Action { song: true })
+                }
+                crate::expression::values::KindFilter::Item => {
+                    matches!(definition.kind, crate::schema::CardKind::Item)
+                }
+            };
+            if !matches {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "card kind filter",
+                });
+            }
+        }
+        if let Some(required) = &restrictions.classifications {
+            let has_all = required
+                .iter()
+                .all(|wanted| definition.classifications.iter().any(|have| have == wanted));
+            if !has_all {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "required classification",
+                });
+            }
+        }
+        if let Some(cost) = &restrictions.printed_cost {
+            if !cost.op.holds(i64::from(definition.cost), i64::from(cost.value)) {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "printed-cost bound",
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A payment-choices implementation that pays the branch a player chose.
+struct FixedBranchChoice {
+    branch: usize,
+}
+
+impl FixedBranchChoice {
+    const fn new(branch: usize) -> Self {
+        Self { branch }
+    }
+}
+
+impl PaymentChoices for FixedBranchChoice {
+    fn choose_branch(&mut self, _branches: usize) -> Option<usize> {
+        Some(self.branch)
+    }
+}
