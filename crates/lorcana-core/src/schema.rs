@@ -579,7 +579,9 @@ pub enum Rarity {
 ///
 /// Two printings sharing gameplay mechanics but differing in set, collector
 /// number, language, or rarity remain one definition and stay distinct as
-/// printings.
+/// printings. A file authors a printing as a [`PrintingEntry`] in its set's
+/// printings file; this type is the joined view where the set number comes
+/// from that file's set manifest.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Printing {
@@ -591,6 +593,33 @@ pub struct Printing {
     pub rarity: Rarity,
     /// Printing language code, such as `en`.
     pub language: String,
+}
+
+/// One entry of a per-set printings file: a physical printing of an
+/// existing definition. The set number is not authored here — it comes from
+/// the set manifest the printings file belongs to.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrintingEntry {
+    /// The definition this printing is of.
+    pub definition: CardDefinitionId,
+    /// Collector number within the set.
+    pub collector_number: String,
+    /// Printing rarity.
+    pub rarity: Rarity,
+    /// Printing language code, such as `en`.
+    pub language: String,
+}
+
+/// One per-set printings file. Entries reference definitions by ID and are
+/// kept sorted by collector number.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrintingsFile {
+    /// File schema version.
+    pub schema_version: SchemaVersion,
+    /// Printings of one set, ordered by collector number.
+    pub printings: Vec<PrintingEntry>,
 }
 
 /// Manifest declaring an official set.
@@ -697,10 +726,11 @@ impl CardDefinition {
     }
 }
 
-/// One card file: a single gameplay definition plus all of its printings.
+/// One card file: a single gameplay definition.
 ///
-/// Reprints add printing entries to the same file; only mechanical errata
-/// creates a new revision-suffixed definition file.
+/// Printings live in their set's printings file ([`PrintingsFile`]) and
+/// reference the definition by ID, so reprints never edit this file; only
+/// mechanical errata creates a new revision-suffixed definition file.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardFile {
@@ -708,8 +738,6 @@ pub struct CardFile {
     pub schema_version: SchemaVersion,
     /// Gameplay definition.
     pub definition: CardDefinition,
-    /// Physical printings of the definition.
-    pub printings: Vec<Printing>,
 }
 
 #[cfg(test)]

@@ -10,7 +10,4 @@ CardFile(
         classifications: ["Hero"],
         text: "",
     ),
-    printings: [
-        Printing(set: 1, collector_number: "095", rarity: Rare, language: "en"),
-    ],
 )

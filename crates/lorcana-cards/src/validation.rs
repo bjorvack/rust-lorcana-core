@@ -15,7 +15,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::Keyword;
-use lorcana_core::schema::{CardDefinition, CardFile, CardKind, SchemaVersion, SetDef};
+use lorcana_core::schema::{
+    CardDefinition, CardFile, CardKind, PrintingsFile, SchemaVersion, SetDef,
+};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
 
@@ -33,8 +35,63 @@ pub fn validate_card_file(path: &Path, card: &CardFile) -> Vec<Diagnostic> {
     }
     validate_filename(path, card, &mut diagnostics);
     validate_definition(path, &card.definition, &mut diagnostics);
-    validate_printings(path, card, &mut diagnostics);
     diagnostics
+}
+
+/// Validates one per-set printings file against all structural rules:
+/// version, file naming, and non-empty collector numbers and languages.
+/// Joining (manifest pairing, dangling references, duplicates) happens when
+/// the registry is built.
+#[must_use]
+pub fn validate_printings_file(path: &Path, file: &PrintingsFile) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    if let Some(diagnostic) = validate_schema_version(path, file.schema_version) {
+        diagnostics.push(diagnostic);
+    }
+    validate_printings_file_name(path, &mut diagnostics);
+    for entry in &file.printings {
+        if entry.collector_number.trim().is_empty() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::EmptyName,
+                path,
+                "collector number must not be empty",
+            ));
+        }
+        if entry.language.trim().is_empty() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::EmptyName,
+                path,
+                "language must not be empty",
+            ));
+        }
+    }
+    diagnostics
+}
+
+/// The suffix that pairs a printings file with its set manifest:
+/// `set-1-printings.ron` belongs to `set-1.ron`.
+const PRINTINGS_FILE_SUFFIX: &str = "-printings";
+
+/// The manifest stem a printings file at `path` must pair with, or `None`
+/// when the stem does not carry the `-printings` suffix.
+pub(crate) fn printings_file_manifest_stem(path: &Path) -> Option<String> {
+    let stem = path.file_stem().and_then(std::ffi::OsStr::to_str)?;
+    stem.strip_suffix(PRINTINGS_FILE_SUFFIX).map(str::to_owned)
+}
+
+/// A printings file is named after its set manifest, so the pairing is
+/// navigational data the loader can validate without parsing set numbers.
+fn validate_printings_file_name(path: &Path, diagnostics: &mut Vec<Diagnostic>) {
+    if printings_file_manifest_stem(path).is_none() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::FilenameMismatch,
+            path,
+            format!(
+                "printings file stem must be its set manifest's stem plus \
+                 {PRINTINGS_FILE_SUFFIX:?}, as in set-1{PRINTINGS_FILE_SUFFIX}.ron"
+            ),
+        ));
+    }
 }
 
 /// Validates the schema version against the loader's supported version.
@@ -336,25 +393,6 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
     }
 }
 
-fn validate_printings(path: &Path, card: &CardFile, diagnostics: &mut Vec<Diagnostic>) {
-    for printing in &card.printings {
-        if printing.collector_number.trim().is_empty() {
-            diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::EmptyName,
-                path,
-                "collector number must not be empty",
-            ));
-        }
-        if printing.language.trim().is_empty() {
-            diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::EmptyName,
-                path,
-                "language must not be empty",
-            ));
-        }
-    }
-}
-
 /// Whether the string is a `YYYY-MM-DD` calendar-shaped date. This is a
 /// shape and range check, not a full calendar validation.
 fn is_calendar_shaped_date(value: &str) -> bool {
@@ -380,8 +418,8 @@ mod tests {
     use super::*;
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
-        CardDefinition, CardDefinitionId, CardName, Classification, Ink, InkSet, Printing, Rarity,
-        SchemaVersion, SetCode, SetNumber,
+        CardDefinition, CardDefinitionId, CardName, Classification, Ink, InkSet, PrintingEntry,
+        PrintingsFile, Rarity, SchemaVersion, SetCode, SetNumber,
     };
 
     /// A valid character definition whose ID matches its full-name slug.
@@ -408,15 +446,19 @@ mod tests {
     }
 
     fn card_file(definition: CardDefinition) -> CardFile {
-        CardFile {
+        CardFile { schema_version: SchemaVersion::CURRENT, definition }
+    }
+
+    fn printings_file() -> PrintingsFile {
+        PrintingsFile {
             schema_version: SchemaVersion::CURRENT,
-            printings: vec![Printing {
-                set: SetNumber::new(1).expect("set"),
+            printings: vec![PrintingEntry {
+                definition: CardDefinitionId::from_full_name("Parse Proof \u{2013} Healer")
+                    .expect("valid id"),
                 collector_number: "001".to_owned(),
                 rarity: Rarity::Rare,
                 language: "en".to_owned(),
             }],
-            definition,
         }
     }
 
@@ -429,6 +471,29 @@ mod tests {
         let path = Path::new("cards/parse-proof-healer.ron");
         let diagnostics = validate_card_file(path, &card_file(character_definition()));
         assert_eq!(diagnostics, Vec::new());
+    }
+
+    #[test]
+    fn valid_printings_file_produces_no_diagnostics() {
+        let path = Path::new("sets/parse-proof-set-printings.ron");
+        assert_eq!(validate_printings_file(path, &printings_file()), Vec::new());
+    }
+
+    #[test]
+    fn printings_file_stem_must_pair_with_a_manifest() {
+        let path = Path::new("sets/printings.ron");
+        let diagnostics = validate_printings_file(path, &printings_file());
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::FilenameMismatch]);
+    }
+
+    #[test]
+    fn printings_entries_reject_empty_collector_numbers_and_languages() {
+        let path = Path::new("sets/parse-proof-set-printings.ron");
+        let mut file = printings_file();
+        file.printings[0].collector_number = "  ".to_owned();
+        file.printings[0].language = String::new();
+        let diagnostics = validate_printings_file(path, &file);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::EmptyName, DiagnosticCode::EmptyName]);
     }
 
     #[test]

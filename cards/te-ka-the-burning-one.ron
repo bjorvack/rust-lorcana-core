@@ -26,12 +26,4 @@ CardFile(
             Reckless,
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "126",
-            rarity: SuperRare,
-            language: "en",
-        ),
-    ],
 )

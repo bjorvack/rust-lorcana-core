@@ -26,12 +26,4 @@ CardFile(
             Ward,
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "144",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

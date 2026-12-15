@@ -24,12 +24,4 @@ CardFile(
             "Sorcerer",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "040",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

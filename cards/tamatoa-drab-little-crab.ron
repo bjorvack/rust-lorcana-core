@@ -21,12 +21,4 @@ CardFile(
             "Dreamborn",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "092",
-            rarity: Uncommon,
-            language: "en",
-        ),
-    ],
 )

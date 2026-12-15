@@ -62,18 +62,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "042",
-            rarity: Legendary,
-            language: "en",
-        ),
-        Printing(
-            set: 1,
-            collector_number: "207",
-            rarity: Enchanted,
-            language: "en",
-        ),
-    ],
 )

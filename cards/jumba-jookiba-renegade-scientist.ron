@@ -23,12 +23,4 @@ CardFile(
             "Inventor",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "083",
-            rarity: Uncommon,
-            language: "en",
-        ),
-    ],
 )

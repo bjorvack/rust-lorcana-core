@@ -25,12 +25,4 @@ CardFile(
             Evasive,
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "127",
-            rarity: Uncommon,
-            language: "en",
-        ),
-    ],
 )

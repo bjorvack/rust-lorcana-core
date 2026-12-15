@@ -29,12 +29,4 @@ CardFile(
             ),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "128",
-            rarity: Rare,
-            language: "en",
-        ),
-    ],
 )

@@ -12,10 +12,12 @@
 //!   file is unformatted. Only top-level card files are touched; the
 //!   hand-maintained files under `cards/sets/` and test fixtures are never
 //!   rewritten, and files containing comments are refused.
-//! - `migrate`: rewrite version-1 `cards/*.ron` and the set manifest to
-//!   schema version 2 through `lorcana_cards::migrate`. Nothing is written
-//!   unless every card migrates and the loaded registry is semantically
-//!   equal before and after; otherwise each offending card is reported.
+//! - `migrate`: rewrite the pre-split `cards/*.ron` (embedded printings,
+//!   schema version 1 or 2) and the set manifest to the current layout
+//!   through `lorcana_cards::migrate`: definition files without printings
+//!   plus one per-set printings file. Nothing is written unless every card
+//!   migrates and the loaded registry is semantically equal before and
+//!   after; otherwise each offending card is reported.
 //! - `primitives`: print the authoring vocabulary as example RON rendered
 //!   from typed sample values, so examples cannot drift from the schema.
 //!
@@ -50,7 +52,7 @@ commands:
   gaps [--strict]                    report unencoded and untested cards
   validate [--strict]                list unencoded placeholders; --strict exits nonzero
   fmt [--check]                      rewrite cards/*.ron in the canonical layout
-  migrate                            rewrite version-1 card files to schema version 2
+  migrate                            split embedded printings into per-set printings files
   primitives                         print the authoring vocabulary";
 
 fn main() {
@@ -84,7 +86,7 @@ fn run(args: &[String]) -> Result<i32, String> {
     match command.as_str() {
         "show" => {
             let id = rest.get(1).ok_or("show requires a card id")?;
-            show(&cards_dir, id)?;
+            println!("{}", show(&cards_dir, id)?);
             Ok(0)
         }
         "triage" => {
@@ -122,19 +124,7 @@ fn default_cards_dir() -> PathBuf {
 }
 
 fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), String> {
-    let mut files = Vec::new();
-    let entries = std::fs::read_dir(cards_dir)
-        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
-        .collect();
-    paths.sort();
-    for path in paths {
-        let card = loader::load_card_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
-        files.push((path, card));
-    }
+    let (files, manifests, printings_files) = load_corpus(cards_dir)?;
     let unencoded = files
         .iter()
         .filter(|(path, file)| {
@@ -146,53 +136,128 @@ fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), St
         })
         .map(|(_, file)| file.definition.id.to_string())
         .collect();
-    let manifest_path = cards_dir.join("sets").join("set-1.ron");
-    let manifest =
-        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
     let registry =
-        CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient)
+        CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Lenient)
             .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
     Ok((registry, unencoded))
 }
 
-fn show(cards_dir: &Path, id: &str) -> Result<(), String> {
+/// The loaded catalog corpus: definition files from the top level, and the
+/// set manifest plus per-set printings files from `cards/sets/`.
+type Corpus = (
+    Vec<(PathBuf, lorcana_core::schema::CardFile)>,
+    Vec<(PathBuf, lorcana_core::schema::SetDef)>,
+    Vec<(PathBuf, lorcana_core::schema::PrintingsFile)>,
+);
+
+fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
+    let mut files = Vec::new();
+    let entries = std::fs::read_dir(cards_dir)
+        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    paths.sort();
+    for path in paths {
+        let card = loader::load_card_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
+        files.push((path, card));
+    }
+    let sets_dir = cards_dir.join("sets");
+    let manifest_path = sets_dir.join("set-1.ron");
+    let manifest =
+        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
+    let mut printings_files = Vec::new();
+    let entries = std::fs::read_dir(&sets_dir)
+        .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?;
+    let mut printings_paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().ends_with("-printings.ron"))
+        })
+        .collect();
+    printings_paths.sort();
+    for path in printings_paths {
+        let file =
+            loader::load_printings_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
+        printings_files.push((path, file));
+    }
+    Ok((files, vec![(manifest_path, manifest)], printings_files))
+}
+
+/// Renders one definition: its summary, canonical RON, and the printings
+/// joined from the per-set printings files. Returned as text so tests can
+/// assert on the join.
+///
+/// # Errors
+///
+/// Returns an error message when the catalog fails to load, the ID is
+/// invalid or unknown, or the canonical RON cannot be rendered.
+fn show(cards_dir: &Path, id: &str) -> Result<String, String> {
+    use std::fmt::Write as _;
+
     let (registry, _) = load_catalog(cards_dir)?;
     let definition_id = CardDefinitionId::from_str(id)
         .map_err(|error| format!("invalid card id {id:?}: {error}"))?;
     let definition =
         registry.definition(&definition_id).ok_or_else(|| format!("unknown card id {id:?}"))?;
 
-    println!("{}", definition.full_name());
+    // `write!` into a String is infallible; the trait import and `let _ =`
+    // keep the append pattern clippy-clean without unwraps.
+    let mut out = String::new();
+    let _ = writeln!(out, "{}", definition.full_name());
     match &definition.kind {
-        CardKind::Character { version, strength, willpower, lore } => println!(
-            "character {version}: cost {}, {strength}/{willpower}, {lore} lore, inkable: {}",
-            definition.cost, definition.inkable
-        ),
-        CardKind::Action { song } => println!(
-            "action (song: {song}), cost {}, inkable: {}",
-            definition.cost, definition.inkable
-        ),
-        CardKind::Item => {
-            println!("item, cost {}, inkable: {}", definition.cost, definition.inkable);
+        CardKind::Character { version, strength, willpower, lore } => {
+            let _ = writeln!(
+                out,
+                "character {version}: cost {}, {strength}/{willpower}, {lore} lore, inkable: {}",
+                definition.cost, definition.inkable
+            );
         }
-        CardKind::Location { .. } => println!("location"),
+        CardKind::Action { song } => {
+            let _ = writeln!(
+                out,
+                "action (song: {song}), cost {}, inkable: {}",
+                definition.cost, definition.inkable
+            );
+        }
+        CardKind::Item => {
+            let _ =
+                writeln!(out, "item, cost {}, inkable: {}", definition.cost, definition.inkable);
+        }
+        CardKind::Location { .. } => out.push_str("location\n"),
     }
-    print_keywords(definition);
-    println!();
+    out.push_str(&print_keywords(definition));
+    out.push('\n');
     let rendered = lorcana_cards::format::to_canonical_ron(definition)?;
-    println!("{rendered}");
-
-    Ok(())
+    out.push_str(&rendered);
+    out.push('\n');
+    // The registry join: every printing of this definition, with the set
+    // number from its printings file's manifest.
+    out.push_str("printings:\n");
+    for printing in registry.printings_of(&definition_id) {
+        let rendered = lorcana_cards::format::to_canonical_ron(printing)?;
+        let _ = writeln!(out, "  {rendered}");
+    }
+    Ok(out)
 }
 
-fn print_keywords(definition: &CardDefinition) {
+fn print_keywords(definition: &CardDefinition) -> String {
+    use std::fmt::Write as _;
+
     if definition.keywords.is_empty() {
-        return;
+        return String::new();
     }
-    println!("keywords:");
+    let mut out = String::from("keywords:\n");
     for keyword in &definition.keywords {
-        println!("  - {keyword:?}");
+        let _ = writeln!(out, "  - {keyword:?}");
     }
+    out
 }
 
 fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
@@ -408,28 +473,12 @@ fn render<T: serde::Serialize>(value: &T) -> Result<String, String> {
 /// gate for a finished set); without it the catalog still loads for
 /// testing and the placeholders are printed for the worklist.
 fn validate(cards_dir: &Path, strict: bool) -> Result<i32, String> {
-    let entries = std::fs::read_dir(cards_dir)
-        .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "ron"))
-        .collect();
-    paths.sort();
-
-    let mut files = Vec::new();
-    for path in &paths {
-        let file = loader::load_card_file(path).map_err(|diagnostic| diagnostic.to_string())?;
-        files.push((path.clone(), file));
-    }
-    let manifest_path = cards_dir.join("sets").join("set-1.ron");
-    let manifest =
-        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
+    let (files, manifests, printings_files) = load_corpus(cards_dir)?;
 
     // Build leniently first so the placeholder list is the output even
     // when strict mode will fail.
     let diagnostics =
-        match CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient) {
+        match CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Lenient) {
             Ok(_) => Vec::new(),
             Err(diagnostics) => diagnostics,
         };
@@ -504,9 +553,11 @@ fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
     Ok(0)
 }
 
-/// Migrates top-level `cards/*.ron` and `cards/sets/set-1.ron` from schema
-/// version 1 to 2. Every output is rendered before anything is written, so
-/// a refused migration leaves every file untouched.
+/// Migrates the pre-split `cards/*.ron` (embedded printings, schema
+/// version 1 or 2) and `cards/sets/set-1.ron` to the current layout:
+/// definition files without printings plus one per-set printings file.
+/// Every output is rendered before anything is written, so a refused
+/// migration leaves every file untouched.
 fn migrate(cards_dir: &Path) -> Result<i32, String> {
     let entries = std::fs::read_dir(cards_dir)
         .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
@@ -518,7 +569,10 @@ fn migrate(cards_dir: &Path) -> Result<i32, String> {
     paths.sort();
     let mut files = Vec::new();
     for path in &paths {
-        let file = loader::load_card_file(path).map_err(|diagnostic| diagnostic.to_string())?;
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let file = lorcana_cards::migrate::parse_legacy_card_file(path, &text)
+            .map_err(|diagnostic| diagnostic.to_string())?;
         files.push((path.clone(), file));
     }
     let manifest_path = cards_dir.join("sets").join("set-1.ron");
@@ -538,6 +592,9 @@ fn migrate(cards_dir: &Path) -> Result<i32, String> {
     for (path, file) in &migration.files {
         outputs.push((path.clone(), lorcana_cards::format::to_canonical_ron(file)?));
     }
+    for (path, printings) in &migration.printings {
+        outputs.push((path.clone(), lorcana_cards::format::to_canonical_ron(printings)?));
+    }
     // The manifest is hand-maintained, so only its version line changes.
     let version_line = |version: u32| format!("schema_version: {version},");
     let migrated_manifest = manifest_text.replacen(&version_line(1), &version_line(2), 1);
@@ -556,8 +613,10 @@ fn migrate(cards_dir: &Path) -> Result<i32, String> {
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     }
     println!(
-        "migrated {} card files to schema version 2; legacy condition pairs ({}):",
+        "migrated {} card files to schema version 2 and wrote {} printings file(s); legacy \
+         condition pairs ({}):",
         migration.files.len(),
+        migration.printings.len(),
         migration.conditions.len()
     );
     for mapping in &migration.conditions {
@@ -1322,9 +1381,11 @@ mod tests {
         }
     }
 
-    const FMT_SAMPLE: &str = "CardFile(schema_version:2,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]),printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
+    const FMT_SAMPLE: &str = "CardFile(schema_version:2,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]))";
 
     const FMT_MANIFEST: &str = "SetDef(schema_version:2,number:1,code:Some(\"tfc\"),name:\"The First Chapter\",release_date:\"2023-08-18\",expected_gameplay_cards:Some(1))";
+
+    const FMT_PRINTINGS: &str = "PrintingsFile(schema_version:2,printings:[PrintingEntry(definition:\"fmt-sample\",collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
 
     fn temp_cards_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("lorcana-fmt-{name}"));
@@ -1333,11 +1394,19 @@ mod tests {
         dir
     }
 
+    /// Writes the sample corpus: one definition, its manifest, and its
+    /// printings file, so the registry join succeeds.
+    fn write_sample(dir: &Path, sample: &str) {
+        std::fs::write(dir.join("fmt-sample.ron"), sample).expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        std::fs::write(dir.join("sets").join("set-1-printings.ron"), FMT_PRINTINGS)
+            .expect("write printings");
+    }
+
     #[test]
     fn fmt_check_fails_on_a_compact_fixture() {
         let dir = temp_cards_dir("check");
-        std::fs::write(dir.join("fmt-sample.ron"), FMT_SAMPLE).expect("write fixture");
-        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        write_sample(&dir, FMT_SAMPLE);
         assert_eq!(fmt(&dir, true), Ok(1));
         // Check mode reports without rewriting.
         assert_eq!(std::fs::read_to_string(dir.join("fmt-sample.ron")).expect("read"), FMT_SAMPLE);
@@ -1346,8 +1415,7 @@ mod tests {
     #[test]
     fn fmt_writes_the_canonical_layout_and_preserves_the_registry() {
         let dir = temp_cards_dir("write");
-        std::fs::write(dir.join("fmt-sample.ron"), FMT_SAMPLE).expect("write fixture");
-        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        write_sample(&dir, FMT_SAMPLE);
         assert_eq!(fmt(&dir, false), Ok(0));
         let formatted = std::fs::read_to_string(dir.join("fmt-sample.ron")).expect("read");
         assert_ne!(formatted, FMT_SAMPLE, "the compact fixture was rewritten");
@@ -1359,9 +1427,7 @@ mod tests {
     #[test]
     fn fmt_refuses_files_with_comments() {
         let dir = temp_cards_dir("comments");
-        std::fs::write(dir.join("fmt-sample.ron"), format!("// provenance\n{FMT_SAMPLE}"))
-            .expect("write fixture");
-        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        write_sample(&dir, &format!("// provenance\n{FMT_SAMPLE}"));
         let error = fmt(&dir, false).expect_err("refused");
         assert!(error.contains("comments"), "{error}");
     }
@@ -1371,10 +1437,21 @@ mod tests {
     /// A version-1 card whose guard and resolution condition differ.
     const DIVERGENT_V1: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"divergent-sample-tester\",name:CardName(name:\"Divergent Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Character(version:\"Tester\",strength:2,willpower:2,lore:1),classifications:[],text:\"TEST RUN When you play this character, gain 1 lore.\",abilities:[Triggered(TriggeredAbility(trigger:ThisCardPlayed,guard:Some(Predicate(ControllerIsActive)),resolution_condition:Some(Not(Predicate(ControllerIsActive))),effect:GainLore(player:You,amount:Fixed(1))))]),printings:[Printing(set:1,collector_number:\"098\",rarity:Common,language:\"en\")])";
 
+    /// The migration's input: the current definition sample re-expressed in
+    /// the pre-split layout, with the printings embedded and version 1.
+    fn pre_split_v1_sample() -> String {
+        let mut sample = FMT_SAMPLE.replacen("schema_version:2", "schema_version:1", 1);
+        sample.pop(); // the closing ')' of CardFile
+        sample.push_str(
+            ",printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])",
+        );
+        sample
+    }
+
     #[test]
     fn a_failing_migration_names_the_card_and_writes_nothing() {
         let dir = temp_cards_dir("migrate-refused");
-        let sample = FMT_SAMPLE.replacen("schema_version:2", "schema_version:1", 1);
+        let sample = pre_split_v1_sample();
         std::fs::write(dir.join("fmt-sample.ron"), &sample).expect("write fixture");
         std::fs::write(dir.join("divergent-sample-tester.ron"), DIVERGENT_V1)
             .expect("write fixture");
@@ -1388,12 +1465,16 @@ mod tests {
         assert_eq!(read("fmt-sample.ron"), sample, "a migratable card is not written either");
         assert_eq!(read("divergent-sample-tester.ron"), DIVERGENT_V1);
         assert_eq!(read("sets/set-1.ron"), MIGRATE_MANIFEST);
+        assert!(
+            !dir.join("sets").join("set-1-printings.ron").exists(),
+            "printings are not written either"
+        );
     }
 
     #[test]
     fn migrate_rewrites_version_one_files_to_a_loadable_version_two_catalog() {
         let dir = temp_cards_dir("migrate-ok");
-        let sample = FMT_SAMPLE.replacen("schema_version:2", "schema_version:1", 1);
+        let sample = pre_split_v1_sample();
         std::fs::write(dir.join("fmt-sample.ron"), &sample).expect("write fixture");
         std::fs::write(dir.join("sets").join("set-1.ron"), MIGRATE_MANIFEST)
             .expect("write manifest");
@@ -1401,9 +1482,27 @@ mod tests {
         assert_eq!(migrate(&dir), Ok(0));
         let (registry, _) = load_catalog(&dir).expect("version 2 loads");
         assert_eq!(registry.definition_count(), 1);
+        assert_eq!(registry.printings_in_set(1).count(), 1, "printings survive the migration");
         assert_eq!(fmt(&dir, true), Ok(0), "the output is canonically formatted");
         let manifest = std::fs::read_to_string(dir.join("sets").join("set-1.ron")).expect("read");
         assert_eq!(manifest, MIGRATE_MANIFEST.replace("schema_version: 1", "schema_version: 2"));
+    }
+
+    #[test]
+    fn show_joins_a_definition_with_its_enchanted_printing() {
+        let dir = temp_cards_dir("show-join");
+        std::fs::write(dir.join("fmt-sample.ron"), FMT_SAMPLE).expect("write fixture");
+        std::fs::write(dir.join("sets").join("set-1.ron"), FMT_MANIFEST).expect("write manifest");
+        std::fs::write(
+            dir.join("sets").join("set-1-printings.ron"),
+            "PrintingsFile(schema_version:2,printings:[PrintingEntry(definition:\"fmt-sample\",collector_number:\"099\",rarity:Uncommon,language:\"en\"),PrintingEntry(definition:\"fmt-sample\",collector_number:\"216\",rarity:Enchanted,language:\"en\")])",
+        )
+        .expect("write printings");
+        let output = show(&dir, "fmt-sample").expect("shows");
+        assert!(output.contains("printings:"), "{output}");
+        assert!(output.contains("collector_number: \"099\""), "{output}");
+        assert!(output.contains("rarity: Enchanted"), "{output}");
+        assert!(output.contains("set: 1"), "the set number joins from the manifest: {output}");
     }
 
     #[test]

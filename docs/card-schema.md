@@ -17,12 +17,14 @@ The examples below use schema version 2, the only version the loader accepts. Ve
 
 ## Files and layout
 
-Card files live flat under `cards/`; set manifests live under `cards/sets/`:
+Card files live flat under `cards/`; set manifests and per-set printings
+files live under `cards/sets/`:
 
 ```text
 cards/
 ├── sets/
-│   └── set-1.ron
+│   ├── set-1.ron
+│   └── set-1-printings.ron
 ├── a-whole-new-world.ron
 ├── ariel-spectacular-singer.ron
 ├── merlins-wand.ron
@@ -32,7 +34,8 @@ cards/
 
 - The filename stem MUST equal the definition `id` inside the file.
 - Definition IDs are the slug of the card's full printed name (name plus version for characters).
-- Enchanted alternate arts and reprints are printing entries inside the same file, never new files.
+- Each set has one printings file named after its manifest (`set-1-printings.ron` pairs with `set-1.ron`); its entries reference definitions by ID and stay sorted by collector number.
+- Enchanted alternate arts and reprints are additional entries in a set's printings file, never new definition files.
 - A mechanical errata creates a revision-suffixed sibling file (`…-r2.ron`) with a new definition ID; the original definition keeps its identity.
 
 ### Slug algorithm
@@ -93,9 +96,11 @@ SetDef(
 
 `code` is optional display shorthand for documentation and coverage matrices. `expected_gameplay_cards` is informational: the loader does not enforce it, content completion tests do.
 
-Each card file holds one gameplay definition and all of its printings:
+Each card file holds one gameplay definition and no printings; printings
+live in their set's printings file and reference the definition by ID:
 
 ```ron
+// cards/smash.ron
 CardFile(
     schema_version: 2,
     definition: CardDefinition(
@@ -118,10 +123,17 @@ CardFile(
             ),
         ],
     ),
+)
+```
+
+```ron
+// cards/sets/set-1-printings.ron (excerpt)
+PrintingsFile(
+    schema_version: 2,
     printings: [
-        Printing(
-            set: 1,
-            collector_number: 200,
+        PrintingEntry(
+            definition: "smash",
+            collector_number: "200",
             rarity: Uncommon,
             language: "en",
         ),
@@ -131,8 +143,9 @@ CardFile(
 
 Rules:
 
-- Every printing carries its set number; a printing referencing a set without a manifest is a validation error.
-- Two printings sharing mechanics but differing in set, collector number, language, or rarity remain one definition and stay distinct as printings.
+- One printings file per set, named after its manifest: the pairing is by name (`set-1-printings.ron` pairs with `set-1.ron`), and the set number comes from that manifest, so entries carry no set field.
+- A printings file whose manifest does not exist is a validation error, as is a definition with no printing in any printings file and a printing referencing a definition with no card file.
+- Two printings sharing mechanics but differing in set, collector number, language, or rarity remain one definition and stay distinct as printings; reprints never modify the definition file.
 - Deck-copy limits compare full printed name plus version, never definition ID or collector number.
 - `(set, collector_number)` combinations are unique where required; if official data shows shared numbers across rarities, the uniqueness key extends with rarity.
 
@@ -274,9 +287,12 @@ A song gets its Sing play option from the song kind (`Action(song: true)`). List
 - Valid RON syntax.
 - No unknown fields.
 - Filename stem equals the definition `id`.
+- Printings file stem equals its set manifest's stem plus `-printings`.
 - Unique `id` within the registry.
 - Unique set plus collector-number combinations where required.
-- Every printing references a set that has a manifest.
+- Every printings file pairs with a set that has a manifest.
+- Every printing references a definition that has a card file.
+- Every definition has a printing in some set printings file.
 - Required fields present.
 - Numeric bounds sensible for card characteristics and costs.
 - Valid classifications and ink types.
@@ -314,6 +330,8 @@ Validation should produce file paths, line or column information where available
 | `misplaced-card-text` | A non-action definition sets `text` |
 | `migration-mismatch` | The migration could not rewrite a card without changing its loaded semantics or printed text |
 | `unencoded-ability` | A card carries an `Unencoded` placeholder |
+| `dangling-definition-reference` | A printing references a definition ID that has no card file |
+| `missing-printing` | A definition has no printing in any set printings file |
 
 ### Strictness and the CLI
 
@@ -333,20 +351,21 @@ Validation should produce file paths, line or column information where available
 - Unknown future variants must fail validation until their runtime is implemented.
 - Do not silently reinterpret old schema versions: the loader rejects version 1 with `unsupported-schema-version` and does not read it.
 
-Version 2 requires ability names, stores text per ability with generated reminders, replaces the `guard`/`resolution_condition` pair with `condition` plus `condition_timing`, derives the Sing option from the song kind, and writes named selectors and inline single-use selections.
+Version 2 requires ability names, stores text per ability with generated reminders, replaces the `guard`/`resolution_condition` pair with `condition` plus `condition_timing`, derives the Sing option from the song kind, writes named selectors and inline single-use selections, and keeps printings in per-set printings files instead of the card files.
 
-`lorcana-cli migrate` rewrites version-1 top-level `cards/*.ron` and the set manifest. It writes nothing unless every card migrates, every card's printed text reassembles exactly through `rules_text()`, and the loaded registry is semantically equal before and after (same effective conditions per timing, effects, keywords, play options, statistics and printings, with every ability id still resolving). Otherwise it reports each offending card (`migration-mismatch`, `divergent-ability-condition`, `mixed-ability-condition`) and leaves every file untouched. On success it prints the condition mapping per legacy pair and the cards whose abilities were reordered into printed order.
+`lorcana-cli migrate` rewrites the pre-split top-level `cards/*.ron` (schema version 1 or 2, with embedded printings) and the set manifest into the current layout: definition files without printings plus one per-set printings file, named after its manifest and sorted by collector number. It writes nothing unless every card migrates, every card's printed text reassembles exactly through `rules_text()` (version-1 input), and the loaded registry is semantically equal before and after — the same effective conditions per timing, effects, keywords, play options, statistics and printings, with every ability id still resolving and every embedded printing reappearing unchanged in the joined per-set view. Otherwise it reports each offending card (`migration-mismatch`, `divergent-ability-condition`, `mixed-ability-condition`) and leaves every file untouched. On success it prints the condition mapping per legacy pair and the cards whose abilities were reordered into printed order.
 
 ## Errata and printings
 
 ```text
-CardFile
-├── definition: CardDefinition   # mechanics, identified by full-name slug
-│        ↑ referenced by
-└── printings: [Printing]        # set, collector number, language, rarity,
-                                 # later: source text revision
+cards/smash.ron                     cards/sets/set-1-printings.ron
+├── definition: CardDefinition      └── printings: [PrintingEntry]
+│        ↑ referenced by                    # definition ID, collector
+└── (no printings)                          # number, language, rarity;
+                                            # set number joins from the
+                                            # set-1.ron manifest
 ```
 
-A reprint adds a printing entry to the existing card file. Errata or a mechanically meaningful wording change creates a new definition file with a revision-suffixed ID while preserving the old definition's identity. Full name, not definition ID, controls deck-copy limits.
+A reprint adds a `PrintingEntry` to the set's printings file and leaves the definition file byte-identical. Errata or a mechanically meaningful wording change creates a new definition file with a revision-suffixed ID while preserving the old definition's identity. Full name, not definition ID, controls deck-copy limits.
 
 When older Set 1 text and later reprint wording differ, record the authoritative interpretation explicitly instead of silently merging them.

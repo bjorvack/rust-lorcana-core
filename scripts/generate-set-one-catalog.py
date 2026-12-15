@@ -1,7 +1,9 @@
 """Generate the Set 1 (The First Chapter) card catalog from research data.
 
-Writes `cards/*.ron` (one file per base gameplay definition, printings
-included), the `cards/sets/set-1.ron` manifest, and the machine-checked
+Writes `cards/*.ron` (one file per base gameplay definition, mechanics
+only), the `cards/sets/set-1-printings.ron` printings file (one
+`PrintingEntry` per physical printing, sorted by collector number), the
+`cards/sets/set-1.ron` manifest, and the machine-checked
 `cards/sets/set-1-coverage.ron` matrix. The committed RON files are the
 source of truth afterwards; rerunning regenerates them and is useful for
 auditing the derivation. Manual-encoding worklists are computed on demand
@@ -163,6 +165,53 @@ def pad(collector_number: str) -> str:
     return collector_number.zfill(3)
 
 
+def definition_file_body(
+    card_id: str,
+    name: str,
+    ink: str,
+    base: dict,
+    kind: str,
+    classifications_str: str,
+    text_line: str,
+    keywords_line: str,
+    abilities_line: str,
+) -> str:
+    """One definition file: mechanics only. Printings live in the set's
+    printings file and reference the definition by ID, so a reprint never
+    rewrites this file."""
+    return f"""CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: {ron_str(card_id)},
+        name: CardName(name: {ron_str(name)}, also_named: []),
+        inks: [{ink}],
+        cost: {base["cost"]},
+        inkable: {str(base["inkwell"]).lower()},
+        kind: {kind},
+        classifications: [{classifications_str}],
+{text_line}{keywords_line}{abilities_line}    ),
+)
+"""
+
+
+def printings_file_body(entries: list[tuple[str, str, str]]) -> str:
+    """The set's printings file: one PrintingEntry per physical printing,
+    sorted by collector number. The set number comes from the file's set
+    manifest, so entries carry no set field."""
+    rendered = ",\n".join(
+        f"        PrintingEntry(definition: {ron_str(definition)}, "
+        f'collector_number: "{number}", rarity: {rarity}, language: "en")'
+        for definition, number, rarity in entries
+    )
+    return f"""PrintingsFile(
+    schema_version: 2,
+    printings: [
+{rendered},
+    ],
+)
+"""
+
+
 
 def behavior_family(source: dict, text: str) -> str:
     """Broad behavior-family label for matrix triage, not a rules identity."""
@@ -304,6 +353,7 @@ def main() -> None:
     kind_counts: Counter[str] = Counter()
     status_counts: Counter[str] = Counter()
     entries: list[str] = []
+    printings_entries: list[tuple[str, str, str]] = []
     triage: list[str] = []
     draft_sections: list[str] = []
     draft_stats: Counter[str] = Counter()
@@ -372,29 +422,23 @@ def main() -> None:
             abilities_line = "        abilities: [\n" + "".join(placeholders) + "        ],\n"
 
         printings_sorted = sorted(printings, key=lambda p: int(p["collector_number"]))
-        printing_lines = ",\n".join(
-            f'        Printing(set: 1, collector_number: "{pad(p["collector_number"])}", '
-            f'rarity: {ron_rarity(p["rarity"])}, language: "en")'
-            for p in printings_sorted
-        )
+        for p in printings_sorted:
+            printings_entries.append(
+                (card_id, pad(p["collector_number"]), ron_rarity(p["rarity"]))
+            )
         classifications_str = ", ".join(ron_str(c) for c in classifications)
 
-        body = f"""CardFile(
-    schema_version: 2,
-    definition: CardDefinition(
-        id: {ron_str(card_id)},
-        name: CardName(name: {ron_str(name)}, also_named: []),
-        inks: [{inks[0]}],
-        cost: {base["cost"]},
-        inkable: {str(base["inkwell"]).lower()},
-        kind: {kind},
-        classifications: [{classifications_str}],
-{text_line}{keywords_line}{abilities_line}    ),
-    printings: [
-{printing_lines},
-    ],
-)
-"""
+        body = definition_file_body(
+            card_id,
+            name,
+            inks[0],
+            base,
+            kind,
+            classifications_str,
+            text_line,
+            keywords_line,
+            abilities_line,
+        )
         card_path = CARDS_DIR / f"{card_id}.ron"
         if not card_path.exists():
             card_path.write_text(body)
@@ -451,6 +495,10 @@ def main() -> None:
     cards_sets = CARDS_DIR / "sets"
     cards_sets.mkdir(parents=True, exist_ok=True)
 
+    # Printings are one machine-owned file, ordered by collector number;
+    # the set number joins from the manifest the file is named after.
+    (cards_sets / "set-1-printings.ron").write_text(printings_file_body(printings_entries))
+
     manifest = """SetDef(
     schema_version: 2,
     number: 1,
@@ -483,6 +531,7 @@ CoverageMatrix(
     (cards_sets / "set-1-coverage.ron").write_text(matrix)
 
     print("definitions:", len(groups), "kinds:", dict(kind_counts))
+    print("printings:", len(printings_entries))
     print("statuses:", dict(status_counts))
     print("drafts:", dict(draft_stats))
 

@@ -8,5 +8,4 @@ CardFile(
         inkable: true,
         kind: Item,
     ),
-    printings: [],
 )

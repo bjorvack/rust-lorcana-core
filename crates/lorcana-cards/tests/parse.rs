@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use lorcana_cards::diagnostics::{self, DiagnosticCode};
 use lorcana_cards::loader::{self};
 use lorcana_core::expression::{AbilityExpr, EffectExpr, Keyword};
-use lorcana_core::schema::{CardFile, CardKind, SetDef};
+use lorcana_core::schema::{
+    CardDefinitionId, CardFile, CardKind, PrintingEntry, PrintingsFile, Rarity, SchemaVersion,
+    SetDef,
+};
 
 fn fixture_path(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(rel)
@@ -23,8 +26,6 @@ fn character_fixture_parses_with_triggered_removal_binding() {
     assert_eq!(card.definition.id.as_str(), "parse-proof-healer");
     assert_eq!(card.definition.full_name(), "Parse Proof \u{2013} Healer");
     assert_eq!(card.definition.expected_id(), Ok(card.definition.id.clone()));
-    assert_eq!(card.printings.len(), 1);
-    assert_eq!(card.printings[0].collector_number, "001");
     assert_eq!(card.definition.keywords, vec![Keyword::Rush]);
     let [AbilityExpr::Triggered(triggered)] = &card.definition.abilities[..] else {
         panic!("expected one triggered ability");
@@ -88,4 +89,43 @@ fn unknown_keyword_is_rejected_at_parse() {
     let error = loader::load_card_file(&fixture_path("cards/parse-unknown-keyword.ron"))
         .expect_err("unknown keyword must fail before runtime use");
     assert_eq!(error.code, DiagnosticCode::Parse);
+}
+
+/// A sample printings file for the serde round-trip tests.
+fn printings_sample(definition: CardDefinitionId) -> PrintingsFile {
+    PrintingsFile {
+        schema_version: SchemaVersion::CURRENT,
+        printings: vec![PrintingEntry {
+            definition,
+            collector_number: "200".to_owned(),
+            rarity: Rarity::Uncommon,
+            language: "en".to_owned(),
+        }],
+    }
+}
+
+#[test]
+fn printings_file_round_trips_through_serde() {
+    let file = printings_sample("smash".parse().expect("valid id"));
+    let text = ron::to_string(&file).expect("serializes");
+    let parsed: PrintingsFile = ron::from_str(&text).expect("parses back");
+    assert_eq!(parsed, file);
+}
+
+#[test]
+fn card_file_rejects_embedded_printings() {
+    // Printings moved to per-set files; a definition file carrying them is
+    // an unknown field, so the old layout cannot load silently.
+    let embedded = "CardFile(schema_version:2,definition:CardDefinition(id:\"smash\",name:CardName(name:\"Smash\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[]),printings:[Printing(set:1,collector_number:\"200\",rarity:Uncommon,language:\"en\")])";
+    assert!(ron::from_str::<CardFile>(embedded).is_err());
+}
+
+#[test]
+fn printings_file_rejects_unknown_fields() {
+    let text =
+        ron::to_string(&printings_sample("smash".parse().expect("valid id"))).expect("serializes");
+    let with_set = text.replace("collector_number:", "set: 1, collector_number:");
+    assert!(ron::from_str::<PrintingsFile>(&with_set).is_err(), "per-printing set is gone");
+    let with_top = text.replace("printings:", "set: 1, printings:");
+    assert!(ron::from_str::<PrintingsFile>(&with_top).is_err(), "no file-level set field");
 }

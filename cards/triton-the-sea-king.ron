@@ -22,12 +22,4 @@ CardFile(
             "King",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "160",
-            rarity: Uncommon,
-            language: "en",
-        ),
-    ],
 )

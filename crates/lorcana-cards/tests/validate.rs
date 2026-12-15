@@ -152,9 +152,12 @@ fn registry_construction_runs_the_semantic_pass() {
     let card: CardFile = loader::load_card_file(&missing).unwrap();
     let manifest: SetDef =
         loader::load_set_manifest(&fixture_path("sets/parse-proof-set.ron")).unwrap();
+    let printings =
+        loader::load_printings_file(&fixture_path("sets/parse-proof-set-printings.ron")).unwrap();
     let error = CardRegistry::build(
         &[(missing.clone(), card)],
         &[(fixture_path("sets/parse-proof-set.ron"), manifest)],
+        &[(fixture_path("sets/parse-proof-set-printings.ron"), printings)],
     )
     .expect_err("semantic failures must block registry construction");
     assert!(error.iter().any(|d| d.code.as_str() == "unresolved-binding"));

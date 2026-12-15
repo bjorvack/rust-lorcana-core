@@ -23,12 +23,4 @@ CardFile(
             "Deity",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "185",
-            rarity: Rare,
-            language: "en",
-        ),
-    ],
 )

@@ -1,0 +1,9 @@
+PrintingsFile(
+    schema_version: 2,
+    printings: [
+        PrintingEntry(definition: "parse-proof-healer", collector_number: "001", rarity: Rare, language: "en"),
+        PrintingEntry(definition: "parse-bolt", collector_number: "099", rarity: Uncommon, language: "en"),
+        PrintingEntry(definition: "parse-anthem", collector_number: "148", rarity: Uncommon, language: "en"),
+        PrintingEntry(definition: "parse-lens", collector_number: "176", rarity: Common, language: "en"),
+    ],
+)

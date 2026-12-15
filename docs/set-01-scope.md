@@ -132,11 +132,13 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
 - Do not invent a normalized interpretation where official printings or errata differ.
 - If Set 1 wording and later reprint wording differ, record the interpretation explicitly before encoding.
 - Prefer one file per base gameplay card.
-- Do not create separate gameplay definitions for Enchanted alternate arts.
+- Do not create separate gameplay definitions for Enchanted alternate arts; they are additional `PrintingEntry` rows in `cards/sets/set-1-printings.ron`, so a reprint changes no definition file.
 - Card files must be in the canonical layout produced by
   `lorcana-cli fmt` (the `fmt --check` gate enforces it). `fmt` only rewrites
-  top-level `cards/*.ron`; `cards/sets/set-1.ron` and `set-1-coverage.ron`
-  stay hand-formatted because they carry comments and provenance the
+  top-level `cards/*.ron`; `cards/sets/set-1.ron`, `set-1-printings.ron`, and
+  `set-1-coverage.ron`
+  stay hand-formatted or machine-written because they carry comments and
+  provenance the
   formatter would drop, and test fixtures are never touched.
 - Display-text fidelity is audited by
   `crates/lorcana-cards/tests/card_text_fidelity.rs` over
@@ -149,7 +151,8 @@ Maintain a card-coverage matrix with rule references, behavior families, and tes
   the interpretation doubles as the audit allowlist, so every exception
   carries a reason.
 
-The catalog scaffold (`cards/` with the `set-1.ron` manifest and one file per
+The catalog scaffold (`cards/` with the `set-1.ron` manifest, the
+`set-1-printings.ron` printings file, and one definition file per
 base gameplay card, plus the machine-checked coverage matrix at
 `cards/sets/set-1-coverage.ron`) was initially generated from the Lorcast Set
 1 API and LorcanaJSON (official app data) by
@@ -186,9 +189,10 @@ second status source can drift from the matrix. Text-pattern matching exists
 only in offline tooling; the engine never parses card text at runtime.
 
 The generation write model is append-only: once a card file exists, the
-generator may add missing printing entries but never rewrites the
-definition. Reviewed mechanics and recorded interpretations are
-immutable; later-set reprints become additional printings and errata
+generator may add missing printing entries to the set's printings file but
+never rewrites the definition. Reviewed mechanics and recorded
+interpretations are immutable; later-set reprints become additional printing
+entries and errata
 create revision definitions instead of silently merging text. Cards of
 unsupported kinds (locations) and cards using unimplemented vocabulary
 (unknown keywords) are excluded from generation and reported, never

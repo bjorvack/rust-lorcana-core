@@ -15,7 +15,9 @@ pub enum DiagnosticCode {
     Parse,
     /// The file could not be read.
     Io,
-    /// The filename stem does not equal the definition ID.
+    /// The filename stem does not match the file's contents: a definition
+    /// file's stem must equal the definition ID, and a printings file's
+    /// stem must be its set manifest's stem plus `-printings`.
     FilenameMismatch,
     /// The definition ID does not equal the slug of its full name.
     DefinitionIdMismatch,
@@ -23,6 +25,10 @@ pub enum DiagnosticCode {
     DuplicateDefinitionId,
     /// Two printings share the set and collector-number combination.
     DuplicatePrinting,
+    /// A printing references a definition ID that has no card file.
+    DanglingDefinitionReference,
+    /// A definition has no printing in any set printings file.
+    MissingPrinting,
     /// The ink collection is empty or lists an ink twice.
     InvalidInkSet,
     /// The card kind exists in the schema but has no implemented runtime.
@@ -120,6 +126,8 @@ impl DiagnosticCode {
             Self::DefinitionIdMismatch => "definition-id-mismatch",
             Self::DuplicateDefinitionId => "duplicate-definition-id",
             Self::DuplicatePrinting => "duplicate-printing",
+            Self::DanglingDefinitionReference => "dangling-definition-reference",
+            Self::MissingPrinting => "missing-printing",
             Self::InvalidInkSet => "invalid-ink-set",
             Self::UnsupportedCardKind => "unsupported-card-kind",
             Self::NumericBound => "numeric-bound",

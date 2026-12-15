@@ -45,7 +45,34 @@ pub(crate) fn load_registry() -> CardRegistry {
         .collect();
     let manifest_path = dir.join("sets").join("set-1.ron");
     let manifest: SetDef = loader::load_set_manifest(&manifest_path).expect("load manifest");
-    CardRegistry::build(&files, &[(manifest_path, manifest)]).expect("valid catalog")
+    let printings = load_printings(&dir);
+    CardRegistry::build(&files, &[(manifest_path, manifest)], &printings).expect("valid catalog")
+}
+
+/// Every per-set printings file under `cards/sets/`, ordered by path.
+pub(crate) fn load_printings(dir: &Path) -> Vec<(PathBuf, lorcana_core::schema::PrintingsFile)> {
+    let sets_dir = dir.join("sets");
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)
+        .expect("read sets dir")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("set entries")
+        .into_iter()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().ends_with("-printings.ron"))
+        })
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let file = loader::load_printings_file(&path).expect("load printings");
+            (path, file)
+        })
+        .collect()
 }
 
 pub(crate) fn machine_with_catalog(registry: &CardRegistry) -> TurnMachine {

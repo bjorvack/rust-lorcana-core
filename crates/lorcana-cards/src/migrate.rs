@@ -1,14 +1,17 @@
-//! Schema migration from version-1 to version-2 card files.
+//! Schema migration to the current version-2 layout.
 //!
-//! Version 2 (simplify-card-expression-schema) names every ability, stores
-//! printed text per ability with keyword and song reminder text generated,
-//! replaces the paired `guard`/`resolution_condition` with one timed
-//! `condition`, derives the Sing option from the song kind, and writes
-//! single-use selections inline. The migrator rewrites the typed values
-//! and refuses the whole corpus — naming each offending card — unless:
+//! The migration accepts the pre-split card layout — a card file with
+//! embedded printings, at schema version 1 or 2 — and writes the current
+//! layout: definition files without printings plus one per-set printings
+//! file per set (the `extract-printings` split), sharing the version-2
+//! bump with `simplify-card-expression-schema`, whose ability, text, and
+//! condition transformations still apply to version-1 input.
+//!
+//! The migrator rewrites the typed values and refuses the whole corpus —
+//! naming each offending card — unless:
 //!
 //! - every card's printed text reassembles exactly from the new layout
-//!   ([`CardDefinition::rules_text`]), and
+//!   ([`CardDefinition::rules_text`], version-1 input only), and
 //! - the loaded registry is semantically equal before and after: the same
 //!   effective conditions per timing, effects, keywords, play options,
 //!   stats and printings, with every existing ability ID still resolving.
@@ -16,6 +19,7 @@
 //! Printed ability names come from the version-1 display text. Reading
 //! that text here is a one-off authoring step, never runtime behavior.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::{
@@ -23,9 +27,13 @@ use lorcana_core::expression::{
     AmountSpec, BindingId, CardSelection, ConditionTiming, EffectExpr, ObjectRef, ObjectTarget,
     PlayOptionKind, TriggeredAbility,
 };
-use lorcana_core::schema::{CardDefinition, CardFile, CardKind, SchemaVersion, SetDef};
+use lorcana_core::schema::{
+    CardDefinition, CardFile, CardKind, Printing, PrintingEntry, PrintingsFile, SchemaVersion,
+    SetDef,
+};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode};
+use crate::loader;
 use crate::registry::{CardRegistry, Strictness};
 
 /// The binding name the version-1 single-target templates use. Only
@@ -45,13 +53,44 @@ pub struct ConditionMapping {
     pub timing: ConditionTiming,
 }
 
+/// A pre-split card file with embedded printings: the migration's input
+/// layout. Current card files keep printings in per-set printings files
+/// instead, so this type exists only for the migration. Renamed to
+/// `CardFile` so the pre-split files' RON headers deserialize unchanged.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename = "CardFile", deny_unknown_fields)]
+pub struct LegacyCardFile {
+    /// File schema version.
+    pub schema_version: SchemaVersion,
+    /// Gameplay definition.
+    pub definition: CardDefinition,
+    /// Physical printings of the definition, embedded in the old layout.
+    /// A pre-split file without any is refused later as a definition with
+    /// no printing, with a clearer diagnostic than a parse error.
+    #[serde(default)]
+    pub printings: Vec<Printing>,
+}
+
+/// Parses a pre-split card file (embedded printings) for migration.
+///
+/// # Errors
+///
+/// Returns a [`Diagnostic`] with code [`DiagnosticCode::Parse`] when the
+/// text is malformed, uses unknown fields, or contains unknown variants.
+pub fn parse_legacy_card_file(file: &Path, input: &str) -> Result<LegacyCardFile, Diagnostic> {
+    loader::parse_ron(file, input)
+}
+
 /// A successful corpus migration, not yet written anywhere.
 #[derive(Clone, Debug)]
 pub struct CorpusMigration {
-    /// Every card file in version 2, in input order.
+    /// Every card file in the current layout, in input order.
     pub files: Vec<(PathBuf, CardFile)>,
-    /// Every manifest in version 2, in input order.
+    /// Every manifest in the current version, in input order.
     pub manifests: Vec<(PathBuf, SetDef)>,
+    /// One printings file per set the input prints, paired with its
+    /// manifest by name and sorted by collector number.
+    pub printings: Vec<(PathBuf, PrintingsFile)>,
     /// How each legacy condition pair was mapped.
     pub conditions: Vec<ConditionMapping>,
     /// Cards whose abilities were reordered into printed order, for review.
@@ -61,7 +100,7 @@ pub struct CorpusMigration {
 /// One migrated card file with its report entries.
 #[derive(Clone, Debug)]
 pub struct CardMigration {
-    /// The version-2 file.
+    /// The migrated file: definition only, printings split out.
     pub file: CardFile,
     /// How each legacy condition pair was mapped.
     pub conditions: Vec<ConditionMapping>,
@@ -76,10 +115,15 @@ pub struct CardMigration {
 /// Returns one diagnostic per offending card (or the registry diagnostics
 /// when the input or output does not load); nothing is migrated then.
 pub fn migrate_corpus(
-    files: &[(PathBuf, CardFile)],
+    files: &[(PathBuf, LegacyCardFile)],
     manifests: &[(PathBuf, SetDef)],
 ) -> Result<CorpusMigration, Vec<Diagnostic>> {
-    let before = CardRegistry::build_with(files, manifests, Strictness::MigrationInput)?;
+    // Before-snapshot: the input corpus in the current layout, printings
+    // regrouped into per-set files. Building it validates the input and is
+    // the equality gate's left side.
+    let (stripped, printings) = split_corpus(files, manifests);
+    let before =
+        CardRegistry::build_with(&stripped, manifests, &printings, Strictness::MigrationInput)?;
 
     let mut errors = Vec::new();
     let mut migrated = Vec::new();
@@ -109,14 +153,21 @@ pub fn migrate_corpus(
         return Err(errors);
     }
 
-    let after = CardRegistry::build_with(&migrated, &manifests, Strictness::Lenient)?;
+    let after = CardRegistry::build_with(&migrated, &manifests, &printings, Strictness::Lenient)?;
     for (path, file) in files {
         let id = &file.definition.id;
         let result = match (before.definition(id), after.definition(id)) {
             (Some(old), Some(new)) => compare_semantics(old, new).and_then(|()| {
-                (before.printings_of(id) == after.printings_of(id))
+                // The embedded printings, with their authored set numbers,
+                // must reappear unchanged in the joined per-set view: this
+                // is the split-and-join round trip.
+                let mut embedded = file.printings.clone();
+                embedded.sort_by(|a, b| {
+                    (a.set.get(), &a.collector_number).cmp(&(b.set.get(), &b.collector_number))
+                });
+                (embedded == after.printings_of(id))
                     .then_some(())
-                    .ok_or_else(|| "printings differ".to_owned())
+                    .ok_or_else(|| "the printings differ after the split".to_owned())
             }),
             _ => Err("the definition is missing after migration".to_owned()),
         };
@@ -127,66 +178,136 @@ pub fn migrate_corpus(
     if !errors.is_empty() {
         return Err(errors);
     }
-    Ok(CorpusMigration { files: migrated, manifests, conditions, reordered })
+    Ok(CorpusMigration { files: migrated, manifests, printings, conditions, reordered })
 }
 
-/// Migrates one version-1 card file to version 2.
+/// The two halves of the current layout that one split produces:
+/// definition files and per-set printings files.
+type SplitLayout = (Vec<(PathBuf, CardFile)>, Vec<(PathBuf, PrintingsFile)>);
+
+/// Splits the pre-split corpus into the current layout: definition files
+/// without printings, and one printings file per set with its entries
+/// sorted by collector number. A printings file derives its name from the
+/// manifest of its set, so the registry's name-based pairing finds it.
+fn split_corpus(
+    files: &[(PathBuf, LegacyCardFile)],
+    manifests: &[(PathBuf, SetDef)],
+) -> SplitLayout {
+    let stripped: Vec<(PathBuf, CardFile)> = files
+        .iter()
+        .map(|(path, file)| {
+            (
+                path.clone(),
+                CardFile {
+                    schema_version: file.schema_version,
+                    definition: file.definition.clone(),
+                },
+            )
+        })
+        .collect();
+    let manifest_paths: BTreeMap<u16, &Path> =
+        manifests.iter().map(|(path, manifest)| (manifest.number.get(), path.as_path())).collect();
+    let mut grouped: BTreeMap<u16, Vec<PrintingEntry>> = BTreeMap::new();
+    for (_, file) in files {
+        for printing in &file.printings {
+            grouped.entry(printing.set.get()).or_default().push(PrintingEntry {
+                definition: file.definition.id.clone(),
+                collector_number: printing.collector_number.clone(),
+                rarity: printing.rarity,
+                language: printing.language.clone(),
+            });
+        }
+    }
+    let printings = grouped
+        .into_iter()
+        .map(|(set, mut entries)| {
+            entries.sort_by(|a, b| a.collector_number.cmp(&b.collector_number));
+            // A set without a manifest cannot pair by name; the name still
+            // identifies the set so the registry's diagnostic is specific.
+            let path = manifest_paths.get(&set).map_or_else(
+                || {
+                    let dir = manifests.first().and_then(|(path, _)| path.parent());
+                    dir.map_or_else(
+                        || PathBuf::from(format!("sets/set-{set}-printings.ron")),
+                        |dir| dir.join(format!("set-{set}-printings.ron")),
+                    )
+                },
+                |manifest_path| {
+                    let stem = manifest_path
+                        .file_stem()
+                        .and_then(std::ffi::OsStr::to_str)
+                        .unwrap_or("set");
+                    manifest_path.with_file_name(format!("{stem}-printings.ron"))
+                },
+            );
+            (path, PrintingsFile { schema_version: SchemaVersion::CURRENT, printings: entries })
+        })
+        .collect();
+    (stripped, printings)
+}
+
+/// Migrates one pre-split card file to the current layout.
 ///
 /// # Errors
 ///
-/// Returns a diagnostic naming the card when the file is not version 1,
-/// its printed text cannot be placed on its abilities, a legacy condition
-/// pair is divergent or mixed with `condition`, or the printed text does
-/// not reassemble exactly.
-pub fn migrate_card_file(path: &Path, file: &CardFile) -> Result<CardMigration, Diagnostic> {
+/// Returns a diagnostic naming the card when the file's schema version is
+/// neither 1 nor current, its printed text cannot be placed on its
+/// abilities, a legacy condition pair is divergent or mixed with
+/// `condition`, or the printed text does not reassemble exactly. Version-2
+/// input already carries the ability shape, so only the printings split
+/// applies to it.
+pub fn migrate_card_file(path: &Path, file: &LegacyCardFile) -> Result<CardMigration, Diagnostic> {
     let card = file.definition.id.as_str();
-    if file.schema_version != SchemaVersion::new(1) {
+    if file.schema_version != SchemaVersion::new(1) && !file.schema_version.is_current() {
         return Err(Diagnostic::at_file(
             DiagnosticCode::UnsupportedSchemaVersion,
             path,
             format!(
-                "{card}: only version-1 files migrate; this file is version {}",
+                "{card}: only version-1 and version-2 files migrate; this file is version {}",
                 file.schema_version.get()
             ),
         ));
     }
+    // Version-1-only transformations: a version-2 file already carries
+    // named abilities, timed conditions, derived play options, and inline
+    // selections, so rewriting them again would corrupt valid data.
+    let is_version_one = file.schema_version == SchemaVersion::new(1);
     let mut definition = file.definition.clone();
-    let reordered = place_text(path, &mut definition)?;
-
     let mut conditions = Vec::new();
-    for ability in &mut definition.abilities {
-        if let AbilityExpr::Triggered(triggered) = ability {
-            if let Some(timing) = map_condition(path, card, triggered)? {
-                conditions.push(ConditionMapping {
-                    card: card.to_owned(),
-                    ability: triggered.name.clone().unwrap_or_default(),
-                    timing,
-                });
+    let mut reordered = false;
+    if is_version_one {
+        reordered = place_text(path, &mut definition)?;
+
+        for ability in &mut definition.abilities {
+            if let AbilityExpr::Triggered(triggered) = ability {
+                if let Some(timing) = map_condition(path, card, triggered)? {
+                    conditions.push(ConditionMapping {
+                        card: card.to_owned(),
+                        ability: triggered.name.clone().unwrap_or_default(),
+                        timing,
+                    });
+                }
             }
         }
-    }
-    if matches!(definition.kind, CardKind::Action { song: true }) {
-        definition.play_options.retain(|option| option.kind != PlayOptionKind::Sing);
-    }
-    inline_single_use_selections(&mut definition);
+        if matches!(definition.kind, CardKind::Action { song: true }) {
+            definition.play_options.retain(|option| option.kind != PlayOptionKind::Sing);
+        }
+        inline_single_use_selections(&mut definition);
 
-    let printed = definition.rules_text();
-    if printed != file.definition.text {
-        return Err(mismatch(
-            path,
-            card,
-            &format!(
-                "the printed text does not reassemble:\n  before: {:?}\n  after:  {printed:?}",
-                file.definition.text
-            ),
-        ));
+        let printed = definition.rules_text();
+        if printed != file.definition.text {
+            return Err(mismatch(
+                path,
+                card,
+                &format!(
+                    "the printed text does not reassemble:\n  before: {:?}\n  after:  {printed:?}",
+                    file.definition.text
+                ),
+            ));
+        }
     }
     Ok(CardMigration {
-        file: CardFile {
-            schema_version: SchemaVersion::CURRENT,
-            definition,
-            printings: file.printings.clone(),
-        },
+        file: CardFile { schema_version: SchemaVersion::CURRENT, definition },
         conditions,
         reordered,
     })
@@ -882,9 +1003,9 @@ mod tests {
         ))],
     ), printings: [Printing(set: 1, collector_number: "035", rarity: Uncommon, language: "en")])"#;
 
-    fn anna() -> (PathBuf, CardFile) {
+    fn anna() -> (PathBuf, LegacyCardFile) {
         let path = PathBuf::from("cards/anna-heir-to-arendelle.ron");
-        let file = loader::parse_card_file(&path, ANNA_V1).expect("v1 parses");
+        let file = parse_legacy_card_file(&path, ANNA_V1).expect("v1 parses");
         (path, file)
     }
 
@@ -920,6 +1041,94 @@ mod tests {
         );
         let rendered = crate::format::to_canonical_ron(migrated).expect("renders");
         assert!(rendered.contains("query: OpposingCharacter"), "{rendered}");
+        // The printings split out into one per-set file, sorted by
+        // collector number and named after the manifest.
+        assert_eq!(migration.printings.len(), 1);
+        let (printings_path, printings) = &migration.printings[0];
+        assert_eq!(printings_path, &PathBuf::from("cards/sets/set-1-printings.ron"));
+        assert_eq!(printings.schema_version, SchemaVersion::CURRENT);
+        assert_eq!(
+            printings.printings,
+            vec![PrintingEntry {
+                definition: "anna-heir-to-arendelle".parse().expect("id"),
+                collector_number: "035".to_owned(),
+                rarity: lorcana_core::schema::Rarity::Uncommon,
+                language: "en".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_version_two_card_only_splits_its_printings() {
+        // The repository state the printings split migrates: a current-
+        // version card with embedded printings and the finished ability
+        // shape, derived here from the v1 card's migrated definition.
+        let path = PathBuf::from("cards/anna-heir-to-arendelle.ron");
+        let v1 = parse_legacy_card_file(&path, ANNA_V1).expect("v1 parses");
+        let migrated_definition = migrate_card_file(&path, &v1).expect("migrates").file.definition;
+        let file = LegacyCardFile {
+            schema_version: SchemaVersion::CURRENT,
+            definition: migrated_definition,
+            printings: v1.printings.clone(),
+        };
+        let migration =
+            migrate_corpus(&[(path.clone(), file.clone())], &[manifest()]).expect("migrates");
+        let (migrated_path, migrated) = &migration.files[0];
+        assert_eq!(migrated_path, &path);
+        assert_eq!(migrated.schema_version, SchemaVersion::CURRENT);
+        assert_eq!(migrated.definition, file.definition, "no ability rewriting for version 2");
+        assert!(migration.conditions.is_empty() && migration.reordered.is_empty());
+        let (_, printings) = &migration.printings[0];
+        assert_eq!(printings.printings.len(), 1);
+        assert_eq!(printings.printings[0].definition.as_str(), "anna-heir-to-arendelle");
+        assert_eq!(printings.printings[0].collector_number, "035");
+    }
+
+    #[test]
+    fn printings_group_into_one_sorted_file_per_set() {
+        let manifest_one = manifest();
+        let manifest_two_path = PathBuf::from("cards/sets/set-2.ron");
+        let manifest_two = loader::parse_set_manifest(
+            &manifest_two_path,
+            "SetDef(schema_version: 1, number: 2, code: None, name: \"Rise of the \
+             Floodborn\", release_date: \"2023-11-17\", expected_gameplay_cards: None)",
+        )
+        .expect("manifest parses");
+        let path = PathBuf::from("cards/anna-heir-to-arendelle.ron");
+        let file = parse_legacy_card_file(&path, ANNA_V1).expect("v1 parses");
+        let mut reprinted = file.clone();
+        reprinted.printings.push(Printing {
+            set: lorcana_core::schema::SetNumber::new(2).expect("set"),
+            collector_number: "101".to_owned(),
+            rarity: lorcana_core::schema::Rarity::Rare,
+            language: "en".to_owned(),
+        });
+        let migration = migrate_corpus(
+            &[(path, reprinted)],
+            &[manifest_one, (manifest_two_path, manifest_two)],
+        )
+        .expect("migrates");
+        let paths: Vec<&Path> =
+            migration.printings.iter().map(|(path, _)| path.as_path()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                &PathBuf::from("cards/sets/set-1-printings.ron"),
+                &PathBuf::from("cards/sets/set-2-printings.ron"),
+            ]
+        );
+        let (_, set_two) = &migration.printings[1];
+        assert_eq!(set_two.printings.len(), 1);
+        assert_eq!(set_two.printings[0].definition.as_str(), "anna-heir-to-arendelle");
+    }
+
+    #[test]
+    fn a_printings_set_without_a_manifest_is_refused() {
+        let path = PathBuf::from("cards/anna-heir-to-arendelle.ron");
+        let mut file = parse_legacy_card_file(&path, ANNA_V1).expect("v1 parses");
+        file.printings[0].set = lorcana_core::schema::SetNumber::new(9).expect("set");
+        let error = migrate_corpus(&[(path, file)], &[manifest()]).expect_err("no manifest");
+        assert!(error.iter().any(|d| d.code == DiagnosticCode::UnknownSetReference));
     }
 
     #[test]
@@ -930,7 +1139,7 @@ mod tests {
             "resolution_condition: Some(Predicate(CardExists(CardQuery(zone: Play, owner: Opponent,",
             1,
         );
-        let file = loader::parse_card_file(&path, &divergent).expect("v1 parses");
+        let file = parse_legacy_card_file(&path, &divergent).expect("v1 parses");
         let errors = migrate_corpus(&[(path, file)], &[manifest()]).expect_err("refused");
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].code, DiagnosticCode::DivergentAbilityCondition);
@@ -942,7 +1151,7 @@ mod tests {
     fn unplaceable_printed_text_fails_naming_the_card() {
         let (path, _) = anna();
         let unnamed = ANNA_V1.replacen("LOVING HEART When", "When", 1);
-        let file = loader::parse_card_file(&path, &unnamed).expect("v1 parses");
+        let file = parse_legacy_card_file(&path, &unnamed).expect("v1 parses");
         let errors = migrate_corpus(&[(path, file)], &[manifest()]).expect_err("refused");
         assert_eq!(errors[0].code, DiagnosticCode::MigrationMismatch);
         assert!(errors[0].message.starts_with("anna-heir-to-arendelle:"), "{}", errors[0].message);
@@ -1007,7 +1216,7 @@ mod tests {
             ],
         ), printings: [Printing(set: 1, collector_number: "142", rarity: Rare, language: "en")])"#;
         let path = PathBuf::from("cards/maurice-world-famous-inventor.ron");
-        let file = loader::parse_card_file(&path, MAURICE_V1).expect("v1 parses");
+        let file = parse_legacy_card_file(&path, MAURICE_V1).expect("v1 parses");
         let card = migrate_card_file(&path, &file).expect("migrates");
         assert!(card.reordered);
         let named: Vec<(String, String)> = card

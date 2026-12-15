@@ -59,9 +59,18 @@ fn unknown_selector_name_fails_naming_the_selector() {
 fn placeholders_are_visible_data_for_the_loader_and_the_engine() {
     // A card with a placeholder loads leniently, reports the placeholder
     // with the card and ability name, and is rejected at game setup.
-    let placeholder = "CardFile(schema_version:2,definition:CardDefinition(id:\"placeholder-sample-busy\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Character(version:\"Busy\",strength:2,willpower:2,lore:1),classifications:[],abilities:[Unencoded(name:\"CEASELESS WORKER\",kind:Triggered,text:\"Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.\")]),printings:[Printing(set:1,collector_number:\"001\",rarity:Common,language:\"en\")])";
+    let placeholder = "CardFile(schema_version:2,definition:CardDefinition(id:\"placeholder-sample-busy\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Character(version:\"Busy\",strength:2,willpower:2,lore:1),classifications:[],abilities:[Unencoded(name:\"CEASELESS WORKER\",kind:Triggered,text:\"Whenever one of your Broom characters is banished in a challenge, you may return that card to your hand.\")]))";
     let card: lorcana_core::schema::CardFile =
         ron::from_str(placeholder).expect("placeholder parses");
+    let printings = lorcana_core::schema::PrintingsFile {
+        schema_version: lorcana_core::schema::SchemaVersion::CURRENT,
+        printings: vec![lorcana_core::schema::PrintingEntry {
+            definition: "placeholder-sample-busy".parse().expect("id"),
+            collector_number: "001".to_owned(),
+            rarity: lorcana_core::schema::Rarity::Common,
+            language: "en".to_owned(),
+        }],
+    };
 
     // Strict loading reports the placeholder as the only failure.
     let files = vec![(std::path::PathBuf::from("cards/placeholder-sample-busy.ron"), card.clone())];
@@ -69,6 +78,7 @@ fn placeholders_are_visible_data_for_the_loader_and_the_engine() {
     let strict = lorcana_cards::registry::CardRegistry::build_with(
         &files,
         &[(std::path::PathBuf::from("sets/set-1.ron"), manifest.clone())],
+        &[(std::path::PathBuf::from("sets/set-1-printings.ron"), printings.clone())],
         lorcana_cards::registry::Strictness::Strict,
     );
     let errors = strict.expect_err("strict build fails on the placeholder");
@@ -88,6 +98,7 @@ fn placeholders_are_visible_data_for_the_loader_and_the_engine() {
     let lenient = lorcana_cards::registry::CardRegistry::build_with(
         &files,
         &[(std::path::PathBuf::from("sets/set-1.ron"), manifest)],
+        &[(std::path::PathBuf::from("sets/set-1-printings.ron"), printings)],
         lorcana_cards::registry::Strictness::Lenient,
     )
     .expect("lenient build tolerates the placeholder");

@@ -23,12 +23,4 @@ CardFile(
             "Captain",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "089",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

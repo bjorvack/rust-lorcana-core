@@ -22,12 +22,4 @@ CardFile(
             "Princess",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "013",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

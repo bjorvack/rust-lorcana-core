@@ -54,12 +54,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "059",
-            rarity: Legendary,
-            language: "en",
-        ),
-    ],
 )

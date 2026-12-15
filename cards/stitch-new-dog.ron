@@ -23,12 +23,4 @@ CardFile(
             "Alien",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "022",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

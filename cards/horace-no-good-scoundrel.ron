@@ -22,12 +22,4 @@ CardFile(
             "Ally",
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "079",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

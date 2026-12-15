@@ -161,16 +161,18 @@ For example, removing an ink drop to pay an ink cost is not the same as removing
 
 ## Printings and errata
 
-Separate gameplay definitions from physical printings:
+Separate gameplay definitions from physical printings. A printing is
+authored as a `PrintingEntry` in its set's printings file; the set number
+joins from the set manifest the file is named after:
 
 ```text
 CardDefinitionId
-Printing
-├── set
+PrintingEntry (in cards/sets/set-N-printings.ron)
+├── definition reference
 ├── collector number
 ├── language
 ├── rarity
-└── source text revision
+└── (joined) set, from the set manifest
 ```
 
 A reprint usually shares a gameplay definition, but errata can create a new definition. Full name, not definition ID, controls deck-copy limits.

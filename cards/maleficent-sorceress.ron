@@ -40,12 +40,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "049",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

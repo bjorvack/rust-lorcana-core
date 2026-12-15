@@ -26,12 +26,4 @@ CardFile(
             Rush,
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "054",
-            rarity: Uncommon,
-            language: "en",
-        ),
-    ],
 )

@@ -109,12 +109,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "002",
-            rarity: SuperRare,
-            language: "en",
-        ),
-    ],
 )

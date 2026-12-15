@@ -105,9 +105,32 @@ fn load_catalog() -> Result<LoadedCatalog, Box<dyn std::error::Error>> {
     let manifest: SetDef = loader::load_set_manifest(&manifest_path)?;
     // Lenient loading lets the gap report classify placeholders as Pending;
     // every other validation failure remains fatal.
-    let registry =
-        CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient)
-            .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
+    let printings: Vec<(PathBuf, lorcana_core::schema::PrintingsFile)> = {
+        let sets_dir = dir.join("sets");
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)?
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_file()
+                    && path
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().ends_with("-printings.ron"))
+            })
+            .collect();
+        paths.sort();
+        paths
+            .into_iter()
+            .map(|path| Ok((path.clone(), loader::load_printings_file(&path)?)))
+            .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?
+    };
+    let registry = CardRegistry::build_with(
+        &files,
+        &[(manifest_path, manifest)],
+        &printings,
+        Strictness::Lenient,
+    )
+    .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
     Ok((registry, card_paths, unencoded))
 }
 
@@ -347,7 +370,7 @@ fn coverage_matrix_covers_every_definition() {
 #[test]
 fn verified_status_cannot_contradict_an_unencoded_placeholder() {
     let card: lorcana_core::schema::CardFile = ron::from_str(
-        "CardFile(schema_version:2,definition:CardDefinition(id:\"placeholder-sample\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],effects:[Unencoded(text:\"Draw a card.\")]),printings:[Printing(set:1,collector_number:\"001\",rarity:Common,language:\"en\")])",
+        "CardFile(schema_version:2,definition:CardDefinition(id:\"placeholder-sample\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],effects:[Unencoded(text:\"Draw a card.\")]))",
     )
     .expect("placeholder card parses");
     let diagnostics = lorcana_cards::semantic::validate_kind_semantics(

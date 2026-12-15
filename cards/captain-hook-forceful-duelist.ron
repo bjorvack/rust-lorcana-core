@@ -27,12 +27,4 @@ CardFile(
             Challenger(2),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "174",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )

@@ -72,7 +72,7 @@ mod tests {
     use super::*;
     use lorcana_core::schema::CardFile;
 
-    const COMPACT_SAMPLE: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]),printings:[Printing(set:1,collector_number:\"099\",rarity:Uncommon,language:\"en\")])";
+    const COMPACT_SAMPLE: &str = "CardFile(schema_version:1,definition:CardDefinition(id:\"fmt-sample\",name:CardName(name:\"Fmt Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],text:\"Deal 3 damage to chosen character.\",effects:[DealDamage(target:Select(CardSelection(query:CardQuery(zone:Play,owner:Any,card_type:Character),quantity:Exactly(1))),amount:Exactly(Fixed(3)))]))";
 
     fn sample_path() -> &'static Path {
         Path::new("cards/fmt-sample.ron")

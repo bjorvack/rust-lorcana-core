@@ -50,12 +50,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "082",
-            rarity: Legendary,
-            language: "en",
-        ),
-    ],
 )

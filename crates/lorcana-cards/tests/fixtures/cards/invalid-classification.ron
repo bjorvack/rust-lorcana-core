@@ -10,7 +10,4 @@ CardFile(
         classifications: ["NotARealStory"],
         text: "",
     ),
-    printings: [
-        Printing(set: 1, collector_number: "096", rarity: Common, language: "en"),
-    ],
 )

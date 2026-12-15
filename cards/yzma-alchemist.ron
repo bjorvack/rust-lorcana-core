@@ -89,12 +89,4 @@ CardFile(
             )),
         ],
     ),
-    printings: [
-        Printing(
-            set: 1,
-            collector_number: "060",
-            rarity: Common,
-            language: "en",
-        ),
-    ],
 )
