@@ -7,8 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::expression::ability::AbilityId;
-use crate::expression::ability::TriggeredAbility;
+use crate::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
 use crate::expression::effects::EffectExpr;
 use crate::expression::keyword::Keyword;
 use crate::expression::values::{
@@ -109,6 +108,12 @@ pub struct GeneratedEffect {
     pub trigger: Option<TriggeredAbility>,
 }
 
+#[derive(Clone, Copy)]
+enum ReplacementOrigin {
+    Printed,
+    Generated,
+}
+
 /// A stored replacement effect. It rewrites a proposed event node before
 /// the node occurs; it is never applied as a post-event undo (CR 6.5).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -117,6 +122,9 @@ pub struct ReplacementEffect {
     pub id: EffectInstanceId,
     /// The object that created the replacement, if any.
     pub source: Option<ObjectInstanceId>,
+    /// Whether this is a printed ability whose lifetime always ends with its
+    /// source object, independently of its configured duration.
+    pub from_printed_ability: bool,
     /// The controller of the replacement.
     pub controller: PlayerId,
     /// The proposed events this replacement may rewrite.
@@ -571,6 +579,7 @@ impl GameState {
             instance.controller = controller;
             instance.location = Some(ZoneLocation { zone: Zone::Play, owner: controller });
             instance.visibility = visibility;
+            self.refresh_printed_replacements(object_id)?;
             return Ok(());
         }
 
@@ -586,6 +595,44 @@ impl GameState {
         instance.location = Some(ZoneLocation { zone: destination, owner: destination_owner });
         instance.visibility =
             if destination == Zone::Inkwell { Visibility::FaceDown } else { visibility };
+        Ok(())
+    }
+
+    /// Rebuilds printed replacements when an object's top card changes. Only
+    /// the current top card supplies rules text; generated replacements are
+    /// independent and may outlive that object.
+    fn refresh_printed_replacements(
+        &mut self,
+        object_id: ObjectInstanceId,
+    ) -> Result<(), GameStateError> {
+        let controller = self
+            .objects
+            .get(&object_id)
+            .ok_or(GameStateError::UnknownObject(object_id))?
+            .controller;
+        self.replacements.retain(|_, replacement| {
+            !(replacement.from_printed_ability && replacement.source == Some(object_id))
+        });
+        let abilities = self.definition_of_object(object_id).map_or_else(Vec::new, |definition| {
+            definition
+                .abilities
+                .iter()
+                .filter_map(|expression| match expression {
+                    AbilityExpr::Replacement(ability) => Some((**ability).clone()),
+                    _ => None,
+                })
+                .collect()
+        });
+        for ability in abilities {
+            self.create_replacement_with_origin(
+                Some(object_id),
+                controller,
+                ability.applies_to,
+                ability.effect,
+                ability.duration,
+                ReplacementOrigin::Printed,
+            )?;
+        }
         Ok(())
     }
 
@@ -635,13 +682,18 @@ impl GameState {
         }
     }
 
-    /// Removes all modifiers and granted keywords targeting an object that
-    /// left play. Gained effects do not survive the end of an in-play
-    /// lifetime.
+    /// Removes gained effects targeting an object that left play, plus
+    /// replacements whose source lifetime ended. Generated replacements with
+    /// an independent duration may outlive their source.
     fn cleanup_object_gained_effects(&mut self, object_id: ObjectInstanceId) {
         self.modifiers.retain(|_, modifier| modifier.target != object_id);
         self.rule_modifiers.retain(|_, modifier| modifier.target != object_id);
         self.keyword_grants.retain(|_, grant| grant.target != object_id);
+        self.replacements.retain(|_, replacement| {
+            !(replacement.source == Some(object_id)
+                && (replacement.from_printed_ability
+                    || replacement.duration == Duration::IndefiniteWhileSourceInPlay))
+        });
     }
 
     /// Finds the ability instance for `ability_id` on `source`, creating it
@@ -785,6 +837,25 @@ impl GameState {
         effect: EffectExpr,
         duration: Duration,
     ) -> Result<EffectInstanceId, GameStateError> {
+        self.create_replacement_with_origin(
+            source,
+            controller,
+            applies_to,
+            effect,
+            duration,
+            ReplacementOrigin::Generated,
+        )
+    }
+
+    fn create_replacement_with_origin(
+        &mut self,
+        source: Option<ObjectInstanceId>,
+        controller: PlayerId,
+        applies_to: ConditionExpr,
+        effect: EffectExpr,
+        duration: Duration,
+        origin: ReplacementOrigin,
+    ) -> Result<EffectInstanceId, GameStateError> {
         if duration == Duration::DuringNextTurnOfTargetController {
             return Err(GameStateError::UnsupportedValue(
                 "target-controller durations require an affected object",
@@ -794,6 +865,7 @@ impl GameState {
         let replacement = ReplacementEffect {
             id,
             source,
+            from_printed_ability: matches!(origin, ReplacementOrigin::Printed),
             controller,
             applies_to,
             effect,
@@ -1810,6 +1882,8 @@ impl GameState {
             self.zones.remove_from_play(object_id)?;
             self.cleanup_object_abilities(&removed);
             self.cleanup_object_gained_effects(object_id);
+        } else {
+            self.refresh_printed_replacements(object_id)?;
         }
 
         let instance =
@@ -1884,6 +1958,7 @@ impl GameState {
         instance.controller = controller;
         instance.location = Some(ZoneLocation { zone: Zone::Play, owner: controller });
         instance.visibility = visibility;
+        self.refresh_printed_replacements(object_id)?;
         Ok(())
     }
 

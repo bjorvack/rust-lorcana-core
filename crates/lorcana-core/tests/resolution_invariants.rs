@@ -282,11 +282,7 @@ fn a_failed_resolution_leaves_no_partial_events() {
     let cost = CostExpr::Ink(ValueExpr::Fixed(2));
     let effect = EffectExpr::PayThen {
         cost: Box::new(cost),
-        effect: Box::new(EffectExpr::CreateReplacement {
-            applies_to: lorcana_core::expression::values::ConditionExpr::All(Vec::new()),
-            effect: Box::new(gain(1)),
-            duration: lorcana_core::expression::values::Duration::ThisTurn,
-        }),
+        effect: Box::new(EffectExpr::Unencoded { text: "unsupported test effect".to_owned() }),
         bind_payment: None,
     };
     let mut resolver = Resolver::for_effect(effect, context_for(object));
