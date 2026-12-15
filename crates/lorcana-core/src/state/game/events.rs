@@ -1,0 +1,423 @@
+//! Event identity and recording, command application and replay, and the
+//! per-player view of the state.
+
+use std::collections::BTreeMap;
+
+use crate::expression::ability::AbilityId;
+use crate::expression::values::{EventKind, Zone};
+use crate::schema::{CardDefinition, CardDefinitionId};
+
+use crate::state::events::{
+    CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
+};
+use crate::state::id::{CardInstanceId, EffectInstanceId, EventId, ObjectInstanceId, PlayerId};
+use crate::state::modifier::AmountTiming;
+use crate::state::payment::PaymentProvenance;
+use crate::state::player::Player;
+
+use super::{GameState, GameStateError, ZoneLocation, ZoneTransition, ZoneTransitionBatch};
+
+impl GameState {
+    /// Issues the next event identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn next_event_id(&mut self) -> Result<EventId, GameStateError> {
+        Ok(self.event_id_gen.next_id()?)
+    }
+
+    /// Issues the next effect identifier for queued resolution work.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn next_effect_id(&mut self) -> Result<EffectInstanceId, GameStateError> {
+        Ok(self.effect_id_gen.next_id()?)
+    }
+
+    /// Applies `command` atomically and returns the event identifiers produced.
+    ///
+    /// The state is cloned before any mutation so a validation or event-recording
+    /// failure leaves the original unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the command is illegal or the state
+    /// cannot be mutated.
+    pub fn apply_command(&mut self, command: &Command) -> Result<Vec<EventId>, GameStateError> {
+        let mut candidate = self.clone();
+        let event_ids = candidate.execute_command(command)?;
+        *self = candidate;
+        Ok(event_ids)
+    }
+
+    /// Replays `commands` deterministically from `seed` and `players`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] for invalid player lists or illegal commands.
+    pub fn replay(
+        seed: u64,
+        players: &[Player],
+        definitions: BTreeMap<CardDefinitionId, CardDefinition>,
+        commands: &[Command],
+    ) -> Result<GameState, GameStateError> {
+        let mut state = GameState::new(seed, players)?;
+        state.definitions = definitions;
+        for command in commands {
+            state.apply_command(command)?;
+        }
+        Ok(state)
+    }
+
+    /// Returns a redacted view for `viewer`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownPlayer`] when `viewer` is not in the
+    /// game.
+    pub fn view_for(&self, viewer: PlayerId) -> Result<GameView, GameStateError> {
+        if !self.players.contains(viewer) {
+            return Err(GameStateError::UnknownPlayer(viewer));
+        }
+        let mut instances = BTreeMap::new();
+        for (id, instance) in &self.instances {
+            let visible = Self::can_see_face(viewer, instance);
+            instances.insert(
+                *id,
+                CardInstanceView {
+                    owner: instance.owner,
+                    controller: instance.controller,
+                    location: instance.location,
+                    definition_id: if visible {
+                        Some(instance.definition_id.clone())
+                    } else {
+                        None
+                    },
+                    visibility: instance.visibility,
+                },
+            );
+        }
+        let mut objects = BTreeMap::new();
+        for (id, object) in &self.objects {
+            objects.insert(
+                *id,
+                ObjectView {
+                    controller: object.controller,
+                    ready: object.ready,
+                    drying: object.drying,
+                    damage: object.damage,
+                    top_instance: object.top_instance(),
+                    depth: object.stack.depth(),
+                },
+            );
+        }
+        let mut modifiers = Vec::new();
+        for modifier in self.modifiers.values() {
+            let Some(object) = self.objects.get(&modifier.target) else {
+                continue;
+            };
+            let visible = object
+                .stack
+                .top()
+                .and_then(|entry| self.instances.get(&entry.instance_id))
+                .is_some_and(|instance| Self::can_see_face(viewer, instance));
+            if visible {
+                let amount = match modifier.timing {
+                    AmountTiming::ResolvedOnce => modifier.resolved_amount,
+                    _ => None,
+                };
+                modifiers.push(ModifierView {
+                    target: modifier.target,
+                    characteristic: modifier.characteristic,
+                    operation: modifier.operation,
+                    amount,
+                });
+            }
+        }
+        Ok(GameView {
+            players: self.players.clone(),
+            turn: self.turn.clone(),
+            instances,
+            objects,
+            modifiers,
+        })
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn execute_command(&mut self, command: &Command) -> Result<Vec<EventId>, GameStateError> {
+        match command {
+            Command::CreateInstance { definition_id, owner } => {
+                self.create_instance(definition_id.clone(), *owner)?;
+                Ok(Vec::new())
+            }
+            Command::PlaceCard { instance_id, zone, zone_owner, visibility, controller } => {
+                self.place_card(*instance_id, *zone, *zone_owner, *visibility, *controller)?;
+                Ok(Vec::new())
+            }
+            Command::MoveCard {
+                instance_id,
+                destination,
+                destination_owner,
+                visibility,
+                controller,
+            } => {
+                let origin = self
+                    .instances
+                    .get(instance_id)
+                    .ok_or(GameStateError::UnknownCard(*instance_id))?
+                    .location;
+                let mut affected = vec![*instance_id];
+                let mut event_controller = self
+                    .instances
+                    .get(instance_id)
+                    .ok_or(GameStateError::UnknownCard(*instance_id))?
+                    .controller;
+                if let Some(ZoneLocation { zone: Zone::Play, .. }) = origin {
+                    if let Some(object_id) = self.object_for_instance(*instance_id) {
+                        if let Some(object) = self.objects.get(&object_id) {
+                            affected =
+                                object.stack.entries().iter().map(|e| e.instance_id).collect();
+                            event_controller = object.controller;
+                        }
+                    }
+                }
+                let mut batch = ZoneTransitionBatch::new();
+                batch.push(ZoneTransition::MoveCard {
+                    instance_id: *instance_id,
+                    destination: *destination,
+                    destination_owner: *destination_owner,
+                    visibility: *visibility,
+                    controller: *controller,
+                });
+                batch.apply(self)?;
+                // Kinds follow the destination for now; distinguishing game
+                // actions such as banishing from plain moves is deferred to
+                // the turn-action layer, which knows why the move happened.
+                let kind = match destination {
+                    Zone::Play => EventKind::PlayedCard,
+                    Zone::Inkwell => EventKind::InkedCard,
+                    _ => EventKind::CardLeftPlay,
+                };
+                // A play's event provenance names the in-play object created
+                // for the card, so triggers match event-time data even after
+                // the card later leaves play.
+                let event_source = if *destination == Zone::Play {
+                    self.object_for_instance(*instance_id)
+                } else {
+                    None
+                };
+                // A card entering play is controlled by its new controller at
+                // event time; departures keep the pre-move controller for
+                // last-known information.
+                let event_controller = match destination {
+                    Zone::Play => controller.unwrap_or(event_controller),
+                    _ => event_controller,
+                };
+                let event_id = self.record_event(
+                    kind,
+                    event_source,
+                    EventCause::Command,
+                    event_controller,
+                    affected,
+                    Vec::new(),
+                    origin,
+                    Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
+                    None,
+                    None,
+                    None,
+                )?;
+                Ok(vec![event_id])
+            }
+            Command::MoveObject { object_id, destination, destination_owner, visibility } => {
+                let object = self
+                    .objects
+                    .get(object_id)
+                    .cloned()
+                    .ok_or(GameStateError::UnknownObject(*object_id))?;
+                let affected: Vec<CardInstanceId> =
+                    object.stack.entries().iter().map(|e| e.instance_id).collect();
+                let origin = Some(ZoneLocation { zone: Zone::Play, owner: object.controller });
+                let mut batch = ZoneTransitionBatch::new();
+                batch.push(ZoneTransition::MoveObject {
+                    object_id: *object_id,
+                    destination: *destination,
+                    destination_owner: *destination_owner,
+                    visibility: *visibility,
+                });
+                batch.apply(self)?;
+                let event_id = self.record_event(
+                    EventKind::CardLeftPlay,
+                    Some(*object_id),
+                    EventCause::Command,
+                    object.controller,
+                    affected,
+                    Vec::new(),
+                    origin,
+                    Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
+                    None,
+                    None,
+                    None,
+                )?;
+                Ok(vec![event_id])
+            }
+            Command::ExtractTop {
+                object_id,
+                destination,
+                destination_owner,
+                visibility,
+                controller,
+            } => {
+                let object = self
+                    .objects
+                    .get(object_id)
+                    .cloned()
+                    .ok_or(GameStateError::UnknownObject(*object_id))?;
+                let Some(top) = object.stack.top() else {
+                    return Err(GameStateError::InvalidMove("empty stack"));
+                };
+                let affected = vec![top.instance_id];
+                let origin = Some(ZoneLocation { zone: Zone::Play, owner: object.controller });
+                let mut batch = ZoneTransitionBatch::new();
+                batch.push(ZoneTransition::ExtractTop {
+                    object_id: *object_id,
+                    destination: *destination,
+                    destination_owner: *destination_owner,
+                    visibility: *visibility,
+                    controller: *controller,
+                });
+                batch.apply(self)?;
+                let kind = match destination {
+                    Zone::Play => EventKind::PlayedCard,
+                    Zone::Inkwell => EventKind::InkedCard,
+                    _ => EventKind::CardLeftPlay,
+                };
+                let event_controller = match destination {
+                    Zone::Play => controller.unwrap_or(object.controller),
+                    _ => object.controller,
+                };
+                let event_id = self.record_event(
+                    kind,
+                    Some(*object_id),
+                    EventCause::Command,
+                    event_controller,
+                    affected,
+                    Vec::new(),
+                    origin,
+                    Some(ZoneLocation { zone: *destination, owner: *destination_owner }),
+                    None,
+                    None,
+                    None,
+                )?;
+                Ok(vec![event_id])
+            }
+            Command::AdvanceTurn => {
+                let event_id = self.advance_turn()?;
+                Ok(vec![event_id])
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_event(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        affected_players: Vec<PlayerId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        ability: Option<AbilityId>,
+        effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            affected_players,
+            origin,
+            destination,
+            ability,
+            effect,
+            payment,
+            None,
+            Vec::new(),
+        )
+    }
+
+    /// Records a banishment with its subject's effective keyword snapshot.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_event_with_banishment_details(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        challenge: Option<crate::state::events::ChallengeDamageMark>,
+        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            challenge,
+            subject_keywords,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_event_parts(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        affected_players: Vec<PlayerId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        ability: Option<AbilityId>,
+        effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
+        challenge: Option<crate::state::events::ChallengeDamageMark>,
+        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
+    ) -> Result<EventId, GameStateError> {
+        let id = self.next_event_id()?;
+        self.event_sequence += 1;
+        let event = EventRecord {
+            id,
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            affected_players,
+            origin,
+            destination,
+            ability,
+            effect,
+            payment,
+            challenge,
+            subject_keywords,
+            turn_number: self.turn.number,
+            sequence: self.event_sequence,
+        };
+        self.event_log.push(event);
+        Ok(id)
+    }
+}
