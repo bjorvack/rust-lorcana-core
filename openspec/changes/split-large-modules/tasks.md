@@ -9,7 +9,7 @@
 
 - [x] 2.1 Split `state/eval.rs`, and verify the API listing is unchanged and the suite passes.
 - [x] 2.2 Split `state/planner.rs`, and verify the API listing is unchanged and the suite passes.
-- [ ] 2.3 Split `state/game.rs`, and verify the API listing is unchanged and the suite passes.
+- [x] 2.3 Split `state/game.rs`, and verify the API listing is unchanged and the suite passes.
 - [ ] 2.4 Split `resolution/machine.rs`, and verify the API listing is unchanged and the suite passes.
 - [ ] 2.5 Split `turn/machine.rs`, and verify the API listing is unchanged and the suite passes.
 
