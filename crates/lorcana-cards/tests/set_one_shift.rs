@@ -1,9 +1,8 @@
 //! Shift-play coverage for encoded Set 1 cards using the real catalog data.
 //!
-//! Shift plays are not expressible through `BehaviorScenario::play_card`
-//! (which submits `option: None`), so every test here drives the shift play
-//! through bespoke `TurnCommand::PlayCard { option, shift_target }` access
-//! and then pumps resolution through the shared scenario harness.
+//! Shift plays use `BehaviorScenario::play_card_with` to select the Shift play
+//! option and target while sharing the same command submission and resolution
+//! pump as normal card plays.
 
 #![expect(clippy::expect_used, reason = "integration fixtures stay loud by design")]
 #![expect(clippy::panic, reason = "test-shape mismatches stay loud by design")]
@@ -14,17 +13,6 @@ use lorcana_core::expression::values::EventKind;
 use lorcana_core::state::{CardInstanceId, PlayerId, Zone};
 use lorcana_core::turn::TurnCommand;
 use support::{BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement};
-
-/// Shifts `card` (in hand) onto the stack object of `label` and resolves the
-/// play plus its scripted trigger choices.
-fn shift_play(scenario: &mut BehaviorScenario, card: CardInstanceId, label: &str) {
-    let target = scenario.object(label);
-    scenario
-        .machine_mut()
-        .submit(TurnCommand::PlayCard { card, option: Some(1), shift_target: Some(target) })
-        .expect("shift play should be legal");
-    scenario.pump().expect("shift resolution");
-}
 
 fn hand_count(scenario: &BehaviorScenario, player: PlayerId) -> usize {
     scenario.machine().state().zones.cards_in_zone(Zone::Hand, player).expect("hand").len()
@@ -56,7 +44,8 @@ fn tinker_bell_giant_fairy_shift_deals_one_damage_to_each_opposing_character() {
         .script([ChoiceScript::bag_from_source("giant")])
         .begin_behavior();
     let giant = scenario.card("giant");
-    shift_play(&mut scenario, giant, "bell");
+    let target = scenario.object("bell");
+    scenario.play_card_with("giant", Some(1), Some(target));
 
     // The shift covered the Tinker Bell stack and ROCK THE BOAT dealt 1
     // damage to every opposing character (CR 8.10, CR 6.2).
@@ -78,8 +67,8 @@ fn aladdin_heroic_outlaw_shift_daring_exploit_moves_lore_both_ways() {
         .cards_in_inkwell(p1, "abu-mischievous-monkey", 5)
         .lore(p2, 2)
         .begin_behavior();
-    let outlaw = scenario.card("outlaw");
-    shift_play(&mut scenario, outlaw, "street");
+    let target = scenario.object("street");
+    scenario.play_card_with("outlaw", Some(1), Some(target));
 
     // The shifted Aladdin challenges and banishes the exerted defender;
     // DARING EXPLOIT then grants 2 lore to its controller and removes 2
@@ -108,8 +97,8 @@ fn scar_shameless_firebrand_shift_readies_cheap_characters_but_blocks_their_ques
         .cards_in_inkwell(p1, "abu-mischievous-monkey", 6)
         .script([ChoiceScript::bag_from_source("scar")])
         .begin_behavior();
-    let scar = scenario.card("scar");
-    shift_play(&mut scenario, scar, "firebrand");
+    let target = scenario.object("firebrand");
+    scenario.play_card_with("scar", Some(1), Some(target));
 
     // ROUSING SPEECH readied only the cost-3-or-less character and blocked
     // its questing for the rest of the turn; the expensive character stayed
@@ -136,8 +125,8 @@ fn elsa_spirit_of_winter_shift_exerts_two_and_blocks_their_next_ready() {
             ChoiceScript::cards(&["victim", "victim2"]),
         ])
         .begin_behavior();
-    let elsa = scenario.card("elsa");
-    shift_play(&mut scenario, elsa, "snow");
+    let target = scenario.object("snow");
+    scenario.play_card_with("elsa", Some(1), Some(target));
 
     // DEEP FREEZE exerted both chosen characters and they stay exerted
     // through their controller's next ready step (CR 6.2, CR 3.2.1.1 with
@@ -165,8 +154,8 @@ fn stitch_rock_star_shift_draws_when_a_cheap_character_is_played() {
         .card_in_hand("pricey", p1, "abu-mischievous-monkey")
         .cards_in_inkwell(p1, "abu-mischievous-monkey", 8)
         .begin_behavior();
-    let rock = scenario.card("rock");
-    shift_play(&mut scenario, rock, "stitch");
+    let target = scenario.object("stitch");
+    scenario.play_card_with("rock", Some(1), Some(target));
 
     // Playing the cost-1 Archimedes after the shift offers ADORING FANS;
     // accepting exerts the drying played character and draws a card
