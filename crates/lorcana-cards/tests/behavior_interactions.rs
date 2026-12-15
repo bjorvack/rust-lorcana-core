@@ -8,9 +8,9 @@ mod support;
 
 use lorcana_core::expression::values::{Characteristic, EventKind, PaymentPurpose};
 use lorcana_core::resolution::ChoiceRequest;
-use lorcana_core::state::{GameEndReason, ObjectInstanceId, PlayerId, Visibility, Zone};
+use lorcana_core::state::{GameEndReason, ObjectInstanceId, PlayerId, Zone};
 use lorcana_core::turn::{RejectionKind, TurnCommand};
-use support::{BehaviorScenario, ChoiceScript, ObjectArrangement};
+use support::{empty_deck, BehaviorScenario, ChoiceScript, ObjectArrangement};
 
 /// Index of the first behavior event of `kind` sourced by `source`.
 fn first_event_index(
@@ -23,20 +23,6 @@ fn first_event_index(
         .iter()
         .position(|event| event.kind == kind && event.source == Some(source))
         .unwrap_or_else(|| panic!("expected a {kind:?} event sourced by {source:?}"))
-}
-
-/// Moves every card of `player`'s deck into their discard, leaving the deck
-/// empty for short-deck arrangements.
-fn empty_deck(scenario: &mut BehaviorScenario, player: PlayerId) {
-    let deck: Vec<_> =
-        scenario.machine().state().zones.cards_in_zone(Zone::Deck, player).expect("deck").to_vec();
-    for card in deck {
-        scenario
-            .machine_mut()
-            .state_mut()
-            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
-            .expect("clear deck");
-    }
 }
 
 /// Ward only stops opponents from CHOOSING a card (CR 8.15.1); effects that

@@ -8,9 +8,11 @@ mod support;
 
 use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::expression::values::EventKind;
-use lorcana_core::state::{CardInstanceId, PlayerId, Visibility, Zone};
+use lorcana_core::state::{CardInstanceId, PlayerId, Zone};
 use lorcana_core::turn::TurnCommand;
-use support::{BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement};
+use support::{
+    strip_deck_except, BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement,
+};
 
 /// The contents of `player`'s deck, bottom first: the last entry is the top
 /// card the next draw takes.
@@ -363,29 +365,6 @@ fn dr_facilier_dreams_made_real_splits_a_looked_pair_when_a_song_is_played() {
     scenario.play_card("lilo");
     assert_eq!(deck_of(&scenario, p1), deck_before, "a non-song play triggers nothing");
     assert_eq!(public_reveals(&scenario), 0, "no look happened");
-}
-
-/// Leaves `player` a deck of exactly the kept cards (top last) by moving
-/// every other deck card into the discard; a bespoke synthetic zone move the
-/// drivers cannot express.
-fn strip_deck_except(scenario: &mut BehaviorScenario, player: PlayerId, keep: &[CardInstanceId]) {
-    let deck = scenario
-        .machine()
-        .state()
-        .zones
-        .cards_in_zone(Zone::Deck, player)
-        .expect("deck contents")
-        .to_vec();
-    for card in deck {
-        if keep.contains(&card) {
-            continue;
-        }
-        scenario
-            .machine_mut()
-            .state_mut()
-            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
-            .expect("strip deck card");
-    }
 }
 
 /// PEER INTO THE DEPTHS (ursulas-cauldron): an exerted cauldron cannot peer
