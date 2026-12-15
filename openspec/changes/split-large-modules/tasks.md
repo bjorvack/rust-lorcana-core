@@ -2,7 +2,7 @@
 
 ## 1. Baseline
 
-- [ ] 1.1 Install the API-gate tooling (nightly toolchain + `cargo-public-api`, outside the repo), capture the public API listing and a passing `./scripts/check.sh` baseline, and verify both are recorded.
+- [x] 1.1 Install the API-gate tooling (nightly toolchain + `cargo-public-api`, outside the repo), capture the public API listing and a passing `./scripts/check.sh` baseline, and verify both are recorded.
 - [x] 1.2 Draft the module map for each target file in `docs/engine-model.md`, and verify every top-level item has one destination.
 
 ## 2. Split source modules (verbatim moves)
