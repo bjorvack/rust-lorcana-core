@@ -23,5 +23,5 @@
 
 ## 5. Document and final gates
 
-- [ ] 5.1 Add the file-size budget and module-layout guidance to `docs/rust-guidelines.md`.
-- [ ] 5.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.
+- [x] 5.1 Add the file-size budget and module-layout guidance to `docs/rust-guidelines.md`.
+- [x] 5.2 Run `openspec validate --all --strict --no-interactive` and `./scripts/check.sh`, and resolve all failures.

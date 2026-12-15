@@ -74,6 +74,14 @@ Getters drop the `get_` prefix: `cost()`, not `get_cost()`. Setter-style methods
 - `#[non_exhaustive]` is MAY for enums consumed by crates outside this workspace. Inside the workspace, prefer exhaustive matches so the compiler forces every site to handle a new variant loudly.
 - Avoid wildcard imports outside test modules and controlled preludes.
 
+### 3.5 Module layout and file size
+
+- A source file SHOULD stay under about 1,500 lines of non-test code. Exceeding it requires a documented reason (in the module's header doc or `docs/engine-model.md`).
+- Split along the concept seams of [engine-model](engine-model.md), one directory module per concept; the concept-to-module map lives there. `mod.rs` holds the public types and re-exports; `impl` blocks for one type MAY span a module's submodules.
+- A type re-exported through a `pub use` chain MUST be defined in the public module itself, not in a private submodule re-exported outward: rustdoc canonicalizes re-export paths, which silently changes API paths and rendered signatures.
+- Prefer composition over accumulation: when a concept owns distinct state, extract a component struct the parent holds, instead of growing the parent's field list.
+- Refactor commits are either pure verbatim moves or component extractions, never both, so each diff stays reviewable and bisection stays meaningful.
+
 ## 4. Errors, panics, and arithmetic
 
 ### 4.1 Errors
@@ -229,6 +237,7 @@ Agents working in this repository MUST:
 - [ ] Borrows over clones; every remaining `clone()` is justified
 - [ ] Capacity exhaustion returns typed errors; no silent growth, discard, or overwrite
 - [ ] New `pub` items are cross-crate necessities; everything else is `pub(crate)` or private
+- [ ] Source files stay under the ~1,500-line non-test budget or carry a documented reason; public types re-exported through `pub use` chains are defined in the public module
 - [ ] Lint suppressions are `#[expect]` with reasons, local to one call site
 - [ ] Public docs state the contract; doc tests compile; design docs updated with behavior
 - [ ] `./scripts/check.sh` passes; changed behavior has tests; bug fixes have regression tests
