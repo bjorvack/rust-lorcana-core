@@ -43,3 +43,7 @@ That must pass:
 - rustdoc build with warnings denied
 
 Add or update tests for changed behavior and bug fixes. When a bug is found, always capture it with a regression test; where practical, write the failing test before the fix. A bug fix without a regression test is incomplete. Follow the review checklist in [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
+
+## Build artifacts
+
+`target/` is not self-cleaning: macOS incremental builds accumulate one `target/debug/build/<crate>/<hash>/out` generation per rebuild, and stale generations are never pruned. The dev profile keeps these small (`debug = "line-tables-only"`), but if `target/` grows large, run `cargo clean` and rebuild. See the dev profile note in [`docs/testing.md`](docs/testing.md).

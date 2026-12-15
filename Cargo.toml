@@ -16,6 +16,12 @@ publish = false
 ron = "0.12.3"
 serde = { version = "1.0.229", features = ["derive"] }
 
+[profile.dev]
+# Backtraces keep file/line info while dropping most debuginfo; the main win
+# is keeping target/ small since macOS incremental builds park every CGU
+# object (with debuginfo) under target/debug/build for each codegen generation.
+debug = "line-tables-only"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
