@@ -778,7 +778,14 @@ fn playing_a_character_pays_before_it_enters_play() {
     inkwell(&mut machine, p1, &f.filler.id, 3);
     let card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
 
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
 
     // The card is in play under its controller.
     let object = machine.state().object_for_instance(card).expect("played object");
@@ -805,6 +812,51 @@ fn playing_a_character_pays_before_it_enters_play() {
 }
 
 #[test]
+fn bodyguard_played_without_exerted_entry_enters_ready() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &f.bodyguard.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play Bodyguard ready");
+
+    let object = machine.state().object_for_instance(card).expect("played object");
+    let played = machine.state().objects.get(&object).expect("object");
+    assert!(played.ready, "declining Bodyguard's optional exerted entry enters ready");
+    assert!(played.drying, "the ordinary drying rule still applies");
+}
+
+#[test]
+fn exerted_entry_without_bodyguard_is_rejected() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    let before = machine.state().clone();
+
+    let rejected = rejection(machine.submit(TurnCommand::PlayCard {
+        card,
+        option: None,
+        shift_target: None,
+        enter_exerted: true,
+    }));
+
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::ExertedEntryRequiresBodyguard { card: rejected_card }
+            if rejected_card == card
+    ));
+    assert_eq!(*machine.state(), before, "the rejected play committed nothing");
+}
+
+#[test]
 fn an_unaffordable_play_is_rejected_without_losing_resources() {
     let (p1, _p2) = player_ids();
     let (mut machine, f) = machine();
@@ -812,8 +864,12 @@ fn an_unaffordable_play_is_rejected_without_losing_resources() {
     let card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     let before = machine.state().clone();
 
-    let rejection =
-        rejection(machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }));
+    let rejection = rejection(machine.submit(TurnCommand::PlayCard {
+        card,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    }));
     assert!(matches!(rejection.kind, RejectionKind::UnpayableCost { .. }));
     assert_eq!(*machine.state(), before, "the failed play preserved all resources");
 }
@@ -829,7 +885,14 @@ fn an_action_stays_in_the_play_zone_while_resolving() {
     inkwell(&mut machine, p1, &f.filler.id, 2);
     let card = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
 
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
     // The optional clause parks the resolution; the action is still in the
     // Play zone and does not count itself in the discard (CR 5.4.1.2).
     let object = machine.state().object_for_instance(card).expect("action object");
@@ -1055,7 +1118,12 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
     }
 
     machine
-        .submit(TurnCommand::PlayCard { card, option: Some(1), shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: Some(1),
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play");
 
     // The play completed from the card's re-derived current zone: the
@@ -1090,7 +1158,12 @@ fn shift_enters_with_the_stack_state_and_triggers_resolve_after() {
     inkwell(&mut machine, p1, &f.filler.id, 4);
     let young = deal_to_hand(&mut machine, p1, &f.young_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: young, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: young,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play young hero");
     let stack = machine.state().object_for_instance(young).expect("young hero object");
     machine.state_mut().exert_object(stack).expect("exert");
@@ -1099,7 +1172,12 @@ fn shift_enters_with_the_stack_state_and_triggers_resolve_after() {
     // Shift the grown hero over the young one.
     let grown = deal_to_hand(&mut machine, p1, &f.grown_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: grown, option: Some(1), shift_target: Some(stack) })
+        .submit(TurnCommand::PlayCard {
+            card: grown,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
         .expect("shift");
 
     // The shifted card entered with the covered stack's state: exerted and
@@ -1123,14 +1201,24 @@ fn shift_inherits_drying_from_a_drying_target() {
     inkwell(&mut machine, p1, &f.filler.id, 4);
     let young = deal_to_hand(&mut machine, p1, &f.young_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: young, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: young,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play young hero");
     let stack = machine.state().object_for_instance(young).expect("young hero object");
     machine.state_mut().objects.get_mut(&stack).expect("object").drying = true;
 
     let grown = deal_to_hand(&mut machine, p1, &f.grown_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: grown, option: Some(1), shift_target: Some(stack) })
+        .submit(TurnCommand::PlayCard {
+            card: grown,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
         .expect("shift");
     assert!(
         machine.state().objects.get(&stack).expect("object").drying,
@@ -1145,7 +1233,12 @@ fn shift_enters_dry_on_a_dry_target() {
     inkwell(&mut machine, p1, &f.filler.id, 4);
     let young = deal_to_hand(&mut machine, p1, &f.young_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: young, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: young,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play young hero");
     let stack = machine.state().object_for_instance(young).expect("young hero object");
     // The just-played target is drying; make it dry as if a turn passed.
@@ -1153,7 +1246,12 @@ fn shift_enters_dry_on_a_dry_target() {
 
     let grown = deal_to_hand(&mut machine, p1, &f.grown_hero.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: grown, option: Some(1), shift_target: Some(stack) })
+        .submit(TurnCommand::PlayCard {
+            card: grown,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
         .expect("shift");
     assert!(
         !machine.state().objects.get(&stack).expect("object").drying,
@@ -1521,13 +1619,23 @@ fn a_general_self_banishment_trigger_returns_the_banished_card_after_an_effect_b
     let smite_cards = deal_to_hand(&mut machine, p1, &smite.id, 2);
 
     machine
-        .submit(TurnCommand::PlayCard { card: smite_cards[0], option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_cards[0],
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play first smite");
     machine.submit_cards(&[decoy_card]).expect("choose another victim");
     assert!(machine.pending_choice().is_none(), "another character's banishment did not trigger");
 
     machine
-        .submit(TurnCommand::PlayCard { card: smite_cards[1], option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_cards[1],
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play second smite");
     machine.submit_cards(&[victim_card]).expect("choose the victim");
     assert!(!machine.state().objects.contains_key(&victim), "the victim left play");
@@ -1627,7 +1735,12 @@ fn general_banishment_filters_read_controller_and_the_victims_effective_keywords
     // An opposing character is outside "one of your characters" even when
     // it otherwise satisfies the keyword filter.
     machine
-        .submit(TurnCommand::PlayCard { card: smite_cards[0], option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_cards[0],
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play first smite");
     machine.submit_cards(&[opposing_card]).expect("choose the opposing victim");
     assert!(machine.pending_choice().is_none(), "the opposing victim did not trigger");
@@ -1636,7 +1749,12 @@ fn general_banishment_filters_read_controller_and_the_victims_effective_keywords
     // A controlled character with only effect-granted Bodyguard still had
     // that effective keyword when banished.
     machine
-        .submit(TurnCommand::PlayCard { card: smite_cards[1], option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_cards[1],
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play second smite");
     machine.submit_cards(&[own_card]).expect("choose the controlled victim");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
@@ -1737,7 +1855,12 @@ fn a_post_zone_reference_does_not_follow_the_card_after_another_trigger_moves_it
     let smite_card = deal_to_hand(&mut machine, p1, &smite.id, 1).remove(0);
 
     machine
-        .submit(TurnCommand::PlayCard { card: smite_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play smite");
     machine.submit_cards(&[victim_card]).expect("choose victim");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve return first");
@@ -1806,7 +1929,12 @@ fn apply_modifier_creates_a_typed_quest_prevention_checked_at_quest_declaration(
     let action_card = deal_to_hand(&mut machine, p1, &denial.id, 1).remove(0);
 
     machine
-        .submit(TurnCommand::PlayCard { card: action_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: action_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play denial");
     machine.submit_cards(&[target_card]).expect("choose target");
     assert_eq!(machine.state().rule_modifiers.len(), 1, "the typed rule modifier was stored");
@@ -2032,13 +2160,23 @@ fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without
     inkwell(&mut machine, p1, &f.filler.id, 3);
     let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: reduction_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the reduction action");
     assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
 
     let action_card = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: action_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: action_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("a noncharacter play still works");
     assert_eq!(
         machine.state().payment_modifiers.len(),
@@ -2049,7 +2187,12 @@ fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without
 
     let character_card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: character_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: character_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("the matching character plays at a reduced amount");
     assert!(
         machine.state().payment_modifiers.is_empty(),
@@ -2109,7 +2252,12 @@ fn an_effect_can_play_a_selected_character_for_free_without_rewriting_its_cost()
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the character");
 
@@ -2174,7 +2322,12 @@ fn an_effect_initiated_play_pays_its_normal_cost_with_play_provenance() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the character");
 
@@ -2214,14 +2367,24 @@ fn a_runtime_reduction_is_consumed_by_an_effect_initiated_normal_play() {
     inkwell(&mut machine, p1, &f.filler.id, 4);
     let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: reduction_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the reduction action");
     assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
 
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the character");
 
@@ -2247,7 +2410,12 @@ fn an_effect_initiated_play_queues_play_triggers() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the character");
 
@@ -2309,7 +2477,12 @@ fn declining_an_optional_effect_play_leaves_no_payment_or_zone_trace() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_optional(OptionalAnswer::Declined).expect("decline the optional play");
 
@@ -2342,7 +2515,12 @@ fn an_unpayable_effect_initiated_normal_play_fails_loudly_without_partial_state(
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     let outcome = machine.submit_cards(&[target]);
 
@@ -2424,7 +2602,12 @@ fn genie_shaped_restrictions_play_a_legal_action_for_free() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the action");
 
@@ -2461,7 +2644,12 @@ fn a_candidate_violating_the_kind_restriction_is_refused_without_partial_state()
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let candidate = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     match machine.submit_cards(&[candidate]) {
@@ -2506,7 +2694,12 @@ fn a_printed_cost_bound_refuses_an_expensive_candidate_even_when_played_free() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let candidate = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     match machine.submit_cards(&[candidate]) {
@@ -2553,7 +2746,12 @@ fn a_classification_restriction_refuses_a_candidate_without_it() {
     let source_card = deal_to_hand(&mut accepting, p1, &source.id, 1).remove(0);
     let legal = deal_to_hand(&mut accepting, p1, &pirate.id, 1).remove(0);
     accepting
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     accepting.submit_cards(&[legal]).expect("the pirate matches the classification restriction");
@@ -2568,7 +2766,12 @@ fn a_classification_restriction_refuses_a_candidate_without_it() {
     let source_card = deal_to_hand(&mut refusing, p1, &source.id, 1).remove(0);
     let illegal = deal_to_hand(&mut refusing, p1, &f.bully.id, 1).remove(0);
     refusing
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     match refusing.submit_cards(&[illegal]) {
@@ -2631,7 +2834,12 @@ fn moving_a_character_into_the_inkwell_enters_it_facedown_and_exerted() {
         .expect("quester card");
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[quester_card]).expect("choose the character");
 
@@ -2672,7 +2880,12 @@ fn moved_exerted_ink_cannot_pay_until_legally_readied() {
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     machine.submit_cards(&[quester_card]).expect("choose the character");
 
@@ -2680,6 +2893,7 @@ fn moved_exerted_ink_cannot_pay_until_legally_readied() {
         card: costly_card,
         option: None,
         shift_target: None,
+        enter_exerted: false,
     }));
     match rejection.kind {
         RejectionKind::UnpayableCost { .. } => {}
@@ -2695,7 +2909,12 @@ fn moved_exerted_ink_cannot_pay_until_legally_readied() {
     );
     let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: costly_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: costly_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("the readied ink can pay");
 }
 
@@ -2771,7 +2990,12 @@ fn run_broom_scenario(
     inkwell(&mut machine, p1, &f.filler.id, 2);
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
     if machine.pending_choice().is_some() {
         machine.submit_cards(&[stray]).expect("choose the discard card");
@@ -2861,7 +3085,12 @@ fn a_private_look_does_not_make_the_looked_cards_public() {
     let top = deck_cards(&machine, p1).pop().expect("deck top");
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     // The look bound the card, moved it to the inkwell exerted, and the
@@ -2912,7 +3141,12 @@ fn an_explicit_reveal_marks_the_cards_and_records_provenance() {
     let top = deck_cards(&machine, p1).pop().expect("deck top");
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: source_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play the effect");
 
     assert_eq!(
@@ -3428,8 +3662,12 @@ fn playing_a_location_is_rejected_as_unsupported() {
     let card = deal_to_hand(&mut machine, p1, &f.location.id, 1).remove(0);
     let before = machine.state().clone();
 
-    let rejection =
-        rejection(machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }));
+    let rejection = rejection(machine.submit(TurnCommand::PlayCard {
+        card,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    }));
     match rejection.kind {
         RejectionKind::Unsupported { action } => {
             assert_eq!(action.diagnostic(), "playing a location is not implemented");
@@ -3468,7 +3706,12 @@ fn a_full_command_sequence_replays_identically() {
         machine.submit(TurnCommand::Ink { card: quester }).expect("ink");
         let bully = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
         machine
-            .submit(TurnCommand::PlayCard { card: bully, option: None, shift_target: None })
+            .submit(TurnCommand::PlayCard {
+                card: bully,
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            })
             .expect("play");
         machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
         // Turn 2: opponent quests nothing; end immediately.
@@ -3515,40 +3758,40 @@ fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, usize) {
     arrange_in_play(&mut machine, p1, &watcher);
     let (_, discount) = arrange_in_play(&mut machine, p1, &f.bully);
     let (moved_card, _) = arrange_in_play(&mut machine, p1, &f.quester);
+    let play = |machine: &mut TurnMachine, card| {
+        machine
+            .submit(TurnCommand::PlayCard {
+                card,
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            })
+            .expect("integration play");
+    };
 
     // A stored next-play reduction is consumed by an effect-initiated
     // normal play, which also queues the watcher's play trigger.
     let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
-    machine
-        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
-        .expect("play the reduction");
+    play(&mut machine, reduction_card);
     let nested_card = deal_to_hand(&mut machine, p1, &nested_play.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.weakling.id, 1).remove(0);
-    machine
-        .submit(TurnCommand::PlayCard { card: nested_card, option: None, shift_target: None })
-        .expect("play the nested play effect");
+    play(&mut machine, nested_card);
     machine.submit_cards(&[target]).expect("choose the character");
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "the trigger waits in the bag");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("the play trigger resolved");
 
     // A second, unconsumed reduction must expire at the turn boundary.
     let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
-    machine
-        .submit(TurnCommand::PlayCard { card: reduction_card, option: None, shift_target: None })
-        .expect("play the unconsumed reduction");
+    play(&mut machine, reduction_card);
     assert_eq!(machine.state().payment_modifiers.len(), 1);
 
     // An effect moves a character into the inkwell facedown and exerted,
     // and an explicit reveal publishes the deck top.
     let ink_move_card = deal_to_hand(&mut machine, p1, &inkwell_move.id, 1).remove(0);
-    machine
-        .submit(TurnCommand::PlayCard { card: ink_move_card, option: None, shift_target: None })
-        .expect("play the inkwell move");
+    play(&mut machine, ink_move_card);
     machine.submit_cards(&[moved_card]).expect("choose the character to ink");
     let reveal_card = deal_to_hand(&mut machine, p1, &reveal.id, 1).remove(0);
-    machine
-        .submit(TurnCommand::PlayCard { card: reveal_card, option: None, shift_target: None })
-        .expect("play the reveal");
+    play(&mut machine, reveal_card);
 
     machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
     machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
@@ -3627,6 +3870,40 @@ fn an_evasive_challenger_may_challenge_an_evasive_defender() {
     machine.state_mut().exert_object(defender).expect("exert defender");
 
     machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+}
+
+#[test]
+fn bodyguard_played_exerted_enters_exerted_and_must_be_challenged() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &f.bodyguard.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: true,
+        })
+        .expect("play Bodyguard exerted");
+    let bodyguard = machine.state().object_for_instance(card).expect("played object");
+    assert!(
+        !machine.state().objects.get(&bodyguard).expect("object").ready,
+        "Bodyguard's optional entry applies as the card enters play"
+    );
+
+    let (_, other) = arrange_in_play(&mut machine, p1, &f.weakling);
+    machine.state_mut().exert_object(other).expect("exert other defender");
+    let (_, challenger) = arrange_in_play(&mut machine, p2, &f.bully);
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+
+    // CR 8.3.3: entering exerted makes the Bodyguard able to be challenged,
+    // so the opponent cannot choose the other exerted character instead.
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: other }));
+    assert!(matches!(rejected.kind, RejectionKind::IllegalTarget { .. }));
+    machine.submit(TurnCommand::Challenge { challenger, defender: bodyguard }).expect("challenge");
 }
 
 #[test]
@@ -3957,7 +4234,12 @@ fn ward_blocks_an_opponents_target_choice() {
     let hex = deal_to_hand(&mut machine, p1, &f.hex.id, 1).remove(0);
 
     machine
-        .submit(TurnCommand::PlayCard { card: hex, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: hex,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play hex");
     let ChoiceRequest::Cards { candidates, quantity: _ } =
         machine.pending_choice().expect("pending").request
@@ -3995,7 +4277,12 @@ fn ward_does_not_block_its_controller() {
     let hex = deal_to_hand(&mut machine, p1, &f.hex.id, 1).remove(0);
 
     machine
-        .submit(TurnCommand::PlayCard { card: hex, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: hex,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play hex");
     let ChoiceRequest::Cards { candidates, quantity: _ } =
         machine.pending_choice().expect("pending").request
@@ -4129,7 +4416,12 @@ fn play_kind_triggers_queue_and_resolve_for_matching_plays() {
         let card = deal_to_hand(&mut machine, p1, &played.id, 1).remove(0);
 
         machine
-            .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+            .submit(TurnCommand::PlayCard {
+                card,
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            })
             .expect("play");
 
         assert_eq!(
@@ -4169,7 +4461,12 @@ fn play_kind_trigger_ignores_nonmatching_plays() {
 
     for card in [trinket_card, trick_card] {
         machine
-            .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+            .submit(TurnCommand::PlayCard {
+                card,
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            })
             .expect("play");
         assert!(
             machine.pending_choice().is_none(),
@@ -4218,7 +4515,12 @@ fn play_kind_trigger_scopes_matching_to_the_configured_player() {
     machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
     let card = deal_to_hand(&mut machine, p2, &f.quester.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("opponent plays a character");
 
     // The opponent's play matches only the any-player watcher: 2 lore, not
@@ -4239,7 +4541,12 @@ fn play_kind_trigger_scopes_matching_to_the_configured_player() {
     inkwell(&mut machine, p1, &f.filler.id, 1);
     let own = deal_to_hand(&mut machine, p1, &f.quester.id, 1).remove(0);
     machine
-        .submit(TurnCommand::PlayCard { card: own, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: own,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play own character");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve first");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve second");
@@ -4294,7 +4601,9 @@ fn filtered_play_triggered(
     arrange_in_play(&mut machine, p1, &watcher);
     inkwell(&mut machine, p1, &f.filler.id, 4);
     let card = deal_to_hand(&mut machine, p1, &played.id, 1).remove(0);
-    machine.submit(TurnCommand::PlayCard { card, option, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard { card, option, shift_target: None, enter_exerted: false })
+        .expect("play");
     machine.pending_choice().is_some()
 }
 
@@ -4395,7 +4704,14 @@ fn triggering_card_reference_targets_the_played_character() {
     inkwell(&mut machine, p1, &f.filler.id, 1);
     let card = deal_to_hand(&mut machine, p1, &cadet.id, 1).remove(0);
 
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
     let object = machine.state().object_for_instance(card).expect("played object");
     assert!(
@@ -4424,7 +4740,14 @@ fn independent_trigger_clauses_share_one_effect_and_fire_separately() {
     machine.state_mut().add_definition(dual.clone());
     inkwell(&mut machine, p1, &f.filler.id, 1);
     let card = deal_to_hand(&mut machine, p1, &dual.id, 1).remove(0);
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
     machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve play trigger");
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the play clause resolved");
     assert!(
@@ -4767,7 +5090,12 @@ fn effect_banishment_never_matches_challenge_banish_triggers() {
     let smite_card = deal_to_hand(&mut machine, p1, &smite.id, 1).remove(0);
 
     machine
-        .submit(TurnCommand::PlayCard { card: smite_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: smite_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play smite");
     machine.submit_cards(&[victim_card]).expect("choose the victim");
 
@@ -4906,7 +5234,12 @@ fn lethal_effect_damage_after_an_earlier_challenge_is_not_a_challenge_banish() {
     // CR 1.8.1.4: only damage taken since the last game state check
     // attributes the banishment; the old challenge damage no longer counts.
     machine
-        .submit(TurnCommand::PlayCard { card: bolt_card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: bolt_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play bolt");
     let victim_card =
         machine.state().objects.get(&victim).and_then(lorcana_core::state::Object::top_instance);

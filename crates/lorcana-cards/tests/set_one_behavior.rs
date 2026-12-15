@@ -12,7 +12,7 @@ use lorcana_core::state::events::EventCause;
 use lorcana_core::state::{PlayerId, Visibility, Zone};
 use lorcana_core::turn::{TurnCommand, TurnMachine};
 use support::{
-    arrange_in_play, deal_to_hand, load_registry, machine_with_catalog, pending_bag_entry,
+    arrange_in_play, deal_to_hand, inkwell, load_registry, machine_with_catalog, pending_bag_entry,
     BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement,
 };
 
@@ -592,7 +592,12 @@ fn anna_does_not_offer_own_characters_as_choices() {
     let anna = scenario.card("anna");
     scenario
         .machine_mut()
-        .submit(TurnCommand::PlayCard { card: anna, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: anna,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play anna");
 
     // The trigger sits in the bag; resolving it opens the target choice.
@@ -636,7 +641,12 @@ fn befuddle_cannot_choose_an_opposing_ward_character() {
     let befuddle = scenario.card("befuddle");
     scenario
         .machine_mut()
-        .submit(TurnCommand::PlayCard { card: befuddle, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card: befuddle,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play befuddle");
 
     let ChoiceRequest::Cards { candidates, .. } =
@@ -748,6 +758,41 @@ fn gramma_tala_returns_to_her_inkwell_exerted_when_banished() {
         state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
     assert!(state.exerted_ink.contains(&card), "the returned ink entered exerted");
+}
+
+#[test]
+fn all_set_one_bodyguard_characters_may_enter_play_exerted() {
+    let registry = load_registry();
+    let bodyguards: Vec<_> = registry
+        .definitions()
+        .filter(|definition| {
+            definition.keywords.iter().any(|keyword| keyword.kind() == KeywordKind::Bodyguard)
+        })
+        .collect();
+    assert_eq!(bodyguards.len(), 6, "Set 1's complete Bodyguard roster");
+
+    for definition in bodyguards {
+        let p1 = PlayerId::new(1);
+        let mut machine = machine_with_catalog(&registry);
+        let card = deal_to_hand(&mut machine, p1, &definition.id);
+        inkwell(&mut machine, p1, &definition.id, usize::from(definition.cost));
+
+        machine
+            .submit(TurnCommand::PlayCard {
+                card,
+                option: None,
+                shift_target: None,
+                enter_exerted: true,
+            })
+            .expect("play a catalog Bodyguard exerted");
+
+        let object = machine.state().object_for_instance(card).expect("played object");
+        assert!(
+            !machine.state().objects.get(&object).expect("object").ready,
+            "{} entered play ready despite its exerted entry",
+            definition.id
+        );
+    }
 }
 
 #[test]

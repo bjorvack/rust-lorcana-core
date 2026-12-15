@@ -211,6 +211,13 @@ pub struct TurnMachine {
     stage: Stage,
 }
 
+/// Turn-action choices that accompany a declared play-cost option.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PlayDeclaration {
+    shift_target: Option<ObjectInstanceId>,
+    enter_exerted: bool,
+}
+
 impl TurnMachine {
     /// Runs the setup stage (CR 2.2): load definitions, build and shuffle
     /// each deck, deal seven-card opening hands, and await mulligan
@@ -326,8 +333,8 @@ impl TurnMachine {
         match command {
             TurnCommand::Mulligan { player, cards } => self.mulligan(player, &cards),
             TurnCommand::Ink { card } => self.ink(card),
-            TurnCommand::PlayCard { card, option, shift_target } => {
-                self.play_card(card, option, shift_target)
+            TurnCommand::PlayCard { card, option, shift_target, enter_exerted } => {
+                self.play_card(card, option, PlayDeclaration { shift_target, enter_exerted })
             }
             TurnCommand::ActivateAbility { object, ability } => {
                 self.activate_ability(object, ability)
@@ -702,7 +709,7 @@ impl TurnMachine {
         &mut self,
         card: CardInstanceId,
         option: Option<usize>,
-        shift_target: Option<ObjectInstanceId>,
+        declaration: PlayDeclaration,
     ) -> TurnResult {
         let player = self.state.players.active();
         self.ensure_actionable(Some(player))?;
@@ -735,6 +742,14 @@ impl TurnMachine {
             }
             CardKind::Character { .. } | CardKind::Action { .. } | CardKind::Item => {}
         }
+        // Bodyguard's entry rides on PlayCard like Shift's target: pending
+        // choices resume effect cursors, while this input must stay atomic
+        // with payment and the turn-action enter-play step.
+        let can_enter_exerted = matches!(definition.kind, CardKind::Character { .. })
+            && definition.keywords.iter().any(|keyword| keyword.kind() == KeywordKind::Bodyguard);
+        if declaration.enter_exerted && !can_enter_exerted {
+            return Err(RejectionKind::ExertedEntryRequiresBodyguard { card }.into());
+        }
 
         // CR 4.3.2.2–4.3.2.4: choose one complete play option, determine
         // the total cost, and plan its payment. An option index the card
@@ -754,8 +769,8 @@ impl TurnMachine {
                 other => other.into(),
             }
         })?;
-        let plan = self.plan_play(player, card, &resolved, shift_target)?;
-        self.commit_play(player, card, &resolved, &plan, &definition, shift_target)
+        let plan = self.plan_play(player, card, &resolved, declaration.shift_target)?;
+        self.commit_play(player, card, &resolved, &plan, &definition, declaration)
     }
 
     /// Plans the payment for one play option (CR 4.3.2.3).
@@ -811,7 +826,7 @@ impl TurnMachine {
         resolved: &ResolvedPlayOption,
         plan: &planner::PaymentPlan,
         definition: &CardDefinition,
-        shift_target: Option<ObjectInstanceId>,
+        declaration: PlayDeclaration,
     ) -> TurnResult {
         use crate::expression::cost::PlayOptionKind;
         let watermark = self.watermark();
@@ -820,7 +835,7 @@ impl TurnMachine {
         // A Shift play's target was validated during planning; normal plays
         // enter play as their own object.
         let shift_target = match &resolved.kind {
-            PlayOptionKind::Shift { .. } => shift_target,
+            PlayOptionKind::Shift { .. } => declaration.shift_target,
             _ => None,
         };
 
@@ -874,6 +889,15 @@ impl TurnMachine {
             }
             object_id
         };
+        if declaration.enter_exerted {
+            // CR 8.3.2: Bodyguard's optional entry is an enter-play state,
+            // not a separate exert action. Apply it after Shift inheritance
+            // and before PlayedCard makes the completed entry observable.
+            let object = source.ok_or(GameStateError::InvalidMove(
+                "a Bodyguard play did not create an in-play object",
+            ))?;
+            candidate.set_object_ready_in_place(object, false)?;
+        }
         candidate.record_event(
             EventKind::PlayedCard,
             source,

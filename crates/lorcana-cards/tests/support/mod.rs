@@ -454,7 +454,7 @@ impl BehaviorScenario {
     ) -> &mut Self {
         let card = self.card(label);
         self.machine
-            .submit(TurnCommand::PlayCard { card, option, shift_target })
+            .submit(TurnCommand::PlayCard { card, option, shift_target, enter_exerted: false })
             .expect("scenario card play should be legal");
         self.pump().expect("card play resolution");
         self

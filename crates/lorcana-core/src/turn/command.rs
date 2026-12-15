@@ -26,7 +26,7 @@ pub enum TurnCommand {
     },
     /// Play a card (CR 4.3). `option` selects a declared play option by
     /// index; `None` uses the deterministic default. A Shift play carries
-    /// its target.
+    /// its target. A Bodyguard character may choose to enter play exerted.
     PlayCard {
         /// The card to play.
         card: CardInstanceId,
@@ -34,6 +34,8 @@ pub enum TurnCommand {
         option: Option<usize>,
         /// The shift target for a Shift play.
         shift_target: Option<ObjectInstanceId>,
+        /// Whether a Bodyguard character uses its optional exerted entry.
+        enter_exerted: bool,
     },
     /// Use an activated ability (CR 4.4).
     ActivateAbility {
@@ -154,6 +156,9 @@ impl std::fmt::Display for ActionRejection {
                 f.write_str("the turn's ink action was already used")
             }
             RejectionKind::NotInkable => f.write_str("the card is not inkable"),
+            RejectionKind::ExertedEntryRequiresBodyguard { card } => {
+                write!(f, "card {card} cannot enter play exerted without Bodyguard")
+            }
             RejectionKind::CardNotInHand { card } => write!(f, "card {card} is not in the hand"),
             RejectionKind::UnknownCard { card } => write!(f, "unknown card instance {card}"),
             RejectionKind::InvalidObject { object, reason } => {
@@ -227,6 +232,12 @@ pub enum RejectionKind {
     AlreadyInkedThisTurn,
     /// The card has no inkwell symbol (CR 4.2.1.1).
     NotInkable,
+    /// Only a character with Bodyguard may choose to enter play exerted
+    /// (CR 8.3.2).
+    ExertedEntryRequiresBodyguard {
+        /// The card that cannot use the exerted entry.
+        card: CardInstanceId,
+    },
     /// The card is not in the acting player's hand.
     CardNotInHand {
         /// The card that was expected in hand.

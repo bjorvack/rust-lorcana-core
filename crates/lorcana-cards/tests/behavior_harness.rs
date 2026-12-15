@@ -94,7 +94,12 @@ fn ursula_waiting_for_bag() -> BehaviorScenario {
     let card = scenario.card("ursula");
     scenario
         .machine_mut()
-        .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play ursula");
     scenario
 }
@@ -287,7 +292,12 @@ fn a_bag_script_with_no_matching_source_fails_the_pump() {
     let card = scenario.card("ursula");
     scenario
         .machine_mut()
-        .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
         .expect("play ursula");
     scenario.script([ChoiceScript::bag_from_source("bystander")]);
 
