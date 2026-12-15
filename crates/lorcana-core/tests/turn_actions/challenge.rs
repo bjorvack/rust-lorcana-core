@@ -1,0 +1,318 @@
+//! The challenge action: declaration triggers, simultaneous damage, and relational protection.
+
+use crate::support::{
+    arrange_in_play, character, deal_to_hand, machine, pending_bag_entry, player_ids, rejection,
+    self_protecting_character, team_protecting_character,
+};
+use lorcana_core::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
+use lorcana_core::expression::effects::{EffectExpr, ObjectRef};
+use lorcana_core::expression::values::{
+    CardQuery, CardSelection, ChallengeDeclarationParticipation, Chooser, Distinctness, EventKind,
+    KindFilter, PlayerRef, Quantity, SelectionVisibility, TriggerExpr, UsagePolicy, Zone,
+};
+use lorcana_core::schema::{CardDefinitionId, CardName};
+use lorcana_core::state::Visibility;
+use lorcana_core::turn::{RejectionKind, TurnCommand};
+
+// ----------------------------------------------------------------------
+// Tasks 3.2–3.4: challenges
+// ----------------------------------------------------------------------
+
+#[test]
+fn declaration_triggers_resolve_before_challenge_damage() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.challenger_trigger);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    // The declaration trigger waits in the bag; no damage exists yet
+    // (CR 4.6.5).
+    assert!(machine.pending_choice().is_some(), "the declaration trigger awaits the bag");
+    assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 0);
+    assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 0);
+
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    // The trigger resolved before the damage step.
+    assert_eq!(machine.state().lore_of(p2).expect("lore"), 1, "the declaration trigger resolved");
+    let challenge_damage = machine.state().objects.get(&defender).expect("object").damage;
+    assert_eq!(challenge_damage, 3, "challenge damage followed the declaration triggers");
+    assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 2);
+    assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
+    assert!(machine.state().zones.bag_is_empty(p2).expect("bag"));
+}
+
+#[test]
+fn defender_side_challenge_triggers_do_not_fire_for_the_challenger() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.challenger_trigger);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.bully);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        0,
+        "the defender-only trigger did not fire"
+    );
+    assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 2);
+}
+
+#[test]
+fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let mut defender_definition = f.weakling.clone();
+    defender_definition.id =
+        CardDefinitionId::from_full_name("Challenging Player Watcher").expect("card id");
+    defender_definition.name =
+        CardName { name: "Challenging Player Watcher".to_string(), also_named: vec![] };
+    defender_definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("challenging_player_discards").expect("ability id")),
+        trigger: TriggerExpr::ChallengeDeclared {
+            participation: ChallengeDeclarationParticipation::Defender,
+        },
+        triggers: Vec::new(),
+        origin: None,
+        name: None,
+        text: None,
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::Discard {
+            selection: Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Hand,
+                    owner: PlayerRef::Any,
+                    card_type: KindFilter::Any,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::TriggeringPlayer,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }))];
+    machine.state_mut().add_definition(defender_definition.clone());
+    let chosen = deal_to_hand(&mut machine, p1, &f.filler.id, 1).remove(0);
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_definition);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+    let pending = machine.pending_choice().expect("discard choice");
+    assert_eq!(pending.chooser, p1, "the challenging player chooses");
+    machine.submit_cards(&[chosen]).expect("discard chosen card");
+
+    assert!(
+        machine.state().zones.cards_in_zone(Zone::Discard, p1).expect("discard").contains(&chosen),
+        "the challenging player's chosen card was discarded"
+    );
+}
+
+#[test]
+fn challenge_damage_is_simultaneous_and_checked() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (defender_top, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    // Simultaneous damage, then the game-state check banished the
+    // defender (CR 4.6.6.2, CR 4.6.6.3, CR 1.8.1.4).
+    assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 2);
+    assert!(
+        machine.state().object_for_instance(defender_top).is_none(),
+        "the defender left play through the post-damage check"
+    );
+    assert!(
+        machine
+            .state()
+            .zones
+            .cards_in_zone(Zone::Discard, p2)
+            .expect("discard")
+            .contains(&defender_top),
+        "the banished defender is in the discard"
+    );
+    // Both damage events exist and the banish happened after them.
+    let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
+    let damage_positions: Vec<usize> = events
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| **kind == EventKind::DamageDealt)
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(damage_positions.len(), 2, "both participants took damage");
+    let banish_position = events
+        .iter()
+        .position(|kind| {
+            *kind == EventKind::Banished || *kind == EventKind::CharacterBanishedInChallenge
+        })
+        .expect("banish event");
+    assert!(
+        damage_positions.iter().all(|position| *position < banish_position),
+        "damage applied before the post-damage game-state check"
+    );
+}
+
+#[test]
+fn removing_a_participant_before_damage_prevents_it() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (defender_top, defender) = arrange_in_play(&mut machine, p2, &f.self_banisher);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+
+    // The declaration trigger banished the defender; the challenge ended
+    // with no damage dealt (CR 4.6.9).
+    assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 0);
+    assert!(machine.state().object_for_instance(defender_top).is_none());
+    assert!(
+        machine
+            .state()
+            .zones
+            .cards_in_zone(Zone::Discard, p2)
+            .expect("discard")
+            .contains(&defender_top),
+        "the banished defender is in the discard"
+    );
+    let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
+    assert!(!events.contains(&EventKind::DamageDealt), "no damage was dealt");
+    assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
+}
+
+#[test]
+fn readying_a_challenger_does_not_remove_it() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    // The challenger's own declaration trigger readies it mid-challenge.
+    let challenger_definition = {
+        let mut definition = f.bully.clone();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("brace").expect("ability id")),
+            trigger: TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Ready { target: ObjectRef::Source },
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        definition
+    };
+    machine.state_mut().add_definition(challenger_definition.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &challenger_definition);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+
+    // The challenger stayed in the challenge and took the defender's
+    // damage despite being readied (CR 4.6.4.4).
+    assert_eq!(machine.state().objects.get(&challenger).expect("object").damage, 2);
+    assert!(machine.state().objects.get(&challenger).expect("object").ready);
+}
+
+// ----------------------------------------------------------------------
+// Relational challenge prevention
+// ----------------------------------------------------------------------
+
+#[test]
+fn a_low_cost_challenger_cannot_target_the_protected_source_but_can_challenge_elsewhere() {
+    let (p1, p2) = player_ids();
+    let protector = self_protecting_character("self-protector", 3);
+    let high_cost =
+        character("high-cost-challenger", "High Cost", "Challenger", 4, [3, 4, 1], vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(protector.clone());
+    machine.state_mut().add_definition(high_cost.clone());
+    let (_, low_cost) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, high_cost_id) = arrange_in_play(&mut machine, p1, &high_cost);
+    let (_, protected) = arrange_in_play(&mut machine, p2, &protector);
+    let (_, unprotected) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(protected).expect("exert protected");
+    machine.state_mut().exert_object(unprotected).expect("exert unprotected");
+
+    let rejected = rejection(
+        machine.submit(TurnCommand::Challenge { challenger: low_cost, defender: protected }),
+    );
+    assert!(
+        matches!(rejected.kind, RejectionKind::IllegalTarget { .. }),
+        "the protected target rejects the low-cost challenger, got {:?}",
+        rejected.kind
+    );
+    machine
+        .submit(TurnCommand::Challenge { challenger: low_cost, defender: unprotected })
+        .expect("the same challenger can choose an unprotected target");
+    machine
+        .submit(TurnCommand::Challenge { challenger: high_cost_id, defender: protected })
+        .expect("a challenger above the printed-cost ceiling is not prevented");
+}
+
+#[test]
+fn relational_protection_uses_the_source_controller_scope() {
+    let (p1, p2) = player_ids();
+    let protector = team_protecting_character("team-protector", 2);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(protector.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, protected) = arrange_in_play(&mut machine, p2, &f.weakling);
+    let (_, outside_scope) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, source) = arrange_in_play(&mut machine, p2, &protector);
+
+    assert!(
+        machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, protected)
+            .expect("evaluate protected pair"),
+        "the source controller's character is protected"
+    );
+    assert!(
+        !machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, outside_scope)
+            .expect("evaluate out-of-scope pair"),
+        "a character outside the source controller's scope is not protected by the query"
+    );
+    machine
+        .state_mut()
+        .move_object(source, Zone::Discard, p2, Visibility::FaceUp)
+        .expect("remove the source");
+    assert!(
+        !machine
+            .state()
+            .relational_challenge_prevention_applies(challenger, protected)
+            .expect("evaluate after source leaves"),
+        "the relational limiter ends when its source leaves play"
+    );
+}
