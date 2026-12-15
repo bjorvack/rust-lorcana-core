@@ -35,7 +35,7 @@ CardFile(
                             card_type: Any,
                             filter_group: Some("looked"),
                         ),
-                        quantity: UpTo(1),
+                        quantity: Exactly(1),
                         chooser: Controller,
                         visibility: PrivateToChooser,
                         distinct_by: CardInstance,
