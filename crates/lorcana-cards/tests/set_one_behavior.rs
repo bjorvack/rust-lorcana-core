@@ -5,7 +5,7 @@
 
 mod support;
 
-use lorcana_core::expression::values::{Characteristic, EventKind};
+use lorcana_core::expression::values::{Characteristic, EventKind, PaymentPurpose};
 use lorcana_core::resolution::ChoiceRequest;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::events::EventCause;
@@ -795,6 +795,39 @@ fn all_set_one_bodyguard_characters_may_enter_play_exerted() {
     }
 }
 
+/// Lantern's Birthday Lights reduces the cost of the next character played this turn.
+///
+/// Exerting this Item costs nothing beyond its own exert (the item is already in play).
+/// The ability creates a payment reduction of 1 ink for the next character played.
+#[test]
+fn lantern_birthday_lights_reduces_next_character_cost() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+
+    // Place lantern in play and a 2-cost character in hand; the reduction
+    // must bring it to 1, payable from a 1-card inkwell.
+    scenario
+        .card_in_play("lantern", p1, "lantern")
+        .card_in_hand("next_char", p1, "aladdin-cornered-swordsman")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 1)
+        .begin_behavior()
+        // Activate Birthday Lights (cost: ExertSource — exert the lantern).
+        .activate_ability("lantern", "birthday_lights")
+        // Play the character (cost 2) — the reduction should make it cost 1.
+        .play_card("next_char");
+
+    // Verify the character entered play (drying on the turn it was played).
+    scenario.expect_object_state("next_char", true, true, 0);
+
+    // Verify the play's payment was recorded for the character play.
+    scenario.expect_behavior_event(
+        EventExpectation::new().kind(EventKind::PaymentApplied).paid_for(PaymentPurpose::PlayCard),
+    );
+
+    // Verify the lantern was exerted as the ability's activation cost.
+    scenario.expect_object_state("lantern", false, false, 0);
+}
+
 #[test]
 fn musketeer_tabard_draws_when_a_bodyguard_is_banished() {
     let p1 = PlayerId::new(1);
@@ -1301,4 +1334,29 @@ fn break_banishes_the_chosen_item() {
         EventExpectation::new().kind(EventKind::Banished).affected(&["victim"]),
     );
     assert!(scenario.machine().state().object_for_instance(scenario.card("victim")).is_none());
+}
+
+#[test]
+fn smash_deals_three_damage_to_chosen_character() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("victim", p2, "maui-demigod")
+        .arrange_object("victim", ObjectArrangement::new().ready().dry())
+        .card_in_hand("smash", p1, "smash")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["victim"])])
+        .play_card("smash");
+
+    // The chosen character took the 3 damage from the ability.
+    scenario
+        .expect_behavior_event(
+            EventExpectation::new()
+                .cause(EventCause::Ability)
+                .kind(EventKind::DamageDealt)
+                .affected(&["victim"]),
+        )
+        .expect_object_state("victim", true, false, 3);
 }
