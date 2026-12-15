@@ -1659,7 +1659,7 @@ impl Resolver {
                     }
                     Some(SelectionAction::Banish) => {
                         let _context = continuation.top_context();
-                        Self::banish_selected_objects(&cards, &context, state)?;
+                        Self::banish_selected_objects(&cards, state)?;
                         Ok(ChoiceFlow::Ran)
                     }
                     Some(SelectionAction::ApplyModifier {
@@ -1849,7 +1849,7 @@ impl Resolver {
             }
             SelectionAction::Banish => {
                 let _context = cursor.top_context();
-                Self::banish_selected_objects(&cards, &context, state)?;
+                Self::banish_selected_objects(&cards, state)?;
             }
             SelectionAction::ApplyModifier { characteristic, amount, operation, duration } => {
                 let context = cursor.top_context();
@@ -2979,7 +2979,6 @@ impl Resolver {
     /// direct `Banish` clause's event details.
     fn banish_selected_objects(
         cards: &[CardInstanceId],
-        _context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
         for object in Self::objects_of_cards(cards, state) {
