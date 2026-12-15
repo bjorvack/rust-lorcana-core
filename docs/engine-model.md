@@ -560,3 +560,34 @@ The engine should expose:
 - clear public/private views for future UIs.
 
 Tests should be able to replay a seed and assert both final state and event trace.
+
+## Module layout
+
+Source modules follow the concepts in this document. The file-size budget and
+split rules are in [rust-guidelines](rust-guidelines.md); the map below is the
+authoritative concept-to-module assignment:
+
+```text
+state/
+  eval/        characteristics, query evaluation, modifier/keyword liveness
+  planner/     cost planning (plan), commit/execution (commit),
+               normal plays (play), singing (sing), shift (shift)
+  game/        core types and construction (mod), zones and movement (zones),
+               instances/objects/abilities (objects), generated effects and
+               replacements and modifiers (effects), events and ids (events),
+               lore and ink counters (resources), payment modifiers (payment),
+               turn and phase and usage (turn)
+resolution/
+  machine/     run loop and per-player iteration (mod), choices (choices),
+               effect primitives (effects), reference and value evaluation
+               (references), triggers and bag (triggers), replacements and
+               durations and game-state checks (replacements),
+               trigger and predicate matching (matching)
+turn/
+  machine/     turn machine core and submit API (mod), turn-structure steps
+               (steps), turn actions (actions)
+```
+
+Each directory module re-exports its submodules' public items from its
+`mod.rs`, so external paths (for example `lorcana_core::state::game::GameState`)
+stay stable across the split.
