@@ -23,6 +23,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`golden-expression-matrix.md`](golden-expression-matrix.md) | Twelve-case proof of the expression vocabulary against high-risk official interactions |
 | [`costs-and-payments.md`](costs-and-payments.md) | Cost algebra, alternate costs, free play, and payment planning |
 | [`engine-model.md`](engine-model.md) | Runtime state, resolution, events, zones, stacks, and state checks |
+| [`set-workflow.md`](set-workflow.md) | New-set workflow: pinned snapshots, import, encoding, and verification |
 | [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
 | [`future-compatibility.md`](future-compatibility.md) | Later-set constraints without premature implementation |
 | [`testing.md`](testing.md) | Required tests, fixtures, linters, and CI |

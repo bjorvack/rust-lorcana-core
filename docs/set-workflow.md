@@ -1,0 +1,110 @@
+# New-set workflow
+
+This document defines the end-to-end workflow for adding a new set: pin a
+research snapshot, import the typed data, encode abilities by hand, and
+verify coverage. It was introduced by the OpenSpec change
+`add-set-import-command`, which retired the original Python bootstrap
+pipeline in favor of a reproducible, offline CLI workflow; that change holds
+the behavior contract, this document is the design-side walkthrough.
+
+## Research sources are not authorities
+
+The workflow consumes two third-party research sources; what each provides,
+and their terms, are recorded in [`references.md`](references.md). Neither
+is authoritative: current official English card text and the Comprehensive
+Rules win over anything in a snapshot. Import output is therefore research
+data, not reviewed content — statistics, printings, and display text until
+official-text review, and every non-keyword ability and action effect as an
+explicit placeholder until hand encoding.
+
+## Phase 1: Pin a snapshot
+
+```sh
+scripts/fetch-set-snapshot.sh <set-number>
+```
+
+The script uses curl only — the CLI itself never touches the network — and
+downloads the set's two research sources into `research/sets/set-N/`:
+
+| File | Source | Provides |
+| --- | --- | --- |
+| `cards.json` | Lorcast set API (`https://api.lorcast.com/v0/sets/N/cards`) | Statistics, printings (collector numbers, rarities), classifications, display text |
+| `abilities.json` | LorcanaJSON set data (`https://lorcanajson.org/files/current/en/sets/setdata.N.json`) | Structured keyword instances with values, typed abilities, action effects |
+
+It also writes `SOURCE.ron`, recording for each file the source URL, the
+retrieval date, and the SHA-256. The snapshot directory is committed to the
+repo, so imports are reproducible offline and the hash check pins the exact
+research bytes a set was built from.
+
+## Phase 2: Import
+
+```sh
+lorcana-cli import-set --set N [--write] [--check]
+```
+
+The import first verifies every recorded SHA-256 and refuses a snapshot
+whose bytes no longer match, naming the offending file, before doing
+anything. An unknown keyword, classification, or card kind also fails the
+import with the card named: research data must never be silently dropped.
+
+| Mode | Writes | Reports |
+| --- | --- | --- |
+| default (dry-run) | nothing | New definitions, printings, and matrix entries; field-level drift against committed data; `missing-ability` and `unknown-ability` findings |
+| `--write` | new files and entries only | The same findings; differences against existing files, reported but never applied |
+| `--check` | nothing | Ability findings; exits non-zero on any `missing-ability` |
+
+### What `--write` writes
+
+- One new definition file per ID that does not exist yet, with one
+  `Unencoded` placeholder (source name, kind, and text) for every
+  non-keyword source ability and action effect.
+- The per-set printings file `cards/sets/set-N-printings.ron`, created or
+  extended with the snapshot's printings.
+- `Pending` matrix entries for the new IDs, appended to
+  `cards/sets/set-N-coverage.ron`.
+
+### What the import never writes
+
+- Any change to an existing card file or an existing matrix entry:
+  differences against committed data are reported field by field instead, so
+  hand-authored abilities, interpretations, and test references survive
+  every re-import.
+- Encoded abilities, effects, or play options — placeholders only.
+- Drafts: no command writes drafts into card files.
+- Anything at all in dry-run or `--check` mode.
+
+On every run the import also compares each card's source ability names
+(case-insensitive, ignoring punctuation) with its encoded and placeholder
+names. A source ability carried by neither is reported as
+`missing-ability`; an encoded ability with no source counterpart is
+reported as `unknown-ability` for review and does not fail. `--check`
+lists every finding and exits non-zero when any `missing-ability` exists,
+so a lost ability cannot pass silently. CI runs `import-set --check`
+against the pinned snapshot of every completed set, making a lost ability a
+build failure.
+
+## Phase 3: Encode
+
+Placeholders are replaced by typed abilities and effects by hand, in
+behavior-family batches, each batch exercised by behavior tests. When the
+snapshot wording differs from the printed card, official English card text
+is authoritative; the card-content rules in
+[`set-01-scope.md`](set-01-scope.md) cover interpretation recording. For
+wording that matches a known pattern, `lorcana-cli draft <id>` prints
+suggested typed clauses for a card's unencoded placeholders.
+
+Drafts are output-only by design, and no command exists that writes drafts
+into card files. The retired Python pipeline could paste wording-matched
+drafts straight into card files, and an unreviewed draft once landed that
+way; the workflow keeps that path closed — a human applies every clause.
+
+## Phase 4: Verify
+
+The coverage matrix remains the single committed source for per-card
+status. Entries move `Pending` → `Encoded` → `Verified` as placeholders
+disappear and referenced behavior tests exercise the card; the
+evidence-based status semantics are documented in
+[`set-01-scope.md`](set-01-scope.md) and the test requirements in
+[`testing.md`](testing.md). A set is complete when all its matrix entries
+are `Verified` and the full quality gate passes; from then on CI replays
+`import-set --check` against its pinned snapshot on every build.

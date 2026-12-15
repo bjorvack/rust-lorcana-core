@@ -1,6 +1,8 @@
 # The First Chapter scope
 
 This document defines the initial implementation scope and roadmap for Set 1.
+New sets follow the bootstrap workflow in [`set-workflow.md`](set-workflow.md);
+this document records Set 1's inventory, scope, and completion criteria.
 
 ## Set inventory
 
@@ -155,12 +157,13 @@ The catalog scaffold (`cards/` with the `set-1.ron` manifest, the
 `set-1-printings.ron` printings file, and one definition file per
 base gameplay card, plus the machine-checked coverage matrix at
 `cards/sets/set-1-coverage.ron`) was initially generated from the Lorcast Set
-1 API and LorcanaJSON (official app data) by
-`scripts/generate-set-one-catalog.py`. It is verified by
-`crates/lorcana-cards/tests/set_one_catalog.rs`. Generated statistics,
-printings, and text are research data until official-text review; unsupported
-or ambiguous abilities still require hand encoding in behavior-family
-batches.
+1 API and LorcanaJSON (official app data) — first by the retired Python
+catalog pipeline, now by `lorcana-cli import-set` over the pinned snapshot
+in `research/sets/set-1/` (see [`set-workflow.md`](set-workflow.md)). It is
+verified by `crates/lorcana-cards/tests/set_one_catalog.rs`. Generated
+statistics, printings, and text are research data until official-text
+review; unsupported or ambiguous abilities still require hand encoding in
+behavior-family batches.
 
 The coverage matrix is the single committed source for per-card status. Its
 status and behavior families are typed enums, and every entry links an
@@ -188,16 +191,15 @@ Generated triage reports and machine-draft catalogs are not committed, so no
 second status source can drift from the matrix. Text-pattern matching exists
 only in offline tooling; the engine never parses card text at runtime.
 
-The generation write model is append-only: once a card file exists, the
-generator may add missing printing entries to the set's printings file but
+The import write model is append-only: once a card file exists, the
+import may add missing printing entries to the set's printings file but
 never rewrites the definition. Reviewed mechanics and recorded
 interpretations are immutable; later-set reprints become additional printing
 entries and errata
 create revision definitions instead of silently merging text. Cards of
 unsupported kinds (locations) and cards using unimplemented vocabulary
-(unknown keywords) are excluded from generation and reported, never
-drafted. Multi-set parameterization of the generator is deferred until a
-second set is encoded; the append-only rule is honored by construction
+(unknown keywords) fail the import with the card named; research data is
+never silently dropped. The append-only rule is honored by construction
 from the start.
 
 ## Set 1 golden cases
