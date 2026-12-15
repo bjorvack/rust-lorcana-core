@@ -443,9 +443,18 @@ impl BehaviorScenario {
     }
 
     pub(crate) fn play_card(&mut self, label: &str) -> &mut Self {
+        self.play_card_with(label, None, None)
+    }
+
+    pub(crate) fn play_card_with(
+        &mut self,
+        label: &str,
+        option: Option<usize>,
+        shift_target: Option<ObjectInstanceId>,
+    ) -> &mut Self {
         let card = self.card(label);
         self.machine
-            .submit(TurnCommand::PlayCard { card, option: None, shift_target: None })
+            .submit(TurnCommand::PlayCard { card, option, shift_target })
             .expect("scenario card play should be legal");
         self.pump().expect("card play resolution");
         self
