@@ -1658,7 +1658,7 @@ impl Resolver {
                         Ok(ChoiceFlow::Ran)
                     }
                     Some(SelectionAction::Banish) => {
-                        let context = continuation.top_context();
+                        let _context = continuation.top_context();
                         Self::banish_selected_objects(&cards, &context, state)?;
                         Ok(ChoiceFlow::Ran)
                     }
@@ -1848,7 +1848,7 @@ impl Resolver {
                 Self::ready_selected_objects(&cards, &context, state)?;
             }
             SelectionAction::Banish => {
-                let context = cursor.top_context();
+                let _context = cursor.top_context();
                 Self::banish_selected_objects(&cards, &context, state)?;
             }
             SelectionAction::ApplyModifier { characteristic, amount, operation, duration } => {
@@ -2458,14 +2458,16 @@ impl Resolver {
         // CR 1.8.1.1 with CR 1.8.5: the condition is met when the check
         // occurs, so current lore totals decide; event history is not
         // consulted. Several eligible players resolve in turn order
-        // (CR 1.8.4).
+        // (CR 1.8.4) — the scan starts at the active player, matching
+        // `next_bag_player`'s rotation.
         if state.result.is_none() {
-            let eligible = state
-                .players
-                .all()
-                .iter()
-                .copied()
-                .find(|&player| state.lore_of(player).is_ok_and(|lore| lore >= 20));
+            let order = state.players.all();
+            let start =
+                order.iter().position(|&player| player == state.players.active()).unwrap_or(0);
+            let eligible = (0..order.len()).find_map(|offset| {
+                let player = order[(start + offset) % order.len()];
+                state.lore_of(player).is_ok_and(|lore| lore >= 20).then_some(player)
+            });
             if let Some(winner) = eligible {
                 state.result = Some(GameResult { winner, reason: GameEndReason::LoreReached20 });
                 return Ok(false);

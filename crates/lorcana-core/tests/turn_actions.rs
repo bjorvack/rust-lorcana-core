@@ -4122,6 +4122,24 @@ fn reaching_twenty_lore_ends_the_game_at_the_checkpoint() {
 }
 
 #[test]
+fn simultaneous_twenty_lore_resolves_in_turn_order_from_the_active_player() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("pass the turn to p2");
+    machine.state_mut().gain_lore(p1, 20).expect("arrange lore");
+    machine.state_mut().gain_lore(p2, 20).expect("arrange lore");
+
+    // CR 1.8.4: simultaneous results resolve in turn order starting at the
+    // active player, so p2 wins even though p1 comes first in player order.
+    let outcome = machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn");
+    let TurnOutcome::GameEnded { result } = outcome else {
+        panic!("expected the game to end, got {outcome:?}");
+    };
+    assert_eq!(result.winner, p2);
+    assert_eq!(result.reason, GameEndReason::LoreReached20);
+}
+
+#[test]
 fn ending_the_turn_with_an_empty_deck_loses_the_game() {
     let (p1, p2) = player_ids();
     let (mut machine, _f) = machine();
