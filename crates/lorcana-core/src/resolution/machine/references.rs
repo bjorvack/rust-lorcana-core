@@ -101,7 +101,7 @@ impl Resolver {
                         "a challenge-banisher reference requires a triggering event",
                     ));
                 };
-                let Some(event) = state.event_log.iter().find(|event| event.id == event_id) else {
+                let Some(event) = state.events.log.iter().find(|event| event.id == event_id) else {
                     return Err(ResolutionError::Unsupported(
                         "a challenge-banisher reference cannot find its triggering event",
                     ));

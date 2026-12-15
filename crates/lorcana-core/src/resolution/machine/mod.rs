@@ -454,7 +454,7 @@ impl Resolver {
                     // completed rewrite resets the per-node replacement set.
                     let was_replacement = cursor.top_frame_from_replacement();
                     if let Some(binding) = cursor.pop_frame() {
-                        let outcome = if state.event_log.len() > binding.events_before {
+                        let outcome = if state.events.log.len() > binding.events_before {
                             OptionalOutcome::Resolved
                         } else {
                             OptionalOutcome::ChosenButNoEffect
@@ -557,7 +557,7 @@ impl Resolver {
         // absence.
         if let Some(before) = *events_before {
             let player = players[*player_index];
-            let recorded = state.event_log.len().saturating_sub(before);
+            let recorded = state.events.log.len().saturating_sub(before);
             parts.insert(
                 player,
                 crate::state::PerPlayerPart {
@@ -590,7 +590,7 @@ impl Resolver {
         // context carries the iterated player.
         let player = players[*player_index];
         let clauses = phases[*phase].clone();
-        *events_before = Some(state.event_log.len());
+        *events_before = Some(state.events.log.len());
         let child_context = context.for_iterated(player);
         cursor.frames.push(EffectFrame::Sequence {
             clauses,
@@ -643,7 +643,7 @@ impl Resolver {
                 {
                     *completed_binding = Some(FrameOutcomeBinding {
                         bind: bind_outcome.clone(),
-                        events_before: state.event_log.len(),
+                        events_before: state.events.log.len(),
                     });
                 }
                 let chooser = context.controller;

@@ -299,6 +299,70 @@ pub struct GameResult {
     pub reason: GameEndReason,
 }
 
+/// The nine private ID generators, grouped for construction.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct IdGenerators {
+    card: IdGenerator<CardInstanceId>,
+    object: IdGenerator<ObjectInstanceId>,
+    ability: IdGenerator<AbilityInstanceId>,
+    effect: IdGenerator<EffectInstanceId>,
+    event: IdGenerator<EventId>,
+    modifier: IdGenerator<ModifierId>,
+    keyword_grant: IdGenerator<KeywordGrantId>,
+    payment: IdGenerator<PaymentId>,
+    payment_modifier: IdGenerator<PaymentModifierId>,
+}
+
+/// Stored payment modifiers and completed payments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaymentLedger {
+    /// Stored payment modifiers that adjust quoted costs.
+    pub modifiers: BTreeMap<PaymentModifierId, PaymentModifier>,
+    /// Completed payments, in payment order.
+    pub history: Vec<super::planner::PaymentRecord>,
+}
+
+/// Per-player lore totals and inkwell resources.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlayerResources {
+    /// Current lore totals per player.
+    pub lore: BTreeMap<PlayerId, u32>,
+    /// Ink drop counters held in each player's inkwell.
+    pub ink_drop_counters: BTreeMap<PlayerId, u32>,
+    /// Exerted ink cards; absent means the inkwell card is ready.
+    pub exerted_ink: BTreeSet<CardInstanceId>,
+}
+
+/// Generated and replacement effects with bounded lifetimes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DurationRegistry {
+    /// Generated effects that may outlive their source.
+    pub generated: BTreeMap<EffectInstanceId, GeneratedEffect>,
+    /// Replacement effects that rewrite proposed event nodes before they
+    /// occur.
+    pub replacements: BTreeMap<EffectInstanceId, ReplacementEffect>,
+}
+
+/// Active characteristic modifiers, rule modifiers, and granted keywords.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ModifierRegistry {
+    /// Active characteristic modifiers.
+    pub characteristic: BTreeMap<ModifierId, Modifier>,
+    /// Active generated preventions of rules-governed actions.
+    pub rule: BTreeMap<ModifierId, RuleModifier>,
+    /// Keywords granted to in-play objects by effects.
+    pub keyword_grants: BTreeMap<KeywordGrantId, KeywordGrant>,
+}
+
+/// Committed events and the per-turn event sequence.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventLog {
+    /// Committed event log.
+    pub log: Vec<EventRecord>,
+    /// Event sequence number within the turn.
+    pub sequence: u32,
+}
+
 /// The full deterministic game state.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GameState {
@@ -318,50 +382,27 @@ pub struct GameState {
     pub zones: ZoneState,
     /// Ability instances currently on objects.
     pub ability_instances: BTreeMap<AbilityInstanceId, AbilityInstance>,
-    /// Generated effects that may outlive their source.
-    pub generated_effects: BTreeMap<EffectInstanceId, GeneratedEffect>,
-    /// Replacement effects that rewrite proposed event nodes before they
-    /// occur.
-    pub replacements: BTreeMap<EffectInstanceId, ReplacementEffect>,
-    /// Active characteristic modifiers.
-    pub modifiers: BTreeMap<ModifierId, Modifier>,
-    /// Active generated preventions of rules-governed actions.
-    pub rule_modifiers: BTreeMap<ModifierId, RuleModifier>,
-    /// Keywords granted to in-play objects by effects.
-    pub keyword_grants: BTreeMap<KeywordGrantId, KeywordGrant>,
-    /// Exerted ink cards; absent means the inkwell card is ready.
-    pub exerted_ink: BTreeSet<CardInstanceId>,
-    /// Ink drop counters held in each player's inkwell.
-    pub ink_drop_counters: BTreeMap<PlayerId, u32>,
-    /// Stored payment modifiers that adjust quoted costs.
-    pub payment_modifiers: BTreeMap<PaymentModifierId, PaymentModifier>,
-    /// Completed payments, in payment order.
-    pub payment_history: Vec<super::planner::PaymentRecord>,
+    /// Active characteristic modifiers, rule modifiers, and granted keywords.
+    pub modifiers: ModifierRegistry,
+    /// Generated and replacement effects that may outlive their source.
+    pub durations: DurationRegistry,
+    /// Per-player lore totals and inkwell resources.
+    pub resources: PlayerResources,
+    /// Payment modifiers and completed payments.
+    pub payments: PaymentLedger,
     /// Usage receipts that outlive a single resolution, keyed per ability or
     /// generated trigger. Once-per-turn receipts store the turn of their last
     /// successful resolution; exhaustion is observable by state checks.
     pub usage_receipts: BTreeMap<super::context::UsageKey, u32>,
-    /// Current lore totals per player.
-    pub lore: BTreeMap<PlayerId, u32>,
     /// The end of the game, once a state-based result has occurred. Terminal:
     /// the turn machine rejects every command afterwards.
     pub result: Option<GameResult>,
-    /// Committed event log.
-    pub event_log: Vec<EventRecord>,
-    /// Event sequence number within the turn.
-    pub event_sequence: u32,
+    /// Committed events and the event sequence within the turn.
+    pub events: EventLog,
     /// Seeded random source.
     pub rng: DeterministicRng,
     /// ID generators.
-    card_id_gen: IdGenerator<CardInstanceId>,
-    object_id_gen: IdGenerator<ObjectInstanceId>,
-    ability_id_gen: IdGenerator<AbilityInstanceId>,
-    effect_id_gen: IdGenerator<EffectInstanceId>,
-    event_id_gen: IdGenerator<EventId>,
-    modifier_id_gen: IdGenerator<ModifierId>,
-    keyword_grant_id_gen: IdGenerator<KeywordGrantId>,
-    payment_id_gen: IdGenerator<PaymentId>,
-    payment_modifier_id_gen: IdGenerator<PaymentModifierId>,
+    id_gens: IdGenerators,
 }
 
 impl GameState {
@@ -386,30 +427,26 @@ impl GameState {
             objects: BTreeMap::new(),
             zones,
             ability_instances: BTreeMap::new(),
-            generated_effects: BTreeMap::new(),
-            replacements: BTreeMap::new(),
-            modifiers: BTreeMap::new(),
-            rule_modifiers: BTreeMap::new(),
-            keyword_grants: BTreeMap::new(),
-            exerted_ink: BTreeSet::new(),
-            ink_drop_counters: BTreeMap::new(),
-            payment_modifiers: BTreeMap::new(),
-            payment_history: Vec::new(),
+            durations: DurationRegistry {
+                generated: BTreeMap::new(),
+                replacements: BTreeMap::new(),
+            },
+            modifiers: ModifierRegistry {
+                characteristic: BTreeMap::new(),
+                rule: BTreeMap::new(),
+                keyword_grants: BTreeMap::new(),
+            },
+            resources: PlayerResources {
+                lore,
+                ink_drop_counters: BTreeMap::new(),
+                exerted_ink: BTreeSet::new(),
+            },
+            payments: PaymentLedger { modifiers: BTreeMap::new(), history: Vec::new() },
             usage_receipts: BTreeMap::new(),
-            lore,
             result: None,
-            event_log: Vec::new(),
-            event_sequence: 0,
+            events: EventLog { log: Vec::new(), sequence: 0 },
             rng: DeterministicRng::new(seed),
-            card_id_gen: IdGenerator::new(),
-            object_id_gen: IdGenerator::new(),
-            ability_id_gen: IdGenerator::new(),
-            effect_id_gen: IdGenerator::new(),
-            event_id_gen: IdGenerator::new(),
-            modifier_id_gen: IdGenerator::new(),
-            keyword_grant_id_gen: IdGenerator::new(),
-            payment_id_gen: IdGenerator::new(),
-            payment_modifier_id_gen: IdGenerator::new(),
+            id_gens: IdGenerators::default(),
         })
     }
 }

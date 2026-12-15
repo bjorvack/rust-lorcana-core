@@ -47,7 +47,8 @@ fn banishing_another_character_in_a_challenge_triggers_the_banisher() {
     // exposes both participants (CR 1.8.1.4).
     let event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .find(|event| event.kind == EventKind::CharacterBanishedInChallenge)
         .expect("challenge banish event");
@@ -170,7 +171,8 @@ fn a_challenger_banished_by_the_defender_triggers_as_challenger_victim() {
     );
     let event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .find(|event| event.kind == EventKind::CharacterBanishedInChallenge)
         .expect("challenge banish event");
@@ -213,7 +215,8 @@ fn effect_banishment_never_matches_challenge_banish_triggers() {
     assert!(!machine.state().objects.contains_key(&victim), "the victim was banished");
     let banish = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .find(|event| event.kind == EventKind::Banished)
         .expect("a plain banish event");
@@ -221,7 +224,8 @@ fn effect_banishment_never_matches_challenge_banish_triggers() {
     assert!(
         machine
             .state()
-            .event_log
+            .events
+            .log
             .iter()
             .all(|event| event.kind != EventKind::CharacterBanishedInChallenge),
         "no challenge banishment was recorded"
@@ -291,7 +295,8 @@ fn a_challenger_victim_trigger_ignores_being_challenged() {
     assert!(
         machine
             .state()
-            .event_log
+            .events
+            .log
             .iter()
             .any(|event| event.kind == EventKind::CharacterBanishedInChallenge),
         "a challenge banishment happened, so the negative result is not vacuous"
@@ -336,7 +341,8 @@ fn lethal_effect_damage_after_an_earlier_challenge_is_not_a_challenge_banish() {
     assert!(
         machine
             .state()
-            .event_log
+            .events
+            .log
             .iter()
             .all(|event| event.kind != EventKind::CharacterBanishedInChallenge),
         "nobody was banished in the challenge"
@@ -360,7 +366,8 @@ fn lethal_effect_damage_after_an_earlier_challenge_is_not_a_challenge_banish() {
     assert!(
         machine
             .state()
-            .event_log
+            .events
+            .log
             .iter()
             .all(|event| event.kind != EventKind::CharacterBanishedInChallenge),
         "the banishment is not attributed to the old challenge"
@@ -407,7 +414,8 @@ fn another_controlled_victim_triggers_the_watcher_but_not_for_itself() {
     assert!(
         machine
             .state()
-            .event_log
+            .events
+            .log
             .iter()
             .filter(|event| event.kind == EventKind::CharacterBanishedInChallenge)
             .count()

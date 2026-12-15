@@ -33,7 +33,7 @@ impl GameState {
             .get(&object_id)
             .ok_or(GameStateError::UnknownObject(object_id))?
             .controller;
-        self.replacements.retain(|_, replacement| {
+        self.durations.replacements.retain(|_, replacement| {
             !(replacement.from_printed_ability && replacement.source == Some(object_id))
         });
         let abilities = self.definition_of_object(object_id).map_or_else(Vec::new, |definition| {
@@ -92,22 +92,22 @@ impl GameState {
             ));
         }
         if let Some(event_id) = generation_event {
-            if !self.event_log.iter().any(|event| event.id == event_id) {
+            if !self.events.log.iter().any(|event| event.id == event_id) {
                 return Err(GameStateError::UnknownEvent(event_id));
             }
         }
-        let id = self.effect_id_gen.next_id()?;
+        let id = self.id_gens.effect.next_id()?;
         let effect = GeneratedEffect {
             id,
             source,
             controller,
             duration,
             created_turn: self.turn.number,
-            created_sequence: self.event_sequence,
+            created_sequence: self.events.sequence,
             generation_event,
             trigger,
         };
-        self.generated_effects.insert(id, effect);
+        self.durations.generated.insert(id, effect);
         Ok(id)
     }
 
@@ -149,7 +149,7 @@ impl GameState {
                 "target-controller durations require an affected object",
             ));
         }
-        let id = self.effect_id_gen.next_id()?;
+        let id = self.id_gens.effect.next_id()?;
         let replacement = ReplacementEffect {
             id,
             source,
@@ -159,9 +159,9 @@ impl GameState {
             effect,
             duration,
             created_turn: self.turn.number,
-            created_sequence: self.event_sequence,
+            created_sequence: self.events.sequence,
         };
-        self.replacements.insert(id, replacement);
+        self.durations.replacements.insert(id, replacement);
         Ok(id)
     }
 
@@ -201,15 +201,15 @@ impl GameState {
             ));
         }
         if let Some(event_id) = generation_event {
-            if !self.event_log.iter().any(|event| event.id == event_id) {
+            if !self.events.log.iter().any(|event| event.id == event_id) {
                 return Err(GameStateError::UnknownEvent(event_id));
             }
         }
-        let id = self.modifier_id_gen.next_id()?;
+        let id = self.id_gens.modifier.next_id()?;
         let source_object =
-            source.and_then(|s| self.generated_effects.get(&s)).and_then(|e| e.source);
+            source.and_then(|s| self.durations.generated.get(&s)).and_then(|e| e.source);
         let controller = source
-            .and_then(|s| self.generated_effects.get(&s))
+            .and_then(|s| self.durations.generated.get(&s))
             .map_or(self.players.active(), |e| e.controller);
         let resolved = if timing == AmountTiming::ResolvedOnce {
             Some(
@@ -243,9 +243,9 @@ impl GameState {
             generation_event,
             controller,
             self.turn.number,
-            self.event_sequence,
+            self.events.sequence,
         );
-        self.modifiers.insert(id, modifier);
+        self.modifiers.characteristic.insert(id, modifier);
         Ok(id)
     }
 
@@ -278,15 +278,15 @@ impl GameState {
             ));
         }
         if let Some(event_id) = generation_event {
-            if !self.event_log.iter().any(|event| event.id == event_id) {
+            if !self.events.log.iter().any(|event| event.id == event_id) {
                 return Err(GameStateError::UnknownEvent(event_id));
             }
         }
-        let id = self.modifier_id_gen.next_id()?;
+        let id = self.id_gens.modifier.next_id()?;
         let controller = source
-            .and_then(|source| self.generated_effects.get(&source))
+            .and_then(|source| self.durations.generated.get(&source))
             .map_or(self.players.active(), |effect| effect.controller);
-        self.rule_modifiers.insert(
+        self.modifiers.rule.insert(
             id,
             RuleModifier {
                 id,
@@ -297,7 +297,7 @@ impl GameState {
                 generation_event,
                 controller,
                 generation_turn: self.turn.number,
-                generation_sequence: self.event_sequence,
+                generation_sequence: self.events.sequence,
             },
         );
         Ok(id)
@@ -314,7 +314,7 @@ impl GameState {
         object: ObjectInstanceId,
         permission: crate::expression::ability::Permission,
     ) -> Result<bool, GameStateError> {
-        for modifier in self.rule_modifiers.values() {
+        for modifier in self.modifiers.rule.values() {
             if modifier.target == object
                 && modifier.permission == permission
                 && self.is_rule_modifier_active(modifier)?
@@ -361,7 +361,7 @@ impl GameState {
             ));
         }
         if let Some(event_id) = generation_event {
-            if !self.event_log.iter().any(|event| event.id == event_id) {
+            if !self.events.log.iter().any(|event| event.id == event_id) {
                 return Err(GameStateError::UnknownEvent(event_id));
             }
         }
@@ -369,20 +369,20 @@ impl GameState {
         // grant applies, the longer-duration instance applies and the other
         // ceases to exist; equal durations keep the incumbent grant.
         if !keyword.is_valued() {
-            let incumbent = self.keyword_grants.values().find_map(|grant| {
+            let incumbent = self.modifiers.keyword_grants.values().find_map(|grant| {
                 (grant.target == target && grant.keyword.kind() == keyword.kind())
                     .then_some((grant.id, grant.duration.clone()))
             });
             if let Some((incumbent_id, incumbent_duration)) = incumbent {
                 if crate::state::keyword::duration_outlasts(&duration, &incumbent_duration) {
-                    self.keyword_grants.remove(&incumbent_id);
+                    self.modifiers.keyword_grants.remove(&incumbent_id);
                 } else {
                     return Ok(incumbent_id);
                 }
             }
         }
-        let id = self.keyword_grant_id_gen.next_id()?;
-        self.keyword_grants.insert(
+        let id = self.id_gens.keyword_grant.next_id()?;
+        self.modifiers.keyword_grants.insert(
             id,
             KeywordGrant {
                 id,
@@ -392,7 +392,7 @@ impl GameState {
                 duration,
                 controller,
                 created_turn: self.turn.number,
-                created_sequence: self.event_sequence,
+                created_sequence: self.events.sequence,
                 generation_event,
             },
         );
@@ -428,7 +428,8 @@ impl GameState {
                 // strictly after the watermark can end the duration.
                 let watermark = match effect.generation_event {
                     Some(event_id) => self
-                        .event_log
+                        .events
+                        .log
                         .iter()
                         .find(|event| event.id == event_id)
                         .map_or((effect.created_turn, effect.created_sequence), |event| {
@@ -458,12 +459,12 @@ impl GameState {
     /// effect set is left unchanged.
     pub(crate) fn expire_generated_effects(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for effect in self.generated_effects.values() {
+        for effect in self.durations.generated.values() {
             if !self.is_generated_effect_expired(effect)? {
                 alive.insert(effect.id);
             }
         }
-        self.generated_effects.retain(|id, _| alive.contains(id));
+        self.durations.generated.retain(|id, _| alive.contains(id));
         // A removed effect can never resolve again, so its usage receipt is
         // dead weight. Receipts for live effects stay: they are the
         // historical record `usage_turn` queries.
@@ -482,7 +483,7 @@ impl GameState {
     /// replacement set is left unchanged.
     pub(crate) fn expire_replacements(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for replacement in self.replacements.values() {
+        for replacement in self.durations.replacements.values() {
             let expired = match &replacement.duration {
                 Duration::ThisTurn => replacement.created_turn != self.turn.number,
                 Duration::DuringNextTurn(player_ref) => {
@@ -517,7 +518,7 @@ impl GameState {
                 alive.insert(replacement.id);
             }
         }
-        self.replacements.retain(|id, _| alive.contains(id));
+        self.durations.replacements.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -533,12 +534,12 @@ impl GameState {
     /// modifier set is left unchanged.
     pub fn expire_modifiers(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for modifier in self.modifiers.values() {
+        for modifier in self.modifiers.characteristic.values() {
             if !self.is_modifier_expired(modifier)? {
                 alive.insert(modifier.id);
             }
         }
-        self.modifiers.retain(|id, _| alive.contains(id));
+        self.modifiers.characteristic.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -550,12 +551,12 @@ impl GameState {
     /// modifier set is left unchanged.
     pub fn expire_rule_modifiers(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for modifier in self.rule_modifiers.values() {
+        for modifier in self.modifiers.rule.values() {
             if !self.is_rule_modifier_expired(modifier)? {
                 alive.insert(modifier.id);
             }
         }
-        self.rule_modifiers.retain(|id, _| alive.contains(id));
+        self.modifiers.rule.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -568,12 +569,12 @@ impl GameState {
     /// grant set is left unchanged.
     pub fn expire_keyword_grants(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for grant in self.keyword_grants.values() {
+        for grant in self.modifiers.keyword_grants.values() {
             if !self.is_keyword_grant_expired(grant)? {
                 alive.insert(grant.id);
             }
         }
-        self.keyword_grants.retain(|id, _| alive.contains(id));
+        self.modifiers.keyword_grants.retain(|id, _| alive.contains(id));
         Ok(())
     }
 }

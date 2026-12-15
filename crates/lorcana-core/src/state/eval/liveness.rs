@@ -25,7 +25,7 @@ impl GameState {
             // removal happens at the turn boundary per CR 3.4.
             Duration::ThisTurn => Ok(modifier.generation_turn == self.turn.number),
             Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
-                Some(effect_id) => match self.generated_effects.get(&effect_id) {
+                Some(effect_id) => match self.durations.generated.get(&effect_id) {
                     Some(effect) => match effect.source {
                         Some(object_id) => self.objects.contains_key(&object_id),
                         None => true,
@@ -37,11 +37,11 @@ impl GameState {
             Duration::While(condition) => {
                 let source_object = modifier
                     .source
-                    .and_then(|s| self.generated_effects.get(&s))
+                    .and_then(|s| self.durations.generated.get(&s))
                     .and_then(|e| e.source);
                 let controller = modifier
                     .source
-                    .and_then(|s| self.generated_effects.get(&s))
+                    .and_then(|s| self.durations.generated.get(&s))
                     .map_or(self.players.active(), |e| e.controller);
                 let excluded = [modifier.id];
                 let scope = EvalScope::state_only(source_object, Some(modifier.target), controller)
@@ -75,7 +75,7 @@ impl GameState {
                 // it; the generating event itself happened before creation.
                 let watermark = match modifier.generation_event {
                     Some(event_id) => {
-                        self.event_log.iter().find(|event| event.id == event_id).map_or(
+                        self.events.log.iter().find(|event| event.id == event_id).map_or(
                             (modifier.generation_turn, modifier.generation_sequence),
                             |event| (event.turn_number, event.sequence),
                         )
@@ -140,7 +140,7 @@ impl GameState {
     ) -> Result<bool, GameStateError> {
         match &modifier.duration {
             Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
-                Some(effect_id) => match self.generated_effects.get(&effect_id) {
+                Some(effect_id) => match self.durations.generated.get(&effect_id) {
                     Some(effect) => match effect.source {
                         Some(object_id) => self.objects.contains_key(&object_id),
                         None => true,
@@ -175,7 +175,7 @@ impl GameState {
             Duration::UntilEvent(query) => {
                 let watermark = match modifier.generation_event {
                     Some(event_id) => {
-                        self.event_log.iter().find(|event| event.id == event_id).map_or(
+                        self.events.log.iter().find(|event| event.id == event_id).map_or(
                             (modifier.generation_turn, modifier.generation_sequence),
                             |event| (event.turn_number, event.sequence),
                         )
@@ -276,7 +276,8 @@ impl GameState {
                 // it; the generating event itself happened before creation.
                 let watermark = match grant.generation_event {
                     Some(event_id) => self
-                        .event_log
+                        .events
+                        .log
                         .iter()
                         .find(|event| event.id == event_id)
                         .map_or((grant.created_turn, grant.created_sequence), |event| {
@@ -343,7 +344,7 @@ impl GameState {
         object: ObjectInstanceId,
     ) -> Result<Vec<&KeywordGrant>, GameStateError> {
         let mut grants = Vec::new();
-        for grant in self.keyword_grants.values() {
+        for grant in self.modifiers.keyword_grants.values() {
             if grant.target == object && self.is_keyword_grant_active(grant)? {
                 grants.push(grant);
             }
@@ -390,7 +391,7 @@ impl GameState {
         {
             return Ok(true);
         }
-        for grant in self.keyword_grants.values() {
+        for grant in self.modifiers.keyword_grants.values() {
             if grant.target == object
                 && grant.keyword.kind() == kind
                 && self.is_keyword_grant_active(grant)?
@@ -416,7 +417,7 @@ impl GameState {
                 }
             }
         }
-        for grant in self.keyword_grants.values() {
+        for grant in self.modifiers.keyword_grants.values() {
             if grant.target != object || !self.is_keyword_grant_active(grant)? {
                 continue;
             }
@@ -438,7 +439,7 @@ impl GameState {
         controller: PlayerId,
     ) -> Result<i64, GameStateError> {
         let mut count: i64 = 0;
-        for event in &self.event_log {
+        for event in &self.events.log {
             if self.event_satisfies(event, query, controller)? {
                 count += 1;
             }

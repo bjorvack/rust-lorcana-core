@@ -64,9 +64,15 @@ impl TurnMachine {
     /// turn machine removes it here, after those triggers resolved and
     /// before the final game-state check.
     fn expire_this_turn_effects(state: &mut GameState) {
-        state.modifiers.retain(|_, modifier| modifier.duration != Duration::ThisTurn);
-        state.generated_effects.retain(|_, effect| effect.duration != Duration::ThisTurn);
-        state.replacements.retain(|_, replacement| replacement.duration != Duration::ThisTurn);
+        state
+            .modifiers
+            .characteristic
+            .retain(|_, modifier| modifier.duration != Duration::ThisTurn);
+        state.durations.generated.retain(|_, effect| effect.duration != Duration::ThisTurn);
+        state
+            .durations
+            .replacements
+            .retain(|_, replacement| replacement.duration != Duration::ThisTurn);
     }
 
     /// Runs one End-of-Turn step after its checkpoint completed
@@ -161,7 +167,8 @@ impl TurnMachine {
                         None,
                     )?;
                 }
-                let exerted: Vec<CardInstanceId> = self.state.exerted_ink.iter().copied().collect();
+                let exerted: Vec<CardInstanceId> =
+                    self.state.resources.exerted_ink.iter().copied().collect();
                 for ink_card in exerted {
                     let owner = self
                         .state

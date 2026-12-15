@@ -547,7 +547,7 @@ impl TurnMachine {
     /// The event-log length to use as a resolver scan watermark: events
     /// committed after this point are scanned exactly once.
     fn watermark(&self) -> usize {
-        self.state.event_log.len()
+        self.state.events.log.len()
     }
 
     // ------------------------------------------------------------------

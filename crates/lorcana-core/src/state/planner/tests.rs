@@ -317,7 +317,7 @@ mod tests {
             .location
             .is_some_and(|location| location.zone == Zone::Inkwell);
         assert!(in_inkwell);
-        assert!(state.exerted_ink.contains(&card));
+        assert!(state.resources.exerted_ink.contains(&card));
         assert_eq!(state.available_ink(PlayerId::new(1))?, 0);
         state.ready_ink(card)?;
         assert_eq!(state.available_ink(PlayerId::new(1))?, 1);
@@ -608,7 +608,7 @@ mod tests {
 
         let record = pay_cost(&mut state, &banish_cost(1), &ctx, &mut DeterministicChoices)?;
 
-        let event = state.event_log.last().expect("event");
+        let event = state.events.log.last().expect("event");
         assert!(event.affected_cards.contains(&bottom));
         assert!(event.affected_cards.contains(&shifter));
         assert_eq!(record.selected_cards, vec![shifter]);
@@ -691,9 +691,12 @@ mod tests {
         ));
 
         assert_eq!(state, before);
-        assert_eq!(state.event_log, []);
-        assert_eq!(state.payment_history, []);
-        assert!(state.exerted_ink.contains(&second) && !state.exerted_ink.contains(&first));
+        assert_eq!(state.events.log, []);
+        assert_eq!(state.payments.history, []);
+        assert!(
+            state.resources.exerted_ink.contains(&second)
+                && !state.resources.exerted_ink.contains(&first)
+        );
         Ok(())
     }
 
@@ -714,7 +717,7 @@ mod tests {
         state.exert_ink(second)?;
 
         assert!(commit_payment(&mut state, &plan, &ctx).is_err());
-        assert!(!state.exerted_ink.contains(&first));
+        assert!(!state.resources.exerted_ink.contains(&first));
         assert_eq!(state.available_ink(PlayerId::new(1))?, 1);
         Ok(())
     }
@@ -778,7 +781,7 @@ mod tests {
 
         assert!(ran.is_some());
         assert_eq!(bound_ink.len(), 1);
-        assert_eq!(state.payment_history.len(), 1);
+        assert_eq!(state.payments.history.len(), 1);
         Ok(())
     }
 
@@ -875,7 +878,7 @@ mod tests {
             state.definition(&"test-bear".parse().expect("id")).expect("definition").cost,
             printed
         );
-        assert!(state.payment_modifiers.is_empty());
+        assert!(state.payments.modifiers.is_empty());
         assert_eq!(record.paid_ink_cards.len(), 2);
         Ok(())
     }
@@ -939,8 +942,8 @@ mod tests {
         let record = commit_payment(&mut state, &plan, &ctx)?;
         assert_eq!(record.modifier_adjustment, -2);
         assert_eq!(record.purpose, PaymentPurpose::AlternateCost);
-        assert!(state.payment_modifiers.is_empty());
-        assert_eq!(state.payment_history.len(), 1);
+        assert!(state.payments.modifiers.is_empty());
+        assert_eq!(state.payments.history.len(), 1);
         Ok(())
     }
 
@@ -1374,7 +1377,7 @@ mod tests {
         assert_eq!(used(PaymentKind::InkDrop, PaymentPurpose::EffectCost)?, 1);
         assert_eq!(used(PaymentKind::Ink, PaymentPurpose::EffectCost)?, 0);
 
-        let history = &state.payment_history;
+        let history = &state.payments.history;
         assert!(history[0].used_kind(PaymentKind::Ink));
         assert!(history[1].used_kind(PaymentKind::InkDrop));
         Ok(())
@@ -1394,11 +1397,11 @@ mod tests {
 
         // The failed payment emits nothing (CR 1.7.6.2).
         assert!(pay_cost(&mut state, &ink(5), &ctx, &mut DeterministicChoices).is_err());
-        assert_eq!(state.event_log, []);
+        assert_eq!(state.events.log, []);
 
         let record = pay_cost(&mut state, &ink(1), &ctx, &mut DeterministicChoices)?;
-        assert_eq!(state.event_log.len(), 1);
-        let event = &state.event_log[0];
+        assert_eq!(state.events.log.len(), 1);
+        let event = &state.events.log[0];
         assert_eq!(event.kind, EventKind::PaymentApplied);
         assert_eq!(event.payment.map(|provenance| provenance.id), Some(record.id));
         assert_eq!(
@@ -1477,7 +1480,7 @@ mod tests {
         // Specific ink cards are chosen over the deterministic default.
         let record = pay_cost(&mut state, &ink(1), &ctx, &mut PickedInk(vec![second]))?;
         assert_eq!(record.paid_ink_cards, vec![second]);
-        assert!(!state.exerted_ink.contains(&first));
+        assert!(!state.resources.exerted_ink.contains(&first));
 
         // A split that does not cover the obligation exactly fails.
         let plan_error = plan_payment(&state, &ink(1), &ctx, &mut SplitChoices(0));

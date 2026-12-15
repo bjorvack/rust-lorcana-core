@@ -366,7 +366,7 @@ impl BehaviorScenario {
                     .expect("normalize opening hand");
             }
         }
-        let behavior_event_start = machine.state().event_log.len();
+        let behavior_event_start = machine.state().events.log.len();
         Self {
             machine,
             card_labels: BTreeMap::new(),
@@ -385,7 +385,7 @@ impl BehaviorScenario {
     }
 
     pub(crate) fn begin_behavior(&mut self) -> &mut Self {
-        self.behavior_event_start = self.machine.state().event_log.len();
+        self.behavior_event_start = self.machine.state().events.log.len();
         self
     }
 
@@ -688,7 +688,7 @@ impl BehaviorScenario {
     }
 
     pub(crate) fn behavior_events(&self) -> &[EventRecord] {
-        &self.machine.state().event_log[self.behavior_event_start..]
+        &self.machine.state().events.log[self.behavior_event_start..]
     }
 
     fn definition(&self, definition: &str) -> CardDefinitionId {

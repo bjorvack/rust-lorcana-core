@@ -24,7 +24,7 @@ impl GameState {
     ///
     /// Returns [`GameStateError::Id`] when identifiers are exhausted.
     pub fn next_event_id(&mut self) -> Result<EventId, GameStateError> {
-        Ok(self.event_id_gen.next_id()?)
+        Ok(self.id_gens.event.next_id()?)
     }
 
     /// Issues the next effect identifier for queued resolution work.
@@ -33,7 +33,7 @@ impl GameState {
     ///
     /// Returns [`GameStateError::Id`] when identifiers are exhausted.
     pub fn next_effect_id(&mut self) -> Result<EffectInstanceId, GameStateError> {
-        Ok(self.effect_id_gen.next_id()?)
+        Ok(self.id_gens.effect.next_id()?)
     }
 
     /// Applies `command` atomically and returns the event identifiers produced.
@@ -114,7 +114,7 @@ impl GameState {
             );
         }
         let mut modifiers = Vec::new();
-        for modifier in self.modifiers.values() {
+        for modifier in self.modifiers.characteristic.values() {
             let Some(object) = self.objects.get(&modifier.target) else {
                 continue;
             };
@@ -398,7 +398,7 @@ impl GameState {
         subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
-        self.event_sequence += 1;
+        self.events.sequence += 1;
         let event = EventRecord {
             id,
             kind,
@@ -415,9 +415,9 @@ impl GameState {
             challenge,
             subject_keywords,
             turn_number: self.turn.number,
-            sequence: self.event_sequence,
+            sequence: self.events.sequence,
         };
-        self.event_log.push(event);
+        self.events.log.push(event);
         Ok(id)
     }
 }

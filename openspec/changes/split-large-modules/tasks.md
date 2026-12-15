@@ -19,7 +19,7 @@
 
 ## 4. Compose GameState internals
 
-- [ ] 4.1 Record the public-field allowlist for the composition, then extract the component registries (final set per design decision 4) and migrate direct field access in source and tests; verify the API diff matches the allowlist and the suite passes.
+- [x] 4.1 Record the public-field allowlist for the composition, then extract the component registries (final set per design decision 4) and migrate direct field access in source and tests; verify the API diff matches the allowlist and the suite passes.
 
 ## 5. Document and final gates
 

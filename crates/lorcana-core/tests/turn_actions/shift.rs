@@ -87,7 +87,8 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
     );
     let play_event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards.contains(&card))
         .expect("play event");
@@ -96,7 +97,7 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
         Some(Zone::Discard),
         "the play was recorded from the card's new zone"
     );
-    let record = machine.state().payment_history.last().expect("payment");
+    let record = machine.state().payments.history.last().expect("payment");
     assert_eq!(record.selected_cards, vec![card], "the payment discarded the announced card");
 }
 

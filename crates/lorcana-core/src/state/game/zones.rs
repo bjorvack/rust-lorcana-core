@@ -80,7 +80,7 @@ impl GameState {
             if current.zone == Zone::Inkwell {
                 // Leaving the inkwell ends the card's role as ink; a card
                 // that returns later enters ready (CR 7.5.2).
-                self.exerted_ink.remove(&instance_id);
+                self.resources.exerted_ink.remove(&instance_id);
             }
         }
 
@@ -276,7 +276,7 @@ impl GameState {
         let definition_id = instance.definition_id.clone();
         self.zones.remove_card_from_zone(instance_id, location.zone, location.owner)?;
         if location.zone == Zone::Inkwell {
-            self.exerted_ink.remove(&instance_id);
+            self.resources.exerted_ink.remove(&instance_id);
         }
 
         let object =

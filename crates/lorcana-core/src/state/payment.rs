@@ -549,7 +549,7 @@ mod tests {
         assert_eq!(quoted, QuotedCost::Ink(1));
         // The declared cost is untouched (CR 1.5.4).
         assert_eq!(def.cost, 3);
-        assert_eq!(state.payment_modifiers.len(), 1);
+        assert_eq!(state.payments.modifiers.len(), 1);
     }
 
     #[test]

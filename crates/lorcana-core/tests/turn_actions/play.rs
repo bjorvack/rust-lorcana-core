@@ -34,14 +34,14 @@ fn playing_a_character_pays_before_it_enters_play() {
 
     // Cost-produced context is available to later effects: the payment
     // record carries purpose, source, and the exerted ink (CR 4.3.2.4).
-    let record = machine.state().payment_history.last().expect("payment");
+    let record = machine.state().payments.history.last().expect("payment");
     assert_eq!(record.source_instance, Some(card));
     assert_eq!(record.quoted_ink, 2);
     assert_eq!(record.paid_ink_cards.len(), 2);
     assert_eq!(record.purpose, PaymentPurpose::PlayCard);
 
     // The payment committed before the card entered play (CR 4.3.2.4).
-    let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
+    let events: Vec<_> = machine.state().events.log.iter().map(|event| event.kind).collect();
     let payment_index =
         events.iter().position(|kind| *kind == EventKind::PaymentApplied).expect("payment event");
     let played_index =

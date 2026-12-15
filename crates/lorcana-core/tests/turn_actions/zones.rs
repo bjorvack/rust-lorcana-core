@@ -64,12 +64,13 @@ fn a_private_look_does_not_make_the_looked_cards_public() {
         "a private look and a hidden move never publish the card"
     );
     assert!(
-        machine.state().exerted_ink.contains(&top),
+        machine.state().resources.exerted_ink.contains(&top),
         "the looked card entered the inkwell exerted"
     );
     let reveals = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == EventKind::CardRevealed)
         .count();
@@ -112,7 +113,8 @@ fn an_explicit_reveal_marks_the_cards_and_records_provenance() {
     );
     let reveals: Vec<_> = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == EventKind::CardRevealed)
         .collect();

@@ -15,7 +15,7 @@ impl GameState {
     /// The completed payment with `id`, if recorded.
     #[must_use]
     pub fn payment_record(&self, id: PaymentId) -> Option<&crate::state::planner::PaymentRecord> {
-        self.payment_history.iter().find(|record| record.id == id)
+        self.payments.history.iter().find(|record| record.id == id)
     }
 
     /// Adds a payment modifier that adjusts the amount paid for matching
@@ -61,7 +61,7 @@ impl GameState {
                 "target-controller durations require an affected object",
             ));
         }
-        let id = self.payment_modifier_id_gen.next_id()?;
+        let id = self.id_gens.payment_modifier.next_id()?;
         let modifier = PaymentModifier {
             id,
             adjustment,
@@ -70,9 +70,9 @@ impl GameState {
             source,
             duration,
             created_turn: self.turn.number,
-            created_sequence: self.event_sequence,
+            created_sequence: self.events.sequence,
         };
-        self.payment_modifiers.insert(id, modifier);
+        self.payments.modifiers.insert(id, modifier);
         Ok(id)
     }
 
@@ -108,7 +108,7 @@ impl GameState {
                 Ok(!self.event_occurs_after(query, modifier.controller, watermark)?)
             }
             Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
-                Some(effect_id) => match self.generated_effects.get(&effect_id) {
+                Some(effect_id) => match self.durations.generated.get(&effect_id) {
                     Some(effect) => match effect.source {
                         Some(object_id) => self.objects.contains_key(&object_id),
                         None => true,
@@ -137,12 +137,12 @@ impl GameState {
     /// modifier set is left unchanged.
     pub(super) fn expire_payment_modifiers(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for modifier in self.payment_modifiers.values() {
+        for modifier in self.payments.modifiers.values() {
             if !self.is_payment_modifier_expired(modifier)? {
                 alive.insert(modifier.id);
             }
         }
-        self.payment_modifiers.retain(|id, _| alive.contains(id));
+        self.payments.modifiers.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -190,7 +190,7 @@ impl GameState {
         definition: &CardDefinition,
     ) -> Result<Vec<&PaymentModifier>, GameStateError> {
         let mut matching = Vec::new();
-        for modifier in self.payment_modifiers.values() {
+        for modifier in self.payments.modifiers.values() {
             if modifier.controller != controller {
                 continue;
             }
@@ -240,6 +240,6 @@ impl GameState {
     ///
     /// Returns [`GameStateError::Id`] when identifiers are exhausted.
     pub fn next_payment_id(&mut self) -> Result<PaymentId, GameStateError> {
-        Ok(self.payment_id_gen.next_id()?)
+        Ok(self.id_gens.payment.next_id()?)
     }
 }

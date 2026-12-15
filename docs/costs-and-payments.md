@@ -284,7 +284,7 @@ The planner lives in `crates/lorcana-core/src/state/planner.rs`. The test names 
 
 ### Pipeline
 
-`plan_payment` quotes the cost twice — once with modifiers (`quote_cost`) and once without (`quote_declared_cost`) — selects a `OneOf` branch, flattens nested `All` nodes, resolves selections, reserves resources, and returns an ordered [`PaymentPlan`]. `commit_payment` clones the state, applies the plan, emits one `PaymentApplied` event, appends a [`PaymentRecord`] to `GameState::payment_history`, and swaps the state in only on success. Any failure drops the candidate clone, which is what makes rollback total, including un-exerting tentatively spent ink.
+`plan_payment` quotes the cost twice — once with modifiers (`quote_cost`) and once without (`quote_declared_cost`) — selects a `OneOf` branch, flattens nested `All` nodes, resolves selections, reserves resources, and returns an ordered [`PaymentPlan`]. `commit_payment` clones the state, applies the plan, emits one `PaymentApplied` event, appends a [`PaymentRecord`] to `GameState::payments.history`, and swaps the state in only on success. Any failure drops the candidate clone, which is what makes rollback total, including un-exerting tentatively spent ink.
 
 Operation order is deterministic: ink obligations first, then identity-claiming actions in leaf order. This encodes requirement ink being paid before dependent selections are checked (CR 6.7.3.1–6.7.3.3) inside an otherwise unordered set.
 

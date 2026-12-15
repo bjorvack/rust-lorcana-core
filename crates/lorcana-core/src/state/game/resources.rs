@@ -15,7 +15,7 @@ impl GameState {
         if !self.players.contains(player) {
             return Err(GameStateError::UnknownPlayer(player));
         }
-        Ok(self.ink_drop_counters.get(&player).copied().unwrap_or(0))
+        Ok(self.resources.ink_drop_counters.get(&player).copied().unwrap_or(0))
     }
 
     /// The player's current lore total.
@@ -28,7 +28,7 @@ impl GameState {
         if !self.players.contains(player) {
             return Err(GameStateError::UnknownPlayer(player));
         }
-        Ok(self.lore.get(&player).copied().unwrap_or(0))
+        Ok(self.resources.lore.get(&player).copied().unwrap_or(0))
     }
 
     /// Adds lore to `player`, capped at `u32::MAX`.
@@ -41,8 +41,8 @@ impl GameState {
         if !self.players.contains(player) {
             return Err(GameStateError::UnknownPlayer(player));
         }
-        let current = self.lore.get(&player).copied().unwrap_or(0);
-        self.lore.insert(player, current.saturating_add(amount));
+        let current = self.resources.lore.get(&player).copied().unwrap_or(0);
+        self.resources.lore.insert(player, current.saturating_add(amount));
         Ok(())
     }
 
@@ -62,9 +62,9 @@ impl GameState {
         if !self.players.contains(player) {
             return Err(GameStateError::UnknownPlayer(player));
         }
-        let current = self.lore.get(&player).copied().unwrap_or(0);
+        let current = self.resources.lore.get(&player).copied().unwrap_or(0);
         let lost = current.min(amount);
-        self.lore.insert(player, current - lost);
+        self.resources.lore.insert(player, current - lost);
         Ok(lost)
     }
 
@@ -111,7 +111,7 @@ impl GameState {
     ) -> Result<(), GameStateError> {
         let current = self.ink_drop_counter_count(player)?;
         let total = current.checked_add(count).ok_or(GameStateError::IntegerOverflow)?;
-        self.ink_drop_counters.insert(player, total);
+        self.resources.ink_drop_counters.insert(player, total);
         Ok(())
     }
 
@@ -148,7 +148,7 @@ impl GameState {
                 requested: count,
             });
         }
-        self.ink_drop_counters.insert(player, current - count);
+        self.resources.ink_drop_counters.insert(player, current - count);
         Ok(())
     }
 }

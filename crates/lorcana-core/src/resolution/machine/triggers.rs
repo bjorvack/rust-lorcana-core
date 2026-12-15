@@ -31,8 +31,8 @@ impl Resolver {
         state: &mut GameState,
     ) -> Result<bool, ResolutionError> {
         let mut events = Vec::new();
-        while self.scanned_events < state.event_log.len() {
-            events.push(state.event_log[self.scanned_events].clone());
+        while self.scanned_events < state.events.log.len() {
+            events.push(state.events.log[self.scanned_events].clone());
             self.scanned_events += 1;
         }
         // CR 1.8.2 leaves-play checks: objects banished in this batch still
@@ -191,7 +191,8 @@ impl Resolver {
     ) -> Result<bool, ResolutionError> {
         let mut queued = false;
         let generated: Vec<_> = state
-            .generated_effects
+            .durations
+            .generated
             .values()
             .filter(|effect| effect.trigger.is_some())
             .cloned()

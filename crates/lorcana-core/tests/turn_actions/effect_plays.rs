@@ -41,16 +41,17 @@ fn an_effect_can_play_a_selected_character_for_free_without_rewriting_its_cost()
     assert!(machine.state().objects.get(&object).expect("object").drying);
     assert_eq!(f.bully.cost, 2, "printed cost remains independent of free payment");
     assert_eq!(
-        machine.state().payment_history.len(),
+        machine.state().payments.history.len(),
         2,
         "the source play and free nested play each have payment provenance"
     );
-    let free_payment = machine.state().payment_history.last().expect("free payment");
+    let free_payment = machine.state().payments.history.last().expect("free payment");
     assert_eq!(free_payment.purpose, PaymentPurpose::AlternateCost);
     assert_eq!(free_payment.paid_ink_cards.len(), 0, "free play paid no ink");
     let play_event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .rev()
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
@@ -78,11 +79,11 @@ fn an_effect_initiated_play_pays_its_normal_cost_with_play_provenance() {
     machine.submit_cards(&[target]).expect("choose the character");
 
     assert_eq!(
-        machine.state().payment_history.len(),
+        machine.state().payments.history.len(),
         2,
         "the source play and nested play each have payment provenance"
     );
-    let nested = machine.state().payment_history.last().expect("nested payment");
+    let nested = machine.state().payments.history.last().expect("nested payment");
     assert_eq!(
         nested.purpose,
         PaymentPurpose::PlayCard,
@@ -94,7 +95,8 @@ fn an_effect_initiated_play_pays_its_normal_cost_with_play_provenance() {
     assert_eq!(nested.paid_ink_cards.len(), 2, "the nested play exerted real ink");
     let play_event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .rev()
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
@@ -120,7 +122,7 @@ fn a_runtime_reduction_is_consumed_by_an_effect_initiated_normal_play() {
             enter_exerted: false,
         })
         .expect("play the reduction action");
-    assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
+    assert_eq!(machine.state().payments.modifiers.len(), 1, "the modifier was created");
 
     let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
     let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
@@ -134,12 +136,12 @@ fn a_runtime_reduction_is_consumed_by_an_effect_initiated_normal_play() {
         .expect("play the effect");
     machine.submit_cards(&[target]).expect("choose the character");
 
-    let nested = machine.state().payment_history.last().expect("nested payment");
+    let nested = machine.state().payments.history.last().expect("nested payment");
     assert_eq!(nested.declared_ink, 2, "the printed cost is declared unchanged");
     assert_eq!(nested.quoted_ink, 1, "the runtime reduction applied to the nested play");
     assert_eq!(nested.consumed_modifiers.len(), 1, "the nested play consumed the runtime modifier");
     assert_eq!(nested.paid_ink_cards.len(), 1, "only the reduced amount was exerted");
-    assert!(machine.state().payment_modifiers.is_empty(), "the modifier was consumed");
+    assert!(machine.state().payments.modifiers.is_empty(), "the modifier was consumed");
 }
 
 #[test]
@@ -200,7 +202,7 @@ fn declining_an_optional_effect_play_leaves_no_payment_or_zone_trace() {
     machine.submit_optional(OptionalAnswer::Declined).expect("decline the optional play");
 
     assert_eq!(
-        machine.state().payment_history.len(),
+        machine.state().payments.history.len(),
         1,
         "only the source play has payment provenance"
     );
@@ -239,7 +241,7 @@ fn an_unpayable_effect_initiated_normal_play_fails_loudly_without_partial_state(
 
     assert!(outcome.is_err(), "an unpayable nested play must fail loudly: {outcome:?}");
     assert_eq!(
-        machine.state().payment_history.len(),
+        machine.state().payments.history.len(),
         1,
         "the failed nested play left no payment record"
     );
@@ -289,11 +291,12 @@ fn genie_shaped_restrictions_play_a_legal_action_for_free() {
 
     let object = machine.state().object_for_instance(target).expect("action entered play");
     assert!(machine.state().objects.contains_key(&object), "the action resolved in play");
-    let nested = machine.state().payment_history.last().expect("nested payment");
+    let nested = machine.state().payments.history.last().expect("nested payment");
     assert_eq!(nested.paid_ink_cards.len(), 0, "the restricted play was free");
     let play_event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .rev()
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
@@ -343,7 +346,7 @@ fn a_candidate_violating_the_kind_restriction_is_refused_without_partial_state()
         .expect("the candidate still has a location");
     assert_eq!(location.zone, Zone::Hand, "the refused candidate stayed in hand");
     assert_eq!(
-        machine.state().payment_history.len(),
+        machine.state().payments.history.len(),
         1,
         "the refused candidate left no payment record"
     );

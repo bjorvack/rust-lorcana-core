@@ -131,7 +131,8 @@ impl TurnMachine {
         // count reads the event log, so rollback and replay stay honest.
         let used = self
             .state
-            .event_log
+            .events
+            .log
             .iter()
             .filter(|event| {
                 event.kind == EventKind::InkedCard
@@ -595,7 +596,7 @@ impl TurnMachine {
         // event again, so replace it: each quest queues exactly one
         // Support trigger.
         if candidate.has_keyword(object, KeywordKind::Support)? {
-            candidate.generated_effects.retain(|_, effect| {
+            candidate.durations.generated.retain(|_, effect| {
                 !(effect.source == Some(object)
                     && effect.trigger.as_ref().is_some_and(is_support_trigger))
             });

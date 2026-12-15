@@ -114,7 +114,7 @@ pub fn commit_payment(
     apply_operations(&mut candidate, plan, ctx)?;
 
     for modifier_id in &plan.consumed_modifiers {
-        candidate.payment_modifiers.remove(modifier_id);
+        candidate.payments.modifiers.remove(modifier_id);
     }
 
     let record = record_from_plan(&candidate, plan, ctx, id);
@@ -138,7 +138,7 @@ pub fn commit_payment(
         Some(provenance),
     )?;
 
-    candidate.payment_history.push(record.clone());
+    candidate.payments.history.push(record.clone());
     *state = candidate;
     Ok(record)
 }

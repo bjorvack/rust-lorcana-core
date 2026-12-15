@@ -32,7 +32,7 @@ fn an_unpayable_ability_is_rejected_without_partial_application() {
     }));
     assert!(matches!(rejection.kind, RejectionKind::UnpayableCost { .. }));
     assert_eq!(*machine.state(), before, "nothing was applied");
-    assert_eq!(machine.state().payment_history.len(), before.payment_history.len());
+    assert_eq!(machine.state().payments.history.len(), before.payments.history.len());
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn a_payable_ability_pays_then_resolves() {
         })
         .expect("activate");
 
-    let record = machine.state().payment_history.last().expect("payment");
+    let record = machine.state().payments.history.last().expect("payment");
     assert_eq!(record.purpose, PaymentPurpose::ActivateAbility);
     assert_eq!(record.paid_ink_cards.len(), 1);
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the effect resolved after paying");
@@ -71,7 +71,7 @@ fn f10_printed_replacement_rewrites_an_effect_after_its_card_is_played() {
             enter_exerted: false,
         })
         .expect("play");
-    assert_eq!(machine.state().replacements.len(), 1);
+    assert_eq!(machine.state().durations.replacements.len(), 1);
 
     let (_, pinger) = arrange_in_play(&mut machine, p1, &f.pinger);
     machine
@@ -86,7 +86,10 @@ fn f10_printed_replacement_rewrites_an_effect_after_its_card_is_played() {
         3,
         "the printed replacement rewrote 1 lore to 3"
     );
-    assert!(machine.state().replacements.is_empty(), "the node-scoped replacement was consumed");
+    assert!(
+        machine.state().durations.replacements.is_empty(),
+        "the node-scoped replacement was consumed"
+    );
 }
 
 #[test]
@@ -105,13 +108,13 @@ fn f10_printed_replacement_ends_when_its_source_leaves_play() {
             enter_exerted: false,
         })
         .expect("play");
-    assert_eq!(machine.state().replacements.len(), 1);
+    assert_eq!(machine.state().durations.replacements.len(), 1);
     let source = machine.state().object_for_instance(card).expect("replacement source");
     machine
         .state_mut()
         .move_object(source, Zone::Discard, p1, Visibility::FaceUp)
         .expect("remove replacement source");
-    assert!(machine.state().replacements.is_empty());
+    assert!(machine.state().durations.replacements.is_empty());
 
     let (_, pinger) = arrange_in_play(&mut machine, p1, &f.pinger);
     machine
@@ -219,7 +222,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
 
     // The costed action completed — ink paid, recruit in play — and the
     // trigger it created waits in the bag at the action barrier.
-    let record = machine.state().payment_history.last().expect("payment");
+    let record = machine.state().payments.history.last().expect("payment");
     assert_eq!(record.purpose, PaymentPurpose::ActivateAbility);
     let object = machine.state().object_for_instance(moved).expect("moved into play");
     assert!(machine.state().objects.get(&object).expect("object").is_in_play());

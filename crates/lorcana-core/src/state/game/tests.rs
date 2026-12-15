@@ -109,7 +109,7 @@ mod tests {
             .expect("leave play");
 
         assert!(!state.ability_instances.contains_key(&ability));
-        assert!(state.generated_effects.contains_key(&effect));
+        assert!(state.durations.generated.contains_key(&effect));
     }
 
     #[test]
@@ -128,7 +128,7 @@ mod tests {
                 "a generated effect without an expiry driver must fail loudly"
             );
         }
-        assert!(state.generated_effects.is_empty());
+        assert!(state.durations.generated.is_empty());
     }
 
     #[test]
@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(state.usage_turn(key), Some(1));
 
         state.advance_turn().expect("turn boundary sweeps the effect");
-        assert!(state.generated_effects.is_empty(), "the effect expired");
+        assert!(state.durations.generated.is_empty(), "the effect expired");
         assert_eq!(
             state.usage_turn(key),
             None,
@@ -206,7 +206,7 @@ mod tests {
 
         // The payload travels with the generated effect; resolution must not
         // depend on the source card still being in play.
-        let stored = state.generated_effects.get(&effect).expect("effect survives");
+        let stored = state.durations.generated.get(&effect).expect("effect survives");
         assert_eq!(stored.trigger.as_ref().expect("payload"), &trigger);
     }
 
@@ -703,7 +703,7 @@ mod tests {
         );
 
         state.advance_turn().expect("advance");
-        assert!(state.modifiers.is_empty());
+        assert!(state.modifiers.characteristic.is_empty());
         assert_eq!(
             state.effective_characteristic(object, Characteristic::Strength).expect("eff after"),
             3
@@ -863,7 +863,7 @@ mod tests {
             })
             .expect("move");
 
-        let event = state.event_log.last().expect("event");
+        let event = state.events.log.last().expect("event");
         assert_eq!(event.kind, EventKind::CardLeftPlay);
         assert_eq!(event.affected_cards.len(), 2);
         assert!(event.affected_cards.contains(&bottom));
@@ -1034,7 +1034,7 @@ mod tests {
             })
             .expect("play");
 
-        let event = state.event_log.last().expect("event");
+        let event = state.events.log.last().expect("event");
         assert_eq!(event.kind, EventKind::PlayedCard);
         assert_eq!(event.origin, Some(ZoneLocation { zone: Zone::Hand, owner: PlayerId::new(1) }));
         assert_eq!(
@@ -1106,12 +1106,14 @@ mod tests {
             .expect("ability banish");
 
         let by_command = state
-            .event_log
+            .events
+            .log
             .iter()
             .find(|e| e.kind == EventKind::Banished && e.cause == EventCause::Command)
             .expect("command banish");
         let by_ability = state
-            .event_log
+            .events
+            .log
             .iter()
             .find(|e| e.kind == EventKind::Banished && e.cause == EventCause::Ability)
             .expect("ability banish");
@@ -1362,7 +1364,7 @@ mod tests {
             None,
         );
         assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
-        assert!(state.modifiers.is_empty());
+        assert!(state.modifiers.characteristic.is_empty());
 
         // Turn-sequenced and event-scoped durations are created and evaluated
         // by the state engine now; see the duration expiry tests.
@@ -1387,7 +1389,7 @@ mod tests {
                 )
                 .expect("turn-sequenced duration is accepted");
         }
-        assert_eq!(state.modifiers.len(), 3);
+        assert_eq!(state.modifiers.characteristic.len(), 3);
     }
 
     #[test]
@@ -1415,7 +1417,7 @@ mod tests {
         assert!(state.effective_characteristic(first, Characteristic::Strength).is_err());
         assert!(state.expire_modifiers().is_err());
         // The failed expiry leaves the modifier set unchanged.
-        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(state.modifiers.characteristic.len(), 1);
     }
 
     #[test]
@@ -1443,7 +1445,7 @@ mod tests {
         );
 
         state.advance_turn().expect("advance");
-        assert!(state.modifiers.is_empty());
+        assert!(state.modifiers.characteristic.is_empty());
         assert_eq!(
             state.effective_characteristic(first, Characteristic::Strength).expect("eff after"),
             3
@@ -1543,7 +1545,7 @@ mod tests {
             None,
         );
         assert!(matches!(consumed, Err(GameStateError::UnsupportedValue(_))));
-        assert!(state.keyword_grants.is_empty());
+        assert!(state.modifiers.keyword_grants.is_empty());
     }
 
     #[test]
@@ -1734,13 +1736,13 @@ mod tests {
                 None,
             )
             .expect("add");
-        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(state.modifiers.characteristic.len(), 1);
 
         state
             .move_object(first, Zone::Discard, PlayerId::new(1), Visibility::FaceUp)
             .expect("move");
 
-        assert!(state.modifiers.is_empty());
+        assert!(state.modifiers.characteristic.is_empty());
     }
 
     #[test]
@@ -1764,7 +1766,7 @@ mod tests {
             })
             .expect("play");
         let object = state.object_for_instance(card).expect("object");
-        let recorded = state.event_log.last().expect("event").id;
+        let recorded = state.events.log.last().expect("event").id;
 
         let bogus = state.add_modifier(
             object,
@@ -1793,7 +1795,7 @@ mod tests {
             )
             .expect("recorded event is valid provenance");
 
-        let modifier = state.modifiers.values().next().expect("modifier");
+        let modifier = state.modifiers.characteristic.values().next().expect("modifier");
         assert_eq!(modifier.generation_event, Some(recorded));
     }
 
@@ -1818,7 +1820,7 @@ mod tests {
             })
             .expect("play");
         let object = state.object_for_instance(card).expect("object");
-        let first_event = state.event_log.last().expect("event").id;
+        let first_event = state.events.log.last().expect("event").id;
 
         state
             .add_modifier(
@@ -1835,7 +1837,7 @@ mod tests {
             .expect("add");
 
         state.advance_turn().expect("advance");
-        let second_event = state.event_log.last().expect("event").id;
+        let second_event = state.events.log.last().expect("event").id;
         assert_eq!(second_event.get(), first_event.get() + 1);
     }
 
@@ -1860,12 +1862,12 @@ mod tests {
             })
             .expect("play");
 
-        let first = state.event_log.last().expect("event");
+        let first = state.events.log.last().expect("event");
         assert_eq!(first.turn_number, 1);
         assert_eq!(first.sequence, 1);
 
         state.advance_turn().expect("advance");
-        let advanced = state.event_log.last().expect("event");
+        let advanced = state.events.log.last().expect("event");
         assert_eq!(advanced.turn_number, 2);
         assert_eq!(advanced.sequence, 1);
     }
@@ -1928,7 +1930,7 @@ mod tests {
             })
             .expect("move");
 
-        let event = state.event_log.last().expect("event");
+        let event = state.events.log.last().expect("event");
         assert_eq!(event.controller, PlayerId::new(2));
     }
 
@@ -1956,7 +1958,7 @@ mod tests {
             })
             .expect("play");
 
-        let event = state.event_log.last().expect("event");
+        let event = state.events.log.last().expect("event");
         assert_eq!(event.controller, PlayerId::new(2));
     }
 
@@ -1992,7 +1994,7 @@ mod tests {
 
         state.ready_ink(first).expect("ready ink");
         assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 2);
-        assert!(state.exerted_ink.is_empty());
+        assert!(state.resources.exerted_ink.is_empty());
     }
 
     #[test]
@@ -2008,7 +2010,7 @@ mod tests {
             .expect("return to inkwell");
 
         assert_eq!(state.available_ink(PlayerId::new(1)).expect("available"), 2);
-        assert!(state.exerted_ink.is_empty());
+        assert!(state.resources.exerted_ink.is_empty());
     }
 
     #[test]
@@ -2111,7 +2113,7 @@ mod tests {
         assert_eq!(quoted, 2);
         // The declared cost and the stored modifier are untouched by quoting.
         assert_eq!(state.definition(&definition.id).expect("definition").cost, 3);
-        assert_eq!(state.payment_modifiers.len(), 1);
+        assert_eq!(state.payments.modifiers.len(), 1);
     }
 
     #[test]
@@ -2154,7 +2156,7 @@ mod tests {
 
         state.advance_turn().expect("advance");
         assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 3);
-        assert!(state.payment_modifiers.is_empty());
+        assert!(state.payments.modifiers.is_empty());
     }
 
     #[test]
@@ -2176,7 +2178,7 @@ mod tests {
 
         state.advance_turn().expect("advance");
         assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 2);
-        assert_eq!(state.payment_modifiers.len(), 1);
+        assert_eq!(state.payments.modifiers.len(), 1);
     }
 
     #[test]
@@ -2244,7 +2246,7 @@ mod tests {
         let second_event_id = state.next_event_id().expect("event id");
 
         // Ink paid for playing an action.
-        state.event_log.push(EventRecord {
+        state.events.log.push(EventRecord {
             id: first_event_id,
             kind: EventKind::PlayedCard,
             source: None,
@@ -2268,7 +2270,7 @@ mod tests {
             sequence: 1,
         });
         // Ink drop counters removed as part of an alternate cost.
-        state.event_log.push(EventRecord {
+        state.events.log.push(EventRecord {
             id: second_event_id,
             kind: EventKind::CardLeftPlay,
             source: None,

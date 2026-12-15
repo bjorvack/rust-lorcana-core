@@ -54,14 +54,14 @@ fn rejected_actions_leave_state_events_and_triggers_unchanged() {
     // A rejected action is never a silent no-op, and nothing above
     // changed state, events, payment resources, or pending triggers.
     let after = machine.state();
-    assert_eq!(after.event_log.len(), before.event_log.len(), "no events committed");
-    assert_eq!(after.payment_history.len(), before.payment_history.len(), "no payments applied");
+    assert_eq!(after.events.log.len(), before.events.log.len(), "no events committed");
+    assert_eq!(after.payments.history.len(), before.payments.history.len(), "no payments applied");
     assert_eq!(
         after.zones.bag(p2).expect("bag").len(),
         before.zones.bag(p2).expect("bag").len(),
         "pending triggers unchanged"
     );
-    assert_eq!(after.lore, before.lore, "lore unchanged");
+    assert_eq!(after.resources.lore, before.resources.lore, "lore unchanged");
 }
 
 // ----------------------------------------------------------------------
