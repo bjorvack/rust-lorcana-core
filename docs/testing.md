@@ -21,6 +21,10 @@ The gate must pass:
 
 CI should run the same commands. Rust documentation links and public APIs are part of the contract, so broken docs are build failures.
 
+## Dev profile
+
+The workspace dev profile uses `debug = "line-tables-only"` (root `Cargo.toml`). Backtraces keep file/line info, but per-CGU object files no longer carry full debuginfo — on macOS, incremental codegen objects accumulate under `target/debug/build/` and full debuginfo made that directory grow by hundreds of megabytes per rebuild generation. Run `cargo clean` if `target/` grows again; stale generations are never pruned automatically.
+
 ## Rust quality rules
 
 - Use stable Rust.
@@ -160,10 +164,10 @@ ID. Statuses are checked against fresh evidence on every test run:
 Run `cargo run -q -p lorcana-cli -- triage` for the matrix grouped by typed
 behavior family, or `cargo run -q -p lorcana-cli -- gaps` for the outstanding
 `Pending` and `Encoded` worklist. Both compute from current files; no generated
-triage or draft artifact is committed. The full completion report is
-`cargo test -p lorcana-cards --test set_one_catalog -- --ignored --nocapture`.
-It stays ignored while any card is not `Verified` and must be un-ignored once
-all 204 cards pass, making incompleteness fail the normal quality gate.
+triage or draft artifact is committed. The completion report is
+`cargo test -p lorcana-cards --test set_one_catalog -- set_one_completeness --nocapture`.
+All 204 Set 1 cards are `Verified`, so the report runs un-ignored in the
+ordinary quality gate and fails if any card regresses to Pending or Encoded.
 
 For complex cards, tests should assert:
 

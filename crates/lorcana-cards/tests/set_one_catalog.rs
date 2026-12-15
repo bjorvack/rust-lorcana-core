@@ -2,12 +2,12 @@
 //! manifest, and the coverage matrix stay in sync with the documented
 //! First Chapter inventory and with the official name corpus.
 //!
-//! The mechanical gap report is the ignored
+//! The mechanical gap report is the
 //! `set_one_completeness_reports_outstanding_gaps` test: it fails while any
 //! card is Pending (unencoded) or Encoded (no referenced test body exercises
-//! it). It remains ignored while 133 cards are Encoded and is enforced only
-//! once every card is Verified. Run it with
-//! `cargo test -p lorcana-cards --test set_one_catalog -- --ignored --nocapture`.
+//! it). Every Set 1 card is Verified, so it runs in the ordinary gate. Run it
+//! standalone with
+//! `cargo test -p lorcana-cards --test set_one_catalog -- set_one_completeness --nocapture`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -31,6 +31,11 @@ fn test_sources() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>
         ("behavior_harness", "crates/lorcana-cards/tests/behavior_harness.rs"),
         ("set_one_shift", "crates/lorcana-cards/tests/set_one_shift.rs"),
         ("set_one_catalog", "crates/lorcana-cards/tests/set_one_catalog.rs"),
+        ("set_one_representatives", "crates/lorcana-cards/tests/set_one_representatives.rs"),
+        ("behavior_single_effects", "crates/lorcana-cards/tests/behavior_single_effects.rs"),
+        ("behavior_clauses", "crates/lorcana-cards/tests/behavior_clauses.rs"),
+        ("behavior_deck_manipulation", "crates/lorcana-cards/tests/behavior_deck_manipulation.rs"),
+        ("behavior_control_flow", "crates/lorcana-cards/tests/behavior_control_flow.rs"),
         ("turn_actions", "crates/lorcana-core/tests/turn_actions.rs"),
     ];
     files
@@ -371,10 +376,10 @@ fn verified_status_cannot_contradict_an_unencoded_placeholder() {
     );
 }
 
-/// The completion-gate gap report. It stays ignored while cards remain
-/// outstanding; its counts derive directly from the same evidence as status.
+/// The completion-gate gap report: Set 1 is complete, so this runs in the
+/// ordinary gate and fails if any card regresses to Pending or Encoded. Its
+/// counts derive directly from the same evidence as status.
 #[test]
-#[ignore = "133 cards remain Encoded; un-ignore when every card is Verified"]
 fn set_one_completeness_reports_outstanding_gaps() {
     let (registry, _, unencoded) = load_catalog().unwrap();
     let matrix = load_coverage_matrix().unwrap();

@@ -47,12 +47,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "aladdin-heroic-outlaw",
             family: [Banish, Lore],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 104, 211",
             interpretation: None,
             tests: [
-                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "behavior_control_flow::aladdin_heroic_outlaw_swings_lore_on_challenge_banishes_only",
             ],
         ),
         CoverageEntry(
@@ -123,21 +122,22 @@ CoverageMatrix(
         CoverageEntry(
             id: "ariel-whoseit-collector",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 137",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::ready_triggers_fire_on_their_filtered_plays",
             ],
         ),
         CoverageEntry(
             id: "aurora-briar-rose",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 138",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::activated_heals_remove_up_to_the_stated_damage",
+                "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
             ],
         ),
         CoverageEntry(
@@ -167,12 +167,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "be-our-guest",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 025",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_deck_manipulation::be_our_guest_reveals_a_chosen_character_and_orders_the_rest_under_the_deck",
+                "behavior_deck_manipulation::be_our_guest_reveals_nothing_when_declined_or_when_no_character_is_looked_at",
             ],
         ),
         CoverageEntry(
@@ -188,33 +188,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "beast-hardheaded",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 172",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::optional_play_triggers_banish_their_legal_targets",
             ],
         ),
         CoverageEntry(
             id: "beast-wolfsbane",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 070",
             interpretation: None,
             tests: [
-                "turn_actions::rush_challenges_on_the_turn_played",
-                "turn_actions::rush_does_not_override_the_ready_requirement",
+                "behavior_single_effects::mass_ready_and_exert_effects_obey_cost_and_damage_filters",
             ],
         ),
         CoverageEntry(
             id: "beasts-mirror",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 201",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::beasts_mirror_draws_only_from_an_empty_hand",
             ],
         ),
         CoverageEntry(
@@ -275,21 +273,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "captain-hook-captain-of-the-jolly-roger",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 173",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::discard_returns_obey_their_filters_and_empty_candidates",
             ],
         ),
         CoverageEntry(
             id: "captain-hook-forceful-duelist",
             family: [Challenger],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 174",
             interpretation: None,
             tests: [
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "set_one_representatives::challenger_representatives_gain_strength_only_while_challenging",
             ],
         ),
         CoverageEntry(
@@ -342,32 +340,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "chief-tui-respected-leader",
             family: [Support],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 143",
             interpretation: None,
             tests: [
-                "turn_actions::support_adds_resolved_strength_to_another_character_until_the_turn_ends",
-                "turn_actions::a_second_quest_in_one_turn_queues_exactly_one_support_trigger",
+                "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "cinderella-gentle-and-kind",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 003",
             interpretation: None,
             tests: [
-                "set_one_behavior::ariel_on_human_legs_cannot_sing_but_can_quest",
+                "behavior_single_effects::activated_heals_remove_up_to_the_stated_damage",
             ],
         ),
         CoverageEntry(
             id: "coconut-basket",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 166",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::play_triggers_heal_when_accepted_and_stay_hands_off_when_declined",
             ],
         ),
         CoverageEntry(
@@ -383,33 +380,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "cruella-de-vil-miserable-as-usual",
             family: [Banish, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 072",
             interpretation: None,
             tests: [
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_clauses::chosen_returns_move_cards_to_their_owners_hand",
             ],
         ),
         CoverageEntry(
             id: "cut-to-the-chase",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 129",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::this_turn_keyword_grants_enable_the_granted_rule",
             ],
         ),
         CoverageEntry(
             id: "develop-your-brain",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 161",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_deck_manipulation::develop_your_brain_puts_one_in_hand_and_the_other_on_the_bottom",
             ],
         ),
         CoverageEntry(
@@ -425,11 +420,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "do-it-again",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 094",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::discard_returns_obey_their_filters_and_empty_candidates",
             ],
         ),
         CoverageEntry(
@@ -459,12 +454,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "donald-duck-strutting-his-stuff",
             family: [Ward],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 144",
             interpretation: None,
             tests: [
-                "turn_actions::ward_blocks_an_opponents_target_choice",
-                "turn_actions::ward_does_not_block_its_controller",
+                "set_one_representatives::ward_keeps_donald_safe_from_opposing_targets_and_still_quests",
             ],
         ),
         CoverageEntry(
@@ -482,32 +476,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "dr-facilier-charlatan",
             family: [Challenger],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 038",
             interpretation: None,
             tests: [
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "set_one_representatives::challenger_representatives_gain_strength_only_while_challenging",
             ],
         ),
         CoverageEntry(
             id: "dr-facilier-remarkable-gentleman",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 039",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_deck_manipulation::dr_facilier_dreams_made_real_splits_a_looked_pair_when_a_song_is_played",
             ],
         ),
         CoverageEntry(
             id: "dr-faciliers-cards",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 101",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
+                "behavior_clauses::dr_faciliers_cards_reduces_only_the_next_action_play",
             ],
         ),
         CoverageEntry(
@@ -523,33 +516,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "duke-of-weselton-opportunistic-official",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 073",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "elsa-ice-surfer",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 109",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::ready_triggers_fire_on_their_filtered_plays",
             ],
         ),
         CoverageEntry(
             id: "elsa-queen-regent",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 040",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -566,32 +557,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "elsa-spirit-of-winter",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 042, 207",
             interpretation: None,
             tests: [
-                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "behavior_single_effects::mass_ready_and_exert_effects_obey_cost_and_damage_filters",
             ],
         ),
         CoverageEntry(
             id: "eye-of-the-fates",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 167",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::lore_modifiers_and_challenge_lore_triggers_pay_their_controller",
             ],
         ),
         CoverageEntry(
             id: "fan-the-flames",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 131",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::ready_effects_silence_the_target_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
@@ -607,12 +597,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "fishbone-quill",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 168",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_clauses::fishbone_quill_signs_hand_cards_into_the_inkwell",
             ],
         ),
         CoverageEntry(
@@ -630,23 +619,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "flounder-voice-of-reason",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 145",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "flynn-rider-charming-rogue",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 074",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_single_effects::draw_and_discard_effects_answer_their_choosers",
             ],
         ),
         CoverageEntry(
@@ -682,11 +669,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "gantu-galactic-federation-captain",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 178",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
+                "behavior_single_effects::gantu_blocks_cheap_challengers_and_musketeers_boost_each_other",
             ],
         ),
         CoverageEntry(
@@ -704,12 +691,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "genie-on-the-job",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 075, 209",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "behavior_clauses::optional_on_play_returns_follow_their_answers_and_respect_ward",
             ],
         ),
         CoverageEntry(
@@ -729,34 +715,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "genie-the-ever-impressive",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 077",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "goofy-daredevil",
             family: [Evasive],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 111",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
             ],
         ),
         CoverageEntry(
             id: "goofy-musketeer",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 004",
             interpretation: None,
             tests: [
-                "turn_actions::a_bodyguard_must_be_challenged_if_able",
-                "turn_actions::bodyguard_eligibility_ends_when_it_leaves_play",
+                "behavior_single_effects::each_wording_heals_every_target_up_to_the_full_amount",
             ],
         ),
         CoverageEntry(
@@ -772,11 +755,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "grab-your-sword",
             family: [Damage],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 198",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::damage_effects_deal_exact_amounts_and_banish_at_willpower",
             ],
         ),
         CoverageEntry(
@@ -792,12 +775,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "hades-infernal-schemer",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 147",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_clauses::hades_schemer_buries_opposing_characters_in_their_inkwell",
             ],
         ),
         CoverageEntry(
@@ -815,52 +797,51 @@ CoverageMatrix(
         CoverageEntry(
             id: "hades-lord-of-the-underworld",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 006",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::discard_returns_obey_their_filters_and_empty_candidates",
             ],
         ),
         CoverageEntry(
             id: "hakuna-matata",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 027",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::each_wording_heals_every_target_up_to_the_full_amount",
             ],
         ),
         CoverageEntry(
             id: "hans-scheming-prince",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 078",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "hans-thirteenth-in-line",
             family: [Damage],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 180",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::damage_effects_deal_exact_amounts_and_banish_at_willpower",
             ],
         ),
         CoverageEntry(
             id: "hes-got-a-sword",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 132",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
             ],
         ),
         CoverageEntry(
@@ -876,34 +857,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "heihei-boat-snack",
             family: [Support],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 007",
             interpretation: None,
             tests: [
-                "turn_actions::support_adds_resolved_strength_to_another_character_until_the_turn_ends",
-                "turn_actions::a_second_quest_in_one_turn_queues_exactly_one_support_trigger",
+                "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "hercules-true-hero",
             family: [Bodyguard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 181",
             interpretation: None,
             tests: [
-                "turn_actions::a_bodyguard_must_be_challenged_if_able",
-                "turn_actions::bodyguard_eligibility_ends_when_it_leaves_play",
+                "set_one_representatives::bodyguard_representatives_enter_exerted_and_absorb_the_first_challenge",
             ],
         ),
         CoverageEntry(
             id: "horace-no-good-scoundrel",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 079",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -919,11 +897,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "if-its-not-baroque",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 162",
             interpretation: Some("Official English name capitalizes the second word only: If it's Not Baroque (lorcast API, set 1). Card text matches the official text verbatim; recorded for the official-text review (task 5.2)."),
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::discard_returns_obey_their_filters_and_empty_candidates",
             ],
         ),
         CoverageEntry(
@@ -939,22 +917,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "jafar-wicked-sorcerer",
             family: [Challenger],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 045",
             interpretation: None,
             tests: [
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "set_one_representatives::challenger_representatives_gain_strength_only_while_challenging",
             ],
         ),
         CoverageEntry(
             id: "jasmine-disguised",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 148",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -994,86 +971,82 @@ CoverageMatrix(
         CoverageEntry(
             id: "john-silver-alien-pirate",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 082",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::next_turn_reckless_grants_paralyze_their_targets_in_time",
             ],
         ),
         CoverageEntry(
             id: "jumba-jookiba-renegade-scientist",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 083",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "just-in-time",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 029",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_catalog_scenario_replays_identically",
+                "behavior_control_flow::just_in_time_plays_a_chosen_hand_character_for_free_and_its_play_trigger_fires",
             ],
         ),
         CoverageEntry(
             id: "kristoff-official-ice-master",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 182",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "kronk-right-hand-man",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 183",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "kuzco-temperamental-emperor",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 084",
             interpretation: None,
             tests: [
-                "turn_actions::ward_blocks_an_opponents_target_choice",
-                "turn_actions::ward_does_not_block_its_controller",
+                "behavior_single_effects::challenge_retaliation_and_item_banishes_follow_their_windows",
             ],
         ),
         CoverageEntry(
             id: "lady-tremaine-wicked-stepmother",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 085",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::optional_on_play_returns_follow_their_answers_and_respect_ward",
             ],
         ),
         CoverageEntry(
             id: "lantern",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 033",
             interpretation: None,
             tests: [
                 "set_one_behavior::a_catalog_scenario_replays_identically",
+                "set_one_behavior::lantern_birthday_lights_reduces_next_character_cost",
             ],
         ),
         CoverageEntry(
@@ -1089,11 +1062,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "lefou-instigator",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 112",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::ready_effects_silence_the_target_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
@@ -1109,34 +1082,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "lilo-galactic-hero",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 184",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "lilo-making-a-wish",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 009",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "mad-hatter-gracious-host",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 086",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_single_effects::draw_and_discard_effects_answer_their_choosers",
             ],
         ),
         CoverageEntry(
@@ -1153,76 +1123,71 @@ CoverageMatrix(
         CoverageEntry(
             id: "magic-golden-flower",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 169",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::activated_heals_remove_up_to_the_stated_damage",
             ],
         ),
         CoverageEntry(
             id: "magic-mirror",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 066",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_single_effects::draw_and_discard_effects_answer_their_choosers",
             ],
         ),
         CoverageEntry(
             id: "maleficent-biding-her-time",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 048",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "maleficent-monstrous-dragon",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 113",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::optional_play_triggers_banish_their_legal_targets",
             ],
         ),
         CoverageEntry(
             id: "maleficent-sinister-visitor",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 150",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "maleficent-sorceress",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 049",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_single_effects::draw_and_discard_effects_answer_their_choosers",
             ],
         ),
         CoverageEntry(
             id: "maleficent-uninvited",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 151",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -1248,14 +1213,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "maui-hero-to-all",
             family: [Rush, Reckless],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 114, 212",
             interpretation: None,
             tests: [
-                "turn_actions::reckless_cannot_quest_but_may_still_exert_for_abilities",
-                "turn_actions::reckless_blocks_the_end_of_turn_only_while_a_target_exists",
-                "turn_actions::rush_challenges_on_the_turn_played",
-                "turn_actions::rush_does_not_override_the_ready_requirement",
+                "set_one_representatives::maui_hero_to_all_arrives_with_rush_and_reckless",
             ],
         ),
         CoverageEntry(
@@ -1271,24 +1233,22 @@ CoverageMatrix(
         CoverageEntry(
             id: "maximus-palace-horse",
             family: [Bodyguard, Support],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 010",
             interpretation: None,
             tests: [
-                "turn_actions::a_bodyguard_must_be_challenged_if_able",
-                "turn_actions::bodyguard_eligibility_ends_when_it_leaves_play",
-                "turn_actions::support_adds_resolved_strength_to_another_character_until_the_turn_ends",
-                "turn_actions::a_second_quest_in_one_turn_queues_exactly_one_support_trigger",
+                "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
+                "set_one_representatives::bodyguard_representatives_enter_exerted_and_absorb_the_first_challenge",
             ],
         ),
         CoverageEntry(
             id: "maximus-relentless-pursuer",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 011",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
             ],
         ),
         CoverageEntry(
@@ -1304,12 +1264,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "merlin-self-appointed-mentor",
             family: [Support],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 153",
             interpretation: None,
             tests: [
-                "turn_actions::support_adds_resolved_strength_to_another_character_until_the_turn_ends",
-                "turn_actions::a_second_quest_in_one_turn_queues_exactly_one_support_trigger",
+                "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
@@ -1327,12 +1286,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "mickey-mouse-brave-little-tailor",
             family: [Evasive],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 115",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
             ],
         ),
         CoverageEntry(
@@ -1348,23 +1306,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "mickey-mouse-musketeer",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 186",
             interpretation: None,
             tests: [
-                "turn_actions::a_bodyguard_must_be_challenged_if_able",
-                "turn_actions::bodyguard_eligibility_ends_when_it_leaves_play",
+                "behavior_single_effects::gantu_blocks_cheap_challengers_and_musketeers_boost_each_other",
             ],
         ),
         CoverageEntry(
             id: "mickey-mouse-steamboat-pilot",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 089",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -1393,33 +1349,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "minnie-mouse-always-classy",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 116",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "minnie-mouse-beloved-princess",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 013",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "moana-chosen-by-the-ocean",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 117",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::optional_play_triggers_banish_their_legal_targets",
             ],
         ),
         CoverageEntry(
@@ -1445,44 +1399,41 @@ CoverageMatrix(
         CoverageEntry(
             id: "mother-knows-best",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 095",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_clauses::chosen_returns_move_cards_to_their_owners_hand",
             ],
         ),
         CoverageEntry(
             id: "mr-smee-loyal-first-mate",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 015",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "mufasa-king-of-the-pride-lands",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 155",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "mulan-imperial-soldier",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 118",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::lore_modifiers_and_challenge_lore_triggers_pay_their_controller",
             ],
         ),
         CoverageEntry(
@@ -1499,12 +1450,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "olaf-friendly-snowman",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 052",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -1520,11 +1470,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "part-of-your-world",
             family: [DrawDiscard, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 030",
             interpretation: None,
             tests: [
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::discard_returns_obey_their_filters_and_empty_candidates",
             ],
         ),
         CoverageEntry(
@@ -1541,44 +1491,41 @@ CoverageMatrix(
         CoverageEntry(
             id: "peter-pan-fearless-fighter",
             family: [Rush],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 119",
             interpretation: None,
             tests: [
-                "turn_actions::rush_challenges_on_the_turn_played",
-                "turn_actions::rush_does_not_override_the_ready_requirement",
+                "set_one_representatives::rush_representatives_may_challenge_the_turn_they_are_played",
             ],
         ),
         CoverageEntry(
             id: "peter-pan-never-landing",
             family: [Evasive],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 091",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
             ],
         ),
         CoverageEntry(
             id: "philoctetes-trainer-of-heroes",
             family: [Support],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 156",
             interpretation: None,
             tests: [
-                "turn_actions::support_adds_resolved_strength_to_another_character_until_the_turn_ends",
-                "turn_actions::a_second_quest_in_one_turn_queues_exactly_one_support_trigger",
+                "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "plasma-blaster",
             family: [Damage],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 204",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::damage_effects_deal_exact_amounts_and_banish_at_willpower",
             ],
         ),
         CoverageEntry(
@@ -1594,65 +1541,61 @@ CoverageMatrix(
         CoverageEntry(
             id: "pongo-ol-rascal",
             family: [Evasive],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 120",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
             ],
         ),
         CoverageEntry(
             id: "prince-eric-dashing-and-brave",
             family: [Challenger],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 187",
             interpretation: None,
             tests: [
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "set_one_representatives::challenger_representatives_gain_strength_only_while_challenging",
             ],
         ),
         CoverageEntry(
             id: "prince-phillip-dragonslayer",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 016",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::challenge_retaliation_and_item_banishes_follow_their_windows",
             ],
         ),
         CoverageEntry(
             id: "pumbaa-friendly-warthog",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 017",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "rafiki-mysterious-sage",
             family: [Rush],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 054",
             interpretation: None,
             tests: [
-                "turn_actions::rush_challenges_on_the_turn_played",
-                "turn_actions::rush_does_not_override_the_ready_requirement",
+                "set_one_representatives::rush_representatives_may_challenge_the_turn_they_are_played",
             ],
         ),
         CoverageEntry(
             id: "ransack",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 199",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::draw_then_discard_sequences_keep_their_order",
             ],
         ),
         CoverageEntry(
@@ -1679,12 +1622,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "reflection",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 065",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_deck_manipulation::reflection_returns_the_looked_cards_to_the_top_in_the_chosen_order",
             ],
         ),
         CoverageEntry(
@@ -1700,137 +1642,132 @@ CoverageMatrix(
         CoverageEntry(
             id: "scar-fiery-usurper",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 122",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "scar-mastermind",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 158",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
             ],
         ),
         CoverageEntry(
             id: "scar-shameless-firebrand",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 123",
             interpretation: None,
             tests: [
-                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "behavior_single_effects::mass_ready_and_exert_effects_obey_cost_and_damage_filters",
             ],
         ),
         CoverageEntry(
             id: "scepter-of-arendelle",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 170",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::support_grants_move_strength_on_quest_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "sebastian-court-composer",
             family: [Singer],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 019",
             interpretation: None,
             tests: [
-                "set_one_behavior::ariel_on_human_legs_cannot_sing_but_can_quest",
+                "set_one_representatives::sebastian_court_composer_sings_a_song_for_his_singer_cost",
             ],
         ),
         CoverageEntry(
             id: "sergeant-tibbs-courageous-cat",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 124",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "shield-of-virtue",
             family: [ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 135",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::ready_effects_silence_the_target_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "simba-future-king",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 188",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::draw_then_discard_sequences_keep_their_order",
             ],
         ),
         CoverageEntry(
             id: "simba-protective-cub",
             family: [Bodyguard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 020",
             interpretation: None,
             tests: [
-                "turn_actions::a_bodyguard_must_be_challenged_if_able",
-                "turn_actions::bodyguard_eligibility_ends_when_it_leaves_play",
+                "set_one_representatives::bodyguard_representatives_enter_exerted_and_absorb_the_first_challenge",
             ],
         ),
         CoverageEntry(
             id: "simba-returned-king",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 189, 215",
             interpretation: None,
             tests: [
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "behavior_single_effects::static_keyword_sources_follow_their_conditions",
             ],
         ),
         CoverageEntry(
             id: "simba-rightful-heir",
             family: [Banish, Lore],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 190",
             interpretation: None,
             tests: [
-                "set_one_behavior::lore_gain_and_loss_moves_both_directions",
+                "behavior_single_effects::lore_modifiers_and_challenge_lore_triggers_pay_their_controller",
             ],
         ),
         CoverageEntry(
             id: "smash",
             family: [Damage],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 200",
             interpretation: None,
             tests: [
                 "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "set_one_behavior::smash_deals_three_damage_to_chosen_character",
             ],
         ),
         CoverageEntry(
             id: "stampede",
             family: [Damage],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 096",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::damage_effects_deal_exact_amounts_and_banish_at_willpower",
             ],
         ),
         CoverageEntry(
@@ -1856,12 +1793,11 @@ CoverageMatrix(
         CoverageEntry(
             id: "stitch-abomination",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 125",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -1877,33 +1813,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "stitch-new-dog",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 022",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "stitch-rock-star",
             family: [DrawDiscard, ReadyExert],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 023",
             interpretation: None,
             tests: [
-                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "behavior_clauses::stitch_rock_star_exerts_the_played_character_to_draw",
             ],
         ),
         CoverageEntry(
             id: "stolen-scimitar",
             family: [Stats],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 102",
             interpretation: None,
             tests: [
-                "set_one_behavior::applied_strength_modifiers_expire_without_touching_printed_values",
+                "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
             ],
         ),
         CoverageEntry(
@@ -1920,33 +1854,31 @@ CoverageMatrix(
         CoverageEntry(
             id: "sven-official-ice-deliverer",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 055",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "sword-of-truth",
             family: [Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 136",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::challenge_retaliation_and_item_banishes_follow_their_windows",
             ],
         ),
         CoverageEntry(
             id: "tamatoa-drab-little-crab",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 092",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -1962,141 +1894,133 @@ CoverageMatrix(
         CoverageEntry(
             id: "tangle",
             family: [Lore],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 133",
             interpretation: None,
             tests: [
-                "set_one_behavior::lore_gain_and_loss_moves_both_directions",
+                "behavior_control_flow::tangle_makes_each_opponent_lose_one_lore_while_the_controller_keeps_theirs",
             ],
         ),
         CoverageEntry(
             id: "te-ka-heartless",
             family: [Banish, Lore],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 192",
             interpretation: None,
             tests: [
-                "set_one_behavior::lore_gain_and_loss_moves_both_directions",
+                "behavior_single_effects::lore_modifiers_and_challenge_lore_triggers_pay_their_controller",
+                "behavior_single_effects::optional_play_triggers_banish_their_legal_targets",
             ],
         ),
         CoverageEntry(
             id: "te-ka-the-burning-one",
             family: [Reckless],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 126",
             interpretation: None,
             tests: [
-                "turn_actions::reckless_cannot_quest_but_may_still_exert_for_abilities",
-                "turn_actions::reckless_blocks_the_end_of_turn_only_while_a_target_exists",
+                "set_one_representatives::reckless_te_ka_cannot_quest_but_must_swing",
             ],
         ),
         CoverageEntry(
             id: "the-beast-is-mine",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 099",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::next_turn_reckless_grants_paralyze_their_targets_in_time",
             ],
         ),
         CoverageEntry(
             id: "the-queen-wicked-and-vain",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 056",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_single_effects::draw_and_discard_effects_answer_their_choosers",
             ],
         ),
         CoverageEntry(
             id: "the-wardrobe-belles-confidant",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 057",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
             id: "tigger-wonderful-thing",
             family: [Evasive],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 127",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
             ],
         ),
         CoverageEntry(
             id: "timon-grub-rustler",
             family: [Healing, Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 024",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
+                "behavior_single_effects::play_triggers_heal_when_accepted_and_stay_hands_off_when_declined",
             ],
         ),
         CoverageEntry(
             id: "tinker-bell-giant-fairy",
             family: [Damage, Banish],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 193, 216",
             interpretation: None,
             tests: [
-                "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
-                "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "behavior_control_flow::tinker_bell_giant_fairy_play_deals_one_damage_to_each_opposing_character_only",
+                "behavior_control_flow::tinker_bell_giant_fairy_banish_bonus_is_hers_alone_and_optional",
             ],
         ),
         CoverageEntry(
             id: "tinker-bell-most-helpful",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 093",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "behavior_single_effects::this_turn_keyword_grants_enable_the_granted_rule",
             ],
         ),
         CoverageEntry(
             id: "tinker-bell-peter-pans-ally",
             family: [Unclassified],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 058",
             interpretation: None,
             tests: [
-                "turn_actions::evasive_blocks_non_evasive_challengers_and_a_grant_lifts_the_block",
-                "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
+                "behavior_single_effects::static_keyword_sources_follow_their_conditions",
             ],
         ),
         CoverageEntry(
             id: "tinker-bell-tiny-tactician",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 194",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::draw_then_discard_sequences_keep_their_order",
             ],
         ),
         CoverageEntry(
             id: "triton-the-sea-king",
             family: [Vanilla],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 160",
             interpretation: None,
             tests: [
-                "set_one_behavior::vanilla_representatives_play_and_resolve_across_the_turn_boundary",
-                "set_one_catalog::full_catalog_validates_and_counts",
+                "set_one_representatives::vanilla_representatives_play_quest_and_exert",
             ],
         ),
         CoverageEntry(
@@ -2112,23 +2036,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "ursulas-cauldron",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 067",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_deck_manipulation::ursulas_cauldron_peers_one_card_to_the_top_and_one_to_the_bottom",
             ],
         ),
         CoverageEntry(
             id: "ursulas-shell-necklace",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 034",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_clauses::ursulas_shell_necklace_pays_ink_before_drawing",
             ],
         ),
         CoverageEntry(
@@ -2144,57 +2066,51 @@ CoverageMatrix(
         CoverageEntry(
             id: "white-rabbits-pocket-watch",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 068",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::this_turn_keyword_grants_enable_the_granted_rule",
             ],
         ),
         CoverageEntry(
             id: "work-together",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 165",
             interpretation: None,
             tests: [
-                "set_one_behavior::aurora_dreaming_guardian_grants_ward_to_other_characters_only",
-                "set_one_behavior::pascal_gains_evasive_only_with_another_character_in_play",
+                "behavior_single_effects::support_grants_move_strength_on_quest_until_the_turn_ends",
             ],
         ),
         CoverageEntry(
             id: "you-have-forgotten-me",
             family: [DrawDiscard],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 031",
             interpretation: None,
             tests: [
-                "set_one_behavior::friends_on_the_other_side_draws_two_cards",
-                "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "behavior_control_flow::you_have_forgotten_me_lets_each_iterated_opponent_pick_their_own_discards",
             ],
         ),
         CoverageEntry(
             id: "yzma-alchemist",
             family: [Movement],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 060",
             interpretation: None,
             tests: [
-                "set_one_behavior::basic_damage_heal_banish_and_ready_families_trace_their_events",
-                "set_one_abilities::let_it_go_inks_the_chosen_character_facedown_and_exerted",
+                "behavior_control_flow::yzma_alchemist_quest_look_moves_the_looked_card_to_only_the_chosen_end",
             ],
         ),
         CoverageEntry(
             id: "zeus-god-of-lightning",
             family: [Rush, Challenger],
-            status: Encoded,
+            status: Verified,
             reference: "TFC 061",
             interpretation: None,
             tests: [
-                "turn_actions::rush_challenges_on_the_turn_played",
-                "turn_actions::rush_does_not_override_the_ready_requirement",
-                "turn_actions::challenger_bonus_applies_during_damage_and_ends_after_the_challenge",
+                "set_one_representatives::challenger_representatives_gain_strength_only_while_challenging",
             ],
         ),
     ],
