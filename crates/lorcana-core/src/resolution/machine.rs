@@ -1128,9 +1128,16 @@ impl Resolver {
                 )?;
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::CreateReplacement { .. } => Err(ResolutionError::Unsupported(
-                "replacement application lands with the replacement work (task 4.2)",
-            )),
+            EffectExpr::CreateReplacement { applies_to, effect, duration } => {
+                state.create_replacement(
+                    context.source,
+                    context.controller,
+                    applies_to,
+                    *effect,
+                    duration,
+                )?;
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::Select { selection, bind } => {
                 if let Some(step) =
                     self.card_selection_step(&selection, Some(bind), None, cursor, state)?
@@ -4545,19 +4552,28 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_capabilities_fail_instead_of_becoming_no_ops() {
+    fn create_replacement_effect_creates_a_working_replacement() {
         let (mut state, object) = play_state();
-        // Replacement application lands with the replacement work (task
-        // 4.2); reaching one must fail loudly, not resolve as a no-op.
+        // Regression: F-10. The effect creates a real runtime replacement;
+        // it no longer errors or silently becomes a no-op.
         let effect = EffectExpr::CreateReplacement {
             applies_to: ConditionExpr::All(Vec::new()),
             effect: Box::new(gain(1)),
             duration: Duration::ThisTurn,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
-        let result = resolver.run(&mut state);
-        assert!(matches!(result, Err(ResolutionError::Unsupported(_))));
-        assert_eq!(lore(&state, PlayerId::new(1)), 0);
+        resolver.run(&mut state).expect("create replacement");
+
+        assert_eq!(state.replacements.len(), 1);
+        let replacement = state.replacements.values().next().expect("replacement");
+        assert_eq!(replacement.source, Some(object));
+        assert_eq!(replacement.controller, PlayerId::new(1));
+        assert_eq!(replacement.duration, Duration::ThisTurn);
+
+        let mut proposed = Resolver::for_effect(gain(5), context_for(object));
+        proposed.run(&mut state).expect("resolve replaced effect");
+        assert_eq!(lore(&state, PlayerId::new(1)), 1);
+        assert!(state.replacements.is_empty(), "the node-scoped replacement was consumed");
     }
 
     #[test]

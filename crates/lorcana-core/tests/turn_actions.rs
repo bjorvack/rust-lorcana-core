@@ -3,7 +3,7 @@
 //! unsupported-action diagnostics (openspec change `add-turn-actions`).
 
 use lorcana_core::expression::ability::{
-    AbilityExpr, AbilityId, ActivatedAbility, TriggeredAbility,
+    AbilityExpr, AbilityId, ActivatedAbility, ReplacementAbility, TriggeredAbility,
 };
 use lorcana_core::expression::cost::{
     CostExpr, Placement, PlayOption, PlayOptionKind, ShiftTargetRequirement,
@@ -118,6 +118,7 @@ struct Fixtures {
     bully: CardDefinition,
     weakling: CardDefinition,
     pinger: CardDefinition,
+    replacer: CardDefinition,
     greedy: CardDefinition,
     young_hero: CardDefinition,
     grown_hero: CardDefinition,
@@ -171,6 +172,25 @@ fn fixtures() -> Fixtures {
                 amount: Box::new(ValueExpr::Fixed(1)),
                 bind: None,
             },
+        }))],
+    );
+    let replacer = character(
+        "replacer-watchful",
+        "Replacer",
+        "Watchful",
+        0,
+        [1, 3, 1],
+        vec![AbilityExpr::Replacement(Box::new(ReplacementAbility {
+            id: Some(AbilityId::new("printed_replacement").expect("ability id")),
+            name: None,
+            text: None,
+            applies_to: lorcana_core::expression::values::ConditionExpr::All(Vec::new()),
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(3)),
+                bind: None,
+            },
+            duration: Duration::IndefiniteWhileSourceInPlay,
         }))],
     );
     let greedy = character(
@@ -403,6 +423,7 @@ fn fixtures() -> Fixtures {
         bully,
         weakling,
         pinger,
+        replacer,
         greedy,
         young_hero,
         grown_hero,
@@ -435,6 +456,7 @@ fn machine() -> (TurnMachine, Fixtures) {
         f.bully.clone(),
         f.weakling.clone(),
         f.pinger.clone(),
+        f.replacer.clone(),
         f.greedy.clone(),
         f.young_hero.clone(),
         f.grown_hero.clone(),
@@ -953,6 +975,61 @@ fn a_payable_ability_pays_then_resolves() {
     assert_eq!(record.purpose, PaymentPurpose::ActivateAbility);
     assert_eq!(record.paid_ink_cards.len(), 1);
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the effect resolved after paying");
+}
+
+#[test]
+fn f10_printed_replacement_rewrites_an_effect_after_its_card_is_played() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    // Regression: F-10. Playing the definition instantiates its printed
+    // replacement, which then rewrites a later proposed effect.
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &f.replacer.id, 1).remove(0);
+    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    assert_eq!(machine.state().replacements.len(), 1);
+
+    let (_, pinger) = arrange_in_play(&mut machine, p1, &f.pinger);
+    machine
+        .submit(TurnCommand::ActivateAbility {
+            object: pinger,
+            ability: AbilityId::new("ping").expect("ability id"),
+        })
+        .expect("activate");
+
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        3,
+        "the printed replacement rewrote 1 lore to 3"
+    );
+    assert!(machine.state().replacements.is_empty(), "the node-scoped replacement was consumed");
+}
+
+#[test]
+fn f10_printed_replacement_ends_when_its_source_leaves_play() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    // Regression: F-10. A printed replacement is bound to its source's
+    // in-play lifetime and cannot affect events after that lifetime ends.
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let card = deal_to_hand(&mut machine, p1, &f.replacer.id, 1).remove(0);
+    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    assert_eq!(machine.state().replacements.len(), 1);
+    let source = machine.state().object_for_instance(card).expect("replacement source");
+    machine
+        .state_mut()
+        .move_object(source, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("remove replacement source");
+    assert!(machine.state().replacements.is_empty());
+
+    let (_, pinger) = arrange_in_play(&mut machine, p1, &f.pinger);
+    machine
+        .submit(TurnCommand::ActivateAbility {
+            object: pinger,
+            ability: AbilityId::new("ping").expect("ability id"),
+        })
+        .expect("activate");
+
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the original effect is unchanged");
 }
 
 #[test]
