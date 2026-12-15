@@ -985,7 +985,14 @@ fn f10_printed_replacement_rewrites_an_effect_after_its_card_is_played() {
     // replacement, which then rewrites a later proposed effect.
     inkwell(&mut machine, p1, &f.filler.id, 1);
     let card = deal_to_hand(&mut machine, p1, &f.replacer.id, 1).remove(0);
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
     assert_eq!(machine.state().replacements.len(), 1);
 
     let (_, pinger) = arrange_in_play(&mut machine, p1, &f.pinger);
@@ -1012,7 +1019,14 @@ fn f10_printed_replacement_ends_when_its_source_leaves_play() {
     // in-play lifetime and cannot affect events after that lifetime ends.
     inkwell(&mut machine, p1, &f.filler.id, 1);
     let card = deal_to_hand(&mut machine, p1, &f.replacer.id, 1).remove(0);
-    machine.submit(TurnCommand::PlayCard { card, option: None, shift_target: None }).expect("play");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play");
     assert_eq!(machine.state().replacements.len(), 1);
     let source = machine.state().object_for_instance(card).expect("replacement source");
     machine
