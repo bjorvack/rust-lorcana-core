@@ -148,7 +148,7 @@ The system SHALL declare every known set in a manifest file carrying at least it
 - **THEN** the result is derived from printing data, ordered deterministically, and repeated loading produces the same order
 
 ### Requirement: File organization and naming
-The system SHALL store card definitions as flat files whose filename stem equals the definition ID, SHALL identify each definition by the slug of its full printed name, and SHALL treat filenames as navigational data that the loader validates but never parses for behavior.
+The system SHALL store card definitions as flat files whose filename stem equals the definition ID, SHALL store printings in per-set printing files that reference definitions by ID, SHALL identify each definition by the slug of its full printed name, and SHALL treat filenames as navigational data that the loader validates but never parses for behavior.
 
 #### Scenario: Filename matches definition identity
 - **WHEN** a card file is loaded
@@ -156,11 +156,19 @@ The system SHALL store card definitions as flat files whose filename stem equals
 
 #### Scenario: Enchanted printings reuse the file
 - **WHEN** an alternate-art printing of an existing gameplay definition is added
-- **THEN** it becomes an additional printing in the same card file without a new file or new gameplay mechanics
+- **THEN** it reuses the existing definition card file unchanged and becomes an additional entry in the set's printings file, with no new gameplay mechanics
 
 #### Scenario: Errata creates a revision file
 - **WHEN** a reprint changes mechanics under the current official interpretation
 - **THEN** a new definition file with a revision-suffixed ID is created and the original definition keeps its identity
+
+#### Scenario: Printing without a definition is rejected
+- **WHEN** a printings file references a definition ID that has no card file
+- **THEN** validation fails with a stable dangling-definition diagnostic identifying the printing
+
+#### Scenario: Definition without a printing is rejected
+- **WHEN** a card file has no printing in any set printings file
+- **THEN** validation fails with a stable missing-printing diagnostic identifying the definition
 
 ### Requirement: Named abilities
 The system SHALL require a name on every triggered, activated, static and replacement ability and SHALL reject duplicate ability names within one definition.
@@ -251,3 +259,10 @@ The system SHALL derive definition IDs from full printed names by mapping each n
 #### Scenario: Display name is preserved
 - **WHEN** a card named "Te Kā" is loaded
 - **THEN** its printed name is still "Te Kā" and name-matching queries use the printed name
+
+### Requirement: Mechanics files are independent of reprints
+The system SHALL allow adding a printing of an existing definition without modifying that definition's card file.
+
+#### Scenario: Reprint changes only printing data
+- **WHEN** a later set reprints an existing card unchanged
+- **THEN** only a printings file changes and the definition file is byte-identical
