@@ -11,8 +11,8 @@
 - [x] 2.0 Derive Pending from `Unencoded` placeholders and reject higher claimed statuses, and verify a Verified entry on a card with a placeholder fails.
 
 - [x] 2.1 Add test-reference resolution by scanning test sources, and verify a deliberately wrong reference fails.
-- [ ] 2.2 Un-ignore `set_one_completeness_reports_outstanding_gaps`, and verify it passes on current data.
-  - Blocked by verified evidence: 133 cards remain `Encoded` because their referenced tests do not exercise them. The report stays ignored and uses the new status definitions; add exercising behavior tests, re-classify those cards as `Verified`, then un-ignore this gate.
+- [x] 2.2 Un-ignore `set_one_completeness_reports_outstanding_gaps`, and verify it passes on current data.
+  - Completed: all 204 Set 1 cards are `Verified` (behavior tests across `set_one_representatives`, `behavior_single_effects`, `behavior_clauses`, `behavior_deck_manipulation`, `behavior_control_flow`); the gate runs un-ignored in the ordinary suite and passes.
 
 ## 3. Retire duplicates
 
