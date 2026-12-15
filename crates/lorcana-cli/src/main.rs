@@ -18,6 +18,11 @@
 //!   plus one per-set printings file. Nothing is written unless every card
 //!   migrates and the loaded registry is semantically equal before and
 //!   after; otherwise each offending card is reported.
+//! - `import-set --set N [--write] [--check]`: import a pinned research
+//!   snapshot (`research/sets/set-N/`) non-destructively; dry-run by
+//!   default, `--check` exits nonzero on missing abilities.
+//! - `draft <id>`: print suggested typed clauses for the card's unencoded
+//!   placeholders. Output only; no command writes drafts into card files.
 //! - `primitives`: print the authoring vocabulary as example RON rendered
 //!   from typed sample values, so examples cannot drift from the schema.
 //!
@@ -44,6 +49,14 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, Classific
 
 use std::str::FromStr;
 
+mod draft;
+mod import_set;
+mod sha256;
+mod snapshot;
+
+#[cfg(test)]
+mod import_parity_tests;
+
 const USAGE: &str = "usage: lorcana-cli [--cards PATH] <command>
 
 commands:
@@ -53,6 +66,9 @@ commands:
   validate [--strict]                list unencoded placeholders; --strict exits nonzero
   fmt [--check]                      rewrite cards/*.ron in the canonical layout
   migrate                            split embedded printings into per-set printings files
+  import-set --set N [--write] [--check]
+                                     import a pinned research snapshot (dry-run default; --check fails on missing abilities)
+  draft <id>                         print suggested clauses for a card's placeholders
   primitives                         print the authoring vocabulary";
 
 fn main() {
@@ -107,6 +123,12 @@ fn run(args: &[String]) -> Result<i32, String> {
             validate(&cards_dir, strict)
         }
         "migrate" => migrate(&cards_dir),
+        "import-set" => import_set::command(&cards_dir, &rest[1..]),
+        "draft" => {
+            let id = rest.get(1).ok_or("draft requires a card id")?;
+            println!("{}", draft::draft(&cards_dir, id)?);
+            Ok(0)
+        }
         "primitives" => {
             primitives()?;
             Ok(0)

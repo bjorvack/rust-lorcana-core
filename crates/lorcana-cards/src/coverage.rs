@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The coverage matrix for one set's gameplay definitions.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CoverageMatrix {
     /// One entry per base gameplay definition.
@@ -14,7 +14,7 @@ pub struct CoverageMatrix {
 }
 
 /// The verified implementation and behavior-test status of one card.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CoverageEntry {
     /// The gameplay definition ID.
@@ -59,7 +59,7 @@ impl CoverageEntry {
 }
 
 /// Implementation and behavior-verification progress for one card.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum Status {
     /// At least one printed ability or effect is still unencoded.
     Pending,
@@ -88,7 +88,7 @@ impl fmt::Display for Status {
 }
 
 /// A closed behavior-family tag used by the coverage matrix.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 pub enum Family {
     /// No non-keyword printed behavior.
     Vanilla,

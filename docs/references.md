@@ -1,6 +1,6 @@
 # References
 
-This document lists official and research sources used by the design. Third-party data was used for discovery and inventory only; official rules and card text remain authoritative.
+This document lists official and research sources used by the design. Third-party data is used for bootstrap, discovery, and inventory only; official rules and card text remain authoritative.
 
 ## Primary official sources
 
@@ -31,12 +31,43 @@ Older set notes may contain useful timing examples, but later comprehensive-rule
 
 These were used for future-compatibility constraints such as dual inks, dual-named characters, Shift variants, ink-drop counters, and newer keyword behavior.
 
-## Research inventory
+## Research sources and pinned snapshots
 
-- [Lorcast Set 1 API](https://api.lorcast.com/v0/sets/1/cards)
-- Lorcast set/card APIs across numbered sets, used only to inventory card text patterns and identify high-risk mechanics.
+New-set content is bootstrapped from the two research sources below; the
+workflow that consumes them is documented in
+[`set-workflow.md`](set-workflow.md). The same APIs across numbered sets
+were previously used to inventory card text patterns and identify high-risk
+mechanics.
 
-Lorcast is not authoritative. Card behavior must be checked against official English text and current rules.
+`scripts/fetch-set-snapshot.sh <set-number>` pins one snapshot of both into
+`research/sets/set-N/` and records each file's source URL, retrieval date,
+and SHA-256 in that directory's `SOURCE.ron`. The snapshot is committed to
+the repo, and `lorcana-cli import-set` verifies the recorded hashes before
+reading anything, refusing a snapshot whose bytes no longer match — so every
+import is reproducible offline and pinned to exact bytes.
+
+| File | Source | Provides |
+| --- | --- | --- |
+| `cards.json` | [Lorcast set API](https://api.lorcast.com/v0/sets/1/cards), `/v0/sets/N/cards` | Statistics, printings (collector numbers, rarities), classifications, display text |
+| `abilities.json` | [LorcanaJSON](https://lorcanajson.org/) set data, `setdata.N.json` | Structured keyword instances with values, typed abilities, action effects |
+
+Neither source is authoritative. Card behavior must be checked against
+official English card text and current rules.
+
+### Terms and attribution
+
+Both sites state the same terms (recorded from their pages, December 2026):
+they use trademarks and/or copyrights associated with Disney Lorcana TCG
+under [Ravensburger's Community Code Policy](https://cdn.ravensburger.com/lorcana/community-code-en),
+are expressly prohibited from charging for access to the content, and are
+not published, endorsed, or specifically approved by Disney or Ravensburger.
+
+- [Lorcast](https://lorcast.com/docs/api) — REST API documentation. The API
+  is beta and rate-limited (a 50–100 ms delay between requests is asked
+  for); our usage is a single two-file fetch per set.
+- [LorcanaJSON](https://lorcanajson.org/) — card-data files for tool
+  developers, not affiliated with Ravensburger or Disney; publishes
+  checksums alongside each download.
 
 ## Commonly referenced rule sections
 

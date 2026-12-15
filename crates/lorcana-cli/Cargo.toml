@@ -10,6 +10,7 @@ lorcana-cards = { path = "../lorcana-cards" }
 lorcana-core = { path = "../lorcana-core" }
 ron = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
