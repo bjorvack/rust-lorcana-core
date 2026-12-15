@@ -29,7 +29,7 @@ impl GameState {
         if !self.players.contains(owner) {
             return Err(GameStateError::UnknownPlayer(owner));
         }
-        let id = self.card_id_gen.next_id()?;
+        let id = self.id_gens.card.next_id()?;
         let instance = CardInstance::new(definition_id, owner);
         self.instances.insert(id, instance);
         Ok(id)
@@ -87,7 +87,7 @@ impl GameState {
             if !self.players.contains(controller) {
                 return Err(GameStateError::UnknownPlayer(controller));
             }
-            let object_id = self.object_id_gen.next_id()?;
+            let object_id = self.id_gens.object.next_id()?;
             let entry = StackEntry::new(instance_id, visibility, instance.definition_id.clone());
             let object = Object::new(object_id, controller, entry, true);
             self.objects.insert(object_id, object);
@@ -107,7 +107,7 @@ impl GameState {
         self.zones.add_card_to_zone(instance_id, destination, destination_owner)?;
         if destination == Zone::Inkwell {
             // Ink enters facedown and ready (CR 7.5.2).
-            self.exerted_ink.remove(&instance_id);
+            self.resources.exerted_ink.remove(&instance_id);
         }
 
         let instance =
@@ -169,10 +169,10 @@ impl GameState {
     /// replacements whose source lifetime ended. Generated replacements with
     /// an independent duration may outlive their source.
     pub(super) fn cleanup_object_gained_effects(&mut self, object_id: ObjectInstanceId) {
-        self.modifiers.retain(|_, modifier| modifier.target != object_id);
-        self.rule_modifiers.retain(|_, modifier| modifier.target != object_id);
-        self.keyword_grants.retain(|_, grant| grant.target != object_id);
-        self.replacements.retain(|_, replacement| {
+        self.modifiers.characteristic.retain(|_, modifier| modifier.target != object_id);
+        self.modifiers.rule.retain(|_, modifier| modifier.target != object_id);
+        self.modifiers.keyword_grants.retain(|_, grant| grant.target != object_id);
+        self.durations.replacements.retain(|_, replacement| {
             !(replacement.source == Some(object_id)
                 && (replacement.from_printed_ability
                     || replacement.duration == Duration::IndefiniteWhileSourceInPlay))
@@ -224,7 +224,7 @@ impl GameState {
         {
             return Ok(existing);
         }
-        let id = self.ability_id_gen.next_id()?;
+        let id = self.id_gens.ability.next_id()?;
         let instance = AbilityInstance { id, source, ability_id, controller };
         self.ability_instances.insert(id, instance);
         Ok(id)
@@ -245,7 +245,7 @@ impl GameState {
         if !self.objects.contains_key(&source) {
             return Err(GameStateError::UnknownObject(source));
         }
-        let id = self.ability_id_gen.next_id()?;
+        let id = self.id_gens.ability.next_id()?;
         let instance = AbilityInstance { id, source, ability_id, controller };
         self.ability_instances.insert(id, instance);
         if let Some(object) = self.objects.get_mut(&source) {
@@ -264,7 +264,7 @@ impl GameState {
         player: PlayerId,
     ) -> Result<impl Iterator<Item = CardInstanceId> + '_, GameStateError> {
         let inkwell = self.zones.cards_in_zone(Zone::Inkwell, player)?;
-        Ok(inkwell.iter().copied().filter(move |id| !self.exerted_ink.contains(id)))
+        Ok(inkwell.iter().copied().filter(move |id| !self.resources.exerted_ink.contains(id)))
     }
 
     /// Exerts an in-play object, marking it not ready.
@@ -356,9 +356,9 @@ impl GameState {
             ));
         }
         if ready {
-            self.exerted_ink.remove(&instance_id);
+            self.resources.exerted_ink.remove(&instance_id);
         } else {
-            self.exerted_ink.insert(instance_id);
+            self.resources.exerted_ink.insert(instance_id);
         }
         Ok(())
     }

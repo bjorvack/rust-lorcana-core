@@ -21,31 +21,31 @@ impl Resolver {
     /// expiration trigger yet, so expiry itself records no event.
     pub(super) fn run_duration_checkpoint(state: &mut GameState) -> Result<(), ResolutionError> {
         let mut expired_modifiers = Vec::new();
-        for modifier in state.modifiers.values() {
+        for modifier in state.modifiers.characteristic.values() {
             if state.is_modifier_expired(modifier)? {
                 expired_modifiers.push(modifier.id);
             }
         }
         for id in expired_modifiers {
-            state.modifiers.remove(&id);
+            state.modifiers.characteristic.remove(&id);
         }
         let mut expired_rule_modifiers = Vec::new();
-        for modifier in state.rule_modifiers.values() {
+        for modifier in state.modifiers.rule.values() {
             if state.is_rule_modifier_expired(modifier)? {
                 expired_rule_modifiers.push(modifier.id);
             }
         }
         for id in expired_rule_modifiers {
-            state.rule_modifiers.remove(&id);
+            state.modifiers.rule.remove(&id);
         }
         let mut expired_effects = Vec::new();
-        for effect in state.generated_effects.values() {
+        for effect in state.durations.generated.values() {
             if state.is_generated_effect_expired(effect)? {
                 expired_effects.push(effect.id);
             }
         }
         for id in expired_effects {
-            state.generated_effects.remove(&id);
+            state.durations.generated.remove(&id);
         }
         state.expire_replacements()?;
         Ok(())
@@ -61,7 +61,7 @@ impl Resolver {
         state: &GameState,
     ) -> Result<Vec<crate::state::EffectInstanceId>, ResolutionError> {
         let mut applicable = Vec::new();
-        for replacement in state.replacements.values() {
+        for replacement in state.durations.replacements.values() {
             if self.applied_replacements.contains(&replacement.id) {
                 continue;
             }
@@ -92,7 +92,7 @@ impl Resolver {
         cursor: &mut EffectCursor,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
-        let Some(replacement) = state.replacements.remove(&replacement_id) else {
+        let Some(replacement) = state.durations.replacements.remove(&replacement_id) else {
             return Err(ResolutionError::Unsupported("the chosen replacement no longer exists"));
         };
         let rewrite = replacement.effect.clone();

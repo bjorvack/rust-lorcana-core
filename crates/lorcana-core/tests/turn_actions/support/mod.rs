@@ -961,7 +961,8 @@ pub(crate) fn run_broom_scenario(
     );
     let shuffles: Vec<_> = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == EventKind::DeckShuffled)
         .collect();
@@ -1131,7 +1132,7 @@ pub(crate) fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, us
     // A second, unconsumed reduction must expire at the turn boundary.
     let reduction_card = deal_to_hand(&mut machine, p1, &reduction.id, 1).remove(0);
     play(&mut machine, reduction_card);
-    assert_eq!(machine.state().payment_modifiers.len(), 1);
+    assert_eq!(machine.state().payments.modifiers.len(), 1);
 
     // An effect moves a character into the inkwell facedown and exerted,
     // and an explicit reveal publishes the deck top.
@@ -1144,7 +1145,7 @@ pub(crate) fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, us
     machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
     machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
 
-    let event_kinds = machine.state().event_log.iter().map(|event| event.kind).collect::<Vec<_>>();
+    let event_kinds = machine.state().events.log.iter().map(|event| event.kind).collect::<Vec<_>>();
     let lore = machine.state().lore_of(p1).expect("lore");
     let ink_states: Vec<bool> = machine
         .state()
@@ -1152,11 +1153,12 @@ pub(crate) fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, us
         .cards_in_zone(Zone::Inkwell, p1)
         .expect("inkwell")
         .iter()
-        .map(|card| machine.state().exerted_ink.contains(card))
+        .map(|card| machine.state().resources.exerted_ink.contains(card))
         .collect();
     let reveals = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == EventKind::CardRevealed)
         .count();
@@ -1168,7 +1170,7 @@ pub(crate) fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, us
         !ink_states.contains(&true),
         "the ready step readied every ink card of the active player"
     );
-    assert_eq!(machine.state().payment_modifiers.len(), 0, "ThisTurn reductions expire");
+    assert_eq!(machine.state().payments.modifiers.len(), 0, "ThisTurn reductions expire");
     assert_eq!(reveals, 1, "exactly one explicit reveal was recorded");
     assert!(
         machine.state().objects.contains_key(&discount),

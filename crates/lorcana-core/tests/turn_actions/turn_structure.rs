@@ -42,7 +42,7 @@ fn seeded_setup_and_mulligan_choices_replay_identically() {
         let p1_deck = machine.state().zones.cards_in_zone(Zone::Deck, p1).expect("deck").to_vec();
         let p1_hand = machine.state().zones.cards_in_zone(Zone::Hand, p1).expect("hand").to_vec();
         let events: Vec<_> =
-            machine.state().event_log.iter().map(|event| (event.kind, event.sequence)).collect();
+            machine.state().events.log.iter().map(|event| (event.kind, event.sequence)).collect();
         (p1_deck, p1_hand, events)
     };
 
@@ -129,7 +129,10 @@ fn start_of_turn_readies_and_draws_before_main_opens() {
 
     let ready = machine.state().objects.get(&object).expect("object").ready;
     assert!(ready, "the Ready step readied the character before the Main Phase");
-    assert!(!machine.state().exerted_ink.contains(&ink_card), "the Ready step readied the inkwell");
+    assert!(
+        !machine.state().resources.exerted_ink.contains(&ink_card),
+        "the Ready step readied the inkwell"
+    );
     assert_eq!(machine.state().turn.active_player, p2);
 }
 
@@ -189,7 +192,7 @@ fn end_of_turn_resolves_triggers_while_this_turn_effects_still_apply() {
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 4, "trigger read the modified value");
     // The "this turn" effect ended during the phase (CR 3.4.1.2).
     assert!(
-        machine.state().modifiers.values().all(|m| m.duration != Duration::ThisTurn),
+        machine.state().modifiers.characteristic.values().all(|m| m.duration != Duration::ThisTurn),
         "this-turn modifiers expired"
     );
     let after =

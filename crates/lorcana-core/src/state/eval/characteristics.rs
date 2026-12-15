@@ -63,7 +63,7 @@ impl GameState {
             .ok_or(GameStateError::UnknownCard(top.instance_id))?;
         let printed = self.printed_characteristic(&instance.definition_id, characteristic)?;
         let mut current = printed;
-        for modifier in self.modifiers.values() {
+        for modifier in self.modifiers.characteristic.values() {
             if modifier.target != object_id || modifier.characteristic != characteristic {
                 continue;
             }
@@ -492,11 +492,11 @@ impl GameState {
                 // historical expressions read from the event log.
                 let source_object = modifier
                     .source
-                    .and_then(|s| self.generated_effects.get(&s))
+                    .and_then(|s| self.durations.generated.get(&s))
                     .and_then(|e| e.source);
                 let controller = modifier
                     .source
-                    .and_then(|s| self.generated_effects.get(&s))
+                    .and_then(|s| self.durations.generated.get(&s))
                     .map_or(self.players.active(), |e| e.controller);
                 let mut next_excluded = excluded.to_vec();
                 next_excluded.push(modifier.id);

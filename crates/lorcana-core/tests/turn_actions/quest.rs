@@ -23,7 +23,8 @@ fn quest_exerts_gains_lore_then_resolves_triggers() {
     // Two lore events: the quest's gain first, then the trigger's gain.
     let lore_events: Vec<usize> = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .enumerate()
         .filter(|(_, event)| event.kind == EventKind::LoreGained)

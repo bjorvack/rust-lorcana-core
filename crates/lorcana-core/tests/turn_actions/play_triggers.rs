@@ -118,7 +118,8 @@ fn play_kind_trigger_ignores_nonmatching_plays() {
     );
     let plays = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == EventKind::PlayedCard)
         .count();

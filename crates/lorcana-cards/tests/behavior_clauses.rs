@@ -304,7 +304,7 @@ fn hades_schemer_buries_opposing_characters_in_their_inkwell() {
     let location =
         state.instances.get(&victim).and_then(|instance| instance.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p2));
-    assert!(!state.exerted_ink.contains(&victim), "effect ink enters ready (CR 7.5.6)");
+    assert!(!state.resources.exerted_ink.contains(&victim), "effect ink enters ready (CR 7.5.6)");
     scenario.expect_in_play("hades", p1);
 
     // Declined, the character stands.
@@ -341,7 +341,7 @@ fn fishbone_quill_signs_hand_cards_into_the_inkwell() {
     let location =
         state.instances.get(&lilo).and_then(|instance| instance.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
-    assert!(!state.exerted_ink.contains(&lilo), "signed ink enters ready (CR 7.5.6)");
+    assert!(!state.resources.exerted_ink.contains(&lilo), "signed ink enters ready (CR 7.5.6)");
     scenario
         .expect_object_state("quill", false, false, 0)
         .expect_zone_count(Zone::Hand, p1, 1)
@@ -563,7 +563,7 @@ fn dr_faciliers_cards_reduces_only_the_next_action_play() {
         .play_card("olaf")
         .play_card("sword");
 
-    let history = &scenario.machine().state().payment_history;
+    let history = &scenario.machine().state().payments.history;
     let reduced = history
         .iter()
         .find(|record| record.source_instance == Some(scenario.card("da1")))
@@ -601,7 +601,8 @@ fn dr_faciliers_cards_reduces_only_the_next_action_play() {
     let next_turn = scenario
         .machine()
         .state()
-        .payment_history
+        .payments
+        .history
         .iter()
         .find(|record| record.source_instance == Some(scenario.card("da2")))
         .expect("next-turn play payment record");

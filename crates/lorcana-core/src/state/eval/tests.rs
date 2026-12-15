@@ -913,7 +913,7 @@ mod duration_tests {
                 controller: Some(PlayerId::new(1)),
             })
             .expect("play song");
-        let song_played = state.event_log.len();
+        let song_played = state.events.log.len();
 
         state
             .add_modifier(
@@ -929,7 +929,7 @@ mod duration_tests {
             )
             .expect("add modifier");
         assert_eq!(strength(&state, object), 5, "earlier events do not end the duration");
-        assert_eq!(state.event_log.len(), song_played);
+        assert_eq!(state.events.log.len(), song_played);
     }
 
     #[test]
@@ -974,7 +974,7 @@ mod duration_tests {
 
         // The generating event, then a second occurrence before creation.
         play_song(&mut state);
-        let generation_event = state.event_log.last().expect("event").id;
+        let generation_event = state.events.log.last().expect("event").id;
         play_song(&mut state);
 
         let query = || EventQuery::DidControllerPlayKindThisTurn { kind: KindFilter::Song };
@@ -1006,9 +1006,9 @@ mod duration_tests {
         // The second occurrence sits between the generation event and
         // creation; both kinds watermark at the generation event, so the
         // duration has already ended for both.
-        let modifier = state.modifiers.values().next().expect("modifier");
+        let modifier = state.modifiers.characteristic.values().next().expect("modifier");
         assert!(state.is_modifier_expired(modifier).expect("modifier expiry"));
-        let stored = state.generated_effects.get(&effect).expect("effect");
+        let stored = state.durations.generated.get(&effect).expect("effect");
         assert!(
             state.is_generated_effect_expired(stored).expect("effect expiry"),
             "generated effects use the same generation-event watermark",
@@ -1025,7 +1025,7 @@ mod duration_tests {
         let effect = fresh
             .create_generated_effect(None, PlayerId::new(1), duration(), None, None)
             .expect("create effect");
-        let stored = fresh.generated_effects.get(&effect).expect("effect");
+        let stored = fresh.durations.generated.get(&effect).expect("effect");
         assert!(
             !fresh.is_generated_effect_expired(stored).expect("effect expiry"),
             "creation watermark excludes everything before creation",

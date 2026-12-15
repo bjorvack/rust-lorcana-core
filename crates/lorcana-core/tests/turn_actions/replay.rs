@@ -45,9 +45,9 @@ fn a_full_command_sequence_replays_identically() {
         // Turn 2: opponent quests nothing; end immediately.
         machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn");
         (
-            machine.state().event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
+            machine.state().events.log.iter().map(|event| event.kind).collect::<Vec<_>>(),
             machine.state().zones.cards_in_zone(Zone::Deck, p1).expect("deck").to_vec(),
-            machine.state().lore.clone(),
+            machine.state().resources.lore.clone(),
         )
     };
     assert_eq!(run(11), run(11), "the same seed reproduces the whole turn cycle");

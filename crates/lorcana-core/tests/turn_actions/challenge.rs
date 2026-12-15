@@ -155,7 +155,7 @@ fn challenge_damage_is_simultaneous_and_checked() {
         "the banished defender is in the discard"
     );
     // Both damage events exist and the banish happened after them.
-    let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
+    let events: Vec<_> = machine.state().events.log.iter().map(|event| event.kind).collect();
     let damage_positions: Vec<usize> = events
         .iter()
         .enumerate()
@@ -199,7 +199,7 @@ fn removing_a_participant_before_damage_prevents_it() {
             .contains(&defender_top),
         "the banished defender is in the discard"
     );
-    let events: Vec<_> = machine.state().event_log.iter().map(|event| event.kind).collect();
+    let events: Vec<_> = machine.state().events.log.iter().map(|event| event.kind).collect();
     assert!(!events.contains(&EventKind::DamageDealt), "no damage was dealt");
     assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
 }

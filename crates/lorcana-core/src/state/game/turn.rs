@@ -36,7 +36,7 @@ impl GameState {
         self.expire_payment_modifiers()?;
         self.expire_generated_effects()?;
         self.expire_replacements()?;
-        self.event_sequence = 0;
+        self.events.sequence = 0;
         self.record_event(
             EventKind::TurnAdvanced,
             None,
@@ -133,7 +133,7 @@ impl GameState {
         controller: PlayerId,
         watermark: (u32, u32),
     ) -> Result<bool, GameStateError> {
-        for event in &self.event_log {
+        for event in &self.events.log {
             if (event.turn_number, event.sequence) <= watermark {
                 continue;
             }

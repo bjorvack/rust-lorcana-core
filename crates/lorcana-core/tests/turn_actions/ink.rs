@@ -84,7 +84,10 @@ fn moving_a_character_into_the_inkwell_enters_it_facedown_and_exerted() {
         Visibility::FaceDown,
         "moved ink stays facedown even from its owner"
     );
-    assert!(machine.state().exerted_ink.contains(&quester_card), "the moved ink entered exerted");
+    assert!(
+        machine.state().resources.exerted_ink.contains(&quester_card),
+        "the moved ink entered exerted"
+    );
     let ready = machine.state().ready_ink_cards(p1).expect("ready ink").count();
     assert_eq!(ready, 1, "only the untouched ink is ready; the moved ink cannot pay");
 }
@@ -132,7 +135,7 @@ fn moved_exerted_ink_cannot_pay_until_legally_readied() {
     machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
     machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
     assert!(
-        !machine.state().exerted_ink.contains(&quester_card),
+        !machine.state().resources.exerted_ink.contains(&quester_card),
         "the ready step readied the moved ink"
     );
     let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);

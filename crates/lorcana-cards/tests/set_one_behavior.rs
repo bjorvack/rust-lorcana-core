@@ -373,8 +373,8 @@ fn a_catalog_scenario_replays_identically() {
 
         let state = scenario.machine().state();
         (
-            state.event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
-            state.lore.clone(),
+            state.events.log.iter().map(|event| event.kind).collect::<Vec<_>>(),
+            state.resources.lore.clone(),
             state
                 .zones
                 .cards_in_zone(Zone::Discard, p1)
@@ -757,7 +757,7 @@ fn gramma_tala_returns_to_her_inkwell_exerted_when_banished() {
     let location =
         state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
-    assert!(state.exerted_ink.contains(&card), "the returned ink entered exerted");
+    assert!(state.resources.exerted_ink.contains(&card), "the returned ink entered exerted");
 }
 
 #[test]
@@ -1958,7 +1958,7 @@ fn gramma_tala_storyteller_declines_and_returns_after_a_challenge_banish() {
         .play_card("fire")
         .expect_in_zone("gramma", Zone::Discard, p1);
     assert!(
-        !scenario.machine().state().exerted_ink.contains(&scenario.card("gramma")),
+        !scenario.machine().state().resources.exerted_ink.contains(&scenario.card("gramma")),
         "the declined card never entered the inkwell"
     );
 
@@ -1981,5 +1981,5 @@ fn gramma_tala_storyteller_declines_and_returns_after_a_challenge_banish() {
     let location =
         state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
-    assert!(state.exerted_ink.contains(&card), "the returned ink entered exerted");
+    assert!(state.resources.exerted_ink.contains(&card), "the returned ink entered exerted");
 }

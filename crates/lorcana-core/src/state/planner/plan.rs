@@ -164,7 +164,7 @@ fn candidates_for_query(
                     if let Some(state_filter) = query.state {
                         let matches = match (zone, state_filter) {
                             (Zone::Inkwell, filter) => {
-                                let exerted = state.exerted_ink.contains(instance);
+                                let exerted = state.resources.exerted_ink.contains(instance);
                                 match filter {
                                     crate::expression::values::StateFilter::Ready => !exerted,
                                     crate::expression::values::StateFilter::Exerted => exerted,
@@ -728,7 +728,7 @@ pub(super) fn validate_operation(
                 .ok_or(GameStateError::UnknownCard(*instance))?
                 .location
                 .is_some_and(|location| location.zone == Zone::Inkwell);
-            if !in_inkwell || state.exerted_ink.contains(instance) {
+            if !in_inkwell || state.resources.exerted_ink.contains(instance) {
                 return Err(GameStateError::InvalidMove("ink card is not ready in the inkwell"));
             }
         }

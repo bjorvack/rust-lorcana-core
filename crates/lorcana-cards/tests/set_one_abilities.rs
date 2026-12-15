@@ -259,7 +259,7 @@ fn let_it_go_inks_the_chosen_character_facedown_and_exerted() {
         (Zone::Inkwell, p2()),
         "the character goes to its own player's inkwell"
     );
-    assert!(state.exerted_ink.contains(&card), "the inked character entered exerted");
+    assert!(state.resources.exerted_ink.contains(&card), "the inked character entered exerted");
     assert_eq!(
         state.instances.get(&card).expect("instance").visibility,
         Visibility::FaceDown,
@@ -291,7 +291,7 @@ fn one_jump_ahead_inks_the_deck_top_facedown_without_revealing() {
     let state = scenario.machine().state();
     let location = state.instances.get(&card).and_then(|i| i.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1()));
-    assert!(state.exerted_ink.contains(&card), "the inked card entered exerted");
+    assert!(state.resources.exerted_ink.contains(&card), "the inked card entered exerted");
     assert_eq!(state.instances.get(&card).expect("instance").visibility, Visibility::FaceDown);
     scenario.expect_in_zone("under", Zone::Deck, p1());
     assert!(
@@ -325,7 +325,7 @@ fn mickey_detective_inks_the_deck_top_facedown_without_revealing() {
     let state = scenario.machine().state();
     let location = state.instances.get(&card).and_then(|i| i.location).expect("moved");
     assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1()));
-    assert!(state.exerted_ink.contains(&card), "the inked card entered exerted");
+    assert!(state.resources.exerted_ink.contains(&card), "the inked card entered exerted");
     assert_eq!(state.instances.get(&card).expect("instance").visibility, Visibility::FaceDown);
     scenario.expect_in_play("detective", p1());
     assert!(
@@ -438,7 +438,7 @@ struct PaymentRecordView {
 /// The payment record of the labeled card's play, if any.
 fn payment_record(scenario: &BehaviorScenario, label: &str) -> PaymentRecordView {
     let card = scenario.card(label);
-    let history = &scenario.machine().state().payment_history;
+    let history = &scenario.machine().state().payments.history;
     let record = history
         .iter()
         .find(|record| record.source_instance == Some(card))

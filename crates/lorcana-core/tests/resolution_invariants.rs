@@ -259,7 +259,7 @@ fn identical_resolutions_replay_identically() {
         }
         (
             state.lore_of(PlayerId::new(1)).expect("lore"),
-            state.event_log.iter().map(|event| event.kind).collect::<Vec<_>>(),
+            state.events.log.iter().map(|event| event.kind).collect::<Vec<_>>(),
             state.zones.cards_in_zone(StateZone::Deck, PlayerId::new(1)).expect("deck").to_vec(),
             picks,
         )
@@ -293,14 +293,16 @@ fn a_failed_resolution_leaves_no_partial_events() {
     // payment event, and nothing else.
     assert_eq!(state.available_ink(PlayerId::new(1)).expect("ink"), 2);
     let payment_events = state
-        .event_log
+        .events
+        .log
         .iter()
         .filter(|event| event.kind == lorcana_core::expression::values::EventKind::PaymentApplied)
         .count();
     assert_eq!(payment_events, 1);
     assert!(
         state
-            .event_log
+            .events
+            .log
             .iter()
             .all(|event| event.kind != lorcana_core::expression::values::EventKind::LoreGained),
         "the dependent clause never ran"

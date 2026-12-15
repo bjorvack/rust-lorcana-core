@@ -38,7 +38,7 @@ fn apply_modifier_creates_a_typed_quest_prevention_checked_at_quest_declaration(
         })
         .expect("play denial");
     machine.submit_cards(&[target_card]).expect("choose target");
-    assert_eq!(machine.state().rule_modifiers.len(), 1, "the typed rule modifier was stored");
+    assert_eq!(machine.state().modifiers.rule.len(), 1, "the typed rule modifier was stored");
 
     let rejected = rejection(machine.submit(TurnCommand::Quest { object: target }));
     assert!(
@@ -204,7 +204,8 @@ fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 7);
     let lore_event = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .rev()
         .find(|event| event.kind == EventKind::LoreGained)

@@ -30,7 +30,7 @@ fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without
             enter_exerted: false,
         })
         .expect("play the reduction action");
-    assert_eq!(machine.state().payment_modifiers.len(), 1, "the modifier was created");
+    assert_eq!(machine.state().payments.modifiers.len(), 1, "the modifier was created");
 
     let action_card = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
     machine
@@ -42,7 +42,7 @@ fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without
         })
         .expect("a noncharacter play still works");
     assert_eq!(
-        machine.state().payment_modifiers.len(),
+        machine.state().payments.modifiers.len(),
         1,
         "the nonmatching play did not consume it"
     );
@@ -58,11 +58,11 @@ fn a_runtime_payment_reduction_waits_for_a_matching_play_and_is_consumed_without
         })
         .expect("the matching character plays at a reduced amount");
     assert!(
-        machine.state().payment_modifiers.is_empty(),
+        machine.state().payments.modifiers.is_empty(),
         "the matching play consumed the modifier"
     );
     assert_eq!(f.bully.cost, 2, "the fixture's printed cost is unchanged input data");
-    let payment = machine.state().payment_history.last().expect("payment record");
+    let payment = machine.state().payments.history.last().expect("payment record");
     assert_eq!(
         payment.consumed_modifiers.len(),
         1,

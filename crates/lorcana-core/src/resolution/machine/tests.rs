@@ -164,7 +164,7 @@ mod tests {
             let (mut state, object) = play_state();
             let mut resolver = Resolver::for_effect(effect.clone(), context_for(object));
             resolver.run(&mut state).expect("resolves");
-            (lore(&state, PlayerId::new(1)), state.event_log.len())
+            (lore(&state, PlayerId::new(1)), state.events.log.len())
         };
         let (first_lore, first_events) = run_once();
         let (second_lore, second_events) = run_once();
@@ -501,7 +501,8 @@ mod tests {
         resolver.run(&mut state).expect("resolves");
 
         let payload = state
-            .generated_effects
+            .durations
+            .generated
             .values()
             .find_map(|generated| generated.trigger.clone())
             .expect("a floating trigger was created");
@@ -534,8 +535,8 @@ mod tests {
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         resolver.run(&mut state).expect("create replacement");
 
-        assert_eq!(state.replacements.len(), 1);
-        let replacement = state.replacements.values().next().expect("replacement");
+        assert_eq!(state.durations.replacements.len(), 1);
+        let replacement = state.durations.replacements.values().next().expect("replacement");
         assert_eq!(replacement.source, Some(object));
         assert_eq!(replacement.controller, PlayerId::new(1));
         assert_eq!(replacement.duration, Duration::ThisTurn);
@@ -543,7 +544,10 @@ mod tests {
         let mut proposed = Resolver::for_effect(gain(5), context_for(object));
         proposed.run(&mut state).expect("resolve replaced effect");
         assert_eq!(lore(&state, PlayerId::new(1)), 1);
-        assert!(state.replacements.is_empty(), "the node-scoped replacement was consumed");
+        assert!(
+            state.durations.replacements.is_empty(),
+            "the node-scoped replacement was consumed"
+        );
     }
 
     #[test]
@@ -570,9 +574,9 @@ mod tests {
             state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
             5
         );
-        assert_eq!(state.modifiers.len(), 1);
+        assert_eq!(state.modifiers.characteristic.len(), 1);
         assert_eq!(
-            state.modifiers.values().next().expect("the modifier").duration,
+            state.modifiers.characteristic.values().next().expect("the modifier").duration,
             Duration::ThisTurn,
             "the effect's duration reaches the modifier rather than hardcoding source-indefinite"
         );
@@ -707,14 +711,16 @@ mod tests {
         assert_eq!(lore(&state, PlayerId::new(1)), 10);
         // The parent's clauses resolved before the nested effect did.
         let lore_events: Vec<i64> = state
-            .event_log
+            .events
+            .log
             .iter()
             .filter(|event| event.kind == EventKind::LoreGained)
             .map(|_| 1)
             .collect();
         assert_eq!(lore_events.len(), 3);
         let gains: Vec<usize> = state
-            .event_log
+            .events
+            .log
             .iter()
             .enumerate()
             .filter(|(_, event)| event.kind == EventKind::LoreGained)
@@ -830,7 +836,7 @@ mod tests {
         );
         state.zones.add_to_bag(entry, PlayerId::new(1)).expect("queue the trigger");
 
-        let watermark = state.event_log.len();
+        let watermark = state.events.log.len();
         let mut resolver = Resolver::for_turn_checkpoints(watermark);
         // The bag barrier surfaces the trigger; answering it runs the free
         // play, which waits for the optional acceptance and the card
@@ -850,13 +856,13 @@ mod tests {
         assert_eq!(location.zone, Zone::Play, "the free play entered the play zone");
         assert_eq!(lore(&state, PlayerId::new(1)), 2, "the clause after the play resolved");
         assert!(
-            state.event_log.iter().any(|event| {
+            state.events.log.iter().any(|event| {
                 event.kind == EventKind::PlayedCard && event.affected_cards == vec![hand_card]
             }),
             "the free play recorded its play event"
         );
         assert!(
-            state.payment_history.last().is_some_and(|payment| {
+            state.payments.history.last().is_some_and(|payment| {
                 payment.purpose == PaymentPurpose::AlternateCost
                     && payment.paid_ink_cards.is_empty()
             }),
@@ -893,7 +899,8 @@ mod tests {
 
         // Turn order: player 1's loss was recorded before player 2's.
         let loser_order: Vec<PlayerId> = state
-            .event_log
+            .events
+            .log
             .iter()
             .filter(|event| event.kind == EventKind::LoreLost)
             .map(|event| event.controller)
@@ -930,7 +937,8 @@ mod tests {
         assert_eq!(lore(&state, PlayerId::new(2)), 0);
         // Phase one completed for both players before phase two began.
         let sequence: Vec<EventKind> = state
-            .event_log
+            .events
+            .log
             .iter()
             .filter(|event| matches!(event.kind, EventKind::LoreGained | EventKind::LoreLost))
             .map(|event| event.kind)
@@ -1018,7 +1026,8 @@ mod tests {
         resolver.run(&mut state).expect("resolves");
 
         let event = state
-            .event_log
+            .events
+            .log
             .iter()
             .find(|event| event.kind == EventKind::DamageDealt)
             .expect("a damage event");
@@ -1048,7 +1057,8 @@ mod tests {
         resolver.run(&mut state).expect("resolves");
 
         let event = state
-            .event_log
+            .events
+            .log
             .iter()
             .find(|event| event.kind == EventKind::CardDrawn)
             .expect("a draw event");
@@ -1197,7 +1207,8 @@ mod choice_validation_tests {
             );
             exerted_events.push(
                 state
-                    .event_log
+                    .events
+                    .log
                     .iter()
                     .filter(|event| event.kind == EventKind::ObjectExerted)
                     .count(),
@@ -1411,7 +1422,7 @@ mod choice_validation_tests {
             state.zones.cards_in_zone(Zone::Hand, PlayerId::new(1)).expect("hand"),
             [] as [CardInstanceId; 0]
         );
-        assert!(state.event_log.iter().any(|event| event.affected_cards.contains(&hand_card)));
+        assert!(state.events.log.iter().any(|event| event.affected_cards.contains(&hand_card)));
     }
 
     #[test]
@@ -2387,11 +2398,11 @@ mod trigger_and_bag_tests {
         let mut creator =
             Resolver::for_effect(trigger_effect, EffectContext::for_controller(PlayerId::new(1)));
         creator.run(&mut state).expect("creates the floating trigger");
-        assert_eq!(state.generated_effects.len(), 1);
+        assert_eq!(state.durations.generated.len(), 1);
 
         state.advance_turn().expect("advance");
         assert_eq!(
-            state.generated_effects.len(),
+            state.durations.generated.len(),
             1,
             "the boundary sweep predates the expiry event, so the dead trigger is still present"
         );
@@ -2466,7 +2477,7 @@ mod trigger_and_bag_tests {
             "lethal damage banishes at the game-state check"
         );
         assert!(
-            state.event_log.iter().any(|event| event.kind == EventKind::Banished),
+            state.events.log.iter().any(|event| event.kind == EventKind::Banished),
             "the banish is recorded"
         );
     }
@@ -2487,7 +2498,7 @@ mod trigger_and_bag_tests {
             ))
         ));
 
-        let mut resolver = Resolver::for_state_check(state.event_log.len());
+        let mut resolver = Resolver::for_state_check(state.events.log.len());
         let result = resolver.run(&mut state);
         assert!(matches!(
             result,
@@ -2911,14 +2922,14 @@ mod duration_and_replacement_tests {
                 None,
             )
             .expect("create effect");
-        assert_eq!(state.modifiers.len(), 1);
-        assert_eq!(state.generated_effects.len(), 1);
+        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.durations.generated.len(), 1);
 
         // No song played yet: the checkpoint keeps both.
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
         resolver.run(&mut state).expect("resolves");
-        assert_eq!(state.modifiers.len(), 1);
-        assert_eq!(state.generated_effects.len(), 1);
+        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.durations.generated.len(), 1);
     }
 
     #[test]
@@ -2966,8 +2977,8 @@ mod duration_and_replacement_tests {
         // The resolution's duration checkpoint sweeps both.
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
         resolver.run(&mut state).expect("resolves");
-        assert_eq!(state.modifiers.len(), 0, "the expired modifier is swept");
-        assert_eq!(state.generated_effects.len(), 0, "the expired generated effect is swept");
+        assert_eq!(state.modifiers.characteristic.len(), 0, "the expired modifier is swept");
+        assert_eq!(state.durations.generated.len(), 0, "the expired generated effect is swept");
     }
 
     #[test]
@@ -3126,7 +3137,7 @@ mod duration_and_replacement_tests {
         // modified amount, not the original amount followed by a reversal.
         assert_eq!(lore(&state), 1);
         let gained_events =
-            state.event_log.iter().filter(|event| event.kind == EventKind::LoreGained).count();
+            state.events.log.iter().filter(|event| event.kind == EventKind::LoreGained).count();
         assert_eq!(gained_events, 1, "the modified event occurred once, with no undo");
     }
 }

@@ -386,7 +386,8 @@ fn the_next_action_reduction_is_consumed_by_a_sung_play() {
     let sung = scenario
         .machine()
         .state()
-        .payment_history
+        .payments
+        .history
         .iter()
         .find(|record| record.source_instance == Some(scenario.card("song")))
         .expect("sung play payment record");
@@ -401,7 +402,8 @@ fn the_next_action_reduction_is_consumed_by_a_sung_play() {
     let later = scenario
         .machine()
         .state()
-        .payment_history
+        .payments
+        .history
         .iter()
         .find(|record| record.source_instance == Some(scenario.card("sword-up")))
         .expect("later action payment record");
@@ -490,7 +492,8 @@ fn two_quest_reductions_apply_to_the_same_next_item() {
     let item = scenario
         .machine()
         .state()
-        .payment_history
+        .payments
+        .history
         .iter()
         .find(|record| record.source_instance == Some(scenario.card("fates")))
         .expect("item play payment record");

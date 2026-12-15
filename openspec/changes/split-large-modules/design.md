@@ -27,7 +27,7 @@ Five files hold most of the engine (line counts re-measured 2026-12-15): `resolu
    - `PlayerResources` — `lore`, `ink_drop_counters`, `exerted_ink`.
    - `PaymentLedger` — `payment_modifiers`, `payment_history`.
    
-   Direct field references migrate compiler-guided in the same commit. Churn is confined to `lorcana-core`: `lorcana-cli` and `lorcana-cards` import no `state::` paths (verified 2026-12-15).
+   Direct field references migrate compiler-guided in the same commit. Churn reaches the workspace tests: `lorcana-cards` tests read `event_log`, `exerted_ink` and `payment_history` through the public API (19 sites, migrated in task 4.1); `lorcana-cli` sources touch no GameState fields.
 5. **Test split keeps one helper module** to avoid copy-pasted builders.
 
 ## Module map
@@ -38,6 +38,56 @@ Five files hold most of the engine (line counts re-measured 2026-12-15): `resolu
 - `resolution/machine.rs` → `resolution/machine/`: `mod.rs` (`Resolver`, `ResolutionLimits`, run loop, cursor work, per-player iteration), `choices.rs` (`submit_*`, `apply_choice`, selection steps, optional/modal), `effects.rs` (effect primitives: damage, movement, exert/ready/banish, reveal, play-for-effect, grants), `references.rs` (reference resolution, value/condition evaluation, bind/record helpers), `triggers.rs` (`TriggerWatcher`, queueing, bag barrier/resolution/finish), `replacements.rs` (duration checkpoints, `applicable_replacements`, game-state checks, guards), `matching.rs` (free predicate fns); `tests.rs` holds the four test mods verbatim as one file — distributing them into subject files would break `use super::*`, and test code is budget-exempt.
 - `turn/machine.rs` → `turn/machine/`: `mod.rs` (`TurnError`, stage/flow enums, `TurnMachine`, setup/mulligan, submit API, `drive`), `steps.rs` (start/end-of-turn steps, checkpoint seeding), `actions.rs` (ink, play, ability, quest, challenge + validators).
 - `tests/turn_actions.rs` → `tests/turn_actions/`: `main.rs` (mod declarations), `support/mod.rs` (all shared helpers, single copy), and ~10–12 test files grouped by action/theme (setup, turn structure, ink, play, abilities, shift, quest, challenge, triggers, statics/keywords, payment, durations, replay).
+
+## Composition allowlist (task 4.1)
+
+Recorded 2026-12-15, before the composition commit, per decision 3. The
+composition commit may change only the items in this section; every other
+public item, method, trait, variant, and signature must stay byte-identical
+under the normalized listing diff.
+
+Final component set (decision 4's candidate list, names as below; six new
+types, five public and one private). One recorded deviation from the
+candidate sketch: all nine private `*_id_gen` fields — including
+`event_id_gen` — are grouped into `IdGenerators` instead of placing
+`event_id_gen` on `EventLog`, so every generator lives in one private group;
+`event_id_gen` was private either way, so the public listing is unaffected.
+
+New component structs, all defined in `state/game/mod.rs` so their canonical
+rustdoc paths are `lorcana_core::state::game::*`. The five public components
+derive `Clone, Debug, Eq, PartialEq` (the same derives `GameState` and its
+other public types use). `IdGenerators` is private with private fields and
+derives `Clone, Copy, Debug, Default, Eq, PartialEq`; it does not appear in
+the public listing.
+
+| Component | GameState field (new) | Fields moved in (old GameState field → new path) |
+| --- | --- | --- |
+| `EventLog` | `pub events: EventLog` | `event_log` → `events.log`; `event_sequence` → `events.sequence` |
+| `ModifierRegistry` | `pub modifiers: ModifierRegistry` | `modifiers` → `modifiers.characteristic` (name kept; type changes `BTreeMap<ModifierId, Modifier>` → `ModifierRegistry`); `rule_modifiers` → `modifiers.rule`; `keyword_grants` → `modifiers.keyword_grants` |
+| `DurationRegistry` | `pub durations: DurationRegistry` | `generated_effects` → `durations.generated`; `replacements` → `durations.replacements` |
+| `PlayerResources` | `pub resources: PlayerResources` | `lore` → `resources.lore`; `ink_drop_counters` → `resources.ink_drop_counters`; `exerted_ink` → `resources.exerted_ink` |
+| `PaymentLedger` | `pub payments: PaymentLedger` | `payment_modifiers` → `payments.modifiers`; `payment_history` → `payments.history` |
+| `IdGenerators` (private) | private `id_gens: IdGenerators` | `card_id_gen`, `object_id_gen`, `ability_id_gen`, `effect_id_gen`, `event_id_gen`, `modifier_id_gen`, `keyword_grant_id_gen`, `payment_id_gen`, `payment_modifier_id_gen` → `id_gens.<name minus the redundant `_id_gen` postfix>` (e.g. `card_id_gen` → `id_gens.card`). Recorded reason: clippy `struct_field_names` is denied workspace-wide, and inside a struct named `IdGenerators` the postfix is redundant. The fields are private, so the public listing is unaffected. |
+
+GameState fields that stay directly on `GameState` (unchanged): `players`,
+`turn`, `seed`, `definitions`, `instances`, `objects`, `zones`,
+`ability_instances`, `usage_receipts`, `result`, `rng`.
+
+Expected public-api listing delta, and nothing else:
+
+- Removed: the 12 `pub lorcana_core::state::game::GameState::<field>: …`
+  lines for `event_log`, `event_sequence`, `exerted_ink`,
+  `generated_effects`, `ink_drop_counters`, `keyword_grants`, `lore`,
+  `modifiers`, `payment_history`, `payment_modifiers`, `replacements`,
+  `rule_modifiers`.
+- Added: the 5 new `GameState` field lines (`durations`, `events`,
+  `modifiers`, `payments`, `resources`).
+- Added: `pub struct lorcana_core::state::game::{DurationRegistry, EventLog,
+  ModifierRegistry, PaymentLedger, PlayerResources}` with their public field
+  lines and every derived/auto impl line the derives produce (`Clone`, `Eq`,
+  `PartialEq`, `Debug`, `StructuralPartialEq`, plus the blanket conversion
+  and auto-trait markers cargo-public-api emits for any public struct).
+- No method, trait, variant, or signature lines change.
 
 ## Risks / Trade-offs
 

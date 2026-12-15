@@ -116,7 +116,8 @@ fn a_general_self_banishment_trigger_also_matches_a_challenge_banishment() {
 
     let victim_card = machine
         .state()
-        .event_log
+        .events
+        .log
         .iter()
         .find(|event| event.kind == EventKind::CharacterBanishedInChallenge)
         .and_then(|event| event.affected_cards.first())
