@@ -29,28 +29,17 @@ impl DeterministicRng {
         z ^ (z >> 31)
     }
 
-    /// Returns a uniform `usize` in `[0, max)`. Returns `None` when `max` is
-    /// zero.
+    /// Returns a `usize` in `[0, max)`. Returns `None` when `max` is zero.
     ///
-    /// Uses rejection sampling against the next power of two so the result is
-    /// uniformly distributed without modulo bias.
+    /// Widening multiplication maps one raw sample into the requested range,
+    /// so every non-zero bound completes in a single draw without rejection.
     #[allow(clippy::cast_possible_truncation)]
     pub fn next_usize(&mut self, max: usize) -> Option<usize> {
         if max == 0 {
             return None;
         }
-        if max == usize::MAX {
-            return Some(self.next_u64() as usize);
-        }
-        let bound = max.checked_next_power_of_two()?;
-        let mask = bound - 1;
-        loop {
-            #[allow(clippy::cast_possible_truncation)]
-            let candidate = self.next_u64() as usize & mask;
-            if candidate < max {
-                return Some(candidate);
-            }
-        }
+        let sample = self.next_u64() as usize;
+        Some(((sample as u128 * max as u128) >> usize::BITS) as usize)
     }
 
     /// Shuffles `slice` in place using the Fisher-Yates algorithm.
@@ -97,5 +86,25 @@ mod tests {
             let v = rng.next_usize(5).expect("non-zero bound");
             assert!(v < 5);
         }
+    }
+
+    #[test]
+    fn f14_next_usize_consumes_one_draw_without_rejection() {
+        let mut rng = DeterministicRng::new(0);
+        let mut expected = DeterministicRng::new(0);
+        expected.next_u64();
+        let expected_next = expected.next_u64();
+
+        let value = rng.next_usize(3).expect("non-zero bound");
+        assert!(value < 3);
+        assert_eq!(rng.next_u64(), expected_next);
+    }
+
+    #[test]
+    fn f14_next_usize_handles_bound_above_largest_power_of_two() {
+        let max = (usize::MAX / 2) + 2;
+        let mut rng = DeterministicRng::new(0);
+        let value = rng.next_usize(max).expect("non-zero bound");
+        assert!(value < max);
     }
 }
