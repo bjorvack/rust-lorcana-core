@@ -426,3 +426,167 @@ fn marshmallow_durable_returns_to_hand_when_banished_in_a_challenge() {
         "the banished character left play before returning"
     );
 }
+
+/// The shape of one recorded payment, for the reduction assertions below.
+struct PaymentRecordView {
+    declared_ink: u32,
+    quoted_ink: u32,
+    modifier_adjustment: i32,
+    consumed_modifiers: usize,
+}
+
+/// The payment record of the labeled card's play, if any.
+fn payment_record(scenario: &BehaviorScenario, label: &str) -> PaymentRecordView {
+    let card = scenario.card(label);
+    let history = &scenario.machine().state().payment_history;
+    let record = history
+        .iter()
+        .find(|record| record.source_instance == Some(card))
+        .unwrap_or_else(|| panic!("no payment record for {label}"));
+    PaymentRecordView {
+        declared_ink: record.declared_ink,
+        quoted_ink: record.quoted_ink,
+        modifier_adjustment: record.modifier_adjustment,
+        consumed_modifiers: record.consumed_modifiers.len(),
+    }
+}
+
+/// GIVE IT A TRY (maurice-world-famous-inventor): the floating reduction pays
+/// for exactly one item — the next item pays in full — two quest triggers
+/// stack onto the same next item (both consumed, floored at zero: the printed
+/// "next item" wording does not forbid stacking, so the observed semantics
+/// are pinned), and an unused reduction is gone the next turn (CR 4.3.6).
+#[test]
+fn maurice_reduction_is_consumed_stacks_and_expires() {
+    // The first item consumes the reduction; the second pays in full.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("maurice", p1(), "maurice-world-famous-inventor")
+        .arrange_object("maurice", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .card_in_hand("dingle", p1(), "dinglehopper")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("maurice")])
+        .quest("maurice")
+        .script([ChoiceScript::bag_from_source("maurice"), ChoiceScript::decline()])
+        .play_card("pan")
+        .script([ChoiceScript::bag_from_source("maurice"), ChoiceScript::decline()])
+        .play_card("dingle");
+
+    let pan = payment_record(&scenario, "pan");
+    assert_eq!((pan.declared_ink, pan.quoted_ink), (2, 0), "the next item pays 2 less");
+    assert_eq!(pan.consumed_modifiers, 1, "the reduction is consumed by the first item");
+    let dingle = payment_record(&scenario, "dingle");
+    assert_eq!((dingle.declared_ink, dingle.quoted_ink), (1, 1), "the second item pays full");
+    assert_eq!(dingle.consumed_modifiers, 0, "nothing is left for the second item");
+
+    // Two quest triggers stack onto the same next item.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("maurice", p1(), "maurice-world-famous-inventor")
+        .arrange_object("maurice", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("maurice")])
+        .quest("maurice");
+    scenario
+        .arrange_object("maurice", ObjectArrangement::new().ready().dry())
+        .script([ChoiceScript::bag_from_source("maurice")])
+        .quest("maurice")
+        .script([ChoiceScript::bag_from_source("maurice"), ChoiceScript::decline()])
+        .play_card("pan");
+
+    let stacked = payment_record(&scenario, "pan");
+    assert_eq!((stacked.declared_ink, stacked.quoted_ink), (2, 0), "stacked reductions floor at 0");
+    assert_eq!(stacked.consumed_modifiers, 2, "both stacked reductions are consumed");
+    assert_eq!(stacked.modifier_adjustment, -4, "both 2-ink reductions applied");
+
+    // An unused reduction expires with the turn.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("maurice", p1(), "maurice-world-famous-inventor")
+        .arrange_object("maurice", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("maurice")])
+        .quest("maurice")
+        .end_turn(p1())
+        .end_turn(p2())
+        .script([ChoiceScript::bag_from_source("maurice"), ChoiceScript::decline()])
+        .play_card("pan");
+
+    let expired = payment_record(&scenario, "pan");
+    assert_eq!((expired.declared_ink, expired.quoted_ink), (2, 2), "the reduction expired");
+    assert_eq!(expired.consumed_modifiers, 0);
+}
+
+/// TINKER (belle-inventive-engineer): the 1-ink reduction pays for exactly
+/// one item — the next item pays in full — two quest triggers stack onto the
+/// same next item (both consumed, floored at zero: the printed "next item"
+/// wording does not forbid stacking, so the observed semantics are pinned),
+/// and an unused reduction is gone the next turn (CR 4.3.6).
+#[test]
+fn belle_tinker_reduction_is_consumed_stacks_and_expires() {
+    // The first item consumes the reduction; the second pays in full.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("belle", p1(), "belle-inventive-engineer")
+        .arrange_object("belle", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .card_in_hand("dingle", p1(), "dinglehopper")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("belle")])
+        .quest("belle")
+        .play_card("pan")
+        .play_card("dingle");
+
+    let pan = payment_record(&scenario, "pan");
+    assert_eq!((pan.declared_ink, pan.quoted_ink), (2, 1), "the next item pays 1 less");
+    assert_eq!(pan.consumed_modifiers, 1, "the reduction is consumed by the first item");
+    let dingle = payment_record(&scenario, "dingle");
+    assert_eq!((dingle.declared_ink, dingle.quoted_ink), (1, 1), "the second item pays full");
+    assert_eq!(dingle.consumed_modifiers, 0, "nothing is left for the second item");
+
+    // Two quest triggers stack onto the same next item.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("belle", p1(), "belle-inventive-engineer")
+        .arrange_object("belle", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("belle")])
+        .quest("belle");
+    scenario
+        .arrange_object("belle", ObjectArrangement::new().ready().dry())
+        .script([ChoiceScript::bag_from_source("belle")])
+        .quest("belle")
+        .play_card("pan");
+
+    let stacked = payment_record(&scenario, "pan");
+    assert_eq!((stacked.declared_ink, stacked.quoted_ink), (2, 0), "stacked reductions floor at 0");
+    assert_eq!(stacked.consumed_modifiers, 2, "both stacked reductions are consumed");
+    assert_eq!(stacked.modifier_adjustment, -2, "both 1-ink reductions applied");
+
+    // An unused reduction expires with the turn.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("belle", p1(), "belle-inventive-engineer")
+        .arrange_object("belle", ObjectArrangement::new().ready().dry())
+        .card_in_hand("pan", p1(), "frying-pan")
+        .cards_in_inkwell(p1(), "abu-mischievous-monkey", 4)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("belle")])
+        .quest("belle")
+        .end_turn(p1())
+        .end_turn(p2())
+        .play_card("pan");
+
+    let expired = payment_record(&scenario, "pan");
+    assert_eq!((expired.declared_ink, expired.quoted_ink), (2, 2), "the reduction expired");
+    assert_eq!(expired.consumed_modifiers, 0);
+}

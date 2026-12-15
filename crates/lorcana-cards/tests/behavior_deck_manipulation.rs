@@ -6,10 +6,11 @@
 
 mod support;
 
+use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::expression::values::EventKind;
-use lorcana_core::state::{CardInstanceId, PlayerId, Zone};
+use lorcana_core::state::{CardInstanceId, PlayerId, Visibility, Zone};
 use lorcana_core::turn::TurnCommand;
-use support::{BehaviorScenario, ChoiceScript, EventExpectation};
+use support::{BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement};
 
 /// The contents of `player`'s deck, bottom first: the last entry is the top
 /// card the next draw takes.
@@ -362,4 +363,79 @@ fn dr_facilier_dreams_made_real_splits_a_looked_pair_when_a_song_is_played() {
     scenario.play_card("lilo");
     assert_eq!(deck_of(&scenario, p1), deck_before, "a non-song play triggers nothing");
     assert_eq!(public_reveals(&scenario), 0, "no look happened");
+}
+
+/// Leaves `player` a deck of exactly the kept cards (top last) by moving
+/// every other deck card into the discard; a bespoke synthetic zone move the
+/// drivers cannot express.
+fn strip_deck_except(scenario: &mut BehaviorScenario, player: PlayerId, keep: &[CardInstanceId]) {
+    let deck = scenario
+        .machine()
+        .state()
+        .zones
+        .cards_in_zone(Zone::Deck, player)
+        .expect("deck contents")
+        .to_vec();
+    for card in deck {
+        if keep.contains(&card) {
+            continue;
+        }
+        scenario
+            .machine_mut()
+            .state_mut()
+            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
+            .expect("strip deck card");
+    }
+}
+
+/// PEER INTO THE DEPTHS (ursulas-cauldron): an exerted cauldron cannot peer
+/// (CR 4.4.2.1); on a one-card deck the chosen top card and the "other" card
+/// collapse onto the same instance and the deck is left as it was; on an
+/// empty deck the mandatory choice resolves with no effect (CR 6.1.5.2).
+#[test]
+fn ursulas_cauldron_rejects_exerted_activation_and_collapses_on_a_short_deck() {
+    let p1 = PlayerId::new(1);
+
+    // Exerted: the activation is rejected and changes nothing.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("cauldron", p1, "ursulas-cauldron")
+        .arrange_object("cauldron", ObjectArrangement::new().exerted().dry())
+        .begin_behavior();
+    let cauldron = scenario.object("cauldron");
+    scenario.expect_command_rejected(TurnCommand::ActivateAbility {
+        object: cauldron,
+        ability: AbilityId::new("peer_into_the_depths").expect("valid ability id"),
+    });
+
+    // One-card deck: the choice offers the single looked card, and putting
+    // it on the top leaves the deck as it was — there is no "other" card.
+    let mut scenario = BehaviorScenario::new();
+    scenario.card_in_play("cauldron", p1, "ursulas-cauldron").card_in_deck(
+        "only",
+        p1,
+        "do-it-again",
+    );
+    let only = scenario.card("only");
+    strip_deck_except(&mut scenario, p1, &[only]);
+    scenario
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["only"])])
+        .activate_ability("cauldron", "peer_into_the_depths")
+        .expect_object_state("cauldron", false, false, 0)
+        .expect_in_play("cauldron", p1);
+    let deck = deck_of(&scenario, p1);
+    assert_eq!(deck, vec![only], "the single card is its own top and bottom");
+
+    // Empty deck: the mandatory choice has no candidates — no choice is
+    // offered, nothing moves, and the exert cost is still paid.
+    let mut scenario = BehaviorScenario::new();
+    scenario.card_in_play("cauldron", p1, "ursulas-cauldron");
+    strip_deck_except(&mut scenario, p1, &[]);
+    scenario
+        .begin_behavior()
+        .activate_ability("cauldron", "peer_into_the_depths")
+        .expect_object_state("cauldron", false, false, 0);
+    assert!(scenario.machine().pending_choice().is_none(), "no impossible choice is offered");
+    assert!(deck_of(&scenario, p1).is_empty(), "the empty deck stayed empty");
 }
