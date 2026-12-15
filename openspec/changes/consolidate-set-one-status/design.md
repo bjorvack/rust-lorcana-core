@@ -17,11 +17,11 @@ The matrix is deserialised by a test-local struct (`CoverageEntry`, `set_one_cat
 
 ## Decisions
 
-1. **Move the matrix types into `lorcana-cards`** (not test-local) so the CLI and tests share them. `Status` enum: `Pending | Authored | Encoded`; `Family` enum with a closed tag set, entries hold `Vec<Family>`.
+1. **Move the matrix types into `lorcana-cards`** (not test-local) so the CLI and tests share them. `Status` enum: `Pending | Encoded | Verified`; `Family` enum with a closed tag set, entries hold `Vec<Family>`.
 2. **Resolve test references by scanning test sources.** A test collects `fn` names in `crates/*/tests/*.rs` (module = file stem) and asserts each `tests:` entry exists. Alternative: run `cargo test -- --list` in-test; rejected as slow and recursive. Source scan is deterministic and cheap.
-3. **Redefine statuses before enforcing them.** `Pending` = mechanics not encoded; `Encoded` = every printed ability encoded and passing the fidelity checks; `Verified` = encoded and covered by behavior tests that resolve. Set 1 completion requires every card `Verified`. The old `Authored` meaning is retired because it contradicts the archived completion claim.
+3. **Redefine statuses before enforcing them.** `Pending` = mechanics not encoded; `Encoded` = no unencoded placeholder remains, but no referenced test body exercises the card; `Verified` = no placeholder remains and at least one referenced test body exercises the card. Set 1 completion requires every card `Verified`. The old `Authored` meaning is retired because it contradicts the archived completion claim.
 3a. **Placeholders decide `Pending`.** A card with any `Unencoded` placeholder is `Pending` regardless of what the matrix says; a matrix entry claiming `Encoded` or `Verified` for such a card is a validation error. The matrix can't claim completeness the card data contradicts.
-4. **Un-ignore the completeness test** and make it part of `./scripts/check.sh`; status semantics are unchanged (`Pending` blocks, empty `tests` blocks).
+4. **Un-ignore the completeness test only when current data passes.** While any card is not `Verified`, keep it ignored as an explicit report; the ordinary matrix test still rejects dangling test references and statuses that contradict placeholder or test-body evidence. Once every card is `Verified`, un-ignore it so `Pending` and unexercised cards block `./scripts/check.sh`.
 5. **Delete generated markdown and drafts**; `lorcana-cli triage` regenerates the worklist from card data when needed. Remove `set_one_drafts.rs` with its fixtures.
 
 

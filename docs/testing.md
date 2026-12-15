@@ -144,6 +144,27 @@ Cover:
 
 Every non-vanilla card should have at least one behavior test. Vanilla cards need validation and basic playability coverage, not a bespoke test each.
 
+### Set 1 status and gap evidence
+
+`cards/sets/set-1-coverage.ron` is the only committed per-card status source.
+Its `tests:` entries name real `module::function` tests, and a test counts as
+evidence for a card only when its body mentions that card's quoted definition
+ID. Statuses are checked against fresh evidence on every test run:
+
+- `Pending` means the card data contains an `Unencoded` placeholder;
+- `Encoded` means mechanics are encoded but no referenced test exercises the
+  card;
+- `Verified` means mechanics are encoded and a referenced test exercises the
+  card.
+
+Run `cargo run -q -p lorcana-cli -- triage` for the matrix grouped by typed
+behavior family, or `cargo run -q -p lorcana-cli -- gaps` for the outstanding
+`Pending` and `Encoded` worklist. Both compute from current files; no generated
+triage or draft artifact is committed. The full completion report is
+`cargo test -p lorcana-cards --test set_one_catalog -- --ignored --nocapture`.
+It stays ignored while any card is not `Verified` and must be un-ignored once
+all 204 cards pass, making incompleteness fail the normal quality gate.
+
 For complex cards, tests should assert:
 
 - final state,

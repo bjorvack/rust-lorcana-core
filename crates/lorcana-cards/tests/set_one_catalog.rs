@@ -4,19 +4,17 @@
 //!
 //! The mechanical gap report is the ignored
 //! `set_one_completeness_reports_outstanding_gaps` test: it fails while any
-//! card is unencoded or its referenced tests do not exercise it (a
-//! referenced family test that never plays the card is not coverage), and
-//! it is enforced at the Set 1 completion gate (add-set-one-content tasks
-//! 1.2, 6.2). Run it with
+//! card is Pending (unencoded) or Encoded (no referenced test body exercises
+//! it). It remains ignored while 133 cards are Encoded and is enforced only
+//! once every card is Verified. Run it with
 //! `cargo test -p lorcana-cards --test set_one_catalog -- --ignored --nocapture`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
-
+use lorcana_cards::coverage::{CoverageEntry, CoverageMatrix, Family, Status};
 use lorcana_cards::loader;
-use lorcana_cards::registry::CardRegistry;
+use lorcana_cards::registry::{CardRegistry, Strictness};
 use lorcana_core::schema::{CardDefinition, CardKind, SetDef};
 
 fn cards_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
@@ -70,7 +68,9 @@ fn function_bodies(sources: &BTreeMap<String, String>) -> BTreeMap<String, Strin
     bodies
 }
 
-fn load_catalog() -> Result<(CardRegistry, Vec<PathBuf>), Box<dyn std::error::Error>> {
+type LoadedCatalog = (CardRegistry, Vec<PathBuf>, BTreeSet<String>);
+
+fn load_catalog() -> Result<LoadedCatalog, Box<dyn std::error::Error>> {
     let dir = cards_dir()?;
     let mut card_paths: Vec<PathBuf> = std::fs::read_dir(&dir)?
         .collect::<Result<Vec<_>, _>>()?
@@ -84,13 +84,25 @@ fn load_catalog() -> Result<(CardRegistry, Vec<PathBuf>), Box<dyn std::error::Er
     for path in &card_paths {
         files.push((path.clone(), loader::load_card_file(path)?));
     }
+    let unencoded = files
+        .iter()
+        .filter(|(path, file)| {
+            lorcana_cards::semantic::validate_kind_semantics(path, &file.definition).iter().any(
+                |diagnostic| {
+                    diagnostic.code == lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility
+                },
+            )
+        })
+        .map(|(_, file)| file.definition.id.to_string())
+        .collect();
     let manifest_path = dir.join("sets").join("set-1.ron");
     let manifest: SetDef = loader::load_set_manifest(&manifest_path)?;
-    // The formatted diagnostics keep every file-level validation failure
-    // visible when the corpus breaks.
-    let registry = CardRegistry::build(&files, &[(manifest_path, manifest)])
-        .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
-    Ok((registry, card_paths))
+    // Lenient loading lets the gap report classify placeholders as Pending;
+    // every other validation failure remains fatal.
+    let registry =
+        CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient)
+            .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
+    Ok((registry, card_paths, unencoded))
 }
 
 fn load_coverage_matrix() -> Result<CoverageMatrix, Box<dyn std::error::Error>> {
@@ -98,24 +110,7 @@ fn load_coverage_matrix() -> Result<CoverageMatrix, Box<dyn std::error::Error>> 
     Ok(ron::from_str(&std::fs::read_to_string(path)?)?)
 }
 
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct CoverageMatrix {
-    entries: Vec<CoverageEntry>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct CoverageEntry {
-    id: String,
-    family: String,
-    status: String,
-    reference: String,
-    interpretation: Option<String>,
-    tests: Vec<String>,
-}
-
-#[derive(Deserialize, Debug)]
+#[derive(serde::Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 struct NameEntry {
     name: String,
@@ -123,7 +118,7 @@ struct NameEntry {
     kind: CatalogKind,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 enum CatalogKind {
     Character,
     Action,
@@ -155,7 +150,7 @@ fn load_corpus() -> Result<Vec<NameEntry>, Box<dyn std::error::Error>> {
 
 #[test]
 fn full_catalog_validates_and_counts() {
-    let (registry, paths) = load_catalog().unwrap();
+    let (registry, paths, _) = load_catalog().unwrap();
     assert_eq!(paths.len(), 204, "one file per base gameplay card");
     assert_eq!(registry.definition_count(), 204);
 
@@ -180,7 +175,7 @@ fn full_catalog_validates_and_counts() {
 
 #[test]
 fn inventory_matches_documented_counts() {
-    let (registry, _) = load_catalog().unwrap();
+    let (registry, _, _) = load_catalog().unwrap();
     let mut characters = 0;
     let mut actions = 0;
     let mut songs = 0;
@@ -206,7 +201,7 @@ fn inventory_matches_documented_counts() {
 
 #[test]
 fn definitions_match_the_official_name_corpus() {
-    let (registry, _) = load_catalog().unwrap();
+    let (registry, _, _) = load_catalog().unwrap();
     let expected: BTreeSet<String> = load_corpus()
         .unwrap()
         .iter()
@@ -224,7 +219,7 @@ fn definitions_match_the_official_name_corpus() {
 
 #[test]
 fn enchanted_printings_add_no_gameplay_definitions() {
-    let (registry, _) = load_catalog().unwrap();
+    let (registry, _, _) = load_catalog().unwrap();
 
     // The catalog contains exactly 204 gameplay definitions.
     assert_eq!(registry.definition_count(), 204, "Set 1 has exactly 204 base gameplay definitions");
@@ -286,10 +281,27 @@ fn enchanted_printings_add_no_gameplay_definitions() {
     }
 }
 
+fn status_mismatches(
+    entries: &[CoverageEntry],
+    unencoded: &BTreeSet<String>,
+    bodies: &BTreeMap<String, String>,
+) -> Vec<String> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let observed = entry.observed_status(unencoded.contains(&entry.id), bodies);
+            (entry.status != observed).then(|| {
+                format!("{} claims {}, but evidence gives {observed}", entry.id, entry.status)
+            })
+        })
+        .collect()
+}
+
 #[test]
 fn coverage_matrix_covers_every_definition() {
-    let (registry, _) = load_catalog().unwrap();
+    let (registry, _, unencoded) = load_catalog().unwrap();
     let matrix = load_coverage_matrix().unwrap();
+    assert_eq!(matrix.entries.len(), 204, "one matrix entry per base gameplay card");
     let definition_ids: BTreeSet<String> =
         registry.definitions().map(|d| d.id.to_string()).collect();
     let matrix_ids: BTreeSet<String> = matrix.entries.iter().map(|e| e.id.clone()).collect();
@@ -297,19 +309,13 @@ fn coverage_matrix_covers_every_definition() {
     let unmatriculated: Vec<_> = definition_ids.difference(&matrix_ids).collect();
     let stale: Vec<_> = matrix_ids.difference(&definition_ids).collect();
     assert!(
-        unmatriculated.is_empty() && stale.is_empty(),
+        unmatriculated.is_empty() && stale.is_empty() && matrix_ids.len() == matrix.entries.len(),
         "matrix and card files diverge; unmapped: {unmatriculated:?}, stale: {stale:?}"
     );
 
     for entry in &matrix.entries {
-        assert!(!entry.family.trim().is_empty(), "{} has no family", entry.id);
+        assert!(!entry.family.is_empty(), "{} has no family", entry.id);
         assert!(entry.reference.starts_with("TFC "), "{} has no official reference", entry.id);
-        assert!(
-            matches!(entry.status.as_str(), "Encoded" | "Authored" | "Pending"),
-            "{} has unknown status {:?}",
-            entry.id,
-            entry.status
-        );
         if let Some(note) = &entry.interpretation {
             assert!(!note.trim().is_empty(), "{} has an empty interpretation note", entry.id);
         }
@@ -328,15 +334,49 @@ fn coverage_matrix_covers_every_definition() {
             );
         }
     }
+    let mismatches = status_mismatches(&matrix.entries, &unencoded, &bodies);
+    assert!(mismatches.is_empty(), "matrix statuses contradict evidence: {mismatches:?}");
 }
 
-/// The completion-gate gap report. Ignored so the gate stays green while
-/// encoding is in progress; failing output lists every outstanding gap and
-/// the test is un-ignored when Set 1 is declared complete.
 #[test]
-#[ignore = "Set 1 encoding in progress; run explicitly for the gap report"]
+fn verified_status_cannot_contradict_an_unencoded_placeholder() {
+    let card: lorcana_core::schema::CardFile = ron::from_str(
+        "CardFile(schema_version:2,definition:CardDefinition(id:\"placeholder-sample\",name:CardName(name:\"Placeholder Sample\",also_named:[]),inks:[Steel],cost:3,inkable:true,kind:Action(song:false),classifications:[],effects:[Unencoded(text:\"Draw a card.\")]),printings:[Printing(set:1,collector_number:\"001\",rarity:Common,language:\"en\")])",
+    )
+    .expect("placeholder card parses");
+    let diagnostics = lorcana_cards::semantic::validate_kind_semantics(
+        Path::new("cards/placeholder-sample.ron"),
+        &card.definition,
+    );
+    assert!(diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility
+    }));
+
+    let entry = CoverageEntry {
+        id: card.definition.id.to_string(),
+        family: vec![Family::Unclassified],
+        status: Status::Verified,
+        reference: "TFC 001".to_owned(),
+        interpretation: None,
+        tests: Vec::new(),
+    };
+    let mismatches = status_mismatches(
+        std::slice::from_ref(&entry),
+        &BTreeSet::from([entry.id.clone()]),
+        &BTreeMap::new(),
+    );
+    assert_eq!(
+        mismatches,
+        vec!["placeholder-sample claims Verified, but evidence gives Pending".to_owned()]
+    );
+}
+
+/// The completion-gate gap report. It stays ignored while cards remain
+/// outstanding; its counts derive directly from the same evidence as status.
+#[test]
+#[ignore = "133 cards remain Encoded; un-ignore when every card is Verified"]
 fn set_one_completeness_reports_outstanding_gaps() {
-    let (registry, _) = load_catalog().unwrap();
+    let (registry, _, unencoded) = load_catalog().unwrap();
     let matrix = load_coverage_matrix().unwrap();
     let full_name_of = |id: &str| {
         registry
@@ -346,30 +386,22 @@ fn set_one_completeness_reports_outstanding_gaps() {
     };
 
     let mut pending: Vec<String> = Vec::new();
-    let mut untested: Vec<String> = Vec::new();
+    let mut encoded: Vec<String> = Vec::new();
     let bodies = function_bodies(&test_sources().expect("read test sources"));
     for entry in &matrix.entries {
-        // Pending = abilities or effects not yet encoded.
-        if entry.status == "Pending" {
-            pending.push(full_name_of(&entry.id));
-        }
-        // A card counts as tested only when a referenced test exists AND
-        // its body mentions the card: a family test that never plays the
-        // card is not evidence of the card's behavior.
-        let exercised = entry.tests.iter().any(|test| {
-            bodies.get(test).is_some_and(|body| body.contains(&format!("\"{}\"", entry.id)))
-        });
-        if !exercised {
-            untested.push(full_name_of(&entry.id));
+        match entry.observed_status(unencoded.contains(&entry.id), &bodies) {
+            Status::Pending => pending.push(full_name_of(&entry.id)),
+            Status::Encoded => encoded.push(full_name_of(&entry.id)),
+            Status::Verified => {}
         }
     }
 
     assert!(
-        pending.is_empty() && untested.is_empty(),
-        "Set 1 is incomplete: {} cards with unencoded mechanics: {:?}; {} cards without behavior tests: {:?}",
+        pending.is_empty() && encoded.is_empty(),
+        "Set 1 is incomplete: {} Pending cards with unencoded mechanics: {:?}; {} Encoded cards whose referenced tests do not exercise them: {:?}",
         pending.len(),
         pending,
-        untested.len(),
-        untested
+        encoded.len(),
+        encoded
     );
 }

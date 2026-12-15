@@ -2,8 +2,7 @@
 //!
 //! Subcommands for card-content encoding work:
 //!
-//! - `show <id>`: print one definition's summary, its canonical RON, and
-//!   any machine-drafted clauses.
+//! - `show <id>`: print one definition's summary and its canonical RON.
 //! - `triage [--status STATUS] [--family TEXT]`: list the coverage matrix
 //!   grouped by behavior family.
 //! - `gaps [--strict]`: report unencoded and untested cards; `--strict`
@@ -23,12 +22,12 @@
 //! The cards directory defaults to the repository's `cards/` and can be
 //! overridden with `--cards PATH`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
-
+use lorcana_cards::coverage::{CoverageEntry, CoverageMatrix, Family, Status};
 use lorcana_cards::loader;
-use lorcana_cards::registry::CardRegistry;
+use lorcana_cards::registry::{CardRegistry, Strictness};
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, ActivatedAbility, AmountSpec, BanishedCardFilter, BanishedCardSource,
     BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, Chooser, ComparisonOp,
@@ -46,7 +45,7 @@ use std::str::FromStr;
 const USAGE: &str = "usage: lorcana-cli [--cards PATH] <command>
 
 commands:
-  show <id>                          print one definition and its drafts
+  show <id>                          print one definition and its canonical RON
   triage [--status S] [--family F]   list the coverage matrix by family
   gaps [--strict]                    report unencoded and untested cards
   validate [--strict]                list unencoded placeholders; --strict exits nonzero
@@ -122,7 +121,7 @@ fn default_cards_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
 }
 
-fn load_catalog(cards_dir: &Path) -> Result<CardRegistry, String> {
+fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), String> {
     let mut files = Vec::new();
     let entries = std::fs::read_dir(cards_dir)
         .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
@@ -136,15 +135,28 @@ fn load_catalog(cards_dir: &Path) -> Result<CardRegistry, String> {
         let card = loader::load_card_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
         files.push((path, card));
     }
+    let unencoded = files
+        .iter()
+        .filter(|(path, file)| {
+            lorcana_cards::semantic::validate_kind_semantics(path, &file.definition).iter().any(
+                |diagnostic| {
+                    diagnostic.code == lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility
+                },
+            )
+        })
+        .map(|(_, file)| file.definition.id.to_string())
+        .collect();
     let manifest_path = cards_dir.join("sets").join("set-1.ron");
     let manifest =
         loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
-    CardRegistry::build(&files, &[(manifest_path, manifest)])
-        .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))
+    let registry =
+        CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient)
+            .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;
+    Ok((registry, unencoded))
 }
 
 fn show(cards_dir: &Path, id: &str) -> Result<(), String> {
-    let registry = load_catalog(cards_dir)?;
+    let (registry, _) = load_catalog(cards_dir)?;
     let definition_id = CardDefinitionId::from_str(id)
         .map_err(|error| format!("invalid card id {id:?}: {error}"))?;
     let definition =
@@ -170,13 +182,6 @@ fn show(cards_dir: &Path, id: &str) -> Result<(), String> {
     let rendered = lorcana_cards::format::to_canonical_ron(definition)?;
     println!("{rendered}");
 
-    let drafts = load_drafts(&cards_dir.join("sets").join("set-1-drafts.ron"))?;
-    if let Some(draft) = drafts.iter().find(|draft| draft.id == id) {
-        println!("\nmachine drafts (review against official text before encoding):");
-        for clause in &draft.clauses {
-            println!("  [{:?}] {}\n    from: {}", clause.target, clause.ron, clause.text);
-        }
-    }
     Ok(())
 }
 
@@ -190,14 +195,6 @@ fn print_keywords(definition: &CardDefinition) {
     }
 }
 
-fn load_drafts(path: &Path) -> Result<Vec<CardDraft>, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let catalog: DraftCatalog = ron::from_str(&text)
-        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
-    Ok(catalog.drafts)
-}
-
 fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
     let mut status_filter = None;
     let mut family_filter = None;
@@ -206,7 +203,17 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
         match args[index].as_str() {
             "--status" => {
                 index += 1;
-                status_filter = Some(args.get(index).ok_or("--status requires a value")?.clone());
+                let value = args.get(index).ok_or("--status requires a value")?;
+                status_filter = Some(match value.as_str() {
+                    "Pending" => Status::Pending,
+                    "Encoded" => Status::Encoded,
+                    "Verified" => Status::Verified,
+                    _ => {
+                        return Err(format!(
+                            "unknown status {value:?}; expected Pending, Encoded, or Verified"
+                        ))
+                    }
+                });
             }
             "--family" => {
                 index += 1;
@@ -217,10 +224,9 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
         index += 1;
     }
 
-    let registry = load_catalog(cards_dir)?;
+    let (registry, _) = load_catalog(cards_dir)?;
     let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
-    let groups =
-        group_by_family(&matrix.entries, status_filter.as_deref(), family_filter.as_deref());
+    let groups = group_by_family(&matrix.entries, status_filter, family_filter.as_deref());
     for (family, entries) in &groups {
         println!("{family} ({})", entries.len());
         for entry in entries {
@@ -238,38 +244,46 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
             );
         }
     }
-    let shown: usize = groups.iter().map(|(_, entries)| entries.len()).sum();
+    let shown = unique_entry_count(&groups);
     println!("\n{shown} entries shown of {} total", matrix.entries.len());
     Ok(())
 }
 
 fn group_by_family<'a>(
     entries: &'a [CoverageEntry],
-    status_filter: Option<&str>,
+    status_filter: Option<Status>,
     family_filter: Option<&str>,
-) -> Vec<(String, Vec<&'a CoverageEntry>)> {
-    let mut groups: Vec<(String, Vec<&CoverageEntry>)> = Vec::new();
+) -> Vec<(Family, Vec<&'a CoverageEntry>)> {
+    let mut groups: Vec<(Family, Vec<&CoverageEntry>)> = Vec::new();
     for entry in entries {
-        if let Some(status) = status_filter {
-            if entry.status != status {
+        if status_filter.is_some_and(|status| entry.status != status) {
+            continue;
+        }
+        if let Some(filter) = family_filter {
+            if !entry.family.iter().any(|family| family.as_str().contains(filter)) {
                 continue;
             }
         }
-        if let Some(family) = family_filter {
-            if !entry.family.contains(family) {
-                continue;
+        for &family in &entry.family {
+            match groups.iter_mut().find(|(name, _)| *name == family) {
+                Some((_, group)) => group.push(entry),
+                None => groups.push((family, vec![entry])),
             }
-        }
-        match groups.iter_mut().find(|(name, _)| name == &entry.family) {
-            Some((_, group)) => group.push(entry),
-            None => groups.push((entry.family.clone(), vec![entry])),
         }
     }
     groups
 }
 
+fn unique_entry_count(groups: &[(Family, Vec<&CoverageEntry>)]) -> usize {
+    groups
+        .iter()
+        .flat_map(|(_, entries)| entries.iter().map(|entry| &entry.id))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
 fn gaps(cards_dir: &Path) -> Result<bool, String> {
-    let registry = load_catalog(cards_dir)?;
+    let (registry, unencoded) = load_catalog(cards_dir)?;
     let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
     let workspace = cards_dir.parent().ok_or("cards dir has no parent")?;
     let bodies = test_function_bodies(workspace)?;
@@ -279,13 +293,13 @@ fn gaps(cards_dir: &Path) -> Result<bool, String> {
             .find(|definition| definition.id.to_string() == id)
             .map_or_else(|| id.to_owned(), CardDefinition::full_name)
     };
-    let (pending, untested) = compute_gaps(&matrix.entries, &bodies);
+    let (pending, untested) = compute_gaps(&matrix.entries, &unencoded, &bodies);
     println!(
-        "Set 1 gaps: {} cards with unencoded mechanics, {} cards whose referenced tests do not exercise them",
+        "Set 1 gaps: {} Pending cards with unencoded mechanics, {} Encoded cards whose referenced tests do not exercise them",
         pending.len(),
         untested.len()
     );
-    for (label, list) in [("unencoded", &pending), ("untested", &untested)] {
+    for (label, list) in [("Pending", &pending), ("Encoded", &untested)] {
         if list.is_empty() {
             continue;
         }
@@ -339,22 +353,16 @@ fn test_function_bodies(
 
 fn compute_gaps(
     entries: &[CoverageEntry],
+    unencoded: &BTreeSet<String>,
     bodies: &std::collections::BTreeMap<String, String>,
 ) -> (Vec<String>, Vec<String>) {
     let mut pending = Vec::new();
     let mut untested = Vec::new();
     for entry in entries {
-        if entry.status == "Pending" {
-            pending.push(entry.id.clone());
-        }
-        // A card counts as tested only when a referenced test exists AND
-        // its body mentions the card: a family test that never plays the
-        // card is not evidence of the card's behavior.
-        let exercised = entry.tests.iter().any(|test| {
-            bodies.get(test).is_some_and(|body| body.contains(&format!("\"{}\"", entry.id)))
-        });
-        if !exercised {
-            untested.push(entry.id.clone());
+        match entry.observed_status(unencoded.contains(&entry.id), bodies) {
+            Status::Pending => pending.push(entry.id.clone()),
+            Status::Encoded => untested.push(entry.id.clone()),
+            Status::Verified => {}
         }
     }
     (pending, untested)
@@ -414,14 +422,11 @@ fn validate(cards_dir: &Path, strict: bool) -> Result<i32, String> {
 
     // Build leniently first so the placeholder list is the output even
     // when strict mode will fail.
-    let diagnostics = match CardRegistry::build_with(
-        &files,
-        &[(manifest_path, manifest)],
-        lorcana_cards::registry::Strictness::Lenient,
-    ) {
-        Ok(_) => Vec::new(),
-        Err(diagnostics) => diagnostics,
-    };
+    let diagnostics =
+        match CardRegistry::build_with(&files, &[(manifest_path, manifest)], Strictness::Lenient) {
+            Ok(_) => Vec::new(),
+            Err(diagnostics) => diagnostics,
+        };
     let placeholders: Vec<_> = diagnostics
         .iter()
         .filter(|diagnostic| {
@@ -441,9 +446,9 @@ fn validate(cards_dir: &Path, strict: bool) -> Result<i32, String> {
 /// `--check` exits nonzero while any file is unformatted.
 ///
 /// The walk is deliberately top-level only: `cards/sets/` holds the
-/// hand-maintained manifest, coverage matrix and drafts catalog (the latter
-/// two carry comments the formatter refuses to drop), and the fixtures tree
-/// holds intentionally malformed files that must never be rewritten.
+/// hand-maintained manifest and coverage matrix, which carry comments the
+/// formatter refuses to drop, and the fixtures tree holds intentionally
+/// malformed files that must never be rewritten.
 fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
     let canonical = cards_dir.canonicalize().unwrap_or_else(|_| cards_dir.to_path_buf());
     if canonical.components().any(|component| component.as_os_str() == "fixtures") {
@@ -477,7 +482,7 @@ fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
         return Ok(i32::from(!unformatted.is_empty()));
     }
 
-    let before = load_catalog(cards_dir)?;
+    let (before, _) = load_catalog(cards_dir)?;
     for path in &paths {
         let input = read(path)?;
         let formatted = lorcana_cards::format::format_card_file_text(path, &input)?;
@@ -486,7 +491,7 @@ fn fmt(cards_dir: &Path, check: bool) -> Result<i32, String> {
                 .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
         }
     }
-    let after = load_catalog(cards_dir)?;
+    let (after, _) = load_catalog(cards_dir)?;
     if before != after {
         return Err("formatting changed the loaded registry; refusing to keep the files".to_owned());
     }
@@ -1198,50 +1203,6 @@ fn quantity_samples() -> Vec<(&'static str, Quantity)> {
     ]
 }
 
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct DraftCatalog {
-    drafts: Vec<CardDraft>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct CardDraft {
-    id: String,
-    clauses: Vec<DraftClause>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct DraftClause {
-    text: String,
-    target: DraftTarget,
-    ron: String,
-}
-
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-enum DraftTarget {
-    Effects,
-    Abilities,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct CoverageMatrix {
-    entries: Vec<CoverageEntry>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-struct CoverageEntry {
-    id: String,
-    family: String,
-    status: String,
-    reference: String,
-    interpretation: Option<String>,
-    tests: Vec<String>,
-}
-
 fn load_matrix(path: &Path) -> Result<CoverageMatrix, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
@@ -1301,40 +1262,54 @@ mod tests {
             "scenario.card_in_hand(\"c\", p1, \"c\");".to_owned(),
         );
         let entries = vec![
-            entry("a", "Vanilla", "Encoded", vec![]),
-            entry("b", "Damage", "Pending", vec![]),
-            entry("c", "Damage", "Authored", vec!["set_one_behavior::exercises_c".to_owned()]),
-            entry("d", "Damage", "Authored", vec!["set_one_behavior::missing".to_owned()]),
+            entry("a", Family::Vanilla, Status::Encoded, vec![]),
+            entry("b", Family::Damage, Status::Pending, vec![]),
+            entry(
+                "c",
+                Family::Damage,
+                Status::Verified,
+                vec!["set_one_behavior::exercises_c".to_owned()],
+            ),
+            entry(
+                "d",
+                Family::Damage,
+                Status::Encoded,
+                vec!["set_one_behavior::missing".to_owned()],
+            ),
         ];
-        let (pending, untested) = compute_gaps(&entries, &bodies);
+        let unencoded = BTreeSet::from(["b".to_owned()]);
+        let (pending, untested) = compute_gaps(&entries, &unencoded, &bodies);
         assert_eq!(pending, vec!["b".to_owned()]);
-        // A card is untested when no referenced test exercises it: an
-        // empty list, a dangling reference, and an unmentioned card all
-        // count.
-        assert_eq!(untested, vec!["a".to_owned(), "b".to_owned(), "d".to_owned()]);
+        // Empty, dangling, and unexercising references leave a card Encoded;
+        // Pending takes precedence rather than double-counting the card.
+        assert_eq!(untested, vec!["a".to_owned(), "d".to_owned()]);
     }
 
     #[test]
     fn triage_grouping_filters_status_and_family() {
+        let mut multi_family = entry("d", Family::Damage, Status::Verified, vec![]);
+        multi_family.family.push(Family::Lore);
         let entries = vec![
-            entry("a", "Vanilla", "Encoded", vec![]),
-            entry("b", "Damage", "Pending", vec![]),
-            entry("c", "Damage", "Authored", vec![]),
+            entry("a", Family::Vanilla, Status::Verified, vec![]),
+            entry("b", Family::Damage, Status::Pending, vec![]),
+            entry("c", Family::Damage, Status::Encoded, vec![]),
+            multi_family,
         ];
         let all = group_by_family(&entries, None, None);
-        assert_eq!(all.len(), 2);
-        let pending_only = group_by_family(&entries, Some("Pending"), None);
+        assert_eq!(all.len(), 3);
+        assert_eq!(unique_entry_count(&all), 4, "multi-family entries count once");
+        let pending_only = group_by_family(&entries, Some(Status::Pending), None);
         assert_eq!(pending_only.len(), 1);
         assert_eq!(pending_only[0].1.len(), 1);
         let damage = group_by_family(&entries, None, Some("Damage"));
-        assert_eq!(damage[0].1.len(), 2);
+        assert_eq!(damage[0].1.len(), 3);
     }
 
-    fn entry(id: &str, family: &str, status: &str, tests: Vec<String>) -> CoverageEntry {
+    fn entry(id: &str, family: Family, status: Status, tests: Vec<String>) -> CoverageEntry {
         CoverageEntry {
             id: id.to_owned(),
-            family: family.to_owned(),
-            status: status.to_owned(),
+            family: vec![family],
+            status,
             reference: "TFC 001".to_owned(),
             interpretation: None,
             tests,
@@ -1418,7 +1393,7 @@ mod tests {
             .expect("write manifest");
         assert!(load_catalog(&dir).is_err(), "version 1 no longer loads");
         assert_eq!(migrate(&dir), Ok(0));
-        let registry = load_catalog(&dir).expect("version 2 loads");
+        let (registry, _) = load_catalog(&dir).expect("version 2 loads");
         assert_eq!(registry.definition_count(), 1);
         assert_eq!(fmt(&dir, true), Ok(0), "the output is canonically formatted");
         let manifest = std::fs::read_to_string(dir.join("sets").join("set-1.ron")).expect("read");
