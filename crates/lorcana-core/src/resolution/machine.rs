@@ -2475,9 +2475,8 @@ impl Resolver {
             if !object.is_in_play() || object.damage == 0 {
                 continue;
             }
-            let willpower = i64::from(
-                state.effective_characteristic(*object_id, Characteristic::Willpower).unwrap_or(0),
-            );
+            let willpower =
+                i64::from(state.effective_characteristic(*object_id, Characteristic::Willpower)?);
             if i64::from(object.damage) >= willpower {
                 lethal.push(*object_id);
             }
@@ -2502,26 +2501,25 @@ impl Resolver {
             let Some(owner) = state.instances.get(&top).map(|instance| instance.owner) else {
                 continue;
             };
-            if state.move_object(object_id, Zone::Discard, owner, Visibility::FaceUp).is_ok() {
-                // CR 1.8.1.4: a victim of damage taken from a character in
-                // a challenge since the last check is banished in the
-                // challenge, provenance-distinct from any other banishment.
-                state
-                    .record_event_with_banishment_details(
-                        if challenge_damage.is_some() {
-                            EventKind::CharacterBanishedInChallenge
-                        } else {
-                            EventKind::Banished
-                        },
-                        Some(object_id),
-                        EventCause::Rule,
-                        victim_controller,
-                        vec![top],
-                        challenge_damage,
-                        subject_keywords,
-                    )
-                    .map_err(ResolutionError::from)?;
-            }
+            state.move_object(object_id, Zone::Discard, owner, Visibility::FaceUp)?;
+            // CR 1.8.1.4: a victim of damage taken from a character in
+            // a challenge since the last check is banished in the
+            // challenge, provenance-distinct from any other banishment.
+            state
+                .record_event_with_banishment_details(
+                    if challenge_damage.is_some() {
+                        EventKind::CharacterBanishedInChallenge
+                    } else {
+                        EventKind::Banished
+                    },
+                    Some(object_id),
+                    EventCause::Rule,
+                    victim_controller,
+                    vec![top],
+                    challenge_damage,
+                    subject_keywords,
+                )
+                .map_err(ResolutionError::from)?;
         }
         Ok(true)
     }
@@ -5870,6 +5868,31 @@ mod trigger_and_bag_tests {
         }
     }
 
+    fn cyclic_willpower_definition(id: &str) -> CardDefinition {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+
+        let mut definition =
+            definition_with_trigger(id, None, None, UsagePolicy::Unlimited, gain(0));
+        definition.abilities.clear();
+        definition.abilities.push(AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic: ModifierCharacteristic::Willpower,
+                operation: crate::expression::effects::ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Stat {
+                    characteristic: Characteristic::Willpower,
+                    of: Box::new(ReferenceExpr::Source),
+                }),
+            },
+        })));
+        definition
+    }
+
     fn gain(amount: i32) -> EffectExpr {
         EffectExpr::GainLore {
             player: PlayerRef::You,
@@ -5891,6 +5914,10 @@ mod trigger_and_bag_tests {
         state
             .place_card(held, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
             .expect("deal");
+        let mut source_definition =
+            definition_with_trigger("test-bear", None, None, UsagePolicy::Unlimited, gain(0));
+        source_definition.abilities.clear();
+        state.add_definition(source_definition);
         let source = state
             .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
             .expect("create source");
@@ -6452,6 +6479,58 @@ mod trigger_and_bag_tests {
             state.event_log.iter().any(|event| event.kind == EventKind::Banished),
             "the banish is recorded"
         );
+    }
+
+    #[test]
+    fn f05_cyclic_willpower_lethal_check_errors_and_leaves_object_in_play() {
+        let (mut state, held, _source) =
+            hand_state(cyclic_willpower_definition("cyclic-willpower"));
+        play_held(&mut state, held);
+        let object = state.object_for_instance(held).expect("object");
+        state.objects.get_mut(&object).expect("object").damage = 1;
+
+        let evaluation = state.effective_characteristic(object, Characteristic::Willpower);
+        assert!(matches!(
+            evaluation,
+            Err(crate::state::GameStateError::UnsupportedValue(
+                "characteristic evaluation depth exceeded: cyclic modifier or static dependency"
+            ))
+        ));
+
+        let mut resolver = Resolver::for_state_check(state.event_log.len());
+        let result = resolver.run(&mut state);
+        assert!(matches!(
+            result,
+            Err(ResolutionError::State(crate::state::GameStateError::UnsupportedValue(
+                "characteristic evaluation depth exceeded: cyclic modifier or static dependency"
+            )))
+        ));
+        assert_eq!(state.objects.get(&object).expect("object remains in play").damage, 1);
+    }
+
+    #[test]
+    fn f05_lethal_move_failure_is_a_typed_error() {
+        let (mut state, _held, object) = hand_state(definition_with_trigger(
+            "test-damage",
+            None,
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        state.objects.get_mut(&object).expect("object").damage = 2;
+        state.zones.remove_from_play(object).expect("detach object from the play zone");
+
+        let result = Resolver::apply_state_conditions(&mut state);
+        assert!(
+            matches!(
+                result,
+                Err(ResolutionError::State(crate::state::GameStateError::Zone(
+                    crate::state::ZoneError::ObjectNotInPlay
+                )))
+            ),
+            "unexpected result: {result:?}"
+        );
+        assert!(state.objects.contains_key(&object));
     }
 
     #[test]
