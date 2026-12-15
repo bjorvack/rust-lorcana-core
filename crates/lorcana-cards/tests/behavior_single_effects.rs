@@ -229,10 +229,6 @@ fn play_triggers_heal_when_accepted_and_stay_hands_off_when_declined() {
         .script([ChoiceScript::bag_from_source("basket"), ChoiceScript::decline()])
         .play_card("second")
         .expect_object_state("wounded", true, false, 2);
-
-    // AND TWO FOR TEA! prints the same per-target "from each of your
-    // Musketeer characters" heal that the ignored repro above pins for
-    // Hakuna Matata; it is not asserted here for the same engine defect.
 }
 
 /// Strength modifiers apply for exactly their stated turn: Auroras and

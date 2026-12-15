@@ -115,6 +115,39 @@ pub(crate) fn arrange_in_play(
     machine.state().object_for_instance(card).expect("object")
 }
 
+/// Leaves `player` a deck of exactly the kept cards by moving every other
+/// deck card into their discard; a bespoke synthetic zone move the drivers
+/// cannot express.
+pub(crate) fn strip_deck_except(
+    scenario: &mut BehaviorScenario,
+    player: PlayerId,
+    keep: &[CardInstanceId],
+) {
+    let deck = scenario
+        .machine()
+        .state()
+        .zones
+        .cards_in_zone(Zone::Deck, player)
+        .expect("deck contents")
+        .to_vec();
+    for card in deck {
+        if keep.contains(&card) {
+            continue;
+        }
+        scenario
+            .machine_mut()
+            .state_mut()
+            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
+            .expect("strip deck card");
+    }
+}
+
+/// Moves every card of `player`'s deck into their discard, leaving the deck
+/// empty for short-deck arrangements.
+pub(crate) fn empty_deck(scenario: &mut BehaviorScenario, player: PlayerId) {
+    strip_deck_except(scenario, player, &[]);
+}
+
 use std::collections::{BTreeMap, VecDeque};
 
 use lorcana_core::expression::keyword::KeywordKind;

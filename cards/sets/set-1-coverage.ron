@@ -7,9 +7,9 @@
 // ability or effect still has an Unencoded placeholder; Encoded = no
 // placeholder remains, but no referenced test body exercises the card;
 // Verified = no placeholder remains and at least one referenced test body
-// exercises the card. The completeness report stays ignored until every card
-// is Verified; the ordinary matrix test rejects statuses that contradict this
-// evidence in the meantime.
+// exercises the card. All 204 Set 1 cards are Verified and the completeness
+// report runs un-ignored in the ordinary quality gate, so any card
+// regressing to Pending or Encoded fails the build.
 CoverageMatrix(
     entries: [
         CoverageEntry(

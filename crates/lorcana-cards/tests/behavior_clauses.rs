@@ -10,10 +10,11 @@ mod support;
 use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::expression::values::{EventKind, PaymentPurpose};
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
-use lorcana_core::state::{CardInstanceId, PlayerId, Visibility, Zone};
+use lorcana_core::state::{PlayerId, Zone};
 use lorcana_core::turn::TurnCommand;
 use support::{
-    pending_bag_entry, BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement,
+    pending_bag_entry, strip_deck_except, BehaviorScenario, ChoiceScript, EventExpectation,
+    ObjectArrangement,
 };
 
 /// Optional on-play returns follow both answers: Genie bounces an opposing
@@ -663,29 +664,6 @@ fn stitch_rock_star_exerts_the_played_character_to_draw() {
         0,
         "the filtered play triggers nothing"
     );
-}
-
-/// Leaves `player` a deck of exactly the kept cards (top last) by moving
-/// every other deck card into the discard; a bespoke synthetic zone move the
-/// drivers cannot express.
-fn strip_deck_except(scenario: &mut BehaviorScenario, player: PlayerId, keep: &[CardInstanceId]) {
-    let deck = scenario
-        .machine()
-        .state()
-        .zones
-        .cards_in_zone(Zone::Deck, player)
-        .expect("deck contents")
-        .to_vec();
-    for card in deck {
-        if keep.contains(&card) {
-            continue;
-        }
-        scenario
-            .machine_mut()
-            .state_mut()
-            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
-            .expect("strip deck card");
-    }
 }
 
 /// Ransack's discard follows the draw: the two freshly drawn cards are legal
