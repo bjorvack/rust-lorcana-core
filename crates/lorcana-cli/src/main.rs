@@ -418,11 +418,11 @@ fn test_function_bodies(
         ("behavior_deck_manipulation", "crates/lorcana-cards/tests/behavior_deck_manipulation.rs"),
         ("behavior_control_flow", "crates/lorcana-cards/tests/behavior_control_flow.rs"),
         ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
-        ("turn_actions", "crates/lorcana-core/tests/turn_actions.rs"),
+        ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
     ];
     let mut bodies = std::collections::BTreeMap::new();
     for (module, relative) in files {
-        let source = std::fs::read_to_string(workspace.join(relative))
+        let source = read_test_source(&workspace.join(relative))
             .map_err(|error| format!("cannot read {relative}: {error}"))?;
         let mut current: Option<(String, String)> = None;
         for line in source.lines() {
@@ -442,6 +442,35 @@ fn test_function_bodies(
         }
     }
     Ok(bodies)
+}
+
+/// Reads one test source; a directory module (e.g. `turn_actions/`) is
+/// concatenated file by file, deterministically sorted, so coverage-matrix
+/// references like `turn_actions::<fn>` keep resolving across the split.
+fn read_test_source(path: &Path) -> Result<String, std::io::Error> {
+    if !path.is_dir() {
+        return std::fs::read_to_string(path);
+    }
+    let mut files = Vec::new();
+    collect_rs_files(path, &mut files)?;
+    files.sort();
+    let mut source = String::new();
+    for file in files {
+        source.push_str(&std::fs::read_to_string(&file)?);
+    }
+    Ok(source)
+}
+
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_rs_files(&path, out)?;
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 fn compute_gaps(

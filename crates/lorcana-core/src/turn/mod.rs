@@ -8,7 +8,7 @@
 //! triggers resolve through the bag before the next command is accepted
 //! (CR 4.1.2).
 //!
-//! Behavior coverage lives in `crates/lorcana-core/tests/turn_actions.rs`.
+//! Behavior coverage lives in `crates/lorcana-core/tests/turn_actions/`.
 
 mod command;
 mod machine;

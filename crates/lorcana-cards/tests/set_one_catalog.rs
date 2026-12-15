@@ -37,15 +37,44 @@ fn test_sources() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>
         ("behavior_deck_manipulation", "crates/lorcana-cards/tests/behavior_deck_manipulation.rs"),
         ("behavior_control_flow", "crates/lorcana-cards/tests/behavior_control_flow.rs"),
         ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
-        ("turn_actions", "crates/lorcana-core/tests/turn_actions.rs"),
+        ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
     ];
     files
         .into_iter()
         .map(|(module, relative)| {
-            let source = std::fs::read_to_string(workspace.join(relative))?;
+            let source = read_test_source(&workspace.join(relative))?;
             Ok((module.to_owned(), source))
         })
         .collect()
+}
+
+/// Reads one test source; a directory module (e.g. `turn_actions/`) is
+/// concatenated file by file, deterministically sorted, so coverage-matrix
+/// references like `turn_actions::<fn>` keep resolving across the split.
+fn read_test_source(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    if !path.is_dir() {
+        return Ok(std::fs::read_to_string(path)?);
+    }
+    let mut files = Vec::new();
+    collect_rs_files(path, &mut files)?;
+    files.sort();
+    let mut source = String::new();
+    for file in files {
+        source.push_str(&std::fs::read_to_string(&file)?);
+    }
+    Ok(source)
+}
+
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_rs_files(&path, out)?;
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 /// Extracts the body of every top-level `fn` per module, keyed by

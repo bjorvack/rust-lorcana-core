@@ -1,0 +1,193 @@
+//! The ink action: facing cards down, the once-per-turn limit, inkwell entry, and extra ink permission.
+
+use crate::support::{
+    action, additional_ink_character, arrange_in_play, deal_to_hand, exerted_inkwell_move_action,
+    inkwell, machine, player_ids, rejection,
+};
+use lorcana_core::expression::values::Zone;
+use lorcana_core::state::Visibility;
+use lorcana_core::turn::{RejectionKind, TurnCommand};
+
+// ----------------------------------------------------------------------
+// Task 2.1: the ink action
+// ----------------------------------------------------------------------
+
+#[test]
+fn inking_moves_the_card_facedown_and_is_limited_to_once_per_turn() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let mut dealt = deal_to_hand(&mut machine, p1, &f.quester.id, 2);
+    let not_inkable = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+    let inkable = dealt.remove(0);
+    let second_inkable = dealt.remove(0);
+
+    machine.submit(TurnCommand::Ink { card: inkable }).expect("ink");
+    let instance = machine.state().instances.get(&inkable).expect("instance");
+    assert_eq!(
+        instance.location.map(|location| location.zone),
+        Some(Zone::Inkwell),
+        "the card moved to the inkwell"
+    );
+    assert_eq!(instance.visibility, Visibility::FaceDown, "ink enters facedown");
+
+    // A rejected action changes nothing: state, events, and resources.
+    let before = machine.state().clone();
+    let ink_rejected = rejection(machine.submit(TurnCommand::Ink { card: not_inkable }));
+    assert!(matches!(ink_rejected.kind, RejectionKind::NotInkable));
+    assert_eq!(*machine.state(), before, "a rejected ink commits nothing");
+
+    let second_ink_rejected = rejection(machine.submit(TurnCommand::Ink { card: second_inkable }));
+    assert!(matches!(second_ink_rejected.kind, RejectionKind::AlreadyInkedThisTurn));
+    assert_eq!(*machine.state(), before, "the second ink attempt commits nothing");
+}
+
+// ----------------------------------------------------------------------
+// Inkwell movement facedown and exerted (CR 7.5.6)
+// ----------------------------------------------------------------------
+
+#[test]
+fn moving_a_character_into_the_inkwell_enters_it_facedown_and_exerted() {
+    let (p1, _p2) = player_ids();
+    let source = exerted_inkwell_move_action("exerted-inkwell-move");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let (_, object) = arrange_in_play(&mut machine, p1, &f.quester);
+    let quester_card = machine
+        .state()
+        .objects
+        .get(&object)
+        .and_then(lorcana_core::state::Object::top_instance)
+        .expect("quester card");
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the effect");
+    machine.submit_cards(&[quester_card]).expect("choose the character");
+
+    let location = machine
+        .state()
+        .instances
+        .get(&quester_card)
+        .and_then(|instance| instance.location)
+        .expect("the moved card has a location");
+    assert_eq!(location.zone, Zone::Inkwell, "the card entered the inkwell");
+    assert_eq!(location.owner, p1, "the card entered its owner's inkwell");
+    assert_eq!(
+        machine.state().instances.get(&quester_card).expect("instance").visibility,
+        Visibility::FaceDown,
+        "moved ink stays facedown even from its owner"
+    );
+    assert!(machine.state().exerted_ink.contains(&quester_card), "the moved ink entered exerted");
+    let ready = machine.state().ready_ink_cards(p1).expect("ready ink").count();
+    assert_eq!(ready, 1, "only the untouched ink is ready; the moved ink cannot pay");
+}
+
+#[test]
+fn moved_exerted_ink_cannot_pay_until_legally_readied() {
+    let (p1, p2) = player_ids();
+    let source = exerted_inkwell_move_action("exerted-inkwell-move-pay");
+    let costly = action("expensive-tome", "Expensive Tome", 2, false, vec![]);
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    machine.state_mut().add_definition(costly.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let (_, object) = arrange_in_play(&mut machine, p1, &f.quester);
+    let quester_card = machine
+        .state()
+        .objects
+        .get(&object)
+        .and_then(lorcana_core::state::Object::top_instance)
+        .expect("quester card");
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the effect");
+    machine.submit_cards(&[quester_card]).expect("choose the character");
+
+    let rejection = rejection(machine.submit(TurnCommand::PlayCard {
+        card: costly_card,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    }));
+    match rejection.kind {
+        RejectionKind::UnpayableCost { .. } => {}
+        other => panic!("expected an unpayable cost, got {other:?}"),
+    }
+
+    // The next ready step legally readies the moved ink.
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
+    assert!(
+        !machine.state().exerted_ink.contains(&quester_card),
+        "the ready step readied the moved ink"
+    );
+    let costly_card = deal_to_hand(&mut machine, p1, &costly.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: costly_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("the readied ink can pay");
+}
+
+// ----------------------------------------------------------------------
+// Additional normal ink permission
+// ----------------------------------------------------------------------
+
+#[test]
+fn additional_ink_permission_counts_command_inking_without_resetting_for_replay_or_duplicates() {
+    let (p1, _p2) = player_ids();
+    let belle = additional_ink_character("additional-ink-source");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(belle.clone());
+    let (_, first_source) = arrange_in_play(&mut machine, p1, &belle);
+    let inked = deal_to_hand(&mut machine, p1, &f.filler.id, 4);
+
+    machine.submit(TurnCommand::Ink { card: inked[0] }).expect("first normal ink");
+    machine.submit(TurnCommand::Ink { card: inked[1] }).expect("additional normal ink");
+    let third = rejection(machine.submit(TurnCommand::Ink { card: inked[2] }));
+    assert!(
+        matches!(third.kind, RejectionKind::AlreadyInkedThisTurn),
+        "one copy grants exactly one additional ink, got {:?}",
+        third.kind
+    );
+
+    machine
+        .state_mut()
+        .move_object(first_source, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves play");
+    arrange_in_play(&mut machine, p1, &belle);
+    let replayed = rejection(machine.submit(TurnCommand::Ink { card: inked[2] }));
+    assert!(
+        matches!(replayed.kind, RejectionKind::AlreadyInkedThisTurn),
+        "replaying the source does not reset ink already used this turn, got {:?}",
+        replayed.kind
+    );
+
+    arrange_in_play(&mut machine, p1, &belle);
+    machine
+        .submit(TurnCommand::Ink { card: inked[2] })
+        .expect("two active copies add a second additional ink");
+    let fourth = rejection(machine.submit(TurnCommand::Ink { card: inked[3] }));
+    assert!(
+        matches!(fourth.kind, RejectionKind::AlreadyInkedThisTurn),
+        "duplicate copies do not grant unbounded ink, got {:?}",
+        fourth.kind
+    );
+}

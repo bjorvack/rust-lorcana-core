@@ -15,7 +15,7 @@
 
 ## 3. Split tests
 
-- [ ] 3.1 Split `tests/turn_actions.rs` by turn action with a shared helper module, and verify the same set of test names runs and the API listing is unchanged.
+- [x] 3.1 Split `tests/turn_actions.rs` by turn action with a shared helper module, and verify the same set of test names runs and the API listing is unchanged.
 
 ## 4. Compose GameState internals
 
