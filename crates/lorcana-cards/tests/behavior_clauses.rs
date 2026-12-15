@@ -10,7 +10,7 @@ mod support;
 use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::expression::values::{EventKind, PaymentPurpose};
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
-use lorcana_core::state::{PlayerId, Zone};
+use lorcana_core::state::{CardInstanceId, PlayerId, Visibility, Zone};
 use lorcana_core::turn::TurnCommand;
 use support::{
     pending_bag_entry, BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement,
@@ -663,4 +663,114 @@ fn stitch_rock_star_exerts_the_played_character_to_draw() {
         0,
         "the filtered play triggers nothing"
     );
+}
+
+/// Leaves `player` a deck of exactly the kept cards (top last) by moving
+/// every other deck card into the discard; a bespoke synthetic zone move the
+/// drivers cannot express.
+fn strip_deck_except(scenario: &mut BehaviorScenario, player: PlayerId, keep: &[CardInstanceId]) {
+    let deck = scenario
+        .machine()
+        .state()
+        .zones
+        .cards_in_zone(Zone::Deck, player)
+        .expect("deck contents")
+        .to_vec();
+    for card in deck {
+        if keep.contains(&card) {
+            continue;
+        }
+        scenario
+            .machine_mut()
+            .state_mut()
+            .move_card(card, Zone::Discard, player, Visibility::FaceUp, None)
+            .expect("strip deck card");
+    }
+}
+
+/// Ransack's discard follows the draw: the two freshly drawn cards are legal
+/// "choose and discard 2" candidates, and the pre-existing hand card can
+/// survive (CR 6.1.5.2, CR 2.2.2).
+#[test]
+fn ransack_discards_freshly_drawn_cards() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_hand("kept", p1, "abu-mischievous-monkey")
+        .card_in_deck("drawn-one", p1, "sudden-chill")
+        .card_in_deck("drawn-two", p1, "lilo-making-a-wish")
+        .card_in_hand("ransack", p1, "ransack")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["drawn-one", "drawn-two"])])
+        .play_card("ransack")
+        .expect_zone_count(Zone::Hand, p1, 1)
+        .expect_in_zone("kept", Zone::Hand, p1)
+        .expect_in_zone("drawn-one", Zone::Discard, p1)
+        .expect_in_zone("drawn-two", Zone::Discard, p1)
+        .expect_event_order(&[
+            EventKind::PlayedCard,
+            EventKind::CardDrawn,
+            EventKind::CardDrawn,
+            EventKind::CardDiscarded,
+            EventKind::CardDiscarded,
+        ]);
+}
+
+/// Regression: after a short draw leaves only one card in hand, the
+/// printed "choose and discard 2 cards" still discards what the hand holds
+/// (CR 1.2.3, CR 6.1.2: do as much as you can), instead of fizzling as an
+/// unavailable mandatory choice. A candidate shortfall clamps the
+/// selection's minimum to what exists; only zero candidates fizzle
+/// (CR 1.7.7).
+#[test]
+fn ransack_short_draw_still_discards_the_available_card() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_deck("last", p1, "sudden-chill")
+        .card_in_hand("ransack", p1, "ransack")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 2);
+    let last = scenario.card("last");
+    strip_deck_except(&mut scenario, p1, &[last]);
+    scenario
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["last"])])
+        .play_card("ransack")
+        .expect_zone_count(Zone::Hand, p1, 0)
+        .expect_in_zone("last", Zone::Discard, p1);
+}
+
+/// BATTLE PLANS (tinker-bell-tiny-tactician): an exerted Tinker Bell cannot
+/// activate ({E} cost, CR 4.4.2.1), and with an empty hand the freshly drawn
+/// card is the only discard candidate and is discarded (CR 6.1.5.2).
+#[test]
+fn tinker_bell_tiny_tactician_rejects_exerted_activation_and_discards_the_only_drawn_card() {
+    let p1 = PlayerId::new(1);
+
+    // Exerted: the activation is rejected and changes nothing.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("tink", p1, "tinker-bell-tiny-tactician")
+        .arrange_object("tink", ObjectArrangement::new().exerted().dry())
+        .begin_behavior();
+    let tink = scenario.object("tink");
+    scenario.expect_command_rejected(TurnCommand::ActivateAbility {
+        object: tink,
+        ability: AbilityId::new("battle_plans").expect("valid ability id"),
+    });
+
+    // Empty hand: the drawn card is the only candidate and gets discarded.
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("tink", p1, "tinker-bell-tiny-tactician")
+        .arrange_object("tink", ObjectArrangement::new().ready().dry())
+        .card_in_deck("drawn", p1, "sudden-chill")
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["drawn"])])
+        .activate_ability("tink", "battle_plans")
+        .expect_object_state("tink", false, false, 0)
+        .expect_zone_count(Zone::Hand, p1, 0)
+        .expect_in_zone("drawn", Zone::Discard, p1)
+        .expect_event_order(&[EventKind::CardDrawn, EventKind::CardDiscarded]);
 }

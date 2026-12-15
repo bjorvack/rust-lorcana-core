@@ -20,6 +20,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::a_whole_new_world_swaps_every_hand",
+                "set_one_behavior::a_whole_new_world_empty_hands_leave_the_song_and_inkwell_untouched",
             ],
         ),
         CoverageEntry(
@@ -64,6 +65,8 @@ CoverageMatrix(
                 "turn_actions::ward_blocks_an_opponents_target_choice",
                 "turn_actions::ward_does_not_block_its_controller",
                 "set_one_behavior::befuddle_cannot_choose_an_opposing_ward_character",
+                "behavior_interactions::warded_characters_take_mass_damage_and_are_mass_banished",
+                "behavior_interactions::a_warded_character_is_still_a_legal_challenge_target",
             ],
         ),
         CoverageEntry(
@@ -117,6 +120,7 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::ariel_on_human_legs_cannot_sing_but_can_quest",
                 "behavior_harness::a_play_driver_scripts_look_reveal_and_ordering_choices",
+                "set_one_behavior::ariel_spectacular_singer_declined_empty_and_full_look_edges",
             ],
         ),
         CoverageEntry(
@@ -183,6 +187,8 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::be_prepared_banishes_every_character_in_play",
+                "behavior_interactions::warded_characters_take_mass_damage_and_are_mass_banished",
+                "behavior_interactions::a_mass_banish_passes_the_bag_between_players_in_turn_order",
             ],
         ),
         CoverageEntry(
@@ -235,6 +241,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_abilities::belle_tinker_reduces_the_next_item_this_turn",
+                "set_one_abilities::belle_tinker_reduction_is_consumed_stacks_and_expires",
             ],
         ),
         CoverageEntry(
@@ -345,6 +352,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::support_representatives_boost_another_character_until_the_turn_ends",
+                "behavior_interactions::support_and_this_turn_strength_modifiers_stack_then_expire",
             ],
         ),
         CoverageEntry(
@@ -365,6 +373,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_single_effects::play_triggers_heal_when_accepted_and_stay_hands_off_when_declined",
+                "behavior_interactions::the_active_player_orders_two_same_player_triggers_from_the_bag",
             ],
         ),
         CoverageEntry(
@@ -501,6 +510,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_clauses::dr_faciliers_cards_reduces_only_the_next_action_play",
+                "behavior_interactions::the_next_action_reduction_is_consumed_by_a_sung_play",
             ],
         ),
         CoverageEntry(
@@ -572,6 +582,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_single_effects::lore_modifiers_and_challenge_lore_triggers_pay_their_controller",
+                "behavior_interactions::two_quest_reductions_apply_to_the_same_next_item",
             ],
         ),
         CoverageEntry(
@@ -654,6 +665,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::friends_on_the_other_side_draws_two_cards",
+                "behavior_interactions::drawing_from_an_empty_deck_resolves_and_loses_at_the_checkpoint",
             ],
         ),
         CoverageEntry(
@@ -664,6 +676,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_abilities::frying_pan_clang_blocks_the_targets_next_challenge_only",
+                "behavior_interactions::challenge_prevention_lets_a_ready_reckless_character_end_the_turn",
             ],
         ),
         CoverageEntry(
@@ -710,6 +723,7 @@ CoverageMatrix(
                 "turn_actions::an_evasive_challenger_may_challenge_an_evasive_defender",
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
                 "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "set_one_behavior::genie_powers_unleashed_filters_the_free_play_by_kind_and_cost",
             ],
         ),
         CoverageEntry(
@@ -730,6 +744,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::evasive_representatives_turn_away_non_evasive_challengers",
+                "behavior_interactions::an_evasive_attacker_is_still_forced_into_the_bodyguard",
             ],
         ),
         CoverageEntry(
@@ -760,6 +775,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_single_effects::damage_effects_deal_exact_amounts_and_banish_at_willpower",
+                "behavior_interactions::warded_characters_take_mass_damage_and_are_mass_banished",
             ],
         ),
         CoverageEntry(
@@ -770,6 +786,7 @@ CoverageMatrix(
             interpretation: Some("\"put this card into your inkwell\" is encoded as destination Inkwell with destination_owner CardOwner: the card moves itself, so its owner is the controller and no owner query is needed."),
             tests: [
                 "set_one_behavior::gramma_tala_returns_to_her_inkwell_exerted_when_banished",
+                "set_one_behavior::gramma_tala_storyteller_declines_and_returns_after_a_challenge_banish",
             ],
         ),
         CoverageEntry(
@@ -842,6 +859,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_single_effects::strength_modifiers_apply_for_the_turn_then_expire",
+                "behavior_interactions::support_and_this_turn_strength_modifiers_stack_then_expire",
             ],
         ),
         CoverageEntry(
@@ -872,6 +890,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::bodyguard_representatives_enter_exerted_and_absorb_the_first_challenge",
+                "behavior_interactions::a_reckless_auto_challenge_respects_the_bodyguard_limiter",
             ],
         ),
         CoverageEntry(
@@ -944,6 +963,8 @@ CoverageMatrix(
                 "set_one_behavior::jasmine_caretaker_triggers_once_for_play_and_once_for_quest",
                 "turn_actions::shift_enters_with_the_stack_state_and_triggers_resolve_after",
                 "turn_actions::shift_inherits_drying_from_a_drying_target",
+                "set_one_behavior::jasmine_queen_of_agrabah_declines_both_occurrences_and_clamps_at_two",
+                "behavior_interactions::the_active_player_orders_two_same_player_triggers_from_the_bag",
             ],
         ),
         CoverageEntry(
@@ -1118,6 +1139,7 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::magic_broom_shuffles_a_discard_card_into_its_owners_deck",
                 "set_one_abilities::mickey_wayward_sorcerer_discounts_brooms_only_while_in_play",
+                "set_one_behavior::magic_broom_bucket_brigade_declines_own_discard_and_empty_discard_edges",
             ],
         ),
         CoverageEntry(
@@ -1228,6 +1250,8 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_abilities::maurice_give_it_a_try_reduces_two_for_the_next_item_this_turn",
+                "set_one_abilities::maurice_reduction_is_consumed_stacks_and_expires",
+                "behavior_interactions::two_quest_reductions_apply_to_the_same_next_item",
             ],
         ),
         CoverageEntry(
@@ -1384,6 +1408,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::moana_readies_other_princesses_but_blocks_their_questing",
+                "set_one_behavior::moana_of_motunui_declines_readies_every_princess_and_stays_quiet_without_any",
             ],
         ),
         CoverageEntry(
@@ -1445,6 +1470,7 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::musketeer_tabard_draws_when_a_bodyguard_is_banished",
                 "set_one_abilities::dr_facilier_returns_a_banished_ally_to_hand",
+                "behavior_interactions::a_mass_banish_passes_the_bag_between_players_in_turn_order",
             ],
         ),
         CoverageEntry(
@@ -1596,6 +1622,8 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_clauses::draw_then_discard_sequences_keep_their_order",
+                "behavior_clauses::ransack_discards_freshly_drawn_cards",
+                "behavior_clauses::ransack_short_draw_still_discards_the_available_card",
             ],
         ),
         CoverageEntry(
@@ -1606,6 +1634,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::rapunzel_gifted_with_healing_draws_for_removed_damage",
+                "set_one_behavior::rapunzel_gifted_with_healing_clamps_the_draw_to_damage_actually_removed",
             ],
         ),
         CoverageEntry(
@@ -1627,6 +1656,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_deck_manipulation::reflection_returns_the_looked_cards_to_the_top_in_the_chosen_order",
+                "behavior_interactions::a_short_deck_look_resolves_with_what_is_there",
             ],
         ),
         CoverageEntry(
@@ -1687,6 +1717,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::sebastian_court_composer_sings_a_song_for_his_singer_cost",
+                "behavior_interactions::the_next_action_reduction_is_consumed_by_a_sung_play",
             ],
         ),
         CoverageEntry(
@@ -1727,6 +1758,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::bodyguard_representatives_enter_exerted_and_absorb_the_first_challenge",
+                "behavior_interactions::an_evasive_attacker_is_still_forced_into_the_bodyguard",
             ],
         ),
         CoverageEntry(
@@ -1788,6 +1820,8 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::steal_from_the_rich_floats_for_every_quest_this_turn",
+                "set_one_behavior::steal_from_the_rich_ignores_opponent_quests_and_clamps_at_zero_lore",
+                "behavior_interactions::a_quest_floating_trigger_ignores_the_opponents_quests",
             ],
         ),
         CoverageEntry(
@@ -1920,6 +1954,9 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_representatives::reckless_te_ka_cannot_quest_but_must_swing",
+                "behavior_interactions::a_reckless_auto_challenge_respects_the_bodyguard_limiter",
+                "behavior_interactions::a_ready_reckless_character_sings_to_unblock_the_end_of_turn",
+                "behavior_interactions::challenge_prevention_lets_a_ready_reckless_character_end_the_turn",
             ],
         ),
         CoverageEntry(
@@ -2001,6 +2038,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_single_effects::static_keyword_sources_follow_their_conditions",
+                "behavior_interactions::a_granted_challenger_stacks_and_expires_with_its_source",
             ],
         ),
         CoverageEntry(
@@ -2011,6 +2049,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_clauses::draw_then_discard_sequences_keep_their_order",
+                "behavior_clauses::tinker_bell_tiny_tactician_rejects_exerted_activation_and_discards_the_only_drawn_card",
             ],
         ),
         CoverageEntry(
@@ -2031,6 +2070,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "set_one_behavior::ursula_power_hungry_lore_loss_drives_optional_draw",
+                "set_one_behavior::ursula_power_hungry_declines_and_clamps_lore_loss_at_zero",
             ],
         ),
         CoverageEntry(
@@ -2041,6 +2081,7 @@ CoverageMatrix(
             interpretation: None,
             tests: [
                 "behavior_deck_manipulation::ursulas_cauldron_peers_one_card_to_the_top_and_one_to_the_bottom",
+                "behavior_deck_manipulation::ursulas_cauldron_rejects_exerted_activation_and_collapses_on_a_short_deck",
             ],
         ),
         CoverageEntry(
