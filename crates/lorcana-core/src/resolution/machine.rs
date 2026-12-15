@@ -1976,24 +1976,18 @@ impl Resolver {
             }
             return Ok(None);
         }
-        // A non-empty candidate list can still be unsatisfiable: fewer
-        // candidates than the quantity's minimum means no legal answer
-        // exists, so the mandatory selection resolves with no effect (CR
-        // 6.1.5.2) rather than deadlocking on an impossible choice.
-        let satisfiable = u32::try_from(candidates.len())
-            .is_ok_and(|count| selection.quantity.min_needed() <= count);
-        if !satisfiable {
-            self.failures.push(super::step::RecordedFailure {
-                kind: super::step::FailureKind::UnavailableMandatoryChoice,
-                controller: context.controller,
-                reason: "the candidate count cannot satisfy the quantity",
-            });
-            if let Some(name) = bind {
-                self.context.bind_cards(name, std::iter::empty());
-            }
-            return Ok(None);
-        }
-        if matches!(selection.quantity, Quantity::AllMatching) {
+        // Fewer candidates than the quantity's minimum is a shortfall, not
+        // a fizzle: the selection resolves with the available candidates
+        // (CR 1.2.3, CR 6.1.2 "do as much as you can"), so the minimum is
+        // clamped to what exists. Only a zero-candidate mandatory selection
+        // has no legal choice at all and resolves with no effect (CR 1.7.7).
+        let available = u32::try_from(candidates.len()).unwrap_or(u32::MAX);
+        let quantity = if selection.quantity.min_needed() > available {
+            selection.quantity.with_clamped_min(available)
+        } else {
+            selection.quantity
+        };
+        if matches!(quantity, Quantity::AllMatching) {
             if let Some(name) = bind {
                 self.context.bind_cards(name, candidates.iter().copied());
             }
@@ -2003,7 +1997,7 @@ impl Resolver {
 
         let continuation = Self::sub_cursor(cursor, Vec::new());
         Ok(Some(ResolutionStep::Choice {
-            request: ChoiceRequest::Cards { candidates, quantity: selection.quantity },
+            request: ChoiceRequest::Cards { candidates, quantity },
             answer: None,
             continuation,
             bind_outcome: bind,
@@ -5423,24 +5417,22 @@ mod choice_validation_tests {
     }
 
     #[test]
-    fn a_mandatory_selection_with_too_few_candidates_resolves_with_no_effect() {
+    fn a_short_mandatory_selection_resolves_with_its_available_candidates() {
         let (mut state, object) = play_state();
-        // Exactly one character is in play, so Exactly(2) can never be
-        // satisfied: the resolution must not suspend on an impossible choice.
+        // Exactly one character is in play, so Exactly(2) cannot be fully
+        // satisfied: the shortfall resolves with the available candidate
+        // (CR 1.2.3) instead of fizzling or deadlocking.
         let effect = select_effect(play_query(), Quantity::Exactly(2), "chosen");
         let mut resolver = Resolver::for_effect(effect, context_for(object));
-        resolver.run(&mut state).expect("resolves without suspending");
-
-        assert_eq!(resolver.failures().len(), 1);
-        assert_eq!(
-            resolver.failures()[0].kind,
-            super::super::step::FailureKind::UnavailableMandatoryChoice
-        );
-        assert!(resolver.pending_choice().is_none(), "no impossible choice is offered");
-        match resolver.context().binding(&BindingId::new("chosen").expect("valid")) {
-            Some(Binding::Cards(cards)) => assert!(cards.is_empty()),
-            other => panic!("expected an empty selection binding, got {other:?}"),
-        }
+        let outcome = resolver.run(&mut state).expect("resolves");
+        let ResolutionOutcome::AwaitingChoice(pending) = outcome else {
+            panic!("expected a suspended choice, got {outcome:?}");
+        };
+        let ChoiceRequest::Cards { candidates, quantity } = pending.request else {
+            panic!("expected a card choice, got {:?}", pending.request);
+        };
+        assert_eq!(candidates.len(), 1, "the one available candidate is offered");
+        assert_eq!(quantity, Quantity::Exactly(1), "the minimum is clamped to what exists");
     }
 
     #[test]

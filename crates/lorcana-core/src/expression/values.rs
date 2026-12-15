@@ -138,6 +138,22 @@ impl Quantity {
             Self::Between { min, .. } => min,
         }
     }
+
+    /// This quantity with its minimum clamped to `available`: a mandatory
+    /// selection with fewer candidates than its printed amount resolves with
+    /// the available candidates (CR 1.2.3, CR 6.1.2 "do as much as you
+    /// can") instead of having no legal answer.
+    #[must_use]
+    pub const fn with_clamped_min(self, available: u32) -> Self {
+        match self {
+            Self::Exactly(n) => Self::Exactly(if n > available { available } else { n }),
+            Self::AtLeast(n) => Self::AtLeast(if n > available { available } else { n }),
+            Self::Between { min, max } => {
+                Self::Between { min: if min > available { available } else { min }, max }
+            }
+            Self::UpTo(_) | Self::AnyNumber | Self::AllMatching => self,
+        }
+    }
 }
 
 /// How a name comparison is performed.
@@ -1320,6 +1336,19 @@ mod tests {
         assert!(Quantity::Between { min: 0, max: 2 }.allows_zero());
         assert!(Quantity::AnyNumber.allows_zero());
         assert!(Quantity::AllMatching.allows_zero());
+    }
+
+    #[test]
+    fn a_quantity_minimum_clamps_to_the_available_candidates() {
+        assert_eq!(Quantity::Exactly(2).with_clamped_min(1), Quantity::Exactly(1));
+        assert_eq!(Quantity::Exactly(2).with_clamped_min(5), Quantity::Exactly(2));
+        assert_eq!(Quantity::AtLeast(3).with_clamped_min(2), Quantity::AtLeast(2));
+        assert_eq!(
+            Quantity::Between { min: 2, max: 4 }.with_clamped_min(1),
+            Quantity::Between { min: 1, max: 4 }
+        );
+        assert_eq!(Quantity::UpTo(3).with_clamped_min(0), Quantity::UpTo(3));
+        assert_eq!(Quantity::AllMatching.with_clamped_min(0), Quantity::AllMatching);
     }
 
     #[test]
