@@ -1006,7 +1006,7 @@ mod duration_tests {
         // The second occurrence sits between the generation event and
         // creation; both kinds watermark at the generation event, so the
         // duration has already ended for both.
-        let modifier = state.modifiers.characteristic.values().next().expect("modifier");
+        let modifier = state.modifier_registry.characteristic.values().next().expect("modifier");
         assert!(state.is_modifier_expired(modifier).expect("modifier expiry"));
         let stored = state.durations.generated.get(&effect).expect("effect");
         assert!(

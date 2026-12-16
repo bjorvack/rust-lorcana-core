@@ -383,7 +383,7 @@ pub struct GameState {
     /// Ability instances currently on objects.
     pub ability_instances: BTreeMap<AbilityInstanceId, AbilityInstance>,
     /// Active characteristic modifiers, rule modifiers, and granted keywords.
-    pub modifiers: ModifierRegistry,
+    pub modifier_registry: ModifierRegistry,
     /// Generated and replacement effects that may outlive their source.
     pub durations: DurationRegistry,
     /// Per-player lore totals and inkwell resources.
@@ -431,7 +431,7 @@ impl GameState {
                 generated: BTreeMap::new(),
                 replacements: BTreeMap::new(),
             },
-            modifiers: ModifierRegistry {
+            modifier_registry: ModifierRegistry {
                 characteristic: BTreeMap::new(),
                 rule: BTreeMap::new(),
                 keyword_grants: BTreeMap::new(),

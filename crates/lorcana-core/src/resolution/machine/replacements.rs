@@ -21,22 +21,22 @@ impl Resolver {
     /// expiration trigger yet, so expiry itself records no event.
     pub(super) fn run_duration_checkpoint(state: &mut GameState) -> Result<(), ResolutionError> {
         let mut expired_modifiers = Vec::new();
-        for modifier in state.modifiers.characteristic.values() {
+        for modifier in state.modifier_registry.characteristic.values() {
             if state.is_modifier_expired(modifier)? {
                 expired_modifiers.push(modifier.id);
             }
         }
         for id in expired_modifiers {
-            state.modifiers.characteristic.remove(&id);
+            state.modifier_registry.characteristic.remove(&id);
         }
         let mut expired_rule_modifiers = Vec::new();
-        for modifier in state.modifiers.rule.values() {
+        for modifier in state.modifier_registry.rule.values() {
             if state.is_rule_modifier_expired(modifier)? {
                 expired_rule_modifiers.push(modifier.id);
             }
         }
         for id in expired_rule_modifiers {
-            state.modifiers.rule.remove(&id);
+            state.modifier_registry.rule.remove(&id);
         }
         let mut expired_effects = Vec::new();
         for effect in state.durations.generated.values() {

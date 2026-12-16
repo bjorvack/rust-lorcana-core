@@ -114,7 +114,7 @@ impl GameState {
             );
         }
         let mut modifiers = Vec::new();
-        for modifier in self.modifiers.characteristic.values() {
+        for modifier in self.modifier_registry.characteristic.values() {
             let Some(object) = self.objects.get(&modifier.target) else {
                 continue;
             };

@@ -65,7 +65,7 @@ impl TurnMachine {
     /// before the final game-state check.
     fn expire_this_turn_effects(state: &mut GameState) {
         state
-            .modifiers
+            .modifier_registry
             .characteristic
             .retain(|_, modifier| modifier.duration != Duration::ThisTurn);
         state.durations.generated.retain(|_, effect| effect.duration != Duration::ThisTurn);

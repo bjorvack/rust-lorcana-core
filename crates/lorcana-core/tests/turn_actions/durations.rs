@@ -38,7 +38,11 @@ fn apply_modifier_creates_a_typed_quest_prevention_checked_at_quest_declaration(
         })
         .expect("play denial");
     machine.submit_cards(&[target_card]).expect("choose target");
-    assert_eq!(machine.state().modifiers.rule.len(), 1, "the typed rule modifier was stored");
+    assert_eq!(
+        machine.state().modifier_registry.rule.len(),
+        1,
+        "the typed rule modifier was stored"
+    );
 
     let rejected = rejection(machine.submit(TurnCommand::Quest { object: target }));
     assert!(
