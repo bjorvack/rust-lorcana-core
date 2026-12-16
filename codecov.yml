@@ -1,14 +1,14 @@
 # The project floor is the measured workspace line percentage (2026-12-16,
-# post-closure: 89.5%) minus one point of slack; patch coverage guards
-# changed lines. Re-measure and ratchet the project target after meaningful
-# coverage work. Branch coverage is reported by the same upload but stays
-# advisory (79.9% on lorcana-core; the uncovered tail is documented in
-# docs/testing.md § Coverage expectations).
+# after the cards/cli closures: 92.4%) minus one point of slack; patch
+# coverage guards changed lines. Re-measure and ratchet the project target
+# after meaningful coverage work. Branch coverage is reported by the same
+# upload but stays advisory (82.6% workspace / 80.0% lorcana-core; the
+# uncovered tail is documented in docs/testing.md § Coverage expectations).
 coverage:
   status:
     project:
       default:
-        target: 88.5%
+        target: 91.4%
     patch:
       default:
         target: 80%

@@ -348,10 +348,10 @@ CI runs a coverage job alongside the quality gate. It generates an LCOV report w
 
 Codecov enforces two targets on every PR (see `codecov.yml`):
 
-- **project**: the measured workspace line percentage minus one point of slack. The floor was set by re-measurement after the close-core-coverage-gaps closures landed (2026-12-16: 89.5% workspace lines), so the target is **88.5%**. Re-measure and move the target by ratchet when coverage meaningfully changes; never lower it to make a diff pass.
+- **project**: the measured workspace line percentage minus one point of slack. The floor was ratcheted after the close-cards-cli-coverage-gaps families closed (2026-12-16: 92.4% workspace lines), so the target is **91.4%**. Re-measure and move the target by ratchet when coverage meaningfully changes; never lower it to make a diff pass.
 - **patch**: 80% of the lines a change touches.
 
-Branch coverage stays a local advisory scan: instrumentation requires nightly (`-Z coverage-options=branch`), and moving CI to nightly for one metric is not worth the toolchain cost. The measured branch figure stands at **79.9%** for `lorcana-core`; the uncovered tail is audited and classified in [Coverage expectations](#coverage-expectations) rather than chased with contrived tests. The behavior-based contract in [Coverage expectations](#coverage-expectations) remains the primary gate; the floors are the backstop.
+Branch coverage stays a local advisory scan: instrumentation requires nightly (`-Z coverage-options=branch`), and moving CI to nightly for one metric is not worth the toolchain cost. The measured branch figure stands at **82.6%** workspace / **80.0%** `lorcana-core`; the uncovered tail is audited and classified in [Coverage expectations](#coverage-expectations) rather than chased with contrived tests. The behavior-based contract in [Coverage expectations](#coverage-expectations) remains the primary gate; the floors are the backstop.
 
 Reproduce the CI report locally:
 
@@ -442,15 +442,17 @@ Some uncovered code is deliberately untested. Every remaining uncovered region m
 ### Measured families outside `lorcana-core`
 
 The close-cards-cli-coverage-gaps scan (2026-12-16) classified every missed
-branch line in `lorcana-cards`/`lorcana-cli`:
+branch line in `lorcana-cards`/`lorcana-cli` and closed the behavior families.
+Baseline missed branch lines → post-closure state:
 
-| Family | Files | Missed branch lines | Class |
+| Family | Files | Baseline | Post-closure |
 |---|---|---|---|
-| Migration engine | `lorcana-cards/src/migrate.rs` | 39 | behavior — legacy parse rejections, condition-mapping variants, ability-to-printed-line placement, single-use selection inlining, corpus error paths, schema-version gates |
-| Semantic audit | `lorcana-cards/src/semantic.rs` | 27 | behavior — advisory audit classification arms |
-| Import & draft commands | `lorcana-cli/src/import_set.rs`, `lorcana-cli/src/draft.rs` | 28 | behavior — drift/check arms, draft command arms |
-| Validation & loader | `lorcana-cards/src/validation.rs`, `loader.rs`, `registry.rs`, `format.rs` | 14 | behavior — rejection arms and format edges |
-| Command dispatch | `lorcana-cli/src/main.rs` | 5 | behavior — subcommand dispatch and error exits |
-| Diagnostics plumbing | `lorcana-cards/src/diagnostics.rs` | 1 (of 4; plus 33 of 63 lines) | exempt — `Display`/`Debug`/diagnostic rendering |
+| Migration engine | `lorcana-cards/src/migrate.rs` | 39 | **Closed** — 93.3% lines / 84.4% branches. Residual (exempt): corpus equality-gate and placement error arms that semantic normalization and the inverse-by-construction round trip make unreachable, plus arms inside the file's own `#[cfg(test)]` internals. |
+| Semantic audit | `lorcana-cards/src/semantic.rs` | 27 | **Closed** — 96.4% lines / 92.7% branches. These are kind-semantics/reference-validation arms; the word-to-field audit itself lives in the integration test `card_text_fidelity.rs`, which the report excludes. |
+| Import & draft commands | `lorcana-cli/src/import_set.rs`, `draft.rs` | 28 | **Closed** — 92.7% / 89.8% and 97.0% / 82.5%. Residual (exempt): arms requiring tampered snapshot data — the snapshot root is compile-time pinned and SHA-256 verified. |
+| Validation & loader | `lorcana-cards/src/validation.rs`, `loader.rs`, `registry.rs`, `format.rs` | 14 | **Closed** — 94.9–98.2% lines. Residual (exempt): a let-else guard inside an inline `#[cfg(test)]` fixture check. |
+| Command dispatch | `lorcana-cli/src/main.rs` | 5 | **Closed** — 93.9% lines / 85.0% branches. Residual (exempt): the format-refusal arm after `format_card_file_text` (the round trip provably preserves the loaded registry). |
+| Command-line integration | `lorcana-cli/tests/cli.rs` | — | New harness: 28 process-level tests driving the compiled binary (dispatch, flags, error exits, temp-dir mutations). |
+| Diagnostics plumbing | `lorcana-cards/src/diagnostics.rs` | 1 (of 4; plus 33 of 63 lines) | Exempt — `Display`/`Debug`/diagnostic rendering. |
 
 An exemption must name its region and the reason. When a gap can be closed with a behavior test through public seams, close it instead of listing it.
