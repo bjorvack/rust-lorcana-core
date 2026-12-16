@@ -231,3 +231,53 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "the trigger resolved from the bag");
     assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
 }
+
+#[test]
+fn once_per_turn_abilities_reject_reuse_and_resolve_printed_name_ids() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 2);
+    let once = character(
+        "once-pinger",
+        "Once Pinger",
+        "Turnly",
+        1,
+        [2, 2, 1],
+        vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("ping").expect("ability id"),
+            name: Some("Ping".to_string()),
+            text: None,
+            cost: CostExpr::None,
+            usage_policy: UsagePolicy::OncePerTurn,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+        }))],
+    );
+    machine.state_mut().add_definition(once.clone());
+    let (_, object) = arrange_in_play(&mut machine, p1, &once);
+
+    machine
+        .submit(TurnCommand::ActivateAbility {
+            object,
+            ability: AbilityId::new("ping").expect("ability id"),
+        })
+        .expect("first activation");
+    let rejected = rejection(machine.submit(TurnCommand::ActivateAbility {
+        object,
+        ability: AbilityId::new("ping").expect("ability id"),
+    }));
+    assert!(matches!(rejected.kind, RejectionKind::AbilityAlreadyUsed));
+
+    // The printed name derives an equivalent ability id (CR 1.6.2); the
+    // usage receipt still blocks the reuse this turn.
+    machine.state_mut().ready_object(object).expect("ready");
+    let rejected = rejection(machine.submit(TurnCommand::ActivateAbility {
+        object,
+        ability: AbilityId::from_name("Ping").expect("derived ability id"),
+    }));
+    assert!(matches!(rejected.kind, RejectionKind::AbilityAlreadyUsed));
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 1, "activated exactly once");
+}

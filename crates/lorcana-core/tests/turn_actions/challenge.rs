@@ -5,7 +5,8 @@ use crate::support::{
     self_protecting_character, team_protecting_character,
 };
 use lorcana_core::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
-use lorcana_core::expression::effects::{EffectExpr, ObjectRef};
+use lorcana_core::expression::effects::{EffectExpr, ObjectRef, ObjectTarget};
+use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     CardQuery, CardSelection, ChallengeDeclarationParticipation, Chooser, Distinctness, EventKind,
     KindFilter, PlayerRef, Quantity, SelectionVisibility, TriggerExpr, UsagePolicy, Zone,
@@ -243,6 +244,83 @@ fn readying_a_challenger_does_not_remove_it() {
     assert!(machine.state().objects.get(&challenger).expect("object").ready);
 }
 
+#[test]
+fn challenge_legality_rejects_illegal_participants_with_stable_diagnostics() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, own_character) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    let stranger = lorcana_core::state::ObjectInstanceId::new(999);
+
+    // An unknown object is not an opposing object in play.
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: stranger }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::InvalidObject { reason: "not an opposing object in play", .. }
+    ));
+
+    // A character cannot challenge itself or its controller's other
+    // characters (CR 4.6.4.1).
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: challenger }));
+    assert!(matches!(rejected.kind, RejectionKind::IllegalTarget { .. }));
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: own_character }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::IllegalTarget {
+            reason: "the challenged character must be an opposing character"
+        }
+    ));
+
+    // Locations are not legal challenge targets yet.
+    let (_, location) = arrange_in_play(&mut machine, p2, &f.location);
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: location }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::IllegalTarget { reason: "challenging a location is not implemented" }
+    ));
+
+    // The challenger must be a character the acting player controls.
+    let (_, foreign) = arrange_in_play(&mut machine, p2, &f.quester);
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger: foreign, defender }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::InvalidObject { reason: "not a character you control in play", .. }
+    ));
+
+    // An exerted challenger cannot declare a challenge (CR 4.6.4.1).
+    machine.state_mut().exert_object(challenger).expect("exert challenger");
+    let rejected = rejection(machine.submit(TurnCommand::Challenge { challenger, defender }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::CharacterNotAvailable { reason: "challenger is exerted" }
+    ));
+}
+
+#[test]
+fn a_drying_challenger_without_rush_cannot_challenge() {
+    // CR 8.9.1 with CR 4.6.4.1: a character that dried this turn cannot
+    // challenge; Rush overrides exactly this restriction.
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    machine.state_mut().objects.get_mut(&challenger).expect("object").drying = true;
+
+    let rejected = rejection(machine.submit(TurnCommand::Challenge { challenger, defender }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::CharacterNotAvailable { reason: "challenger is drying" }
+    ));
+}
+
 // ----------------------------------------------------------------------
 // Relational challenge prevention
 // ----------------------------------------------------------------------
@@ -315,4 +393,90 @@ fn relational_protection_uses_the_source_controller_scope() {
             .expect("evaluate after source leaves"),
         "the relational limiter ends when its source leaves play"
     );
+}
+
+#[test]
+fn the_bodyguard_limiter_forces_an_able_exerted_bodyguard() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, bodyguard) = arrange_in_play(&mut machine, p2, &f.bodyguard);
+    let (_, other) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(bodyguard).expect("exert bodyguard");
+    machine.state_mut().exert_object(other).expect("exert other");
+
+    // CR 8.3.3: an able exerted opposing Bodyguard must be challenged first.
+    let rejected =
+        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: other }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::IllegalTarget { reason: "a Bodyguard character must be challenged if able" }
+    ));
+
+    // Challenging the Bodyguard itself is legal.
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender: bodyguard })
+        .expect("challenge the bodyguard");
+}
+
+#[test]
+fn an_unreachable_evasive_bodyguard_does_not_redirect_the_challenge() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let mut flying_guard = f.bodyguard.clone();
+    flying_guard.keywords.push(Keyword::Evasive);
+    machine.state_mut().add_definition(flying_guard.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, guard) = arrange_in_play(&mut machine, p2, &flying_guard);
+    let (_, other) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(guard).expect("exert guard");
+    machine.state_mut().exert_object(other).expect("exert other");
+
+    // CR 8.3.3 with CR 8.6.1: this challenger cannot challenge the Evasive
+    // Bodyguard, so the Bodyguard cannot satisfy the limiter and the
+    // ordinary exerted character is a legal target.
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender: other })
+        .expect("the unreachable Bodyguard does not redirect");
+}
+
+#[test]
+fn damage_is_skipped_when_the_challenger_leaves_before_damage() {
+    // CR 4.6.9: removing a participant before the damage step prevents the
+    // whole challenge's damage, including against the survivor.
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let mut suicide = f.bully.clone();
+    suicide.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("self_destruct").expect("ability id")),
+        trigger: TriggerExpr::ChallengeDeclared {
+            participation: ChallengeDeclarationParticipation::Challenger,
+        },
+        triggers: Vec::new(),
+        origin: None,
+        name: None,
+        text: None,
+        condition: None,
+        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::Banish {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }))];
+    machine.state_mut().add_definition(suicide.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &suicide);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve declaration trigger");
+
+    assert!(
+        !machine.state().events.log.iter().any(|event| event.kind == EventKind::DamageDealt),
+        "no damage was dealt"
+    );
+    assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 0);
 }

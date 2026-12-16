@@ -1,6 +1,8 @@
 //! The quest action: exerting for lore and atomic rejection of illegal quests.
 
-use crate::support::{arrange_in_play, machine, pending_bag_entry, player_ids, rejection};
+use crate::support::{
+    arrange_in_play, character, machine, pending_bag_entry, player_ids, rejection,
+};
 use lorcana_core::expression::values::EventKind;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
 
@@ -59,4 +61,30 @@ fn an_illegal_quest_is_rejected_atomically() {
     let drying_quest_rejected = rejection(machine.submit(TurnCommand::Quest { object }));
     assert!(matches!(drying_quest_rejected.kind, RejectionKind::CharacterNotAvailable { .. }));
     assert_eq!(*machine.state(), before);
+}
+
+#[test]
+fn only_characters_quest_and_zero_lore_gains_nothing() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+
+    // A location is not a character and cannot quest (CR 4.5.1.1).
+    let (_, location) = arrange_in_play(&mut machine, p1, &f.location);
+    let rejected = rejection(machine.submit(TurnCommand::Quest { object: location }));
+    assert!(matches!(
+        rejected.kind,
+        RejectionKind::IllegalTarget { reason: "only characters can quest" }
+    ));
+
+    // A zero-Lore character quests, exerts, and gains nothing (CR 4.5.1.4).
+    let zero_lore = character("zero-lore", "Zero", "Loreless", 1, [2, 2, 0], vec![]);
+    machine.state_mut().add_definition(zero_lore.clone());
+    let (_, object) = arrange_in_play(&mut machine, p1, &zero_lore);
+    machine.submit(TurnCommand::Quest { object }).expect("quest");
+    assert!(!machine.state().objects.get(&object).expect("object").ready);
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0);
+    assert!(
+        !machine.state().events.log.iter().any(|event| event.kind == EventKind::LoreGained),
+        "a zero-Lore quest records no lore event"
+    );
 }

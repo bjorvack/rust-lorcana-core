@@ -3,7 +3,7 @@
 use crate::support::{
     arrange_in_play, deal_to_hand, inkwell, machine, pending_bag_entry, player_ids, rejection,
 };
-use lorcana_core::expression::ability::AbilityId;
+use lorcana_core::expression::ability::{AbilityId, Permission};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{Characteristic, Duration, ValueExpr, Zone};
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
@@ -526,4 +526,77 @@ fn a_second_quest_in_one_turn_queues_exactly_one_support_trigger() {
         "exactly one Support trigger queued for the second quest"
     );
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 2, "both quests gained lore");
+}
+
+#[test]
+fn a_drying_reckless_rusher_still_blocks_the_end_of_turn() {
+    // CR 8.9.1: Rush challenges as though the character were in play at the
+    // beginning of the turn, so drying does not lift the requirement.
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let mut reckless_rusher = f.reckless_pinger.clone();
+    reckless_rusher.keywords.push(Keyword::Rush);
+    machine.state_mut().add_definition(reckless_rusher.clone());
+    let (_, reckless) = arrange_in_play(&mut machine, p1, &reckless_rusher);
+    machine.state_mut().objects.get_mut(&reckless).expect("object").drying = true;
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    let blocked = rejection(machine.submit(TurnCommand::EndTurn { player: p1 }));
+    assert!(matches!(blocked.kind, RejectionKind::RecklessChallengeRequired { .. }));
+}
+
+#[test]
+fn the_reckless_probe_applies_the_full_challenge_legality() {
+    // CR 8.7.3: the requirement applies only while a legal challenge
+    // actually exists — prevention, the Evasive limiter, non-character
+    // objects, and the Bodyguard limiter all lift or redirect it.
+    let (p1, p2) = player_ids();
+
+    // Generated challenge prevention lifts the requirement.
+    {
+        let (mut machine, f) = machine();
+        let (_, reckless) = arrange_in_play(&mut machine, p1, &f.reckless_pinger);
+        let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+        machine.state_mut().exert_object(defender).expect("exert defender");
+        machine
+            .state_mut()
+            .add_rule_modifier(reckless, Permission::Challenge, None, Duration::ThisTurn, None)
+            .expect("prevent challenge");
+        machine
+            .submit(TurnCommand::EndTurn { player: p1 })
+            .expect("prevention lifts the requirement");
+    }
+
+    // A grounded Reckless character has no legal target while the only
+    // exerted opposing character has Evasive.
+    {
+        let (mut machine, f) = machine();
+        let _ = arrange_in_play(&mut machine, p1, &f.reckless_pinger);
+        let (_, evasive) = arrange_in_play(&mut machine, p2, &f.evasive);
+        machine.state_mut().exert_object(evasive).expect("exert evasive");
+        machine.submit(TurnCommand::EndTurn { player: p1 }).expect("no reachable target");
+    }
+
+    // Exerted non-character objects are not challenge targets.
+    {
+        let (mut machine, f) = machine();
+        let _ = arrange_in_play(&mut machine, p1, &f.reckless_pinger);
+        let (_, location) = arrange_in_play(&mut machine, p2, &f.location);
+        machine.state_mut().exert_object(location).expect("exert location");
+        machine.submit(TurnCommand::EndTurn { player: p1 }).expect("locations are not targets");
+    }
+
+    // The Bodyguard limiter redirects the probe: the ordinary exerted
+    // character is not a legal target while an able Bodyguard stands.
+    {
+        let (mut machine, f) = machine();
+        let _ = arrange_in_play(&mut machine, p1, &f.reckless_pinger);
+        let (_, other) = arrange_in_play(&mut machine, p2, &f.weakling);
+        let (_, bodyguard) = arrange_in_play(&mut machine, p2, &f.bodyguard);
+        machine.state_mut().exert_object(other).expect("exert other");
+        machine.state_mut().exert_object(bodyguard).expect("exert bodyguard");
+        let blocked = rejection(machine.submit(TurnCommand::EndTurn { player: p1 }));
+        assert!(matches!(blocked.kind, RejectionKind::RecklessChallengeRequired { .. }));
+    }
 }
