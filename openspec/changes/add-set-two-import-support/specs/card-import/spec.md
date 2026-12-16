@@ -2,6 +2,13 @@
 
 ## ADDED Requirements
 
+### Requirement: Imported texts carry normalized notation
+The system SHALL normalize the research sources' stat-symbol glyphs in imported card texts to the engine's braced notation conventions, both in written card files and in report echoes, and SHALL compare text drift normalized-to-normalized so a re-import reports real wording changes only.
+
+#### Scenario: Import writes normalized text
+- **WHEN** a snapshot card's ability or effect text carries stat glyphs (strength, ink, exert, lore symbols)
+- **THEN** the written placeholder and action texts carry the braced notation instead, and a re-import against the same snapshot reports no text drift
+
 ### Requirement: Shift target requirement is derived from display text
 The system SHALL derive a Shift keyword's target requirement from the snapshot's display text — same-name, classification-restricted, or unrestricted — and SHALL NOT depend on the structured source's reminder text to classify it.
 

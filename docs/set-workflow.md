@@ -56,12 +56,13 @@ import with the card named: research data must never be silently dropped.
 ### What `--write` writes
 
 - One new definition file per ID that does not exist yet, with one
-  `Unencoded` placeholder (source name, kind, and text) for every
-  non-keyword source ability and action effect. Placeholder and action
-  texts render the research sources' stat glyphs (`¤`, `◊`, `⬡`, `⟳`) in
-  the engine's braced notation (`{S}`, `{L}`, `{I}`, `{E}`), so imported
-  files carry the same convention as the committed corpus; the raw glyph
-  text stays readable in the pinned snapshot.
+  `Unencoded` placeholder (source name, kind, and normalized text) for
+  every non-keyword source ability and action effect. Placeholder and
+  action texts render the research sources' stat glyphs (`¤`, `◊`, `⬡`,
+  `⟳`) in the engine's braced notation (`{S}`, `{L}`, `{I}`, `{E}`), so
+  imported files carry the same convention as the committed corpus —
+  the decided convention from set 2 onward; the raw glyph text stays
+  readable in the pinned snapshot.
 - The per-set printings file `cards/sets/set-N-printings.ron`, created or
   extended with the snapshot's printings.
 - `Pending` matrix entries for the new IDs, appended to
