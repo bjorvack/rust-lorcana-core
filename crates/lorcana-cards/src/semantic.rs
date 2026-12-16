@@ -1074,18 +1074,8 @@ fn check_static_modifier(
         // character actions, so preventing them is character-only as well.
         StaticModifier::Prevent { target, .. } => (target, true),
         StaticModifier::GrantKeyword { target, keyword } => {
-            // A non-positive granted Resist would silently reduce nothing
-            // (CR 8.8.1); the character-shaped target check below covers
-            // the rest.
-            if let Keyword::Resist(amount) = keyword {
-                if *amount <= 0 {
-                    diagnostics.push(Diagnostic::at_file(
-                        DiagnosticCode::InvalidKeywordParameter,
-                        path,
-                        format!("a granted Resist parameter {amount} must be positive"),
-                    ));
-                }
-            }
+            // The character-shaped target check below covers the rest.
+            check_granted_resist_value(path, keyword, diagnostics);
             (target, true)
         }
         StaticModifier::PaymentReduction { target, .. } => {
@@ -1159,6 +1149,21 @@ fn static_selection_of(target: &ObjectRef) -> Option<&CardSelection> {
     }
 }
 
+/// A granted keyword instance must be well-formed where a value exists: a
+/// non-positive granted Resist would silently reduce nothing (CR 8.8.1).
+/// Shared by the static-modifier and effect-grant walks.
+fn check_granted_resist_value(path: &Path, keyword: &Keyword, diagnostics: &mut Vec<Diagnostic>) {
+    if let Keyword::Resist(amount) = keyword {
+        if *amount <= 0 {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                format!("a granted Resist parameter {amount} must be positive"),
+            ));
+        }
+    }
+}
+
 /// Resist reduces damage dealt to a character (CR 8.8.1), so a grant of it
 /// only carries rules meaning on a character target: a statically known
 /// non-character target is rejected, and a non-positive value would
@@ -1169,14 +1174,10 @@ fn check_resist_grant(
     target: &ObjectRef,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let Keyword::Resist(amount) = keyword else { return };
-    if *amount <= 0 {
-        diagnostics.push(Diagnostic::at_file(
-            DiagnosticCode::InvalidKeywordParameter,
-            path,
-            format!("a granted Resist parameter {amount} must be positive"),
-        ));
+    if !matches!(keyword, Keyword::Resist(_)) {
+        return;
     }
+    check_granted_resist_value(path, keyword, diagnostics);
     let non_character_target = static_selection_of(target)
         .is_some_and(|selection| selection.query.card_type != KindFilter::Character);
     if non_character_target {
