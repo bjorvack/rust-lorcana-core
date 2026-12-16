@@ -439,4 +439,18 @@ Some uncovered code is deliberately untested. Every remaining uncovered region m
 - **Structurally uncoverable short-circuit sub-arms** — the tail of `&&`/`||` chains whose later conjuncts are only evaluated after an earlier conjunct already failed (for example the ink-allowance event scan's `cause`/`controller` conjuncts behind `event.kind == InkedCard`, or `watcher.is_some()` behind `event.source == watcher`). The behavior each chain encodes is tested; the individual sub-arms cannot be evaluated without impossible states.
 - **Mid-flight-mutation guards** — `let Some(...) else { continue }` arms for objects, definitions, or top cards that the engine's atomic command/commit structure removes no earlier than the surrounding function completes (dead-object skips inside effect loops, dangling-binding filters). The resolution seams filter stale references before these loops run.
 
+### Measured families outside `lorcana-core`
+
+The close-cards-cli-coverage-gaps scan (2026-12-16) classified every missed
+branch line in `lorcana-cards`/`lorcana-cli`:
+
+| Family | Files | Missed branch lines | Class |
+|---|---|---|---|
+| Migration engine | `lorcana-cards/src/migrate.rs` | 39 | behavior — legacy parse rejections, condition-mapping variants, ability-to-printed-line placement, single-use selection inlining, corpus error paths, schema-version gates |
+| Semantic audit | `lorcana-cards/src/semantic.rs` | 27 | behavior — advisory audit classification arms |
+| Import & draft commands | `lorcana-cli/src/import_set.rs`, `lorcana-cli/src/draft.rs` | 28 | behavior — drift/check arms, draft command arms |
+| Validation & loader | `lorcana-cards/src/validation.rs`, `loader.rs`, `registry.rs`, `format.rs` | 14 | behavior — rejection arms and format edges |
+| Command dispatch | `lorcana-cli/src/main.rs` | 5 | behavior — subcommand dispatch and error exits |
+| Diagnostics plumbing | `lorcana-cards/src/diagnostics.rs` | 1 (of 4; plus 33 of 63 lines) | exempt — `Display`/`Debug`/diagnostic rendering |
+
 An exemption must name its region and the reason. When a gap can be closed with a behavior test through public seams, close it instead of listing it.

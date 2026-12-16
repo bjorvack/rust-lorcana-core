@@ -2,7 +2,7 @@
 
 ## 1. Baseline and scope audit
 
-- [ ] 1.1 Re-run the per-file coverage scan, classify every missed branch line in `lorcana-cards`/`lorcana-cli` as behavior gap or diagnostics plumbing, and record the classification in `docs/testing.md` § Coverage expectations (extending the exemption classes where warranted).
+- [x] 1.1 Re-run the per-file coverage scan, classify every missed branch line in `lorcana-cards`/`lorcana-cli` as behavior gap or diagnostics plumbing, and record the classification in `docs/testing.md` § Coverage expectations (extending the exemption classes where warranted).
 
 ## 2. Migration engine family
 
