@@ -120,10 +120,6 @@ pub(crate) struct LorcanaAbility {
     /// The full printed line including the name.
     #[serde(rename = "fullText")]
     pub(crate) full_text: Option<String>,
-    /// Generated reminder text, unused by the import except for the
-    /// same-name Shift check.
-    #[serde(rename = "reminderText")]
-    pub(crate) reminder_text: Option<String>,
 }
 
 /// A verified snapshot: provenance plus the parsed research sources.

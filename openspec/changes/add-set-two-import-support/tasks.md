@@ -17,11 +17,11 @@
 
 ## 3. Import: Resist, Shift requirements, classifications
 
-- [ ] 3.1 Add `Knight` and `Seven Dwarfs` to `KNOWN_CLASSIFICATIONS` (sorted, `binary_search` intact); verify the known-classification tests still pass and unknown classifications still fail
-- [ ] 3.2 Map `"Resist"` to `Keyword::Resist(value)` in `map_keywords`, reusing the positive-value extraction; verify an import unit test maps Resist +1/+2 with the value carried
-- [ ] 3.3 Replace the Shift same-name reminder check with target-requirement derivation from the Lorcast display text (same-name / classification / unrestricted), failing loudly on unrecognizable text; verify unit fixtures for all three shapes plus the failure path, including a same-name Shift whose structured reminder is empty (every Set 2 instance)
-- [ ] 3.4 Verify the existing import-refusal tests (unknown keyword, unknown classification, unknown kind, disagreeing keyword sources) still pass unchanged
-- [ ] 3.5 Run `./scripts/check.sh` and resolve any failures before leaving this group
+- [x] 3.1 Add `Knight` and `Seven Dwarfs` to `KNOWN_CLASSIFICATIONS` (sorted, `binary_search` intact); verify the known-classification tests still pass and unknown classifications still fail
+- [x] 3.2 Map `"Resist"` to `Keyword::Resist(value)` in `map_keywords`, reusing the positive-value extraction; verify an import unit test maps Resist +1/+2 with the value carried
+- [x] 3.3 Replace the Shift same-name reminder check with target-requirement derivation from the Lorcast display text (same-name / classification / unrestricted), failing loudly on unrecognizable text; verify unit fixtures for all three shapes plus the failure path, including a same-name Shift whose structured reminder is empty (every Set 2 instance)
+- [x] 3.4 Verify the existing import-refusal tests (unknown keyword, unknown classification, unknown kind, disagreeing keyword sources) still pass unchanged
+- [x] 3.5 Run `./scripts/check.sh` and resolve any failures before leaving this group
 
 ## 4. Set 2 keyword coverage wiring
 

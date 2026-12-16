@@ -451,12 +451,14 @@ const KNOWN_CLASSIFICATIONS: &[&str] = &[
     "Hero",
     "Inventor",
     "King",
+    "Knight",
     "Mentor",
     "Musketeer",
     "Pirate",
     "Prince",
     "Princess",
     "Queen",
+    "Seven Dwarfs",
     "Sorcerer",
     "Storyborn",
     "Tigger",
@@ -846,6 +848,14 @@ mod tests {
     #[test]
     fn ink_set_rejects_empty_collection() {
         assert_eq!(InkSet::from_vec(vec![]), Err(InkSetError::Empty));
+    }
+
+    #[test]
+    fn set_two_classifications_are_known_and_unknown_values_are_not() {
+        for value in ["Knight", "Seven Dwarfs"] {
+            assert!(Classification::from_unchecked(value.to_owned()).is_known(), "{value}");
+        }
+        assert!(!Classification::from_unchecked("Made-Up".to_owned()).is_known());
     }
 
     #[test]

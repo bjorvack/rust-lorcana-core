@@ -738,18 +738,17 @@ fn map_keywords(
             "Challenger" => Keyword::Challenger(keyword_value::<i32>(instance, label, name)?),
             "Evasive" => Keyword::Evasive,
             "Reckless" => Keyword::Reckless,
+            "Resist" => Keyword::Resist(keyword_value::<i32>(instance, label, name)?),
             "Rush" => Keyword::Rush,
             "Shift" => {
-                // Set 1 Shift always targets a character sharing the
-                // card's name; the source reminder text says so.
-                if !instance.reminder_text.as_deref().is_some_and(|text| text.contains("named")) {
-                    return Err(format!("{label}: Shift without a same-name reminder"));
-                }
+                // The target requirement is stated by the display text's
+                // printed reminder; the structured reminder is not
+                // consulted (Set 2 leaves it empty).
                 Keyword::Shift {
                     cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(keyword_value::<i32>(
                         instance, label, name,
                     )?))),
-                    target_requirement: ShiftTargetRequirement::SameName,
+                    target_requirement: shift_target_requirement(base, label)?,
                 }
             }
             "Singer" => Keyword::Singer(keyword_value::<u32>(instance, label, name)?),
@@ -760,6 +759,71 @@ fn map_keywords(
         keywords.push(keyword);
     }
     Ok(keywords)
+}
+
+/// The Shift target requirement stated by the display text's printed
+/// reminder: "…on top of one of your characters named X" is same-name,
+/// "…on top of one of your `<classification>` characters" restricts by
+/// classification, and a bare "…on top of one of your characters" accepts
+/// any target. Anything else fails the import rather than guessing; the
+/// structured source's reminder is never consulted.
+fn shift_target_requirement(
+    base: &LorcastPrinting,
+    label: &str,
+) -> Result<ShiftTargetRequirement, String> {
+    let text = base.text.as_deref().unwrap_or("");
+    let reminder = printed_shift_reminder(text)
+        .ok_or_else(|| format!("{label}: Shift display text carries no printed reminder"))?;
+    // Whitespace-normalized so a line-wrapped reminder still parses.
+    let reminder = reminder.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tail = reminder
+        .split_once("on top of one of your ")
+        .map(|(_, tail)| tail.trim_end_matches(['.', ' ']))
+        .ok_or_else(|| {
+            format!("{label}: Shift reminder states no target requirement: ({reminder})")
+        })?;
+    if tail.strip_prefix("characters named ").is_some() {
+        // The name itself is not carried: the requirement compares the
+        // target against the shifted card's name at play time.
+        return Ok(ShiftTargetRequirement::SameName);
+    }
+    if let Some((value, "")) = tail.split_once(" characters") {
+        let classification = Classification::from_unchecked(value.to_owned());
+        if !classification.is_known() {
+            return Err(format!("{label}: unknown classification {value:?}"));
+        }
+        return Ok(ShiftTargetRequirement::Classification(classification));
+    }
+    if tail == "characters" {
+        return Ok(ShiftTargetRequirement::Any);
+    }
+    Err(format!("{label}: unrecognizable Shift target requirement: ({reminder})"))
+}
+
+/// The printed `Shift N (…)` reminder: the parenthesized span following
+/// the keyword token and its value. Keyword reminders do not nest
+/// parentheses.
+fn printed_shift_reminder(text: &str) -> Option<&str> {
+    let mut rest = text;
+    while let Some(offset) = rest.find("Shift") {
+        let after = &rest[offset + "Shift".len()..];
+        let digits = after.trim_start();
+        let value_end = digits
+            .find(|character: char| !character.is_ascii_digit())
+            .map_or(after.len(), |end| after.len() - digits.len() + end);
+        // "Shift" must stand alone with a printed value for the span to
+        // be the keyword's reminder, not lookalike ability text.
+        let is_keyword_token = value_end > 0
+            && !rest[..offset].ends_with(|character: char| character.is_alphanumeric());
+        if is_keyword_token {
+            if let Some(reminder) = after[value_end..].strip_prefix(" (") {
+                let end = reminder.find(')')?;
+                return Some(&reminder[..end]);
+            }
+        }
+        rest = after;
+    }
+    None
 }
 
 /// The printed value of a keyword instance; keyword parameters are
@@ -1114,9 +1178,10 @@ mod tests {
     use lorcana_cards::format::{format_card_file_text, to_canonical_ron};
     use lorcana_cards::loader;
     use lorcana_core::expression::{
-        AbilityExpr, ConditionTiming, EffectExpr, PlayerRef, TriggerExpr, TriggeredAbility,
-        UsagePolicy, ValueExpr,
+        AbilityExpr, ConditionTiming, CostExpr, EffectExpr, Keyword, PlayerRef,
+        ShiftTargetRequirement, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr,
     };
+    use lorcana_core::schema::Classification;
 
     use super::run;
     use crate::snapshot::fixture;
@@ -1154,6 +1219,38 @@ mod tests {
             "fullText":"TEST STATIC This character gets +1 strength."}],
          "effects":[]},
         {"fullName":"Test Character - Plain","rarity":"Common","abilities":[],"effects":[]}
+    ]}"#;
+
+    /// One Shift character in the real Set 2 shape: the target
+    /// requirement lives only in the display text's printed reminder and
+    /// the structured keyword instance carries none.
+    const SHIFT_CARDS_JSON: &str = r#"[
+        {"name":"Test Shift","version":"Soaring","type":["Character"],"cost":5,"inkwell":true,
+         "ink":"Amber","classifications":["Hero"],"strength":3,"willpower":4,"lore":1,
+         "text":"Shift 2 (You may pay 2 {I} to play this on top of one of your characters named Test Shift.)",
+         "keywords":["Shift"],"collector_number":"10","rarity":"Rare"}
+    ]"#;
+
+    const SHIFT_ABILITIES_JSON: &str = r#"{"cards":[
+        {"fullName":"Test Shift - Soaring","rarity":"Rare",
+         "abilities":[{"type":"keyword","keyword":"Shift","keywordValueNumber":2}],
+         "effects":[]}
+    ]}"#;
+
+    /// One Resist character: the printed value lives in the structured
+    /// keyword instance, and the display text carries the official
+    /// reminder.
+    const RESIST_CARDS_JSON: &str = r#"[
+        {"name":"Test Resist","version":"Sturdy","type":["Character"],"cost":4,"inkwell":true,
+         "ink":"Steel","classifications":["Hero"],"strength":3,"willpower":5,"lore":1,
+         "text":"Resist +1 (Damage dealt to this character is reduced by 1.)",
+         "keywords":["Resist"],"collector_number":"11","rarity":"Rare"}
+    ]"#;
+
+    const RESIST_ABILITIES_JSON: &str = r#"{"cards":[
+        {"fullName":"Test Resist - Sturdy","rarity":"Rare",
+         "abilities":[{"type":"keyword","keyword":"Resist","keywordValueNumber":1}],
+         "effects":[]}
     ]}"#;
 
     /// The Brave card with TEST TRIGGER hand-encoded, the TEST STATIC
@@ -1277,10 +1374,7 @@ mod tests {
 
         let brave = loader::load_card_file(&cards_dir.join("test-character-brave.ron"))
             .expect("file parses");
-        assert_eq!(
-            brave.definition.keywords,
-            vec![lorcana_core::expression::Keyword::Challenger(2)]
-        );
+        assert_eq!(brave.definition.keywords, vec![Keyword::Challenger(2)]);
         let placeholder_names: Vec<&str> =
             brave.definition.abilities.iter().filter_map(AbilityExpr::name).collect();
         assert_eq!(placeholder_names, vec!["TEST TRIGGER", "TEST STATIC"]);
@@ -1487,6 +1581,127 @@ mod tests {
         assert!(error.contains("unknown classification"), "{error}");
         assert!(error.contains("Made-Up"), "{error}");
         cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    /// Maps the Shift fixture with the same-name reminder's target phrase
+    /// replaced by `target`, without writing any card file.
+    fn map_shift_card(label: &str, cards_json: &str) -> Result<Vec<super::ImportedCard>, String> {
+        let research_dir = fixture::temp_dir(label);
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards_json, SHIFT_ABILITIES_JSON)
+            .expect("fixture");
+        let mapped =
+            super::map_snapshot(&crate::snapshot::load_snapshot(&research_dir, 1).expect("loads"));
+        let _ = std::fs::remove_dir_all(&research_dir);
+        mapped
+    }
+
+    fn shift_keywords(label: &str, target: &str) -> Vec<Keyword> {
+        let cards = SHIFT_CARDS_JSON.replace("one of your characters named Test Shift.", target);
+        let imported = map_shift_card(label, &cards).expect("maps");
+        imported[0].definition.keywords.clone()
+    }
+
+    #[test]
+    fn same_name_shift_is_derived_from_display_text_without_a_structured_reminder() {
+        // The fixture is the real Set 2 shape: printed reminder in the
+        // display text, no structured reminder at all.
+        assert_eq!(
+            shift_keywords("shift-same-name", "one of your characters named Test Shift."),
+            vec![Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                target_requirement: ShiftTargetRequirement::SameName,
+            }]
+        );
+    }
+
+    #[test]
+    fn classification_shift_is_derived_from_display_text() {
+        assert_eq!(
+            shift_keywords("shift-classification", "one of your Dreamborn characters."),
+            vec![Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                target_requirement: ShiftTargetRequirement::Classification(
+                    Classification::from_unchecked("Dreamborn".to_owned()),
+                ),
+            }]
+        );
+    }
+
+    #[test]
+    fn unrestricted_shift_is_derived_from_display_text() {
+        assert_eq!(
+            shift_keywords("shift-any", "one of your characters."),
+            vec![Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                target_requirement: ShiftTargetRequirement::Any,
+            }]
+        );
+    }
+
+    #[test]
+    fn unrecognizable_shift_text_fails_naming_the_card() {
+        // The template marker is kept but the restriction is not
+        // recognizable.
+        let cards = SHIFT_CARDS_JSON.replace(
+            "one of your characters named Test Shift.",
+            "one of your characters or items.",
+        );
+        let error = map_shift_card("shift-unrecognizable", &cards).err().expect("refused");
+        assert!(error.contains("unrecognizable Shift target requirement"), "{error}");
+        assert!(error.contains("Test Shift"), "{error}");
+
+        // The template marker itself is missing.
+        let cards = SHIFT_CARDS_JSON.replace(
+            "on top of one of your characters named Test Shift.",
+            "on top of a character you control.",
+        );
+        let error = map_shift_card("shift-no-marker", &cards).err().expect("refused");
+        assert!(error.contains("Shift reminder states no target requirement"), "{error}");
+        assert!(error.contains("Test Shift"), "{error}");
+
+        // No printed reminder at all is equally unrecognizable.
+        let cards = SHIFT_CARDS_JSON.replace(
+            " (You may pay 2 {I} to play this on top of one of your characters named Test Shift.)",
+            "",
+        );
+        let error = map_shift_card("shift-no-reminder", &cards).err().expect("refused");
+        assert!(error.contains("carries no printed reminder"), "{error}");
+        assert!(error.contains("Test Shift"), "{error}");
+    }
+
+    #[test]
+    fn unknown_classification_in_shift_text_fails_naming_the_card() {
+        let cards = SHIFT_CARDS_JSON
+            .replace("one of your characters named Test Shift.", "one of your Made-Up characters.");
+        let error = map_shift_card("shift-unknown-classification", &cards).err().expect("refused");
+        assert!(error.contains("unknown classification"), "{error}");
+        assert!(error.contains("Made-Up"), "{error}");
+        assert!(error.contains("Test Shift"), "{error}");
+    }
+
+    #[test]
+    fn resist_imports_with_its_printed_value() {
+        let map = |label: &str, cards: &str, abilities: &str| -> Vec<Keyword> {
+            let research_dir = fixture::temp_dir(label);
+            fixture::write_snapshot(&research_dir.join("set-2"), 2, cards, abilities)
+                .expect("fixture");
+            let imported = super::map_snapshot(
+                &crate::snapshot::load_snapshot(&research_dir, 2).expect("loads"),
+            )
+            .expect("maps");
+            let _ = std::fs::remove_dir_all(&research_dir);
+            imported[0].definition.keywords.clone()
+        };
+        assert_eq!(
+            map("resist-one", RESIST_CARDS_JSON, RESIST_ABILITIES_JSON),
+            vec![Keyword::Resist(1)]
+        );
+        let cards = RESIST_CARDS_JSON
+            .replace("Resist +1", "Resist +2")
+            .replace("reduced by 1.", "reduced by 2.");
+        let abilities =
+            RESIST_ABILITIES_JSON.replace("\"keywordValueNumber\":1", "\"keywordValueNumber\":2");
+        assert_eq!(map("resist-two", &cards, &abilities), vec![Keyword::Resist(2)]);
     }
 
     #[test]

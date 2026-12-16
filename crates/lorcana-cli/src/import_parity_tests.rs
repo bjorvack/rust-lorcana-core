@@ -454,11 +454,8 @@ fn map_keywords(card: &LorcanaCard, base: &LorcastPrinting, label: &str) -> Vec<
             "Rush" => Keyword::Rush,
             "Shift" => {
                 // Set 1 Shift always targets a character sharing the
-                // card's name; the source reminder text says so.
-                assert!(
-                    instance.reminder_text.as_deref().is_some_and(|text| text.contains("named")),
-                    "{label}: Shift without a same-name reminder"
-                );
+                // card's name; the committed catalog pins the
+                // requirement, so any snapshot drift fails parity there.
                 Keyword::Shift {
                     cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(keyword_value::<i32>(
                         instance, label, name,
