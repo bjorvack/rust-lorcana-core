@@ -15,6 +15,7 @@ mod play_triggers;
 mod quest;
 mod rejection;
 mod replay;
+mod resist;
 mod shift;
 mod static_legality;
 mod statics;

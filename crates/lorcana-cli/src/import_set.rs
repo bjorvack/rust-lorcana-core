@@ -1008,6 +1008,7 @@ fn imported_family(definition: &CardDefinition) -> Vec<Family> {
             KeywordKind::Evasive => Family::Evasive,
             KeywordKind::Reckless => Family::Reckless,
             KeywordKind::Rush => Family::Rush,
+            KeywordKind::Resist => Family::Resist,
             KeywordKind::Singer => Family::Singer,
             KeywordKind::Support => Family::Support,
             KeywordKind::Ward => Family::Ward,

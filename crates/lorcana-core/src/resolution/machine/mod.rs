@@ -11,8 +11,8 @@
 use self::matching::object_ref_from;
 use super::error::ResolutionError;
 use super::step::{
-    ChoiceRequest, EffectCursor, EffectFrame, FrameOutcomeBinding, PendingChoice, PendingPayment,
-    ResolutionOutcome, ResolutionStep, SelectionAction,
+    ChoiceRequest, DamageDelivery, EffectCursor, EffectFrame, FrameOutcomeBinding, PendingChoice,
+    PendingPayment, ResolutionOutcome, ResolutionStep, SelectionAction,
 };
 use crate::expression::ability::{ConditionTiming, TriggeredAbility};
 use crate::expression::cost::CostExpr;
@@ -988,6 +988,7 @@ impl Resolver {
                     &target,
                     &amount,
                     source_object,
+                    DamageDelivery::Dealt,
                     bind,
                     step_id,
                     cursor,
@@ -999,9 +1000,17 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::PutDamage { target, amount, bind } => {
-                if let Some(step) = self
-                    .damage_step(&target, &amount, None, bind, step_id, cursor, &context, state)?
-                {
+                if let Some(step) = self.damage_step(
+                    &target,
+                    &amount,
+                    None,
+                    DamageDelivery::Put,
+                    bind,
+                    step_id,
+                    cursor,
+                    &context,
+                    state,
+                )? {
                     return Ok(ClauseFlow::Yield(Box::new(step)));
                 }
                 Ok(ClauseFlow::Continue)

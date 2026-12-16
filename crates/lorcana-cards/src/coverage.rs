@@ -120,6 +120,8 @@ pub enum Family {
     Reckless,
     /// Rush behavior.
     Rush,
+    /// Resist behavior.
+    Resist,
     /// Singer behavior.
     Singer,
     /// Support behavior.
@@ -150,6 +152,7 @@ impl Family {
             Self::Evasive => "Evasive",
             Self::Reckless => "Reckless",
             Self::Rush => "Rush",
+            Self::Resist => "Resist",
             Self::Singer => "Singer",
             Self::Support => "Support",
             Self::Ward => "Ward",

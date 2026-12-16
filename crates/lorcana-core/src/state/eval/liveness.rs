@@ -433,6 +433,37 @@ impl GameState {
         Ok(total)
     }
 
+    /// The total Resist on `object`: every active instance contributes its
+    /// own reduction (CR 8.8.1; CR 8.1.2 valued keywords stack).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a grant duration cannot be evaluated.
+    pub fn resist_total(&self, object: ObjectInstanceId) -> Result<i32, GameStateError> {
+        let mut total: i32 = 0;
+        if let Some(definition) = self.definition_of_object(object) {
+            for keyword in &definition.keywords {
+                if let Keyword::Resist(amount) = keyword {
+                    total = total.saturating_add(*amount);
+                }
+            }
+        }
+        for grant in self.modifier_registry.keyword_grants.values() {
+            if grant.target != object || !self.is_keyword_grant_active(grant)? {
+                continue;
+            }
+            if let Keyword::Resist(amount) = &grant.keyword {
+                total = total.saturating_add(*amount);
+            }
+        }
+        for keyword in self.static_keyword_instances(object, KeywordKind::Resist, 0)? {
+            if let Keyword::Resist(amount) = keyword {
+                total = total.saturating_add(*amount);
+            }
+        }
+        Ok(total)
+    }
+
     pub(super) fn count_events(
         &self,
         query: &EventQuery,

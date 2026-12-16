@@ -412,8 +412,9 @@ keyword limiters — Evasive (CR 8.6.1) and the Bodyguard must-challenge
 limiter (CR 8.3.3) against the declared pair, Rush overriding only the
 drying restriction (CR 8.9.1) — resolves declaration triggers through a bag
 barrier, then calculates damage — negative strength counts as zero, the
-challenger's Challenger bonus applies only here (CR 8.5.1) — applies both
-participants' damage simultaneously, and runs the game-state check and bag
+challenger's Challenger bonus applies only here (CR 8.5.1), and the
+victim's Resist reduces the amount dealt to it before it is placed
+(CR 8.8.1) — applies both participants' damage simultaneously, and runs the game-state check and bag
 barrier before the challenge ends (CR 4.6). A participant removed before
 the damage step ends the challenge without damage; readying a challenger
 does not remove it (CR 4.6.4.4, CR 4.6.9). Reckless blocks questing

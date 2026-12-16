@@ -14,7 +14,7 @@ use crate::expression::values::{
     Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
 };
 use crate::resolution::error::ResolutionError;
-use crate::resolution::step::{EffectCursor, ResolutionStep, SelectionAction};
+use crate::resolution::step::{DamageDelivery, EffectCursor, ResolutionStep, SelectionAction};
 use crate::state::events::EventCause;
 use crate::state::planner::{pay_cost, DeterministicChoices, PaymentChoices, PaymentContext};
 use crate::state::queue::EffectContext;
@@ -336,6 +336,7 @@ impl Resolver {
         target: &ObjectTarget,
         amount: &AmountSpec,
         source: Option<ObjectInstanceId>,
+        delivery: DamageDelivery,
         bind: Option<BindingId>,
         step_id: EffectStepId,
         cursor: &mut EffectCursor,
@@ -353,7 +354,7 @@ impl Resolver {
             let step = self.card_selection_step(
                 selection,
                 bind,
-                Some(SelectionAction::Damage { amount, source }),
+                Some(SelectionAction::Damage { amount, source, delivery }),
                 cursor,
                 state,
             )?;
@@ -367,7 +368,7 @@ impl Resolver {
         };
         let evaluated = self.evaluate_value(expr, context, state)?;
         let damage = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
-        let total = Self::apply_damage(&objects, damage, source, context, state)?;
+        let total = Self::apply_damage(&objects, damage, source, delivery, context, state)?;
         let affected_cards = Self::top_cards_of(&objects, state);
         self.record_outcome(step_id, |outcome| {
             outcome.amount_gained = i64::from(total);
@@ -378,16 +379,31 @@ impl Resolver {
     }
 
     /// Applies `amount` damage to each object, returning the total actually
-    /// dealt, with one provenance-bearing event for the batch.
+    /// dealt, with one provenance-bearing event for the batch. Dealt damage
+    /// is reduced per object by that object's Resist before it is placed;
+    /// put damage is not (CR 8.8.1, CR 8.8.3).
     pub(super) fn apply_damage(
         objects: &[ObjectInstanceId],
         amount: u32,
         source: Option<ObjectInstanceId>,
+        delivery: DamageDelivery,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<u32, ResolutionError> {
         let mut total: u32 = 0;
         for object in objects {
+            // CR 8.8.1: the victim's total effective Resist reduces the
+            // damage dealt to it (CR 1.9.4.2), floored at zero; reduced to
+            // zero means no damage (CR 8.8.2). Each application reads the
+            // pre-application amount once, so two deals are each reduced
+            // independently.
+            let amount = match delivery {
+                DamageDelivery::Dealt => {
+                    let resist = state.resist_total(*object)?;
+                    amount.saturating_sub(u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
+                }
+                DamageDelivery::Put => amount,
+            };
             let Some(game_object) = state.objects.get_mut(object) else { continue };
             let before = game_object.damage;
             game_object.damage = before.saturating_add(amount);

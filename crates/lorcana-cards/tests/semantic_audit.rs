@@ -631,6 +631,69 @@ fn only_characters_can_receive_a_granted_keyword_effect() {
 }
 
 #[test]
+fn resist_is_a_character_only_keyword() {
+    // An intrinsic Resist on a non-character kind fails with the
+    // character-only diagnostic (CR 8.8.1 defines Resist for characters).
+    let mut item_definition = item();
+    item_definition.keywords = vec![Keyword::Resist(1)];
+    let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &item_definition);
+    assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+    assert!(diagnostics[0].message.contains("character"), "{}", diagnostics[0].message);
+
+    // An effect grant of Resist to a target that can select a
+    // non-character is rejected the same way.
+    let resist_grant = |kind: KindFilter| EffectExpr::GrantKeyword {
+        target: ObjectRef::Select(Box::new(selection(query(Zone::Play, kind)))),
+        keyword: Keyword::Resist(1),
+        duration: Duration::UntilStartOfNextTurn(PlayerRef::You),
+    };
+    for grantable in [KindFilter::Any, KindFilter::Item] {
+        let mut character_definition = character();
+        character_definition.effects = vec![resist_grant(grantable)];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &character_definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+        assert!(
+            diagnostics[0].message.contains("Resist can only be granted to characters"),
+            "{}",
+            diagnostics[0].message
+        );
+    }
+
+    // A character-targeted grant is the supported shape.
+    let mut character_definition = character();
+    character_definition.effects = vec![resist_grant(KindFilter::Character)];
+    assert_eq!(
+        validate_kind_semantics(Path::new("cards/x.ron"), &character_definition),
+        Vec::new()
+    );
+}
+
+#[test]
+fn a_granted_resist_instance_must_be_positive() {
+    let static_grant = |amount: i32| {
+        static_ability(StaticModifier::GrantKeyword {
+            target: StaticTarget::Source,
+            keyword: Keyword::Resist(amount),
+        })
+    };
+    let mut definition = character();
+    definition.abilities = vec![AbilityExpr::Static(Box::new(static_grant(0)))];
+    let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+    assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
+
+    let effect_grant = |amount: i32| EffectExpr::GrantKeyword {
+        target: ObjectRef::ThisCard,
+        keyword: Keyword::Resist(amount),
+        duration: Duration::ThisTurn,
+    };
+    definition.abilities = Vec::new();
+    definition.effects = vec![effect_grant(-1)];
+    let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+    assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
+    assert!(diagnostics[0].message.contains("-1"), "{}", diagnostics[0].message);
+}
+
+#[test]
 fn actions_cannot_banish_themselves_as_permanents() {
     let banish = |target: ObjectTarget| EffectExpr::Banish { target, bind: None };
 

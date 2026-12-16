@@ -304,6 +304,18 @@ pub enum ChoiceAnswer {
     Replacement(crate::state::EffectInstanceId),
 }
 
+/// Whether a damage application deals or puts the damage (CR 1.9.2.1).
+///
+/// Resist reduces damage dealt to an object (CR 8.8.1); damage put on or
+/// moved onto the object is unaffected (CR 8.8.3).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DamageDelivery {
+    /// The damage is dealt to the object; Resist reduces it (CR 8.8.1).
+    Dealt,
+    /// The damage is put on the object; Resist does not apply (CR 8.8.3).
+    Put,
+}
+
 /// What a resolved card selection does with the answered cards.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SelectionAction {
@@ -328,6 +340,8 @@ pub enum SelectionAction {
         amount: u32,
         /// The damage source, when one exists.
         source: Option<crate::state::ObjectInstanceId>,
+        /// Whether the damage is dealt (Resist applies) or put (CR 8.8.3).
+        delivery: DamageDelivery,
     },
     /// Banish the answered objects.
     Banish,

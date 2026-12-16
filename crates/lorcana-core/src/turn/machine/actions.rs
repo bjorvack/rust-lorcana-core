@@ -984,6 +984,19 @@ impl TurnMachine {
                         .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
                 };
                 let defender_damage = strength_of(&self.state, defender)?;
+                // CR 8.8.1: the victim's total effective Resist reduces the
+                // damage dealt to it before the counters are placed
+                // (CR 1.9.4.2, CR 4.6.6.1), floored at zero; reduced to zero
+                // means no damage (CR 8.8.2).
+                let resist_of = |state: &GameState, object: ObjectInstanceId| {
+                    state
+                        .resist_total(object)
+                        .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
+                };
+                let challenger_damage =
+                    challenger_damage.saturating_sub(resist_of(&self.state, defender)?);
+                let defender_damage =
+                    defender_damage.saturating_sub(resist_of(&self.state, challenger)?);
                 // CR 4.6.6.2: all damage is dealt simultaneously. The
                 // victim carries a mark of the challenge damage so the
                 // following game state check can attribute a banishment

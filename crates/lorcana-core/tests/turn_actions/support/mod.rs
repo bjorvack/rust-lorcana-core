@@ -138,6 +138,7 @@ pub(crate) struct Fixtures {
     pub(crate) reckless_pinger: CardDefinition,
     pub(crate) rusher: CardDefinition,
     pub(crate) challenger_bonus: CardDefinition,
+    pub(crate) resist_bulwark: CardDefinition,
     pub(crate) supporter: CardDefinition,
     pub(crate) ward: CardDefinition,
     pub(crate) hex: CardDefinition,
@@ -369,6 +370,10 @@ pub(crate) fn fixtures() -> Fixtures {
         [3, 3, 1],
         Keyword::Challenger(2),
     );
+    // Willpower 4 keeps a single reduced hit from banishing, so the
+    // placed damage is observable.
+    let resist_bulwark =
+        with_keyword("bulwark-resistant", "Bulwark", "Resistant", [2, 4, 1], Keyword::Resist(2));
     let supporter = with_keyword("ally-support", "Ally", "Support", [3, 4, 1], Keyword::Support);
     let ward = with_keyword("mystic-ward", "Mystic", "Ward", [2, 3, 1], Keyword::Ward);
     // A targeting action: one chosen character in play gains strength this
@@ -443,6 +448,7 @@ pub(crate) fn fixtures() -> Fixtures {
         reckless_pinger,
         rusher,
         challenger_bonus,
+        resist_bulwark,
         supporter,
         ward,
         hex,
@@ -476,6 +482,7 @@ pub(crate) fn machine() -> (TurnMachine, Fixtures) {
         f.reckless_pinger.clone(),
         f.rusher.clone(),
         f.challenger_bonus.clone(),
+        f.resist_bulwark.clone(),
         f.supporter.clone(),
         f.ward.clone(),
         f.hex.clone(),

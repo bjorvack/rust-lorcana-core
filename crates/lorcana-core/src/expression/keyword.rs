@@ -1,9 +1,9 @@
 //! Typed keyword instances.
 //!
 //! Keywords are typed instances with parameters, never strings. Set 1
-//! carries these nine; later keywords are additive variants. Non-`+N`
-//! keywords do not stack: when a duplicate applies, the longer-duration
-//! instance wins.
+//! carries nine of these; Set 2 adds Resist; later keywords are additive
+//! variants. Non-`+N` keywords do not stack: when a duplicate applies, the
+//! longer-duration instance wins.
 
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +31,10 @@ pub enum Keyword {
     Reckless,
     /// This character can challenge the turn it is played.
     Rush,
+    /// Damage that would be dealt to this character is reduced by the
+    /// valued amount (CR 8.8.1). Damage put or moved onto the character
+    /// is unaffected (CR 8.8.3).
+    Resist(i32),
     /// Play this character onto an existing one; the cost and target
     /// requirement ride on the instance.
     Shift {
@@ -63,6 +67,8 @@ pub enum KeywordKind {
     Reckless,
     /// See [`Keyword::Rush`].
     Rush,
+    /// See [`Keyword::Resist`].
+    Resist,
     /// See [`Keyword::Shift`].
     Shift,
     /// See [`Keyword::Singer`].
@@ -76,12 +82,13 @@ pub enum KeywordKind {
 impl KeywordKind {
     /// Every keyword family, for snapshots that must preserve the complete
     /// effective keyword set before an object leaves play.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Bodyguard,
         Self::Challenger,
         Self::Evasive,
         Self::Reckless,
         Self::Rush,
+        Self::Resist,
         Self::Shift,
         Self::Singer,
         Self::Support,
@@ -100,6 +107,7 @@ impl Keyword {
             Self::Evasive => KeywordKind::Evasive,
             Self::Reckless => KeywordKind::Reckless,
             Self::Rush => KeywordKind::Rush,
+            Self::Resist(_) => KeywordKind::Resist,
             Self::Shift { .. } => KeywordKind::Shift,
             Self::Singer(_) => KeywordKind::Singer,
             Self::Support => KeywordKind::Support,
@@ -111,7 +119,7 @@ impl Keyword {
     /// keywords stack; every other duplicate grant is deduplicated (CR 8.1.2).
     #[must_use]
     pub const fn is_valued(&self) -> bool {
-        matches!(self, Self::Challenger(_))
+        matches!(self, Self::Challenger(_) | Self::Resist(_))
     }
 }
 
@@ -244,9 +252,11 @@ mod tests {
         assert_eq!(Keyword::Bodyguard.kind(), KeywordKind::Bodyguard);
         assert_eq!(shift.kind(), KeywordKind::Shift);
         assert_eq!(Keyword::Challenger(2).kind(), KeywordKind::Challenger);
+        assert_eq!(Keyword::Resist(2).kind(), KeywordKind::Resist);
         assert_ne!(Keyword::Evasive.kind(), KeywordKind::Ward);
 
         assert!(Keyword::Challenger(2).is_valued());
+        assert!(Keyword::Resist(1).is_valued(), "Resist is a +N keyword (CR 8.8.1)");
         assert!(!shift.is_valued());
         assert!(!Keyword::Singer(3).is_valued());
     }

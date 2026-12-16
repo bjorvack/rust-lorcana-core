@@ -513,6 +513,158 @@ mod tests {
         assert!(matches!(payload.effect, EffectExpr::GainLore { .. }));
     }
 
+    /// The [`play_state`] object's definition carrying a configured
+    /// `Resist(amount)`, for damage-reduction expectations.
+    fn play_state_with_resist(amount: i32) -> (GameState, ObjectInstanceId) {
+        let (mut state, object) = play_state();
+        let definition_id = state
+            .objects
+            .get(&object)
+            .and_then(crate::state::Object::top_instance)
+            .and_then(|top| {
+                state.instances.get(&top).map(|instance| instance.definition_id.clone())
+            })
+            .expect("definition");
+        let mut definition = state.definition(&definition_id).expect("definition").clone();
+        definition.keywords = vec![Keyword::Resist(amount)];
+        state.add_definition(definition);
+        (state, object)
+    }
+
+    #[test]
+    fn dealt_damage_is_reduced_by_the_victims_resist_before_counters() {
+        let (mut state, object) = play_state_with_resist(2);
+        let effect = EffectExpr::DealDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(3))),
+            source: None,
+            bind: Some(BindingId::new("dealt").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(state.objects.get(&object).expect("object").damage, 1);
+        match resolver.context().binding(&BindingId::new("dealt").expect("valid")) {
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 1, "3 dealt minus Resist +2"),
+            other => panic!("expected the reduced dealt amount, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn damage_reduced_to_zero_places_no_damage_and_records_no_event() {
+        let (mut state, object) = play_state_with_resist(2);
+        let effect = EffectExpr::DealDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(1))),
+            source: None,
+            bind: Some(BindingId::new("dealt").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(state.objects.get(&object).expect("object").damage, 0);
+        match resolver.context().binding(&BindingId::new("dealt").expect("valid")) {
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 0, "CR 8.8.2: no damage"),
+            other => panic!("expected the zeroed dealt amount, got {other:?}"),
+        }
+        assert!(
+            !state.events.log.iter().any(|event| event.kind == EventKind::DamageDealt),
+            "a fully reduced deal is no damage at all"
+        );
+    }
+
+    #[test]
+    fn each_deal_is_reduced_separately_before_a_check() {
+        let (mut state, object) = play_state_with_resist(1);
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::DealDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                source: None,
+                bind: None,
+            },
+            EffectExpr::DealDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                source: None,
+                bind: None,
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(
+            state.objects.get(&object).expect("object").damage,
+            2,
+            "each application is reduced by 1 independently (2-1 twice)"
+        );
+    }
+
+    #[test]
+    fn put_damage_bypasses_resist() {
+        let (mut state, object) = play_state_with_resist(1);
+        let effect = EffectExpr::PutDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+            bind: Some(BindingId::new("put").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(
+            state.objects.get(&object).expect("object").damage,
+            2,
+            "damage put on the character is not reduced (CR 8.8.3)"
+        );
+        match resolver.context().binding(&BindingId::new("put").expect("valid")) {
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 2),
+            other => panic!("expected the full put amount, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn moved_damage_bypasses_resist() {
+        let (mut state, object) = play_state_with_resist(1);
+        // A second character carries the damage that is moved.
+        let donor_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create donor");
+        state
+            .place_card(
+                donor_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play donor");
+        let donor = state.object_for_instance(donor_card).expect("donor object");
+        state.objects.get_mut(&donor).expect("donor").damage = 2;
+
+        let effect = EffectExpr::MoveDamage {
+            from: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                BindingId::new("donor").expect("valid"),
+            ))),
+            to: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+            bind: Some(BindingId::new("moved").expect("valid")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.context.bind_cards(BindingId::new("donor").expect("valid"), [donor_card]);
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(
+            state.objects.get(&object).expect("object").damage,
+            2,
+            "damage moved onto the character is not reduced (CR 8.8.3)"
+        );
+        assert_eq!(state.objects.get(&donor).expect("donor").damage, 0);
+        match resolver.context().binding(&BindingId::new("moved").expect("valid")) {
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 2),
+            other => panic!("expected the full moved amount, got {other:?}"),
+        }
+    }
+
     #[test]
     fn game_state_checks_are_scheduled_after_top_level_effects() {
         let (mut state, object) = play_state();
@@ -4655,6 +4807,69 @@ mod trigger_and_bag_tests {
             context_for(victim),
         );
         assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn banishment_provenance_records_resist_from_intrinsic_and_granted_instances() {
+        let resist_filter = BanishedCardFilter {
+            source: BanishedCardSource::Any,
+            owner: None,
+            keyword: Some(KeywordKind::Resist),
+            classifications: None,
+            name: None,
+        };
+        // Intrinsic Resist is part of the victim's effective keyword set.
+        let mut intrinsic = definition_with_trigger(
+            "test-resist-victim",
+            None,
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        );
+        intrinsic.keywords = vec![Keyword::Resist(2)];
+        let (mut state, held, _bear) = hand_state(watcher_with(
+            TriggerExpr::CharacterBanished { filter: resist_filter.clone() },
+            gain(1),
+        ));
+        let _watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &intrinsic, PlayerId::new(2));
+        banish_through_effect(&mut state, victim);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the event's subject_keywords include the intrinsic Resist"
+        );
+
+        // A granted Resist reaches the same provenance before it expires.
+        let plain = definition_with_trigger(
+            "test-plain-victim",
+            None,
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        );
+        let (mut state, held, _bear) = hand_state(watcher_with(
+            TriggerExpr::CharacterBanished { filter: resist_filter },
+            gain(1),
+        ));
+        let _watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &plain, PlayerId::new(2));
+        state
+            .grant_keyword(
+                victim,
+                Keyword::Resist(1),
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(2),
+                None,
+            )
+            .expect("grant resist");
+        banish_through_effect(&mut state, victim);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the event's subject_keywords include the granted Resist"
+        );
     }
 
     #[test]

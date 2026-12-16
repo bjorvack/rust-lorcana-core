@@ -564,6 +564,7 @@ Bodyguard
 Challenger(n)
 Evasive
 Reckless
+Resist(n)
 Rush
 Shift(...)
 Singer(n)
@@ -574,6 +575,8 @@ Ward
 Set 1 only implements its own keywords, but later keywords should be additive.
 
 Some cards grant complete quoted abilities, not just keywords. That requires an `AbilityExpr` and a stable local ability ID. Payment modifiers, play permissions, and prevention effects are also typed rule modifiers.
+
+Resist +N (Set 2) is a static damage reduction on *dealt* damage: damage that would be dealt to the character is reduced by N per effective instance before damage counters are placed, and a reduction to 0 means the character takes no damage (CR 8.8.1, CR 8.8.2, with CR 1.9.2.1, CR 1.9.4.2, and CR 4.6.6.1 fixing when damage is "dealt" and where modifiers apply). Damage put or moved onto the character is not affected (CR 8.8.3), so only the challenge-damage calculation and the `DealDamage` effect path consult the keyword.
 
 Non-`+N` keywords do not stack. If a duplicate keyword effect applies, the longer-duration instance applies and the other does not. See [CR 8.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-8-1-2).
 
@@ -609,6 +612,10 @@ Implementation decisions that refine the semantics above:
   (CR 8.9.1), Challenger adds its bonus in the challenge damage
   calculation only (CR 8.5.1), and Reckless blocks questing and blocks
   declaring the end of the turn while a legal target exists (CR 8.7).
+- Resist is summed as a valued keyword like Challenger: the reduction
+  reads the character's total effective Resist — intrinsic instances,
+  active effect grants, and continuous static grants — on the two
+  damage-deal paths only, floored at zero (CR 8.8.1–8.8.3).
 
 ## Event queries
 

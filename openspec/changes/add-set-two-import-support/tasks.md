@@ -2,18 +2,18 @@
 
 ## 1. Resist keyword type and validation
 
-- [ ] 1.1 Add `Keyword::Resist(i32)` with `KeywordKind::Resist`, valued-instance stacking (`is_valued`), and family/dedup integration; verify `keyword_kinds_identify_the_family_and_valued_keywords_stack`-style unit tests pass with Resist included
-- [ ] 1.2 Generate Resist reminder text from the typed instance ("Resist +N (Damage dealt to this character is reduced by N.)") and verify the reminder-text test covers it
-- [ ] 1.3 Extend semantic validation: Resist is character-only, its value must be positive, and `GrantKeyword` of Resist must target characters only; verify with rejection tests for a non-character intrinsic instance, a non-positive value, and a grant to an item
-- [ ] 1.4 Record `KeywordKind::Resist` in banishment-provenance keyword families and verify an event's `subject_keywords` include Resist where applicable
-- [ ] 1.5 Document Resist in the keyword sections of `docs/expression-semantics.md` (and `docs/card-schema.md` if it enumerates keywords), citing CR 8.8.1–8.8.3
+- [x] 1.1 Add `Keyword::Resist(i32)` with `KeywordKind::Resist`, valued-instance stacking (`is_valued`), and family/dedup integration; verify `keyword_kinds_identify_the_family_and_valued_keywords_stack`-style unit tests pass with Resist included
+- [x] 1.2 Generate Resist reminder text from the typed instance ("Resist +N (Damage dealt to this character is reduced by N.)") and verify the reminder-text test covers it
+- [x] 1.3 Extend semantic validation: Resist is character-only, its value must be positive, and `GrantKeyword` of Resist must target characters only; verify with rejection tests for a non-character intrinsic instance, a non-positive value, and a grant to an item
+- [x] 1.4 Record `KeywordKind::Resist` in banishment-provenance keyword families and verify an event's `subject_keywords` include Resist where applicable
+- [x] 1.5 Document Resist in the keyword sections of `docs/expression-semantics.md` (and `docs/card-schema.md` if it enumerates keywords), citing CR 8.8.1–8.8.3
 
 ## 2. Resist damage reduction
 
-- [ ] 2.1 Implement the shared reduction helper that sums a character's effective Resist (intrinsic + active grants, duration-aware) and apply it on the challenge-damage calculation (CR 4.6.6.1/1.9.4.2) and the `DealDamage` effect path, floored at zero; verify with behavior tests: challenge damage reduced, effect-dealt damage reduced, reduction to zero means no damage, two applications each reduced separately
-- [ ] 2.2 Ensure `PutDamage` and `MoveDamage` operations do NOT apply the reduction (CR 8.8.3); verify with behavior tests that put and moved damage place full damage on a Resist +1 character
-- [ ] 2.3 Test Resist interactions with the keyword machinery: intrinsic + granted instances stack (reduction 3 on +2/+1), a granted Resist expires with its duration ("this turn", "until the start of your next turn"), and Resist survives a Shift onto the character while a Shift away removes it
-- [ ] 2.4 Run `./scripts/check.sh` and resolve any failures before leaving this group
+- [x] 2.1 Implement the shared reduction helper that sums a character's effective Resist (intrinsic + active grants, duration-aware) and apply it on the challenge-damage calculation (CR 4.6.6.1/1.9.4.2) and the `DealDamage` effect path, floored at zero; verify with behavior tests: challenge damage reduced, effect-dealt damage reduced, reduction to zero means no damage, two applications each reduced separately
+- [x] 2.2 Ensure `PutDamage` and `MoveDamage` operations do NOT apply the reduction (CR 8.8.3); verify with behavior tests that put and moved damage place full damage on a Resist +1 character
+- [x] 2.3 Test Resist interactions with the keyword machinery: intrinsic + granted instances stack (reduction 3 on +2/+1), a granted Resist expires with its duration ("this turn", "until the start of your next turn"), and Resist survives a Shift onto the character while a Shift away removes it
+- [x] 2.4 Run `./scripts/check.sh` and resolve any failures before leaving this group
 
 ## 3. Import: Resist, Shift requirements, classifications
 
@@ -25,8 +25,8 @@
 
 ## 4. Set 2 keyword coverage wiring
 
-- [ ] 4.1 Add the behavior tests the `set-two-keywords` coverage requirement names to the card-crate behavior suite, referenced by named tests so a later coverage matrix can cite them
-- [ ] 4.2 Run the full quality gate `./scripts/check.sh` and confirm the completeness report still passes with no Set 1 regressions
+- [x] 4.1 Add the behavior tests the `set-two-keywords` coverage requirement names to the card-crate behavior suite, referenced by named tests so a later coverage matrix can cite them
+- [x] 4.2 Run the full quality gate `./scripts/check.sh` and confirm the completeness report still passes with no Set 1 regressions
 
 ## Workflow follow-up
 

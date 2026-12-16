@@ -371,6 +371,11 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
                 path,
                 "Singer parameter must be at least one",
             )),
+            Keyword::Resist(amount) if *amount <= 0 => diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                format!("Resist parameter {amount} must be positive"),
+            )),
             Keyword::Shift { cost, .. }
                 if matches!(&**cost, lorcana_core::expression::cost::CostExpr::None) =>
             {
@@ -385,6 +390,7 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
             | Keyword::Evasive
             | Keyword::Reckless
             | Keyword::Rush
+            | Keyword::Resist(_)
             | Keyword::Shift { .. }
             | Keyword::Singer(_)
             | Keyword::Support
@@ -556,6 +562,23 @@ mod tests {
         assert_eq!(
             codes(&diagnostics),
             vec![DiagnosticCode::InvalidKeywordParameter, DiagnosticCode::InvalidKeywordParameter,]
+        );
+    }
+
+    #[test]
+    fn resist_parameters_must_be_positive() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        definition.keywords = vec![Keyword::Resist(0)];
+        let diagnostics = validate_card_file(path, &card_file(definition.clone()));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
+
+        definition.keywords = vec![Keyword::Resist(-1)];
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert_eq!(
+            codes(&diagnostics),
+            vec![DiagnosticCode::InvalidKeywordParameter],
+            "a negative Resist would increase damage instead of reducing it"
         );
     }
 

@@ -1706,6 +1706,54 @@ mod tests {
     }
 
     #[test]
+    fn resist_totals_stack_across_configured_and_granted_instances() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let mut def = character_definition("test-bulwark", 3, 4, 1);
+        def.keywords = vec![Keyword::Resist(2)];
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        state
+            .grant_keyword(
+                object,
+                Keyword::Resist(1),
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant one");
+        state
+            .grant_keyword(
+                object,
+                Keyword::Resist(3),
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant three");
+
+        assert_eq!(state.resist_total(object).expect("resist"), 6);
+
+        // The ThisTurn grant expires with its duration; the configured +2
+        // and the indefinite +3 keep reducing (CR 8.1.2).
+        state.advance_turn().expect("advance");
+        assert_eq!(state.resist_total(object).expect("resist"), 5);
+    }
+
+    #[test]
     fn failed_extract_leaves_state_unchanged() {
         let (mut state, first, _) = two_player_play_state();
         let before = state.clone();

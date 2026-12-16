@@ -450,6 +450,9 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
         Keyword::Challenger(amount) => {
             format!("Challenger +{amount} (While challenging, this character gets +{amount} {{S}}.)")
         }
+        Keyword::Resist(amount) => {
+            format!("Resist +{amount} (Damage dealt to this character is reduced by {amount}.)")
+        }
         Keyword::Singer(amount) => {
             format!("Singer {amount} (This character counts as cost {amount} to sing songs.)")
         }
@@ -498,6 +501,10 @@ mod ability_text_tests {
         assert_eq!(
             keyword_reminder_text(&Keyword::Challenger(2), "Goofy"),
             "Challenger +2 (While challenging, this character gets +2 {S}.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Resist(1), "Kronk"),
+            "Resist +1 (Damage dealt to this character is reduced by 1.)"
         );
         assert_eq!(
             keyword_reminder_text(&Keyword::Singer(5), "Goofy"),

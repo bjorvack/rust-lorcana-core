@@ -371,7 +371,7 @@ impl Resolver {
                         )?;
                         Ok(ChoiceFlow::Ran)
                     }
-                    Some(SelectionAction::Damage { amount, source }) => {
+                    Some(SelectionAction::Damage { amount, source, delivery }) => {
                         let context = continuation.top_context();
                         let mut objects = Vec::new();
                         for card in &cards {
@@ -381,7 +381,7 @@ impl Resolver {
                                 }
                             }
                         }
-                        Self::apply_damage(&objects, *amount, *source, &context, state)?;
+                        Self::apply_damage(&objects, *amount, *source, *delivery, &context, state)?;
                         Ok(ChoiceFlow::Ran)
                     }
                     Some(SelectionAction::Exert) => {
@@ -571,10 +571,10 @@ impl Resolver {
                 let context = cursor.top_context();
                 Self::discard_cards(&cards, &context, state)?;
             }
-            SelectionAction::Damage { amount, source } => {
+            SelectionAction::Damage { amount, source, delivery } => {
                 let context = cursor.top_context();
                 let objects = Self::objects_of_cards(&cards, state);
-                Self::apply_damage(&objects, amount, source, &context, state)?;
+                Self::apply_damage(&objects, amount, source, delivery, &context, state)?;
             }
             SelectionAction::Exert => {
                 let context = cursor.top_context();

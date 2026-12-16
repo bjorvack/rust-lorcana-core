@@ -1072,7 +1072,20 @@ fn check_static_modifier(
         // Every keyword is character-shaped; granting one to a non-character
         // kind never carries rules meaning. Questing and singing are
         // character actions, so preventing them is character-only as well.
-        StaticModifier::GrantKeyword { target, .. } | StaticModifier::Prevent { target, .. } => {
+        StaticModifier::Prevent { target, .. } => (target, true),
+        StaticModifier::GrantKeyword { target, keyword } => {
+            // A non-positive granted Resist would silently reduce nothing
+            // (CR 8.8.1); the character-shaped target check below covers
+            // the rest.
+            if let Keyword::Resist(amount) = keyword {
+                if *amount <= 0 {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::InvalidKeywordParameter,
+                        path,
+                        format!("a granted Resist parameter {amount} must be positive"),
+                    ));
+                }
+            }
             (target, true)
         }
         StaticModifier::PaymentReduction { target, .. } => {
@@ -1136,6 +1149,45 @@ fn check_static_modifier(
     }
 }
 
+/// The selection of a grant target whose kind validation can see, when the
+/// target names its cards statically; binding and source references resolve
+/// their kinds only at runtime.
+fn static_selection_of(target: &ObjectRef) -> Option<&CardSelection> {
+    match target {
+        ObjectRef::Select(selection) => Some(selection),
+        _ => None,
+    }
+}
+
+/// Resist reduces damage dealt to a character (CR 8.8.1), so a grant of it
+/// only carries rules meaning on a character target: a statically known
+/// non-character target is rejected, and a non-positive value would
+/// silently reduce nothing.
+fn check_resist_grant(
+    path: &Path,
+    keyword: &Keyword,
+    target: &ObjectRef,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let Keyword::Resist(amount) = keyword else { return };
+    if *amount <= 0 {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidKeywordParameter,
+            path,
+            format!("a granted Resist parameter {amount} must be positive"),
+        ));
+    }
+    let non_character_target = static_selection_of(target)
+        .is_some_and(|selection| selection.query.card_type != KindFilter::Character);
+    if non_character_target {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            "Resist can only be granted to characters",
+        ));
+    }
+}
+
 fn walk_effect(
     path: &Path,
     context: KindContext,
@@ -1176,7 +1228,7 @@ fn walk_effect(
                 check_characteristic(path, context, *characteristic, diagnostics);
             }
         }
-        EffectExpr::GrantKeyword { target, .. } => {
+        EffectExpr::GrantKeyword { target, keyword, .. } => {
             if references_this_definition(target) && !context.is_character() {
                 diagnostics.push(Diagnostic::at_file(
                     DiagnosticCode::CharacterOnlyOperation,
@@ -1184,6 +1236,7 @@ fn walk_effect(
                     "only characters can receive a granted keyword",
                 ));
             }
+            check_resist_grant(path, keyword, target, diagnostics);
         }
         EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. }
             if references_this_definition(target) && !context.has_ready_state() =>
