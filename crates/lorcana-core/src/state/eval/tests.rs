@@ -762,6 +762,8 @@ mod query_tests {
 #[cfg(test)]
 mod duration_tests {
     use super::*;
+    use crate::expression::ability::AbilityExpr;
+    use crate::expression::values::ConditionExpr;
     use crate::schema::CardDefinition;
     use crate::state::player::Player;
     use crate::state::{ApplicationMode, Command, Visibility};
@@ -1066,6 +1068,166 @@ mod duration_tests {
         assert_eq!(state.turn_active_player(3), PlayerId::new(3));
         assert_eq!(state.turn_active_player(4), PlayerId::new(1));
         assert_eq!(state.next_turn_of(PlayerId::new(3), 1).expect("next turn of player 3"), 3);
+    }
+    #[test]
+    fn additional_ink_statics_extend_the_allowance_by_scope() {
+        use crate::expression::ability::{StaticAbility, StaticModifier};
+        use crate::expression::values::PlayerRef as PR;
+
+        let additional = |player_ref: PR| {
+            let mut def = definition("test-patron", 3, 3);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::AdditionalInk { player: player_ref, amount: 2 },
+            }))];
+            def
+        };
+
+        // A static for your side extends your allowance (CR 4.2.3).
+        let (mut state, _) = boosted_state(Duration::ThisTurn);
+        let yours = additional(PR::You);
+        state.add_definition(yours.clone());
+        let your_card = state.create_instance(yours.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                your_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        assert_eq!(state.normal_ink_allowance(PlayerId::new(1)).expect("allowance"), 3);
+
+        // An opponent-scoped static owned by this player does not extend
+        // this player's own allowance.
+        let (mut state, _) = boosted_state(Duration::ThisTurn);
+        let theirs = additional(PR::Opponent);
+        state.add_definition(theirs.clone());
+        let their_card =
+            state.create_instance(theirs.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                their_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        assert_eq!(state.normal_ink_allowance(PlayerId::new(1)).expect("allowance"), 1);
+    }
+
+    #[test]
+    fn card_statics_with_finite_durations_fail_loudly() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+
+        let mut def = definition("test-finite", 3, 3);
+        def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition: None,
+            duration: Duration::ThisTurn,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic: crate::expression::effects::ModifierCharacteristic::Strength,
+                operation: crate::expression::effects::ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))];
+        let (mut state, object) = boosted_state(Duration::ThisTurn);
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let static_object = state.object_for_instance(card).expect("object");
+        assert!(matches!(
+            state.effective_characteristic(static_object, Characteristic::Strength),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        let _ = object;
+    }
+
+    #[test]
+    fn static_conditions_gate_their_application() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+
+        let conditional = |condition: ConditionExpr| {
+            let mut def = definition("test-conditional", 3, 3);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: Some(condition),
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Source,
+                    characteristic: crate::expression::effects::ModifierCharacteristic::Strength,
+                    operation: crate::expression::effects::ModifierOperation::Add,
+                    amount: Box::new(ValueExpr::Fixed(2)),
+                },
+            }))];
+            def
+        };
+
+        // A vacuously false condition never applies its modifier.
+        let (mut state, _object) = boosted_state(Duration::ThisTurn);
+        let false_static = conditional(ConditionExpr::Any(Vec::new()));
+        state.add_definition(false_static.clone());
+        let card =
+            state.create_instance(false_static.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let static_object = state.object_for_instance(card).expect("object");
+        assert_eq!(
+            state
+                .effective_characteristic(static_object, Characteristic::Strength)
+                .expect("strength"),
+            3,
+            "the false condition skips the modifier"
+        );
+
+        // A vacuously true condition applies it.
+        let (mut state, _) = boosted_state(Duration::ThisTurn);
+        let true_static = conditional(ConditionExpr::All(Vec::new()));
+        state.add_definition(true_static.clone());
+        let card = state.create_instance(true_static.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let static_object = state.object_for_instance(card).expect("object");
+        assert_eq!(
+            state
+                .effective_characteristic(static_object, Characteristic::Strength)
+                .expect("strength"),
+            5,
+            "the true condition applies the modifier"
+        );
     }
 }
 

@@ -420,9 +420,11 @@ fn adjust_ink_leaves(node: QuotedCost, remaining: &mut i64) -> QuotedCost {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::expression::ability::StaticAbility;
     use crate::expression::cost::CounterId;
     use crate::expression::values::{
-        CardQuery, CountSource, Distinctness, KindFilter, PlayerRef, Quantity, SelectionVisibility,
+        CardQuery, ConditionExpr, CountSource, Distinctness, KindFilter, PlayerRef, Quantity,
+        SelectionVisibility,
     };
     use crate::schema::{CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::player::Player;
@@ -689,5 +691,219 @@ mod tests {
                 QuotedCost::OneOf(vec![QuotedCost::Ink(0), QuotedCost::Ink(0)])
             ])
         );
+    }
+
+    /// A character definition carrying one static payment reduction.
+    fn reduction_definition(
+        id: &str,
+        target: PaymentReductionTarget,
+        condition: Option<ConditionExpr>,
+        duration: Duration,
+    ) -> CardDefinition {
+        let mut def = definition(id);
+        def.abilities.push(AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition,
+            duration,
+            modifier: StaticModifier::PaymentReduction {
+                target,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        })));
+        def
+    }
+
+    #[test]
+    fn static_payment_reductions_apply_while_their_source_is_in_play() {
+        let (mut state, card, def) = hand_state();
+        // The source in play reduces the next character played from your
+        // hand: the candidate is quoted from its own zone (CR 4.3.6).
+        let source_def = reduction_definition(
+            "test-patron",
+            PaymentReductionTarget::Cards(Box::new(query(Zone::Hand, KindFilter::Character))),
+            None,
+            Duration::IndefiniteWhileSourceInPlay,
+        );
+        state.add_definition(source_def.clone());
+        let source_card =
+            state.create_instance(source_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+
+        let quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
+            .expect("quote");
+        assert_eq!(quoted, QuotedCost::Ink(2));
+
+        // A reduction scoped to the source's own zone does not reach a hand
+        // candidate, so the total keeps its single reduction.
+        let play_source_def = reduction_definition(
+            "test-patron-two",
+            PaymentReductionTarget::Cards(Box::new(query(Zone::Play, KindFilter::Character))),
+            None,
+            Duration::IndefiniteWhileSourceInPlay,
+        );
+        state.add_definition(play_source_def.clone());
+        let play_source_card =
+            state.create_instance(play_source_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                play_source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+
+        let quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
+            .expect("quote");
+        assert_eq!(quoted, QuotedCost::Ink(2));
+    }
+
+    #[test]
+    fn static_payment_reductions_respect_their_condition() {
+        let (mut state, card, def) = hand_state();
+        // An empty Any is vacuously false, so the reduction never qualifies.
+        let source_def = reduction_definition(
+            "test-patron",
+            PaymentReductionTarget::Cards(Box::new(query(Zone::Hand, KindFilter::Character))),
+            Some(ConditionExpr::Any(Vec::new())),
+            Duration::IndefiniteWhileSourceInPlay,
+        );
+        state.add_definition(source_def.clone());
+        let source_card =
+            state.create_instance(source_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+
+        let quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
+            .expect("quote");
+        assert_eq!(quoted, QuotedCost::Ink(3));
+    }
+
+    #[test]
+    fn self_referential_payment_reductions_apply_to_their_own_card() {
+        let (mut state, plain_card, plain_def) = hand_state();
+        let self_def = reduction_definition(
+            "test-cheap-self",
+            PaymentReductionTarget::ThisCard,
+            None,
+            Duration::IndefiniteWhileSourceInPlay,
+        );
+        state.add_definition(self_def.clone());
+        let self_card =
+            state.create_instance(self_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(self_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let self_quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(self_card),
+                Some(&self_def),
+            )
+            .expect("quote");
+        assert_eq!(self_quoted, QuotedCost::Ink(2));
+        let plain_quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(plain_card),
+                Some(&plain_def),
+            )
+            .expect("quote");
+        assert_eq!(plain_quoted, QuotedCost::Ink(3));
+    }
+
+    #[test]
+    fn static_payment_reductions_reject_durations_other_than_while_source_in_play() {
+        let (mut state, card, def) = hand_state();
+        let source_def = reduction_definition(
+            "test-patron",
+            PaymentReductionTarget::Cards(Box::new(query(Zone::Hand, KindFilter::Character))),
+            None,
+            Duration::ThisTurn,
+        );
+        state.add_definition(source_def.clone());
+        let source_card =
+            state.create_instance(source_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        assert!(matches!(
+            state.quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+
+        // The same holds for a self-referential reduction.
+        let self_def = reduction_definition(
+            "test-cheap-self",
+            PaymentReductionTarget::ThisCard,
+            None,
+            Duration::ThisTurn,
+        );
+        assert!(matches!(
+            state.quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&self_def),
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
     }
 }

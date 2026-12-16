@@ -508,3 +508,435 @@ impl GameState {
         self.count_events(query, controller).map(|count| count > 0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::expression::ability::Permission;
+    use crate::expression::values::{Characteristic, ValueExpr, Zone};
+    use crate::schema::{CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::state::events::Command;
+    use crate::state::id::{CardInstanceId, EffectInstanceId, ModifierId};
+    use crate::state::modifier::{AmountTiming, ApplicationMode, ModifierOperation};
+    use crate::state::player::Player;
+    use crate::state::zone::Visibility;
+
+    fn player_one() -> PlayerId {
+        PlayerId::new(1)
+    }
+
+    fn player_two() -> PlayerId {
+        PlayerId::new(2)
+    }
+
+    fn character_definition(id: &str, cost: u8, strength: i32) -> crate::schema::CardDefinition {
+        crate::schema::CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost,
+            inkable: true,
+            kind: CardKind::Character { version: "1".to_string(), strength, willpower: 3, lore: 1 },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn two_player_state() -> GameState {
+        GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state")
+    }
+
+    /// Creates a character for `controller` in play, returning the object id.
+    fn character_in_play(
+        state: &mut GameState,
+        id: &str,
+        controller: PlayerId,
+    ) -> ObjectInstanceId {
+        let definition = character_definition(id, 3, 3);
+        state.add_definition(definition.clone());
+        let card: CardInstanceId =
+            state.create_instance(definition.id, controller).expect("create card");
+        state
+            .place_card(card, Zone::Play, controller, Visibility::FaceUp, Some(controller))
+            .expect("place card");
+        state.object_for_instance(card).expect("in-play object")
+    }
+
+    /// Moves an in-play object to its owner's discard, ending its presence.
+    fn banish(state: &mut GameState, object: ObjectInstanceId) {
+        state
+            .apply_command(&Command::MoveObject {
+                object_id: object,
+                destination: Zone::Discard,
+                destination_owner: player_one(),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish object");
+    }
+
+    fn strength_boost(
+        target: ObjectInstanceId,
+        source: Option<EffectInstanceId>,
+        duration: Duration,
+    ) -> Modifier {
+        Modifier {
+            id: ModifierId::new(9001),
+            target,
+            characteristic: Characteristic::Strength,
+            operation: ModifierOperation::Add,
+            amount: ValueExpr::Fixed(2),
+            resolved_amount: None,
+            timing: AmountTiming::Continuous,
+            source,
+            duration,
+            application_mode: ApplicationMode::AppliedAtResolution,
+            generation_event: None,
+            controller: player_one(),
+            generation_turn: 1,
+            generation_sequence: 0,
+        }
+    }
+
+    #[test]
+    fn indefinite_characteristic_modifier_dies_with_its_source_object() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        let source = character_in_play(&mut state, "test-source", player_one());
+        let effect = state
+            .create_generated_effect(
+                Some(source),
+                player_one(),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("generated effect");
+        let id = state
+            .add_modifier(
+                target,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                AmountTiming::Continuous,
+                Some(effect),
+                Duration::IndefiniteWhileSourceInPlay,
+                ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add modifier");
+        let modifier = state.modifier_registry.characteristic.get(&id).cloned().expect("stored");
+
+        assert!(state.is_modifier_active(&modifier).expect("evaluated"));
+        assert!(!state.is_modifier_expired(&modifier).expect("evaluated"));
+
+        banish(&mut state, source);
+        assert!(
+            !state.is_modifier_active(&modifier).expect("evaluated"),
+            "the modifier stops applying once its source object leaves play"
+        );
+        assert!(
+            state.is_modifier_expired(&modifier).expect("evaluated"),
+            "a dead source ends the duration"
+        );
+    }
+
+    #[test]
+    fn indefinite_modifier_without_a_source_outlives_objects_and_missing_effects_do_not_apply() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+
+        // A generated effect with no source object keeps its modifiers alive.
+        let floating = state
+            .create_generated_effect(
+                None,
+                player_one(),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("generated effect");
+        let sourceless =
+            strength_boost(target, Some(floating), Duration::IndefiniteWhileSourceInPlay);
+        assert!(state.is_modifier_active(&sourceless).expect("evaluated"));
+
+        // A dangling effect reference cannot resolve a source, so the
+        // defensive arm reports the modifier as inactive and expired.
+        let dangling = strength_boost(
+            target,
+            Some(EffectInstanceId::new(999)),
+            Duration::IndefiniteWhileSourceInPlay,
+        );
+        assert!(!state.is_modifier_active(&dangling).expect("evaluated"));
+        assert!(state.is_modifier_expired(&dangling).expect("evaluated"));
+    }
+
+    #[test]
+    fn indefinite_rule_modifier_dies_with_its_source_object() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        let source = character_in_play(&mut state, "test-source", player_one());
+        let effect = state
+            .create_generated_effect(
+                Some(source),
+                player_one(),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("generated effect");
+        let id = state
+            .add_rule_modifier(
+                target,
+                Permission::Quest,
+                Some(effect),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+            )
+            .expect("add rule modifier");
+        let modifier = state.modifier_registry.rule.get(&id).cloned().expect("stored");
+        assert!(state.rule_modifier_prevents(target, Permission::Quest).expect("evaluated"));
+
+        banish(&mut state, source);
+        assert!(
+            !state.rule_modifier_prevents(target, Permission::Quest).expect("evaluated"),
+            "prevention ends when the source object leaves play"
+        );
+        assert!(state.is_rule_modifier_expired(&modifier).expect("evaluated"));
+
+        // A rule modifier with no source outlives every object.
+        state
+            .add_rule_modifier(
+                target,
+                Permission::Challenge,
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+            )
+            .expect("add sourceless rule modifier");
+        assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
+    }
+
+    #[test]
+    fn indefinite_keyword_grant_dies_with_its_source_object() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        let source = character_in_play(&mut state, "test-source", player_one());
+        state
+            .grant_keyword(
+                target,
+                Keyword::Evasive,
+                Some(source),
+                Duration::IndefiniteWhileSourceInPlay,
+                player_one(),
+                None,
+            )
+            .expect("grant keyword");
+        assert!(state.has_keyword(target, KeywordKind::Evasive).expect("evaluated"));
+
+        banish(&mut state, source);
+        assert!(
+            !state.has_keyword(target, KeywordKind::Evasive).expect("evaluated"),
+            "the grant stops applying once its source object leaves play"
+        );
+
+        let dangling = KeywordGrant {
+            id: crate::state::id::KeywordGrantId::new(9002),
+            target,
+            keyword: Keyword::Evasive,
+            source: Some(ObjectInstanceId::new(999)),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            controller: player_one(),
+            created_turn: 1,
+            created_sequence: 0,
+            generation_event: None,
+        };
+        assert!(!state.is_keyword_grant_active(&dangling).expect("evaluated"));
+        assert!(state.is_keyword_grant_expired(&dangling).expect("evaluated"));
+
+        // A grant with no source object outlives every object.
+        state
+            .grant_keyword(
+                target,
+                Keyword::Rush,
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                player_one(),
+                None,
+            )
+            .expect("grant sourceless keyword");
+        assert!(state.has_keyword(target, KeywordKind::Rush).expect("evaluated"));
+    }
+
+    #[test]
+    fn until_start_of_next_turn_rule_modifier_covers_the_referenced_start_phase() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        state
+            .add_rule_modifier(
+                target,
+                Permission::Challenge,
+                None,
+                Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
+                None,
+            )
+            .expect("add rule modifier");
+        assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
+
+        // The opponent of the controller takes turn 2; the prevention holds
+        // through its Start-of-Turn Phase (CR 3.2.1.3) and then ends.
+        state.advance_turn().expect("turn 2");
+        assert_eq!(state.turn.phase, TurnPhase::StartOfTurn);
+        assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
+
+        state.begin_main_phase().expect("turn 2 main");
+        assert!(!state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
+    }
+
+    #[test]
+    fn until_start_of_next_turn_keyword_grant_covers_the_referenced_start_phase() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        state
+            .grant_keyword(
+                target,
+                Keyword::Rush,
+                None,
+                Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
+                player_one(),
+                None,
+            )
+            .expect("grant keyword");
+        assert!(state.has_keyword(target, KeywordKind::Rush).expect("evaluated"));
+
+        state.advance_turn().expect("turn 2");
+        assert!(state.has_keyword(target, KeywordKind::Rush).expect("evaluated"));
+
+        state.begin_main_phase().expect("turn 2 main");
+        assert!(!state.has_keyword(target, KeywordKind::Rush).expect("evaluated"));
+        let grant = state.modifier_registry.keyword_grants.values().next().cloned().expect("grant");
+        assert!(state.is_keyword_grant_expired(&grant).expect("evaluated"));
+    }
+
+    #[test]
+    fn during_next_turn_of_target_controller_modifier_waits_without_ending() {
+        let mut state = two_player_state();
+        // The target is controlled by player 1, so the window opens on turn 3.
+        let target = character_in_play(&mut state, "test-target", player_one());
+        let modifier = strength_boost(target, None, Duration::DuringNextTurnOfTargetController);
+
+        assert!(!state.is_modifier_active(&modifier).expect("evaluated"));
+        assert!(
+            !state.is_modifier_expired(&modifier).expect("evaluated"),
+            "before its window a DuringNextTurn modifier has not ended"
+        );
+
+        state.advance_turn().expect("turn 2");
+        assert!(!state.is_modifier_active(&modifier).expect("evaluated"));
+        assert!(!state.is_modifier_expired(&modifier).expect("evaluated"));
+
+        state.advance_turn().expect("turn 3");
+        assert!(state.is_modifier_active(&modifier).expect("evaluated"));
+        assert!(!state.is_modifier_expired(&modifier).expect("evaluated"));
+
+        state.advance_turn().expect("turn 4");
+        assert!(state.is_modifier_expired(&modifier).expect("evaluated"));
+    }
+
+    #[test]
+    fn during_next_turn_of_target_controller_windows_cover_rule_modifiers_and_keyword_grants() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+        state
+            .add_rule_modifier(
+                target,
+                Permission::Quest,
+                None,
+                Duration::DuringNextTurnOfTargetController,
+                None,
+            )
+            .expect("add rule modifier");
+        state
+            .grant_keyword(
+                target,
+                Keyword::Evasive,
+                None,
+                Duration::DuringNextTurnOfTargetController,
+                player_one(),
+                None,
+            )
+            .expect("grant keyword");
+
+        state.advance_turn().expect("turn 2");
+        assert!(!state.rule_modifier_prevents(target, Permission::Quest).expect("evaluated"));
+        assert!(!state.has_keyword(target, KeywordKind::Evasive).expect("evaluated"));
+
+        state.advance_turn().expect("turn 3");
+        assert!(state.rule_modifier_prevents(target, Permission::Quest).expect("evaluated"));
+        assert!(state.has_keyword(target, KeywordKind::Evasive).expect("evaluated"));
+
+        state.advance_turn().expect("turn 4");
+        assert!(!state.rule_modifier_prevents(target, Permission::Quest).expect("evaluated"));
+        assert!(!state.has_keyword(target, KeywordKind::Evasive).expect("evaluated"));
+    }
+
+    #[test]
+    fn until_consumed_durations_fail_loudly_for_every_modifier_family() {
+        let mut state = two_player_state();
+        let target = character_in_play(&mut state, "test-target", player_one());
+
+        let modifier = strength_boost(target, None, Duration::UntilConsumed);
+        assert!(matches!(
+            state.is_modifier_active(&modifier),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.is_modifier_expired(&modifier),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+
+        let rule = RuleModifier {
+            id: ModifierId::new(9003),
+            target,
+            permission: Permission::Quest,
+            source: None,
+            duration: Duration::UntilConsumed,
+            generation_event: None,
+            controller: player_one(),
+            generation_turn: 1,
+            generation_sequence: 0,
+        };
+        assert!(matches!(
+            state.is_rule_modifier_active(&rule),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.is_rule_modifier_expired(&rule),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+
+        let grant = KeywordGrant {
+            id: crate::state::id::KeywordGrantId::new(9004),
+            target,
+            keyword: Keyword::Evasive,
+            source: None,
+            duration: Duration::UntilConsumed,
+            controller: player_one(),
+            created_turn: 1,
+            created_sequence: 0,
+            generation_event: None,
+        };
+        assert!(matches!(
+            state.is_keyword_grant_active(&grant),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.is_keyword_grant_expired(&grant),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+}

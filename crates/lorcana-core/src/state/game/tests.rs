@@ -4,7 +4,9 @@ use crate::expression::values::{Characteristic, Duration, EventKind, Zone};
 use crate::schema::{CardDefinition, CardDefinitionId};
 
 use crate::state::events::{Command, EventCause, EventRecord};
-use crate::state::id::{CardInstanceId, EventId, ObjectInstanceId, PlayerId};
+use crate::state::id::{
+    CardInstanceId, EffectInstanceId, EventId, ObjectInstanceId, PaymentModifierId, PlayerId,
+};
 use crate::state::keyword::KeywordGrant;
 use crate::state::modifier::{AmountTiming, ApplicationMode, ModifierOperation};
 use crate::state::payment::{PaymentModifier, PaymentModifierScope, PaymentProvenance};
@@ -2334,5 +2336,781 @@ mod tests {
                 .expect("evaluate"),
             0
         );
+    }
+
+    #[test]
+    fn generated_effect_with_a_source_expires_when_the_source_leaves_play() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = "ariel-spectacular-singer".parse::<CardDefinitionId>().expect("valid id");
+        let card = state.create_instance(def, PlayerId::new(1)).expect("create card");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let object = state.object_for_instance(card).expect("in play");
+
+        let effect = state
+            .create_generated_effect(
+                Some(object),
+                PlayerId::new(1),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("effect");
+        let stored = state.durations.generated.get(&effect).cloned().expect("stored");
+        assert!(!state.is_generated_effect_expired(&stored).expect("evaluated"));
+
+        state
+            .move_card(card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+        assert!(
+            state.is_generated_effect_expired(&stored).expect("evaluated"),
+            "a dead source ends an indefinite generated effect"
+        );
+        state.expire_generated_effects().expect("sweep");
+        assert!(!state.durations.generated.contains_key(&effect));
+
+        // A generated effect with no source object outlives every object.
+        let floating = state
+            .create_generated_effect(
+                None,
+                PlayerId::new(1),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("effect");
+        state.expire_generated_effects().expect("sweep");
+        assert!(state.durations.generated.contains_key(&floating));
+    }
+
+    #[test]
+    fn generated_effects_expire_on_their_generation_turn_boundaries() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+
+        let this_turn = state
+            .create_generated_effect(None, PlayerId::new(1), Duration::ThisTurn, None, None)
+            .expect("effect");
+        let until_start = state
+            .create_generated_effect(
+                None,
+                PlayerId::new(1),
+                Duration::UntilStartOfNextTurn(PlayerRef::You),
+                None,
+                None,
+            )
+            .expect("effect");
+        let during_next = state
+            .create_generated_effect(
+                None,
+                PlayerId::new(1),
+                Duration::DuringNextTurn(PlayerRef::You),
+                None,
+                None,
+            )
+            .expect("effect");
+        let until_start_stored =
+            state.durations.generated.get(&until_start).cloned().expect("stored");
+        let during_next_stored =
+            state.durations.generated.get(&during_next).cloned().expect("stored");
+
+        // A ThisTurn effect ends at the first boundary (CR 3.4).
+        state.advance_turn().expect("turn 2");
+        assert!(!state.durations.generated.contains_key(&this_turn));
+
+        // The player's next turn after turn 1 is turn 3: both windows span it.
+        assert!(!state.is_generated_effect_expired(&until_start_stored).expect("evaluated"));
+        assert!(!state.is_generated_effect_expired(&during_next_stored).expect("evaluated"));
+
+        state.advance_turn().expect("turn 3");
+        assert!(
+            !state.is_generated_effect_expired(&until_start_stored).expect("evaluated"),
+            "active through the referenced turn's Start-of-Turn Phase"
+        );
+        assert!(!state.is_generated_effect_expired(&during_next_stored).expect("evaluated"));
+
+        state.begin_main_phase().expect("turn 3 main");
+        assert!(state.is_generated_effect_expired(&until_start_stored).expect("evaluated"));
+        assert!(!state.is_generated_effect_expired(&during_next_stored).expect("evaluated"));
+        state.expire_generated_effects().expect("sweep");
+        assert!(!state.durations.generated.contains_key(&until_start));
+        assert!(state.durations.generated.contains_key(&during_next));
+
+        state.advance_turn().expect("turn 4");
+        assert!(!state.durations.generated.contains_key(&during_next));
+    }
+
+    #[test]
+    fn replacement_with_a_dead_source_does_not_survive_the_expiry_sweep() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = "ariel-spectacular-singer".parse::<CardDefinitionId>().expect("valid id");
+        let card = state.create_instance(def, PlayerId::new(1)).expect("create card");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let object = state.object_for_instance(card).expect("in play");
+        state
+            .move_card(card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+
+        let dangling = state
+            .create_replacement(
+                Some(object),
+                PlayerId::new(1),
+                ConditionExpr::All(Vec::new()),
+                EffectExpr::Sequence(Vec::new()),
+                Duration::IndefiniteWhileSourceInPlay,
+            )
+            .expect("replacement");
+        let sourceless = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                ConditionExpr::All(Vec::new()),
+                EffectExpr::Sequence(Vec::new()),
+                Duration::IndefiniteWhileSourceInPlay,
+            )
+            .expect("replacement");
+
+        state.expire_replacements().expect("sweep");
+        assert!(
+            !state.durations.replacements.contains_key(&dangling),
+            "a replacement whose source object is gone cannot apply again"
+        );
+        assert!(state.durations.replacements.contains_key(&sourceless));
+    }
+
+    #[test]
+    fn replacements_expire_on_their_generation_turn_boundaries() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let applies_to = ConditionExpr::All(Vec::new());
+        let payload = EffectExpr::Sequence(Vec::new());
+
+        let this_turn = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                applies_to.clone(),
+                payload.clone(),
+                Duration::ThisTurn,
+            )
+            .expect("replacement");
+        let until_start = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                applies_to.clone(),
+                payload.clone(),
+                Duration::UntilStartOfNextTurn(PlayerRef::You),
+            )
+            .expect("replacement");
+        let during_next = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                applies_to,
+                payload,
+                Duration::DuringNextTurn(PlayerRef::You),
+            )
+            .expect("replacement");
+
+        state.advance_turn().expect("turn 2");
+        assert!(!state.durations.replacements.contains_key(&this_turn));
+        assert!(state.durations.replacements.contains_key(&until_start));
+        assert!(state.durations.replacements.contains_key(&during_next));
+
+        state.advance_turn().expect("turn 3");
+        assert!(state.durations.replacements.contains_key(&until_start));
+        assert!(state.durations.replacements.contains_key(&during_next));
+
+        state.begin_main_phase().expect("turn 3 main");
+        state.expire_replacements().expect("sweep");
+        assert!(!state.durations.replacements.contains_key(&until_start));
+        assert!(state.durations.replacements.contains_key(&during_next));
+
+        state.advance_turn().expect("turn 4");
+        assert!(!state.durations.replacements.contains_key(&during_next));
+    }
+
+    #[test]
+    fn generation_events_must_exist_and_target_controller_durations_are_rejected() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let object = state.object_for_instance(card).expect("object");
+
+        // Every creation seam validates the generation event against the log.
+        assert!(matches!(
+            state.create_generated_effect(
+                Some(object),
+                PlayerId::new(1),
+                Duration::ThisTurn,
+                None,
+                Some(EventId::new(999))
+            ),
+            Err(GameStateError::UnknownEvent(_))
+        ));
+        assert!(matches!(
+            state.add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                Some(EventId::new(999)),
+            ),
+            Err(GameStateError::UnknownEvent(_))
+        ));
+        assert!(matches!(
+            state.add_rule_modifier(
+                object,
+                crate::expression::ability::Permission::Quest,
+                None,
+                Duration::ThisTurn,
+                Some(EventId::new(999)),
+            ),
+            Err(GameStateError::UnknownEvent(_))
+        ));
+        assert!(matches!(
+            state.grant_keyword(
+                object,
+                Keyword::Evasive,
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                Some(EventId::new(999)),
+            ),
+            Err(GameStateError::UnknownEvent(_))
+        ));
+
+        // Target-controller durations need an affected object; the
+        // objectless creation seams reject them loudly.
+        assert!(matches!(
+            state.create_generated_effect(
+                None,
+                PlayerId::new(1),
+                Duration::DuringNextTurnOfTargetController,
+                None,
+                None
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.create_replacement(
+                None,
+                PlayerId::new(1),
+                ConditionExpr::All(Vec::new()),
+                EffectExpr::Sequence(Vec::new()),
+                Duration::DuringNextTurnOfTargetController,
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn event_queries_scope_by_kind_owner_and_turn() {
+        use crate::expression::values::{EventQuery, PlayerRef};
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+
+        // One command-cause lore event for player 1 on turn 1.
+        state
+            .record_event(
+                EventKind::LoreGained,
+                None,
+                EventCause::Command,
+                PlayerId::new(1),
+                Vec::new(),
+                Vec::new(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("record");
+
+        let counts = |query: EventQuery| {
+            state
+                .evaluate_value(&ValueExpr::EventCount(query), None, None, PlayerId::new(1))
+                .expect("evaluate")
+        };
+        let kind = EventKind::LoreGained;
+        assert_eq!(
+            counts(EventQuery::CountEvents { kind, owner: PlayerRef::You, this_turn: false }),
+            1,
+            "your events count from your perspective"
+        );
+        assert_eq!(
+            counts(EventQuery::CountEvents { kind, owner: PlayerRef::Opponent, this_turn: false }),
+            0,
+            "the opponent's events do not count"
+        );
+        assert_eq!(
+            counts(EventQuery::CountEvents { kind, owner: PlayerRef::Any, this_turn: true }),
+            1,
+            "this-turn scoping keeps a current-turn event"
+        );
+
+        // A different kind never matches.
+        assert_eq!(
+            counts(EventQuery::CountEvents {
+                kind: EventKind::DamageDealt,
+                owner: PlayerRef::Any,
+                this_turn: false
+            }),
+            0
+        );
+
+        // Iterated scopes are invalid outside per-player iteration.
+        assert!(matches!(
+            state.evaluate_value(
+                &ValueExpr::EventCount(EventQuery::CountEvents {
+                    kind: EventKind::LoreGained,
+                    owner: PlayerRef::Iterated,
+                    this_turn: false,
+                }),
+                None,
+                None,
+                PlayerId::new(1),
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn payment_provenance_queries_read_the_recorded_flags() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let payment_id = state.next_payment_id().expect("payment id");
+        state
+            .record_event(
+                EventKind::PaymentApplied,
+                None,
+                EventCause::Command,
+                PlayerId::new(1),
+                Vec::new(),
+                Vec::new(),
+                None,
+                None,
+                None,
+                None,
+                Some(PaymentProvenance {
+                    id: payment_id,
+                    purpose: PaymentPurpose::PlayAction,
+                    used_ink_cards: true,
+                    used_ink_drop_counters: false,
+                }),
+            )
+            .expect("record payment");
+        let ink_paid = state
+            .evaluate_value(
+                &ValueExpr::EventExists(EventQuery::WasPaymentUsed {
+                    payment: PaymentKind::Ink,
+                    purpose: PaymentPurpose::PlayAction,
+                }),
+                None,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("evaluate");
+        assert_eq!(ink_paid, 1);
+        let counters_used = state
+            .evaluate_value(
+                &ValueExpr::EventExists(EventQuery::WasPaymentUsed {
+                    payment: PaymentKind::InkDrop,
+                    purpose: PaymentPurpose::PlayAction,
+                }),
+                None,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("evaluate");
+        assert_eq!(counters_used, 0);
+    }
+
+    #[test]
+    fn payment_modifier_windows_track_the_referenced_players_next_turn() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+
+        let until_start = state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
+            )
+            .expect("add modifier");
+        let during_next = state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::DuringNextTurn(PlayerRef::Opponent),
+            )
+            .expect("add modifier");
+        let until_start = state.payments.modifiers.get(&until_start).cloned().expect("stored");
+        let during_next = state.payments.modifiers.get(&during_next).cloned().expect("stored");
+
+        // The controller's opponent takes the next turn (turn 2).
+        assert!(state.is_payment_modifier_active(&until_start).expect("evaluated"));
+        assert!(!state.is_payment_modifier_active(&during_next).expect("evaluated"));
+        assert!(
+            !state.is_payment_modifier_expired(&during_next).expect("evaluated"),
+            "a BeforeItsWindow payment modifier has not ended"
+        );
+
+        state.advance_turn().expect("turn 2");
+        assert!(
+            state.is_payment_modifier_active(&until_start).expect("evaluated"),
+            "active through the referenced turn's Start-of-Turn Phase"
+        );
+        assert!(state.is_payment_modifier_active(&during_next).expect("evaluated"));
+
+        state.begin_main_phase().expect("turn 2 main");
+        assert!(!state.is_payment_modifier_active(&until_start).expect("evaluated"));
+        assert!(state.is_payment_modifier_expired(&until_start).expect("evaluated"));
+        assert!(
+            state.is_payment_modifier_active(&during_next).expect("evaluated"),
+            "the window spans the whole referenced turn"
+        );
+
+        state.advance_turn().expect("turn 3");
+        assert!(state.is_payment_modifier_expired(&during_next).expect("evaluated"));
+        state.expire_payment_modifiers().expect("sweep");
+        assert!(state.payments.modifiers.is_empty(), "both windows have ended");
+    }
+
+    #[test]
+    fn payment_modifier_with_a_source_dies_when_the_source_leaves_play() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+        let source_card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let source = state.object_for_instance(source_card).expect("in play");
+
+        let effect = state
+            .create_generated_effect(
+                Some(source),
+                PlayerId::new(1),
+                Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
+            )
+            .expect("effect");
+        let id = state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                Some(effect),
+                Duration::IndefiniteWhileSourceInPlay,
+            )
+            .expect("add modifier");
+        let modifier = state.payments.modifiers.get(&id).cloned().expect("stored");
+        assert!(state.is_payment_modifier_active(&modifier).expect("evaluated"));
+
+        state
+            .move_card(source_card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+        assert!(!state.is_payment_modifier_active(&modifier).expect("evaluated"));
+        assert!(state.is_payment_modifier_expired(&modifier).expect("evaluated"));
+
+        // A dangling generated-effect reference never applies, while a
+        // sourceless modifier outlives every object.
+        let scope = PaymentModifierScope::NextCardPlayed { filter: None };
+        let dangling = PaymentModifier {
+            id: PaymentModifierId::new(9001),
+            adjustment: -1,
+            scope: scope.clone(),
+            controller: PlayerId::new(1),
+            source: Some(EffectInstanceId::new(999)),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            created_turn: 1,
+            created_sequence: 0,
+        };
+        assert!(!state.is_payment_modifier_active(&dangling).expect("evaluated"));
+        let sourceless = PaymentModifier {
+            id: PaymentModifierId::new(9002),
+            adjustment: -1,
+            scope: scope.clone(),
+            controller: PlayerId::new(1),
+            source: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            created_turn: 1,
+            created_sequence: 0,
+        };
+        assert!(state.is_payment_modifier_active(&sourceless).expect("evaluated"));
+
+        // Durations whose drivers the payment layer does not model fail loudly.
+        let target_controller = PaymentModifier {
+            id: PaymentModifierId::new(9003),
+            adjustment: -1,
+            scope: scope.clone(),
+            controller: PlayerId::new(1),
+            source: None,
+            duration: Duration::DuringNextTurnOfTargetController,
+            created_turn: 1,
+            created_sequence: 0,
+        };
+        assert!(matches!(
+            state.is_payment_modifier_active(&target_controller),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.is_payment_modifier_expired(&target_controller),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        let conditioned = PaymentModifier {
+            id: PaymentModifierId::new(9004),
+            adjustment: -1,
+            scope,
+            controller: PlayerId::new(1),
+            source: None,
+            duration: Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
+            created_turn: 1,
+            created_sequence: 0,
+        };
+        assert!(matches!(
+            state.is_payment_modifier_active(&conditioned),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn inking_through_a_command_records_an_inked_event() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let events = state
+            .apply_command(&Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Inkwell,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: None,
+            })
+            .expect("ink");
+        assert_eq!(events.len(), 1);
+
+        let event = state.events.log.last().expect("event");
+        assert_eq!(event.kind, EventKind::InkedCard);
+        assert_eq!(event.cause, EventCause::Command);
+        assert_eq!(event.controller, PlayerId::new(1), "the pre-move controller is recorded");
+        assert_eq!(event.affected_cards, vec![card]);
+        assert_eq!(event.source, None, "ink placement creates no in-play object");
+        assert_eq!(event.origin, Some(ZoneLocation { zone: Zone::Hand, owner: PlayerId::new(1) }));
+        assert_eq!(
+            event.destination,
+            Some(ZoneLocation { zone: Zone::Inkwell, owner: PlayerId::new(1) })
+        );
+        assert_eq!(event.turn_number, state.turn.number);
+    }
+
+    #[test]
+    fn object_move_commands_record_the_departure_of_the_whole_stack() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let bottom =
+            state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create bottom");
+        let top = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create top");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bottom");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal top");
+        let object = state.object_for_instance(bottom).expect("object");
+        state
+            .shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(1))
+            .expect("shift");
+
+        let events = state
+            .apply_command(&Command::MoveObject {
+                object_id: object,
+                destination: Zone::Discard,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("move object");
+        assert_eq!(events.len(), 1);
+
+        let event = state.events.log.last().expect("event");
+        assert_eq!(event.kind, EventKind::CardLeftPlay);
+        assert_eq!(event.cause, EventCause::Command);
+        assert_eq!(event.source, Some(object));
+        assert_eq!(event.controller, PlayerId::new(1), "the object's controller is recorded");
+        assert_eq!(event.affected_cards, vec![bottom, top]);
+        assert_eq!(event.origin, Some(ZoneLocation { zone: Zone::Play, owner: PlayerId::new(1) }));
+        assert_eq!(
+            event.destination,
+            Some(ZoneLocation { zone: Zone::Discard, owner: PlayerId::new(1) })
+        );
+        assert!(state.object_for_instance(bottom).is_none(), "the stack left play");
+    }
+
+    #[test]
+    fn extract_top_commands_record_events_with_controller_attribution() {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        // A departure keeps the object's controller for last-known information.
+        let bottom =
+            state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create bottom");
+        let top = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create top");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bottom");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal top");
+        let object = state.object_for_instance(bottom).expect("object");
+        state
+            .shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(1))
+            .expect("shift");
+        state
+            .apply_command(&Command::ExtractTop {
+                object_id: object,
+                destination: Zone::Hand,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceDown,
+                controller: None,
+            })
+            .expect("extract to hand");
+        let event = state.events.log.last().expect("event");
+        assert_eq!(event.kind, EventKind::CardLeftPlay);
+        assert_eq!(event.source, Some(object));
+        assert_eq!(event.controller, PlayerId::new(1), "a departure names the object's controller");
+        assert_eq!(event.affected_cards, vec![top]);
+
+        // A play extraction names the new controller and the object it came from.
+        let replay_card =
+            state.create_instance(def.id.clone(), PlayerId::new(2)).expect("create played");
+        state
+            .place_card(
+                replay_card,
+                Zone::Play,
+                PlayerId::new(2),
+                Visibility::FaceUp,
+                Some(PlayerId::new(2)),
+            )
+            .expect("play for player 2");
+        let replay_object = state.object_for_instance(replay_card).expect("played object");
+        state
+            .apply_command(&Command::ExtractTop {
+                object_id: replay_object,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(2),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(2)),
+            })
+            .expect("extract to play");
+        let event = state.events.log.last().expect("event");
+        assert_eq!(event.kind, EventKind::PlayedCard);
+        assert_eq!(event.controller, PlayerId::new(2), "a play names the new controller");
+        assert_eq!(event.source, Some(replay_object));
+        assert_eq!(event.affected_cards, vec![replay_card]);
+
+        // Playing the extracted card again requires an explicit controller,
+        // which the event then records.
+        let bottom_object = state.object_for_instance(bottom).expect("bottom still in play");
+        state
+            .apply_command(&Command::ExtractTop {
+                object_id: bottom_object,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(1)),
+            })
+            .expect("extract bottom to play");
+        let event = state.events.log.last().expect("event");
+        assert_eq!(event.kind, EventKind::PlayedCard);
+        assert_eq!(event.controller, PlayerId::new(1));
+        assert!(state.object_for_instance(bottom).is_some(), "the card is in play again");
+    }
+
+    #[test]
+    fn view_for_rejects_unknown_players() {
+        let player = Player::new(PlayerId::new(1));
+        let state = GameState::new(0, &[player]).expect("valid state");
+        assert!(matches!(
+            state.view_for(PlayerId::new(9)),
+            Err(GameStateError::UnknownPlayer(id)) if id == PlayerId::new(9)
+        ));
     }
 }
