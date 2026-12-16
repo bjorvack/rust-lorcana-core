@@ -25,6 +25,7 @@ use lorcana_core::schema::{
     Classification, Ink, InkSet, PrintingEntry, PrintingsFile, Rarity, SchemaVersion,
 };
 
+use crate::draft::braced_symbols;
 use crate::snapshot::{
     load_snapshot, LorcanaAbility, LorcanaCard, LorcanaSet, LorcastPrinting, Snapshot,
 };
@@ -72,9 +73,11 @@ fn default_research_dir() -> PathBuf {
 }
 
 /// One snapshot card mapped to typed data.
-struct ImportedCard {
+pub(crate) struct ImportedCard {
     id: CardDefinitionId,
-    definition: CardDefinition,
+    /// The typed definition the import compares against committed data and
+    /// writes for new IDs.
+    pub(crate) definition: CardDefinition,
     /// This card's printings, sorted by collector number.
     printings: Vec<PrintingEntry>,
     /// Padded collector numbers, ascending, for the matrix reference.
@@ -459,12 +462,16 @@ impl RunReport<'_> {
 
 /// Maps every snapshot printing group to one typed card.
 ///
+/// The mapped texts render the research sources' stat glyphs in the
+/// engine's braced notation, so written card files carry the corpus
+/// convention and drift compares normalized to normalized.
+///
 /// # Errors
 ///
 /// Returns an error message naming the card when the research data is
 /// malformed, disagrees with itself, or carries an unknown keyword,
 /// ability type, ink, rarity, or card kind.
-fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, String> {
+pub(crate) fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, String> {
     let lorcana = index_lorcana(&snapshot.lorcana)?;
     let mut groups: BTreeMap<(String, Option<String>), Vec<&LorcastPrinting>> = BTreeMap::new();
     for printing in &snapshot.printings {
@@ -686,13 +693,14 @@ fn map_inks(base: &LorcastPrinting, label: &str) -> Result<InkSet, String> {
 }
 
 /// The action's effect text: the source display text minus the generated
-/// sing reminder, which the song kind produces.
+/// sing reminder, which the song kind produces, with stat glyphs rendered
+/// in the engine's braced notation.
 fn action_text(base: &LorcastPrinting) -> String {
     let text = base.text.as_deref().unwrap_or("");
     let lines: Vec<&str> =
         text.split('\n').filter(|line| !line.starts_with("(A character with cost")).collect();
     if lines.iter().any(|line| !line.trim().is_empty()) {
-        lines.join("\n")
+        braced_symbols(&lines.join("\n"))
     } else {
         String::new()
     }
@@ -866,6 +874,7 @@ fn map_abilities(card: &LorcanaCard, label: &str) -> Result<Vec<AbilityExpr>, St
                 .effect
                 .clone()
                 .or_else(|| instance.full_text.clone())
+                .map(|text| braced_symbols(&text))
                 .unwrap_or_default(),
         });
     }
@@ -884,7 +893,7 @@ fn map_effects(
     if !matches!(kind, CardKind::Action { .. }) {
         return Err(format!("{label}: non-action research entry carries action effects"));
     }
-    Ok(effects.iter().map(|text| EffectExpr::Unencoded { text: text.clone() }).collect())
+    Ok(effects.iter().map(|text| EffectExpr::Unencoded { text: braced_symbols(text) }).collect())
 }
 
 fn map_rarity(source: &str, label: &str) -> Result<Rarity, String> {
@@ -1403,6 +1412,53 @@ mod tests {
         assert_eq!(entry(&matrix, "test-character-plain").status, Status::Encoded);
         assert_eq!(entry(&matrix, "test-character-plain").family.len(), 1);
 
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn import_normalizes_stat_glyphs_in_written_texts() {
+        // The write path renders the research sources' stat glyphs in the
+        // engine's braced notation, so set-2 card files come out consistent
+        // with the set-1 corpus convention; a re-import then compares
+        // normalized to normalized and reports no glyph drift.
+        const CARDS: &str = r#"[
+            {"name":"Glyph Action","version":null,"type":["Action"],"cost":2,"inkwell":true,
+             "ink":"Ruby","classifications":[],"text":"Gain 1 ◊.","keywords":[],
+             "collector_number":"1","rarity":"Common"}
+        ]"#;
+        const ABILITIES: &str = r#"{"cards":[
+            {"fullName":"Glyph Action","rarity":"Common",
+             "abilities":[{"type":"static","name":"GLYPHS",
+               "effect":"This character gets +2 ¤ for each 1 damage on him."}],
+             "effects":["Deal 2 damage to chosen character. ⬡ ⟳"]}
+        ]}"#;
+        let research_dir = fixture::temp_dir("glyph-normalize");
+        let cards_dir = fixture::temp_dir("glyph-normalize-cards");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, CARDS, ABILITIES).expect("fixture");
+
+        let outcome = run(&cards_dir, &research_dir, 1, true, false).expect("runs");
+        assert!(outcome.report.contains("drift findings: 0"), "{}", outcome.report);
+
+        let written = loader::load_card_file(&cards_dir.join("glyph-action.ron")).expect("parses");
+        let names: Vec<&str> =
+            written.definition.abilities.iter().filter_map(AbilityExpr::name).collect();
+        assert_eq!(names, vec!["GLYPHS"]);
+        assert!(
+            matches!(&written.definition.abilities[0], AbilityExpr::Unencoded { text, .. }
+                if text == "This character gets +2 {S} for each 1 damage on him."),
+            "{:?}",
+            written.definition.abilities[0]
+        );
+        assert!(
+            matches!(&written.definition.effects[0], EffectExpr::Unencoded { text }
+                if text == "Deal 2 damage to chosen character. {I} {E}"),
+            "{:?}",
+            written.definition.effects[0]
+        );
+        assert_eq!(written.definition.text, "Gain 1 {L}.");
+
+        let re_import = run(&cards_dir, &research_dir, 1, true, false).expect("re-import runs");
+        assert!(re_import.report.contains("drift findings: 0"), "{}", re_import.report);
         cleanup(&[&research_dir, &cards_dir]);
     }
 

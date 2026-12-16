@@ -49,7 +49,7 @@ import with the card named: research data must never be silently dropped.
 
 | Mode | Writes | Reports |
 | --- | --- | --- |
-| default (dry-run) | nothing | New definitions, printings, and matrix entries; field-level drift against committed data; `missing-ability` and `unknown-ability` findings |
+| default (dry-run) | nothing | New definitions, printings, and matrix entries; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
 | `--write` | new files and entries only | The same findings; differences against existing files, reported but never applied |
 | `--check` | nothing | Ability findings; exits non-zero on any `missing-ability` |
 
@@ -57,7 +57,11 @@ import with the card named: research data must never be silently dropped.
 
 - One new definition file per ID that does not exist yet, with one
   `Unencoded` placeholder (source name, kind, and text) for every
-  non-keyword source ability and action effect.
+  non-keyword source ability and action effect. Placeholder and action
+  texts render the research sources' stat glyphs (`¤`, `◊`, `⬡`, `⟳`) in
+  the engine's braced notation (`{S}`, `{L}`, `{I}`, `{E}`), so imported
+  files carry the same convention as the committed corpus; the raw glyph
+  text stays readable in the pinned snapshot.
 - The per-set printings file `cards/sets/set-N-printings.ron`, created or
   extended with the snapshot's printings.
 - `Pending` matrix entries for the new IDs, appended to
@@ -91,7 +95,8 @@ snapshot wording differs from the printed card, official English card text
 is authoritative; the card-content rules in
 [`set-01-scope.md`](set-01-scope.md) cover interpretation recording. For
 wording that matches a known pattern, `lorcana-cli draft <id>` prints
-suggested typed clauses for a card's unencoded placeholders.
+suggested typed clauses for a card's unencoded placeholders; the echoed
+printed text renders glyphs in the engine's braced notation.
 
 Drafts are output-only by design, and no command exists that writes drafts
 into card files. The retired Python pipeline could paste wording-matched

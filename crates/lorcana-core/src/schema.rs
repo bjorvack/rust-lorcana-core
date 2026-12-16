@@ -473,6 +473,17 @@ impl Classification {
         Self(value)
     }
 
+    /// The registered classification whose value equals `value` ignoring
+    /// ASCII case, so prose-sourced wording resolves the registry's printed
+    /// casing ("seven dwarfs" -> `Seven Dwarfs`).
+    #[must_use]
+    pub fn from_case_insensitive(value: &str) -> Option<Self> {
+        KNOWN_CLASSIFICATIONS
+            .iter()
+            .find(|known| known.eq_ignore_ascii_case(value))
+            .map(|known| Self((*known).to_owned()))
+    }
+
     /// The classification as a string slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -856,6 +867,21 @@ mod tests {
             assert!(Classification::from_unchecked(value.to_owned()).is_known(), "{value}");
         }
         assert!(!Classification::from_unchecked("Made-Up".to_owned()).is_known());
+    }
+
+    #[test]
+    fn case_insensitive_lookup_resolves_the_registered_casing() {
+        assert_eq!(
+            Classification::from_case_insensitive("dragon").as_ref().map(Classification::as_str),
+            Some("Dragon")
+        );
+        assert_eq!(
+            Classification::from_case_insensitive("seven dwarfs")
+                .as_ref()
+                .map(Classification::as_str),
+            Some("Seven Dwarfs")
+        );
+        assert_eq!(Classification::from_case_insensitive("made-up"), None);
     }
 
     #[test]
