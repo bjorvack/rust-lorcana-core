@@ -1119,6 +1119,7 @@ impl Resolver {
                 }
                 let objects = self.resolve_object_target(&target, &context, state)?;
                 let mut affected = Vec::new();
+                let mut banished_cards = Vec::new();
                 for object in objects {
                     let Some(game_object) = state.objects.get(&object) else { continue };
                     let victim_controller = game_object.controller;
@@ -1145,9 +1146,13 @@ impl Resolver {
                             )
                             .map_err(ResolutionError::from)?;
                         affected.push(object);
+                        banished_cards.push(top);
                     }
                 }
-                self.bind_affected(bind, &affected, cursor, state);
+                // The banished cards left play, so the binding holds their
+                // last-known instances (CR 7.1.6): effects referring to
+                // "that card" after a banishment still resolve.
+                self.bind_cards(bind, banished_cards.iter().copied());
                 let affected_cards = Self::top_cards_of(&affected, state);
                 self.record_outcome(step_id, |outcome| {
                     outcome.affected = affected_cards;
