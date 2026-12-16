@@ -667,3 +667,423 @@ impl GameState {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    use crate::expression::keyword::{Keyword, KeywordKind};
+    use crate::expression::values::{
+        BindingId, ComparisonOp, Duration, GroupFilter, GroupRef, NameMatchMode, PrintedCostFilter,
+        StackPosition, StatFilter, StateFilter,
+    };
+    use crate::schema::{CardDefinition, CardKind, CardName, Ink, InkSet};
+    use crate::state::context::{PerPlayerPart, ResolutionContext};
+    use crate::state::player::Player;
+    use crate::state::zone::Visibility;
+
+    fn player_one() -> PlayerId {
+        PlayerId::new(1)
+    }
+
+    fn player_two() -> PlayerId {
+        PlayerId::new(2)
+    }
+
+    fn definition(id: &str, cost: u8, strength: i32, keywords: Vec<Keyword>) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost,
+            inkable: true,
+            kind: CardKind::Character { version: "1".to_string(), strength, willpower: 3, lore: 1 },
+            classifications: vec![],
+            text: String::new(),
+            keywords,
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn query(zone: Zone, filters: impl FnOnce(&mut CardQuery)) -> CardQuery {
+        let mut query = CardQuery {
+            zone,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        };
+        filters(&mut query);
+        query
+    }
+
+    fn hand_card(state: &mut GameState, def: &CardDefinition, owner: PlayerId) -> CardInstanceId {
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), owner).expect("create card");
+        state.place_card(card, Zone::Hand, owner, Visibility::FaceDown, None).expect("deal card");
+        card
+    }
+
+    fn play_card(
+        state: &mut GameState,
+        def: &CardDefinition,
+        controller: PlayerId,
+    ) -> (CardInstanceId, ObjectInstanceId) {
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), controller).expect("create card");
+        state
+            .place_card(card, Zone::Play, controller, Visibility::FaceUp, Some(controller))
+            .expect("play card");
+        let object = state.object_for_instance(card).expect("in-play object");
+        (card, object)
+    }
+
+    #[test]
+    fn keyword_filters_read_grants_in_play_and_printed_keywords_outside() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let hawk = definition("test-hawk", 3, 2, vec![Keyword::Rush]);
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let (hawk_card, _hawk_object) = play_card(&mut state, &hawk, player_one());
+        let (bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        let hawk_in_hand = hand_card(&mut state, &hawk, player_one());
+        let _bear_in_hand = hand_card(&mut state, &bear, player_one());
+
+        // A granted keyword counts in play even without printed support.
+        state
+            .grant_keyword(bear_object, Keyword::Rush, None, Duration::ThisTurn, player_one(), None)
+            .expect("grant rush");
+        let in_play = state
+            .matching_cards(
+                &query(Zone::Play, |q| q.keyword = Some(KeywordKind::Rush)),
+                &EvalScope::state_only(None, None, player_one()),
+            )
+            .expect("match");
+        assert_eq!(in_play.len(), 2, "printed Rush and granted Rush both match");
+        assert!(in_play.contains(&hawk_card));
+        assert!(in_play.contains(&bear_card));
+
+        // Outside play only printed keywords exist; grants never apply there.
+        let in_hand = state
+            .matching_cards(
+                &query(Zone::Hand, |q| q.keyword = Some(KeywordKind::Rush)),
+                &EvalScope::state_only(None, None, player_one()),
+            )
+            .expect("match");
+        assert_eq!(in_hand, vec![hawk_in_hand]);
+    }
+
+    #[test]
+    fn queries_reject_the_bag_and_stack_positions_outside_play() {
+        let mut state = GameState::new(0, &[Player::new(player_one())]).expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let _card = hand_card(&mut state, &bear, player_one());
+        let scope = EvalScope::state_only(None, None, player_one());
+
+        assert!(matches!(
+            state.matching_cards(&query(Zone::Bag, |_| {}), &scope),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.matching_cards(
+                &query(Zone::Hand, |q| q.stack_position = Some(StackPosition::Top)),
+                &scope
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+
+        // A stack position is equally meaningless when filtering a bound group.
+        let mut context = ResolutionContext::new();
+        context.bind_cards(BindingId::new("group").expect("valid id"), []);
+        assert!(matches!(
+            state.matching_cards(
+                &query(Zone::Play, |q| {
+                    q.filter_group = Some(BindingId::new("group").expect("valid id"));
+                    q.stack_position = Some(StackPosition::Top);
+                }),
+                &EvalScope::state_only(None, None, player_one()).with_resolution(&context),
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn iterated_owner_queries_scope_to_the_iterated_player() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let mine = hand_card(&mut state, &bear, player_one());
+        let theirs = hand_card(&mut state, &bear, player_two());
+
+        let hand = query(Zone::Hand, |q| q.owner = PlayerRef::Iterated);
+        let iterated = state
+            .matching_cards(
+                &hand,
+                &EvalScope::state_only(None, None, player_one()).with_iterated(Some(player_two())),
+            )
+            .expect("match");
+        assert_eq!(iterated, vec![theirs]);
+
+        assert!(matches!(
+            state.matching_cards(&hand, &EvalScope::state_only(None, None, player_one())),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        let _ = mine;
+    }
+
+    #[test]
+    fn count_source_counts_bound_card_and_per_player_groups() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let first = hand_card(&mut state, &bear, player_one());
+        let second = hand_card(&mut state, &bear, player_two());
+
+        let mut context = ResolutionContext::new();
+        let cards = BindingId::new("cards").expect("valid id");
+        context.bind_cards(cards.clone(), [first, second]);
+        let parts = BindingId::new("parts").expect("valid id");
+        context.bind_per_player_group(
+            parts.clone(),
+            BTreeMap::from([
+                (player_one(), PerPlayerPart::new()),
+                (player_two(), PerPlayerPart::new()),
+            ]),
+        );
+        let scalar = BindingId::new("scalar").expect("valid id");
+        context.bind_value(scalar.clone(), 3);
+        let players = BindingId::new("players").expect("valid id");
+        context.bind_players(players.clone(), [player_one()]);
+        let scope = EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+
+        let count_of = |group: GroupRef| {
+            state.evaluate_value_with(
+                &ValueExpr::Count(Box::new(CountSource::Group(Box::new(group)))),
+                &scope,
+            )
+        };
+        assert_eq!(count_of(GroupRef::Binding(cards)).expect("count cards"), 2);
+        assert_eq!(
+            count_of(GroupRef::Binding(parts)).expect("count parts"),
+            2,
+            "a per-player group counts its participating players"
+        );
+        assert!(matches!(
+            count_of(GroupRef::Binding(scalar)),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            count_of(GroupRef::Binding(players)),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            count_of(GroupRef::Binding(BindingId::new("missing").expect("valid id"))),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            count_of(GroupRef::AllOpponents),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(count_of(GroupRef::AllPlayers), Err(GameStateError::UnsupportedValue(_))));
+    }
+
+    #[test]
+    fn group_aggregations_project_costs_and_current_characteristics() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let cheap = definition("test-cheap", 3, 2, vec![]);
+        let dear = definition("test-dear", 5, 4, vec![]);
+        let cheap_card = hand_card(&mut state, &cheap, player_one());
+        let (dear_card, dear_object) = play_card(&mut state, &dear, player_one());
+        // A continuous modifier proves the projection reads current values.
+        state
+            .add_modifier(
+                dear_object,
+                Characteristic::Strength,
+                crate::state::modifier::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::modifier::AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                crate::state::modifier::ApplicationMode::AppliedAtResolution,
+                None,
+            )
+            .expect("add modifier");
+
+        let mut context = ResolutionContext::new();
+        let group = BindingId::new("group").expect("valid id");
+        context.bind_cards(group.clone(), [cheap_card, dear_card]);
+        let parts = BindingId::new("parts").expect("valid id");
+        let mut player_parts = BTreeMap::new();
+        let mut affected = PerPlayerPart::new();
+        affected.cards.insert(dear_card);
+        player_parts.insert(player_one(), affected);
+        player_parts.insert(player_two(), PerPlayerPart { cards: BTreeSet::new(), value: 7 });
+        context.bind_per_player_group(parts.clone(), player_parts);
+        let scope = EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+
+        let aggregate = |projection: Projection, group: &BindingId| {
+            state.evaluate_value_with(
+                &ValueExpr::Sum { projection, group: Box::new(GroupRef::Binding(group.clone())) },
+                &scope,
+            )
+        };
+        assert_eq!(
+            aggregate(Projection::Cost, &group).expect("sum costs"),
+            8,
+            "cost projects printed data wherever the card is"
+        );
+        assert_eq!(
+            aggregate(Projection::Strength, &parts).expect("sum strengths"),
+            13,
+            "each affected card projects its current strength; a player affected by zero cards contributes its bound scalar"
+        );
+        assert_eq!(
+            state
+                .evaluate_value_with(
+                    &ValueExpr::CountDistinct {
+                        projection: Projection::Cost,
+                        group: Box::new(GroupRef::Binding(group.clone()))
+                    },
+                    &scope
+                )
+                .expect("distinct costs"),
+            2
+        );
+
+        // A stat projection requires the bound card to be in play.
+        assert!(matches!(
+            aggregate(Projection::Strength, &group),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            aggregate(Projection::Strength, &BindingId::new("missing").expect("valid id")),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        assert!(matches!(
+            state.evaluate_value_with(
+                &ValueExpr::Sum {
+                    projection: Projection::Cost,
+                    group: Box::new(GroupRef::AllOpponents)
+                },
+                &scope
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn state_and_stat_filters_combine_and_read_object_state() {
+        let mut state = GameState::new(0, &[Player::new(player_one())]).expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let hawk = definition("test-hawk", 4, 3, vec![]);
+        let (bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        let (hawk_card, _) = play_card(&mut state, &hawk, player_one());
+        state.objects.get_mut(&bear_object).expect("object").ready = false;
+        state.objects.get_mut(&bear_object).expect("object").damage = 2;
+
+        let scope = EvalScope::state_only(None, None, player_one());
+        let exerted_and_weak = query(Zone::Play, |q| {
+            q.state = Some(StateFilter::Exerted);
+            q.stat = Some(StatFilter {
+                characteristic: Characteristic::Strength,
+                op: ComparisonOp::Less,
+                value: Box::new(ValueExpr::Fixed(5)),
+            });
+        });
+        assert_eq!(
+            state.matching_cards(&exerted_and_weak, &scope).expect("match"),
+            vec![bear_card],
+            "both the state and the stat filter must hold"
+        );
+
+        let undamaged = query(Zone::Play, |q| q.state = Some(StateFilter::Undamaged));
+        assert_eq!(state.matching_cards(&undamaged, &scope).expect("match"), vec![hawk_card]);
+
+        let damaged = query(Zone::Play, |q| q.state = Some(StateFilter::Damaged));
+        assert_eq!(state.matching_cards(&damaged, &scope).expect("match"), vec![bear_card]);
+
+        let strong = query(Zone::Play, |q| {
+            q.stat = Some(StatFilter {
+                characteristic: Characteristic::Strength,
+                op: ComparisonOp::GreaterOrEqual,
+                value: Box::new(ValueExpr::Fixed(3)),
+            });
+        });
+        assert_eq!(state.matching_cards(&strong, &scope).expect("match"), vec![hawk_card]);
+
+        // State and stat filters cannot reach a card outside play.
+        let card_in_hand = hand_card(&mut state, &bear, player_one());
+        let hand_state_query = query(Zone::Hand, |q| q.state = Some(StateFilter::Ready));
+        assert!(matches!(
+            state.matching_cards(&hand_state_query, &scope),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+        let _ = card_in_hand;
+    }
+
+    #[test]
+    fn printed_cost_and_name_filters_read_the_definition() {
+        let mut state = GameState::new(0, &[Player::new(player_one())]).expect("valid state");
+        let cheap = definition("test-cheap", 2, 2, vec![]);
+        let dear = definition("test-dear", 5, 2, vec![]);
+        let cheap_card = hand_card(&mut state, &cheap, player_one());
+        let dear_card = hand_card(&mut state, &dear, player_one());
+        let scope = EvalScope::state_only(None, None, player_one());
+
+        let affordable = query(Zone::Hand, |q| {
+            q.cost = Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 });
+        });
+        assert_eq!(
+            state.matching_cards(&affordable, &scope).expect("match"),
+            vec![cheap_card],
+            "cost filters read printed data, never payment modifiers"
+        );
+
+        let named = query(Zone::Hand, |q| {
+            q.name = Some(crate::expression::values::NameFilter {
+                name: "test-dear".to_owned(),
+                mode: NameMatchMode::PrintedName,
+            });
+        });
+        assert_eq!(state.matching_cards(&named, &scope).expect("match"), vec![dear_card]);
+
+        // A group-membership filter reads the bound card set, in either direction.
+        let mut context = ResolutionContext::new();
+        context.bind_cards(BindingId::new("group").expect("valid id"), [cheap_card]);
+        let scope_with_context =
+            EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+        let member = query(Zone::Hand, |q| {
+            q.group = Some(GroupFilter {
+                group: BindingId::new("group").expect("valid id"),
+                require_member: true,
+            });
+        });
+        assert_eq!(
+            state.matching_cards(&member, &scope_with_context).expect("match"),
+            vec![cheap_card]
+        );
+        let outsider = query(Zone::Hand, |q| {
+            q.group = Some(GroupFilter {
+                group: BindingId::new("group").expect("valid id"),
+                require_member: false,
+            });
+        });
+        assert_eq!(
+            state.matching_cards(&outsider, &scope_with_context).expect("match"),
+            vec![dear_card]
+        );
+    }
+}

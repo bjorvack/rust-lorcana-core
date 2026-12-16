@@ -21,11 +21,13 @@ mod tests {
     use super::*;
     use crate::expression::cost::{CounterId, CounterSelection, ShiftTargetRequirement};
     use crate::expression::keyword::Keyword;
-    use crate::expression::values::{Distinctness, SelectionVisibility};
+    use crate::expression::values::{Distinctness, Duration, SelectionVisibility, StateFilter};
     use crate::schema::{CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet};
+    use crate::state::payment::PaymentModifierScope;
     use crate::state::player::Player;
 
     type TestResult = Result<(), GameStateError>;
+    type FilterCase<'a> = (&'a str, Box<dyn Fn(&mut CardSelection)>);
 
     fn character(id: &str, cost: u8) -> CardDefinition {
         character_with(id, cost, Vec::new())
@@ -844,12 +846,10 @@ mod tests {
         let _ink_second = inkwell_card(&mut state, "test-bear".parse().expect("id"));
         state.add_payment_modifier(
             -1,
-            crate::state::PaymentModifierScope::NextCardPlayed {
-                filter: Some(KindFilter::Character),
-            },
+            PaymentModifierScope::NextCardPlayed { filter: Some(KindFilter::Character) },
             PlayerId::new(1),
             None,
-            crate::expression::values::Duration::ThisTurn,
+            Duration::ThisTurn,
         )?;
         let ctx = play_ctx(PaymentPurpose::PlayCard, card);
 
@@ -891,10 +891,10 @@ mod tests {
         let card = hand_card(&mut state, "test-bear".parse().expect("id"));
         state.add_payment_modifier(
             -1,
-            crate::state::PaymentModifierScope::NextCardPlayed { filter: None },
+            PaymentModifierScope::NextCardPlayed { filter: None },
             PlayerId::new(1),
             None,
-            crate::expression::values::Duration::UntilConsumed,
+            Duration::UntilConsumed,
         )?;
 
         let quoted = state.quote_cost(
@@ -924,10 +924,10 @@ mod tests {
         let card = hand_card(&mut state, "test-bear".parse().expect("id"));
         state.add_payment_modifier(
             -2,
-            crate::state::PaymentModifierScope::NextCardPlayed { filter: None },
+            PaymentModifierScope::NextCardPlayed { filter: None },
             PlayerId::new(1),
             None,
-            crate::expression::values::Duration::UntilConsumed,
+            Duration::UntilConsumed,
         )?;
 
         let option =
@@ -1155,7 +1155,7 @@ mod tests {
             singer,
             Keyword::Singer(5),
             None,
-            crate::expression::values::Duration::ThisTurn,
+            Duration::ThisTurn,
             PlayerId::new(1),
             None,
         )?;
@@ -1539,5 +1539,767 @@ mod tests {
                 "bottom placement is not supported by the payment planner"
             ))
         ));
+    }
+
+    struct ForeignInk(Vec<CardInstanceId>);
+
+    impl PaymentChoices for ForeignInk {
+        fn choose_ink_payment(
+            &mut self,
+            _ready_cards: &[CardInstanceId],
+            _available_counters: u32,
+            _needed: u32,
+        ) -> InkPayment {
+            InkPayment { cards: std::mem::take(&mut self.0), counters: 0 }
+        }
+    }
+
+    struct CounterHeavy(u32);
+
+    impl PaymentChoices for CounterHeavy {
+        fn choose_ink_payment(
+            &mut self,
+            _ready_cards: &[CardInstanceId],
+            _available_counters: u32,
+            needed: u32,
+        ) -> InkPayment {
+            InkPayment { cards: Vec::new(), counters: self.0.min(needed) }
+        }
+    }
+
+    #[test]
+    fn ink_choices_must_name_distinct_ready_ink_cards() {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let ready = inkwell_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let foreign = hand_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        // A chosen ink card outside the ready set fails loudly.
+        let mut foreign_choice = ForeignInk(vec![foreign]);
+        assert!(matches!(
+            pay_cost(&mut state, &ink(1), &ctx, &mut foreign_choice),
+            Err(GameStateError::InvalidMove("ink payment must exert distinct ready ink cards"))
+        ));
+
+        // A duplicate submission fails the same way.
+        let _second =
+            inkwell_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let mut duplicate_choice = ForeignInk(vec![ready, ready]);
+        assert!(matches!(
+            pay_cost(&mut state, &ink(2), &ctx, &mut duplicate_choice),
+            Err(GameStateError::InvalidMove("ink payment must exert distinct ready ink cards"))
+        ));
+
+        // A counter split beyond the available counters fails loudly.
+        let mut over = CounterHeavy(5);
+        assert!(matches!(
+            pay_cost(&mut state, &ink(1), &ctx, &mut over),
+            Err(GameStateError::InvalidMove(
+                "ink payment split does not satisfy the obligation exactly"
+            ))
+        ));
+    }
+
+    #[test]
+    fn facedown_objects_are_not_payment_candidates() {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let facedown = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                facedown,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceDown,
+                Some(PlayerId::new(1)),
+            )
+            .expect("place facedown");
+        let wrong_kind = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(wrong_kind, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        // A facedown in-play object is not in play (CR 5.1.1.4), and a
+        // hand card is not a Play-zone candidate.
+        assert!(matches!(
+            plan_payment(
+                &state,
+                &CostExpr::Banish(Box::new(selection(
+                    Zone::Play,
+                    KindFilter::Character,
+                    Quantity::Exactly(1)
+                ))),
+                &ctx,
+                &mut DeterministicChoices
+            ),
+            Err(GameStateError::InvalidMove("selection does not satisfy its quantity"))
+        ));
+    }
+
+    #[test]
+    fn unsupported_query_filters_fail_loudly_before_candidates_resolve() {
+        let state = two_players();
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        let base = selection(Zone::Play, KindFilter::Character, Quantity::Exactly(1));
+        let cases: Vec<FilterCase> = vec![
+            (
+                "classifications",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.classifications =
+                        Some(vec![Classification::from_unchecked("Dreamborn".to_owned())]);
+                }),
+            ),
+            (
+                "name",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.name = Some(crate::expression::values::NameFilter {
+                        name: "Test Bear".to_string(),
+                        mode: crate::expression::values::NameMatchMode::PrintedName,
+                    });
+                }),
+            ),
+            (
+                "inks",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.inks = Some(InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"));
+                }),
+            ),
+            (
+                "stat",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.stat = Some(crate::expression::values::StatFilter {
+                        characteristic: crate::expression::values::Characteristic::Strength,
+                        op: crate::expression::values::ComparisonOp::Greater,
+                        value: Box::new(ValueExpr::Fixed(1)),
+                    });
+                }),
+            ),
+            (
+                "group",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.group = Some(crate::expression::values::GroupFilter {
+                        group: crate::expression::values::BindingId::new("g").expect("valid"),
+                        require_member: true,
+                    });
+                }),
+            ),
+            (
+                "filter_group",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.filter_group =
+                        Some(crate::expression::values::BindingId::new("g").expect("valid"));
+                }),
+            ),
+            (
+                "exclude",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.exclude =
+                        Some(Box::new(crate::expression::values::ReferenceExpr::Source));
+                }),
+            ),
+            (
+                "stack_position",
+                Box::new(|s: &mut CardSelection| {
+                    s.query.stack_position = Some(crate::expression::values::StackPosition::Top);
+                }),
+            ),
+        ];
+        for (name, apply) in cases {
+            let mut candidate = base.clone();
+            apply(&mut candidate);
+            let planned = plan_payment(
+                &state,
+                &CostExpr::Banish(Box::new(candidate)),
+                &ctx,
+                &mut DeterministicChoices,
+            );
+            assert!(
+                matches!(
+                    planned,
+                    Err(GameStateError::UnsupportedValue(
+                        "card query filter not supported by the payment planner"
+                    ))
+                ),
+                "the {name} filter must fail loudly"
+            );
+        }
+    }
+
+    #[test]
+    fn iterated_owner_scopes_fail_in_payment_queries() {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let _card = hand_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        let mut candidate = selection(Zone::Hand, KindFilter::Any, Quantity::Exactly(1));
+        candidate.query.owner = PlayerRef::Iterated;
+        assert!(matches!(
+            plan_payment(
+                &state,
+                &CostExpr::Discard(Box::new(candidate)),
+                &ctx,
+                &mut DeterministicChoices
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn ready_ink_state_filters_pick_ready_cards_from_the_inkwell() {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let exerted =
+            inkwell_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        state.exert_ink(exerted).expect("exert ink");
+        let ready = inkwell_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        let mut move_ready = selection(Zone::Inkwell, KindFilter::Any, Quantity::Exactly(1));
+        move_ready.query.state = Some(StateFilter::Ready);
+        let plan = plan_payment(
+            &state,
+            &CostExpr::MoveCards {
+                cards: Box::new(move_ready),
+                destination: Zone::Deck,
+                placement: Placement::Top,
+            },
+            &ctx,
+            &mut DeterministicChoices,
+        )
+        .expect("plan");
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::MoveCard {
+                instance: ready,
+                from: Zone::Inkwell,
+                destination: Zone::Deck,
+                zone_owner: PlayerId::new(1),
+                visibility: Visibility::FaceDown,
+                controller: None,
+            }]
+        );
+    }
+
+    #[test]
+    fn reductions_to_zero_ink_reserve_nothing() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let _first = inkwell_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        let hand = hand_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        state
+            .add_payment_modifier(
+                -2,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+            )
+            .expect("add modifier");
+        let ctx = PaymentContext::play(
+            PaymentPurpose::PlayCard,
+            PlayerId::new(1),
+            hand,
+            EventCause::Command,
+        );
+
+        let record = pay_cost(&mut state, &ink(2), &ctx, &mut DeterministicChoices)?;
+        assert!(record.paid_ink_cards.is_empty(), "nothing needed reserving");
+        assert_eq!(record.quoted_ink, 0);
+        assert_eq!(state.available_ink(PlayerId::new(1))?, 1, "the ready ink stayed ready");
+        Ok(())
+    }
+
+    #[test]
+    fn effect_costs_do_not_consume_play_modifiers() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let hand = hand_card(&mut state, "test-bear".parse::<CardDefinitionId>().expect("id"));
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+            )
+            .expect("add modifier");
+        // An effect cost carrying the same source instance is not a card
+        // play, so the modifier neither applies nor is consumed (CR 4.3.6).
+        let ctx = PaymentContext {
+            purpose: PaymentPurpose::EffectCost,
+            controller: PlayerId::new(1),
+            source_instance: Some(hand),
+            source_object: None,
+            exert_eligibility: ExertEligibility::AnyReady,
+            cause: EventCause::Ability,
+        };
+        // The reduction is applied by the quote, but a non-play cost can
+        // never consume the modifier: the play-purpose filter is the net
+        // that keeps "the next card you play" reductions alive (CR 4.3.6).
+        let record = pay_cost(&mut state, &ink(1), &ctx, &mut DeterministicChoices)?;
+        assert_eq!(record.quoted_ink, 0);
+        assert_eq!(record.consumed_modifiers, [] as [PaymentModifierId; 0]);
+        assert_eq!(state.payments.modifiers.len(), 1, "the modifier survives");
+        Ok(())
+    }
+
+    #[test]
+    fn source_exert_plans_the_singer_and_rejects_it_when_not_eligible() -> TestResult {
+        // Singing exerts the singer as the alternate cost (CR 5.4.4.2,
+        // CR 8.11.1): the source object is an identity-claiming resource.
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let (_card, object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            Some(object),
+            EventCause::Ability,
+        );
+
+        let record = pay_cost(&mut state, &CostExpr::ExertSource, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(record.exerted_objects, vec![object]);
+        assert!(!state.objects.get(&object).expect("object").ready);
+
+        // An exerted source cannot exert again for this payment.
+        assert!(matches!(
+            plan_payment(&state, &CostExpr::ExertSource, &ctx, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove("object is not ready"))
+        ));
+
+        // A source that dried this turn cannot exert for a ReadyAndDry
+        // context, but an AnyReady context does not care.
+        state.objects.get_mut(&object).expect("object").ready = true;
+        state.objects.get_mut(&object).expect("object").drying = true;
+        let dry_check = plan_payment(
+            &state,
+            &CostExpr::ExertSource,
+            &ctx.with_eligibility(ExertEligibility::ReadyAndDry),
+            &mut DeterministicChoices,
+        );
+        assert!(matches!(
+            dry_check,
+            Err(GameStateError::InvalidMove(
+                "character is drying and cannot exert for this payment"
+            ))
+        ));
+        assert!(
+            plan_payment(&state, &CostExpr::ExertSource, &ctx, &mut DeterministicChoices).is_ok()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn source_exert_and_card_selections_cannot_claim_the_same_object() {
+        // One payment cannot satisfy two obligations (CR 4.3.2.4): the
+        // exert selection claims the object's top card first, so the
+        // source-exert obligation finds it reserved.
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let (_card, object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            Some(object),
+            EventCause::Ability,
+        );
+        let cost = CostExpr::All(vec![exert_cost(1), CostExpr::ExertSource]);
+
+        assert!(matches!(
+            plan_payment(&state, &cost, &ctx, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove(
+                "source object is already reserved by another cost obligation"
+            ))
+        ));
+    }
+
+    #[test]
+    fn source_banish_plans_a_banish_of_the_source_object() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let (card, object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            Some(object),
+            EventCause::Ability,
+        );
+
+        let record =
+            pay_cost(&mut state, &CostExpr::BanishSource, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(record.selected_cards, vec![card]);
+        assert!(state.zones.cards_in_zone(Zone::Discard, PlayerId::new(1))?.contains(&card));
+        assert!(state.object_for_instance(card).is_none());
+
+        // Without a source object the obligation cannot be planned.
+        let sourceless = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        assert!(matches!(
+            plan_payment(&state, &CostExpr::BanishSource, &sourceless, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove("source-banish cost has no source object"))
+        ));
+        assert!(matches!(
+            plan_payment(&state, &CostExpr::ExertSource, &sourceless, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove("source-exert cost has no source object"))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn lore_costs_resolve_their_player_chooser() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        state.gain_lore(PlayerId::new(1), 4)?;
+        state.gain_lore(PlayerId::new(2), 4)?;
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        // The controller and an explicit You both pay from the controller.
+        for chooser in [Chooser::Controller, Chooser::Specific(PlayerRef::You)] {
+            let cost = CostExpr::LoseLore { player: chooser, amount: ValueExpr::Fixed(1) };
+            let record = pay_cost(&mut state, &cost, &ctx, &mut DeterministicChoices)?;
+            assert_eq!(record.lore_lost, vec![(PlayerId::new(1), 1)]);
+        }
+        assert_eq!(state.lore_of(PlayerId::new(1))?, 2);
+
+        // A specific opponent names the first opponent in turn order.
+        let opponent_cost = CostExpr::LoseLore {
+            player: Chooser::Specific(PlayerRef::Opponent),
+            amount: ValueExpr::Fixed(2),
+        };
+        let record = pay_cost(&mut state, &opponent_cost, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(record.lore_lost, vec![(PlayerId::new(2), 2)]);
+        assert_eq!(state.lore_of(PlayerId::new(2))?, 2);
+
+        // Choosers that need a selection request the cost cannot carry fail
+        // loudly instead of guessing.
+        for chooser in [
+            Chooser::Specific(PlayerRef::Any),
+            Chooser::Specific(PlayerRef::Iterated),
+            Chooser::TriggeringPlayer,
+            Chooser::Random,
+        ] {
+            let cost = CostExpr::LoseLore { player: chooser, amount: ValueExpr::Fixed(1) };
+            assert!(matches!(
+                plan_payment(&state, &cost, &ctx, &mut DeterministicChoices),
+                Err(GameStateError::UnsupportedValue(_))
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn state_filters_narrow_play_candidates() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        // One exerted, damaged bear; one ready, undamaged hawk.
+        let (bear, bear_object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        state.objects.get_mut(&bear_object).expect("object").ready = false;
+        state.objects.get_mut(&bear_object).expect("object").damage = 2;
+        let hawk_id = "test-hawk".parse::<CardDefinitionId>().expect("id");
+        load(&mut state, character("test-hawk", 3));
+        let (hawk, _) = in_play(&mut state, hawk_id);
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        let mut exert_ready = selection(Zone::Play, KindFilter::Character, Quantity::Exactly(1));
+        exert_ready.query.state = Some(StateFilter::Ready);
+        let plan = plan_payment(
+            &state,
+            &CostExpr::Exert(Box::new(exert_ready)),
+            &ctx,
+            &mut DeterministicChoices,
+        )?;
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::ExertObject {
+                object: state.object_for_instance(hawk).expect("hawk object")
+            }]
+        );
+
+        let mut banish_damaged = selection(Zone::Play, KindFilter::Character, Quantity::Exactly(1));
+        banish_damaged.query.state = Some(StateFilter::Damaged);
+        let plan = plan_payment(
+            &state,
+            &CostExpr::Banish(Box::new(banish_damaged)),
+            &ctx,
+            &mut DeterministicChoices,
+        )?;
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::BanishCard { instance: bear, from: Zone::Play }]
+        );
+
+        let mut undamaged = selection(Zone::Play, KindFilter::Character, Quantity::Exactly(1));
+        undamaged.query.state = Some(StateFilter::Undamaged);
+        let plan = plan_payment(
+            &state,
+            &CostExpr::Banish(Box::new(undamaged)),
+            &ctx,
+            &mut DeterministicChoices,
+        )?;
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::BanishCard { instance: hawk, from: Zone::Play }]
+        );
+
+        // No object is both exerted and exert-eligible: the filters
+        // conflict and the payment cannot be planned.
+        let mut exert_exerted = selection(Zone::Play, KindFilter::Character, Quantity::Exactly(1));
+        exert_exerted.query.state = Some(StateFilter::Exerted);
+        assert!(matches!(
+            plan_payment(
+                &state,
+                &CostExpr::Exert(Box::new(exert_exerted)),
+                &ctx,
+                &mut DeterministicChoices
+            ),
+            Err(GameStateError::InvalidMove("selection does not satisfy its quantity"))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn inkwell_and_hand_state_filters_drive_their_own_arms() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        // Inkwell candidates read the exerted-ink set instead of object state.
+        // Cost shapes cannot draw from the inkwell (CR 4.3: discard draws
+        // from hand, exert from play), but MoveCards may act on it.
+        let exerted_ink = inkwell_card(&mut state, "test-bear".parse().expect("id"));
+        state.exert_ink(exerted_ink)?;
+        let mut move_exerted_ink = selection(Zone::Inkwell, KindFilter::Any, Quantity::Exactly(1));
+        move_exerted_ink.query.state = Some(StateFilter::Exerted);
+        let plan = plan_payment(
+            &state,
+            &CostExpr::MoveCards {
+                cards: Box::new(move_exerted_ink),
+                destination: Zone::Deck,
+                placement: Placement::Top,
+            },
+            &ctx,
+            &mut DeterministicChoices,
+        )?;
+        assert_eq!(
+            plan.operations,
+            vec![PaymentOperation::MoveCard {
+                instance: exerted_ink,
+                from: Zone::Inkwell,
+                destination: Zone::Deck,
+                zone_owner: PlayerId::new(1),
+                visibility: Visibility::FaceDown,
+                controller: None,
+            }]
+        );
+
+        // Object state does not exist outside play and the inkwell: a hand
+        // candidate with a state filter fails loudly.
+        let _hand_card = hand_card(&mut state, "test-bear".parse().expect("id"));
+        let mut move_ready_hand = selection(Zone::Hand, KindFilter::Any, Quantity::Exactly(1));
+        move_ready_hand.query.state = Some(StateFilter::Ready);
+        assert!(matches!(
+            plan_payment(
+                &state,
+                &CostExpr::MoveCards {
+                    cards: Box::new(move_ready_hand),
+                    destination: Zone::Deck,
+                    placement: Placement::Top,
+                },
+                &ctx,
+                &mut DeterministicChoices
+            ),
+            Err(GameStateError::UnsupportedValue(
+                "card state filter not supported by the payment planner in this zone"
+            ))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn validate_operation_rejects_stale_or_impossible_operations() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let ink_card = inkwell_card(&mut state, "test-bear".parse().expect("id"));
+        let (card, object) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let hand = hand_card(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+        let validate = |state: &GameState, operation: &PaymentOperation| {
+            plan::validate_operation(state, operation, &ctx)
+        };
+
+        // Ink must still be ready in the inkwell when it is exerted.
+        validate(&state, &PaymentOperation::ExertInk { instance: ink_card })?;
+        state.exert_ink(ink_card)?;
+        assert!(matches!(
+            validate(&state, &PaymentOperation::ExertInk { instance: ink_card }),
+            Err(GameStateError::InvalidMove("ink card is not ready in the inkwell"))
+        ));
+        assert!(matches!(
+            validate(&state, &PaymentOperation::ExertInk { instance: hand }),
+            Err(GameStateError::InvalidMove("ink card is not ready in the inkwell"))
+        ));
+
+        // Counters and lore are re-checked against the candidate state.
+        assert!(matches!(
+            validate(
+                &state,
+                &PaymentOperation::RemoveInkDropCounters { player: PlayerId::new(1), count: 1 }
+            ),
+            Err(GameStateError::InsufficientInkDropCounters { available: 0, requested: 1 })
+        ));
+        assert!(matches!(
+            validate(&state, &PaymentOperation::LoseLore { player: PlayerId::new(9), amount: 1 }),
+            Err(GameStateError::UnknownPlayer(_))
+        ));
+
+        // Objects must still be ready (and dry for ReadyAndDry contexts).
+        validate(&state, &PaymentOperation::ExertObject { object })?;
+        state.objects.get_mut(&object).expect("object").ready = false;
+        assert!(matches!(
+            validate(&state, &PaymentOperation::ExertObject { object }),
+            Err(GameStateError::InvalidMove("object is not ready"))
+        ));
+        state.objects.get_mut(&object).expect("object").ready = true;
+        state.objects.get_mut(&object).expect("object").drying = true;
+        let dry_ctx = ctx.with_eligibility(ExertEligibility::ReadyAndDry);
+        assert!(matches!(
+            plan::validate_operation(&state, &PaymentOperation::ExertObject { object }, &dry_ctx),
+            Err(GameStateError::InvalidMove(
+                "character is drying and cannot exert for this payment"
+            ))
+        ));
+
+        // A card that moved between planning and commit is not paid from its
+        // new location (CR 1.7.6).
+        state.move_card(hand, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)?;
+        let moved_from_planned_zone =
+            PaymentOperation::DiscardCard { instance: hand, from: Zone::Hand };
+        assert!(matches!(
+            plan::validate_operation(&state, &moved_from_planned_zone, &ctx),
+            Err(GameStateError::InvalidMove("card is not in its planned zone"))
+        ));
+        let _ = card;
+        Ok(())
+    }
+
+    #[test]
+    fn quantity_edges_bound_what_a_payment_claims() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-bear", 3));
+        let _first = hand_card(&mut state, "test-bear".parse().expect("id"));
+        let ctx = PaymentContext::for_effect(
+            PaymentPurpose::EffectCost,
+            PlayerId::new(1),
+            None,
+            EventCause::Ability,
+        );
+
+        // Exactly(2) cannot be paid from one candidate.
+        assert!(matches!(
+            plan_payment(
+                &state,
+                &CostExpr::Discard(Box::new(selection(
+                    Zone::Hand,
+                    KindFilter::Any,
+                    Quantity::Exactly(2)
+                ))),
+                &ctx,
+                &mut DeterministicChoices
+            ),
+            Err(GameStateError::InvalidMove("selection does not satisfy its quantity"))
+        ));
+
+        // Between demands its minimum, which one candidate cannot satisfy.
+        let between = CostExpr::Discard(Box::new(selection(
+            Zone::Hand,
+            KindFilter::Any,
+            Quantity::Between { min: 2, max: 3 },
+        )));
+        assert!(matches!(
+            plan_payment(&state, &between, &ctx, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove("selection does not satisfy its quantity"))
+        ));
+
+        let _second = hand_card(&mut state, "test-bear".parse().expect("id"));
+        let _third = hand_card(&mut state, "test-bear".parse().expect("id"));
+
+        // UpTo allows paying nothing at all.
+        let up_to_one =
+            CostExpr::Discard(Box::new(selection(Zone::Hand, KindFilter::Any, Quantity::UpTo(1))));
+        let plan = plan_payment(&state, &up_to_one, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(plan.operations, [] as [PaymentOperation; 0]);
+
+        // AllMatching claims every candidate; AtLeast plans its minimum
+        // from a larger candidate pool.
+        let all_matching = CostExpr::Discard(Box::new(selection(
+            Zone::Hand,
+            KindFilter::Any,
+            Quantity::AllMatching,
+        )));
+        let plan = plan_payment(&state, &all_matching, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(plan.operations.len(), 3);
+
+        let at_least = CostExpr::Discard(Box::new(selection(
+            Zone::Hand,
+            KindFilter::Any,
+            Quantity::AtLeast(2),
+        )));
+        let plan = plan_payment(&state, &at_least, &ctx, &mut DeterministicChoices)?;
+        assert_eq!(plan.operations.len(), 2);
+        Ok(())
     }
 }
