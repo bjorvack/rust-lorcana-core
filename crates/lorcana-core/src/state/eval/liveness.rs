@@ -344,7 +344,7 @@ impl GameState {
         object: ObjectInstanceId,
     ) -> Result<Vec<&KeywordGrant>, GameStateError> {
         let mut grants = Vec::new();
-        for grant in self.modifiers.keyword_grants.values() {
+        for grant in self.modifier_registry.keyword_grants.values() {
             if grant.target == object && self.is_keyword_grant_active(grant)? {
                 grants.push(grant);
             }
@@ -391,7 +391,7 @@ impl GameState {
         {
             return Ok(true);
         }
-        for grant in self.modifiers.keyword_grants.values() {
+        for grant in self.modifier_registry.keyword_grants.values() {
             if grant.target == object
                 && grant.keyword.kind() == kind
                 && self.is_keyword_grant_active(grant)?
@@ -417,7 +417,7 @@ impl GameState {
                 }
             }
         }
-        for grant in self.modifiers.keyword_grants.values() {
+        for grant in self.modifier_registry.keyword_grants.values() {
             if grant.target != object || !self.is_keyword_grant_active(grant)? {
                 continue;
             }

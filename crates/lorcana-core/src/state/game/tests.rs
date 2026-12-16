@@ -703,7 +703,7 @@ mod tests {
         );
 
         state.advance_turn().expect("advance");
-        assert!(state.modifiers.characteristic.is_empty());
+        assert!(state.modifier_registry.characteristic.is_empty());
         assert_eq!(
             state.effective_characteristic(object, Characteristic::Strength).expect("eff after"),
             3
@@ -1364,7 +1364,7 @@ mod tests {
             None,
         );
         assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
-        assert!(state.modifiers.characteristic.is_empty());
+        assert!(state.modifier_registry.characteristic.is_empty());
 
         // Turn-sequenced and event-scoped durations are created and evaluated
         // by the state engine now; see the duration expiry tests.
@@ -1389,7 +1389,7 @@ mod tests {
                 )
                 .expect("turn-sequenced duration is accepted");
         }
-        assert_eq!(state.modifiers.characteristic.len(), 3);
+        assert_eq!(state.modifier_registry.characteristic.len(), 3);
     }
 
     #[test]
@@ -1417,7 +1417,7 @@ mod tests {
         assert!(state.effective_characteristic(first, Characteristic::Strength).is_err());
         assert!(state.expire_modifiers().is_err());
         // The failed expiry leaves the modifier set unchanged.
-        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.modifier_registry.characteristic.len(), 1);
     }
 
     #[test]
@@ -1445,7 +1445,7 @@ mod tests {
         );
 
         state.advance_turn().expect("advance");
-        assert!(state.modifiers.characteristic.is_empty());
+        assert!(state.modifier_registry.characteristic.is_empty());
         assert_eq!(
             state.effective_characteristic(first, Characteristic::Strength).expect("eff after"),
             3
@@ -1545,7 +1545,7 @@ mod tests {
             None,
         );
         assert!(matches!(consumed, Err(GameStateError::UnsupportedValue(_))));
-        assert!(state.modifiers.keyword_grants.is_empty());
+        assert!(state.modifier_registry.keyword_grants.is_empty());
     }
 
     #[test]
@@ -1736,13 +1736,13 @@ mod tests {
                 None,
             )
             .expect("add");
-        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.modifier_registry.characteristic.len(), 1);
 
         state
             .move_object(first, Zone::Discard, PlayerId::new(1), Visibility::FaceUp)
             .expect("move");
 
-        assert!(state.modifiers.characteristic.is_empty());
+        assert!(state.modifier_registry.characteristic.is_empty());
     }
 
     #[test]
@@ -1795,7 +1795,7 @@ mod tests {
             )
             .expect("recorded event is valid provenance");
 
-        let modifier = state.modifiers.characteristic.values().next().expect("modifier");
+        let modifier = state.modifier_registry.characteristic.values().next().expect("modifier");
         assert_eq!(modifier.generation_event, Some(recorded));
     }
 

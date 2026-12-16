@@ -77,7 +77,7 @@ fn an_applied_modifier_keeps_its_resolution_target_set_while_continuous_statics_
         "the later entrant receives the continuous static but not the resolution-captured modifier"
     );
     assert_eq!(
-        machine.state().modifiers.characteristic.len(),
+        machine.state().modifier_registry.characteristic.len(),
         1,
         "no new applied modifier was created"
     );

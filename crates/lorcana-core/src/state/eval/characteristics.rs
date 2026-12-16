@@ -63,7 +63,7 @@ impl GameState {
             .ok_or(GameStateError::UnknownCard(top.instance_id))?;
         let printed = self.printed_characteristic(&instance.definition_id, characteristic)?;
         let mut current = printed;
-        for modifier in self.modifiers.characteristic.values() {
+        for modifier in self.modifier_registry.characteristic.values() {
             if modifier.target != object_id || modifier.characteristic != characteristic {
                 continue;
             }

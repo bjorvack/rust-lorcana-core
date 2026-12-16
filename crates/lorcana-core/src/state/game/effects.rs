@@ -245,7 +245,7 @@ impl GameState {
             self.turn.number,
             self.events.sequence,
         );
-        self.modifiers.characteristic.insert(id, modifier);
+        self.modifier_registry.characteristic.insert(id, modifier);
         Ok(id)
     }
 
@@ -286,7 +286,7 @@ impl GameState {
         let controller = source
             .and_then(|source| self.durations.generated.get(&source))
             .map_or(self.players.active(), |effect| effect.controller);
-        self.modifiers.rule.insert(
+        self.modifier_registry.rule.insert(
             id,
             RuleModifier {
                 id,
@@ -314,7 +314,7 @@ impl GameState {
         object: ObjectInstanceId,
         permission: crate::expression::ability::Permission,
     ) -> Result<bool, GameStateError> {
-        for modifier in self.modifiers.rule.values() {
+        for modifier in self.modifier_registry.rule.values() {
             if modifier.target == object
                 && modifier.permission == permission
                 && self.is_rule_modifier_active(modifier)?
@@ -369,20 +369,20 @@ impl GameState {
         // grant applies, the longer-duration instance applies and the other
         // ceases to exist; equal durations keep the incumbent grant.
         if !keyword.is_valued() {
-            let incumbent = self.modifiers.keyword_grants.values().find_map(|grant| {
+            let incumbent = self.modifier_registry.keyword_grants.values().find_map(|grant| {
                 (grant.target == target && grant.keyword.kind() == keyword.kind())
                     .then_some((grant.id, grant.duration.clone()))
             });
             if let Some((incumbent_id, incumbent_duration)) = incumbent {
                 if crate::state::keyword::duration_outlasts(&duration, &incumbent_duration) {
-                    self.modifiers.keyword_grants.remove(&incumbent_id);
+                    self.modifier_registry.keyword_grants.remove(&incumbent_id);
                 } else {
                     return Ok(incumbent_id);
                 }
             }
         }
         let id = self.id_gens.keyword_grant.next_id()?;
-        self.modifiers.keyword_grants.insert(
+        self.modifier_registry.keyword_grants.insert(
             id,
             KeywordGrant {
                 id,
@@ -534,12 +534,12 @@ impl GameState {
     /// modifier set is left unchanged.
     pub fn expire_modifiers(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for modifier in self.modifiers.characteristic.values() {
+        for modifier in self.modifier_registry.characteristic.values() {
             if !self.is_modifier_expired(modifier)? {
                 alive.insert(modifier.id);
             }
         }
-        self.modifiers.characteristic.retain(|id, _| alive.contains(id));
+        self.modifier_registry.characteristic.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -551,12 +551,12 @@ impl GameState {
     /// modifier set is left unchanged.
     pub fn expire_rule_modifiers(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for modifier in self.modifiers.rule.values() {
+        for modifier in self.modifier_registry.rule.values() {
             if !self.is_rule_modifier_expired(modifier)? {
                 alive.insert(modifier.id);
             }
         }
-        self.modifiers.rule.retain(|id, _| alive.contains(id));
+        self.modifier_registry.rule.retain(|id, _| alive.contains(id));
         Ok(())
     }
 
@@ -569,12 +569,12 @@ impl GameState {
     /// grant set is left unchanged.
     pub fn expire_keyword_grants(&mut self) -> Result<(), GameStateError> {
         let mut alive = BTreeSet::new();
-        for grant in self.modifiers.keyword_grants.values() {
+        for grant in self.modifier_registry.keyword_grants.values() {
             if !self.is_keyword_grant_expired(grant)? {
                 alive.insert(grant.id);
             }
         }
-        self.modifiers.keyword_grants.retain(|id, _| alive.contains(id));
+        self.modifier_registry.keyword_grants.retain(|id, _| alive.contains(id));
         Ok(())
     }
 }

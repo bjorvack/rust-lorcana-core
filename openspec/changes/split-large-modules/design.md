@@ -63,7 +63,7 @@ the public listing.
 | Component | GameState field (new) | Fields moved in (old GameState field → new path) |
 | --- | --- | --- |
 | `EventLog` | `pub events: EventLog` | `event_log` → `events.log`; `event_sequence` → `events.sequence` |
-| `ModifierRegistry` | `pub modifiers: ModifierRegistry` | `modifiers` → `modifiers.characteristic` (name kept; type changes `BTreeMap<ModifierId, Modifier>` → `ModifierRegistry`); `rule_modifiers` → `modifiers.rule`; `keyword_grants` → `modifiers.keyword_grants` |
+| `ModifierRegistry` | `pub modifier_registry: ModifierRegistry` | `modifiers` → `modifier_registry.characteristic` (type changes `BTreeMap<ModifierId, Modifier>` → `ModifierRegistry`; renamed from `modifiers` to `modifier_registry` in the 2026-12-16 amendment below so the registry's type change from the original `BTreeMap` field is visible at every use site); `rule_modifiers` → `modifier_registry.rule`; `keyword_grants` → `modifier_registry.keyword_grants` |
 | `DurationRegistry` | `pub durations: DurationRegistry` | `generated_effects` → `durations.generated`; `replacements` → `durations.replacements` |
 | `PlayerResources` | `pub resources: PlayerResources` | `lore` → `resources.lore`; `ink_drop_counters` → `resources.ink_drop_counters`; `exerted_ink` → `resources.exerted_ink` |
 | `PaymentLedger` | `pub payments: PaymentLedger` | `payment_modifiers` → `payments.modifiers`; `payment_history` → `payments.history` |
@@ -89,9 +89,15 @@ Expected public-api listing delta, and nothing else:
   and auto-trait markers cargo-public-api emits for any public struct).
 - No method, trait, variant, or signature lines change.
 
+Amendment 2026-12-16 (pre-merge review): the `GameState` registry field was
+renamed `modifiers` → `modifier_registry` so its type change from the
+original `BTreeMap` field is loud at every use site (`payments.modifiers`,
+the `PaymentLedger` subfield, keeps its name). The only listing delta beyond
+the table above is the field-name line itself.
+
 ## Risks / Trade-offs
 
-- **Composition churn**: ~150 direct `GameState` field references across eval, planner, both machines and the tests. Mitigation: compiler-guided migration in one isolated commit; suite green and API diff matching the allowlist are the exit criteria.
+- **Composition churn**: ~250 direct `GameState` field references across eval, planner, both machines, the workspace tests and `lorcana-cards` tests. Mitigation: compiler-guided migration in one isolated commit; suite green and API diff matching the allowlist are the exit criteria.
 - **Public-field regrouping is a breaking change** for out-of-crate consumers of `GameState` fields. Verified none exist in the workspace; if external consumers appear, the allowlist documents exactly what moved.
 - **Nightly toolchain** is needed for the gate only; the repo toolchain remains stable and no nightly code is introduced.
 - Churn conflicts with any in-flight work; schedule after schema changes.

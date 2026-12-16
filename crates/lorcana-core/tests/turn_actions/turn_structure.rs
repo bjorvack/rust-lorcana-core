@@ -192,7 +192,12 @@ fn end_of_turn_resolves_triggers_while_this_turn_effects_still_apply() {
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 4, "trigger read the modified value");
     // The "this turn" effect ended during the phase (CR 3.4.1.2).
     assert!(
-        machine.state().modifiers.characteristic.values().all(|m| m.duration != Duration::ThisTurn),
+        machine
+            .state()
+            .modifier_registry
+            .characteristic
+            .values()
+            .all(|m| m.duration != Duration::ThisTurn),
         "this-turn modifiers expired"
     );
     let after =

@@ -169,9 +169,9 @@ impl GameState {
     /// replacements whose source lifetime ended. Generated replacements with
     /// an independent duration may outlive their source.
     pub(super) fn cleanup_object_gained_effects(&mut self, object_id: ObjectInstanceId) {
-        self.modifiers.characteristic.retain(|_, modifier| modifier.target != object_id);
-        self.modifiers.rule.retain(|_, modifier| modifier.target != object_id);
-        self.modifiers.keyword_grants.retain(|_, grant| grant.target != object_id);
+        self.modifier_registry.characteristic.retain(|_, modifier| modifier.target != object_id);
+        self.modifier_registry.rule.retain(|_, modifier| modifier.target != object_id);
+        self.modifier_registry.keyword_grants.retain(|_, grant| grant.target != object_id);
         self.durations.replacements.retain(|_, replacement| {
             !(replacement.source == Some(object_id)
                 && (replacement.from_printed_ability

@@ -574,9 +574,9 @@ mod tests {
             state.effective_characteristic(object, Characteristic::Strength).expect("strength"),
             5
         );
-        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.modifier_registry.characteristic.len(), 1);
         assert_eq!(
-            state.modifiers.characteristic.values().next().expect("the modifier").duration,
+            state.modifier_registry.characteristic.values().next().expect("the modifier").duration,
             Duration::ThisTurn,
             "the effect's duration reaches the modifier rather than hardcoding source-indefinite"
         );
@@ -2922,13 +2922,13 @@ mod duration_and_replacement_tests {
                 None,
             )
             .expect("create effect");
-        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.modifier_registry.characteristic.len(), 1);
         assert_eq!(state.durations.generated.len(), 1);
 
         // No song played yet: the checkpoint keeps both.
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
         resolver.run(&mut state).expect("resolves");
-        assert_eq!(state.modifiers.characteristic.len(), 1);
+        assert_eq!(state.modifier_registry.characteristic.len(), 1);
         assert_eq!(state.durations.generated.len(), 1);
     }
 
@@ -2977,7 +2977,11 @@ mod duration_and_replacement_tests {
         // The resolution's duration checkpoint sweeps both.
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
         resolver.run(&mut state).expect("resolves");
-        assert_eq!(state.modifiers.characteristic.len(), 0, "the expired modifier is swept");
+        assert_eq!(
+            state.modifier_registry.characteristic.len(),
+            0,
+            "the expired modifier is swept"
+        );
         assert_eq!(state.durations.generated.len(), 0, "the expired generated effect is swept");
     }
 
