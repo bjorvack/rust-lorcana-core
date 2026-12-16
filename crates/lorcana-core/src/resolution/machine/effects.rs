@@ -379,9 +379,13 @@ impl Resolver {
     }
 
     /// Applies `amount` damage to each object, returning the total actually
-    /// dealt, with one provenance-bearing event for the batch. Dealt damage
+    /// placed, with one provenance-bearing event for the batch. Dealt damage
     /// is reduced per object by that object's Resist before it is placed;
-    /// put damage is not (CR 8.8.1, CR 8.8.3).
+    /// put damage is not (CR 8.8.1, CR 8.8.3). A dealt amount that Resist
+    /// reduces to zero is still a deal (CR 8.8.2's example: the triggered
+    /// ability watching "deals damage" occurs), so the event fires whenever
+    /// a positive amount was dealt to a real object, even if no counters
+    /// were placed.
     pub(super) fn apply_damage(
         objects: &[ObjectInstanceId],
         amount: u32,
@@ -391,6 +395,7 @@ impl Resolver {
         state: &mut GameState,
     ) -> Result<u32, ResolutionError> {
         let mut total: u32 = 0;
+        let mut victims = 0usize;
         for object in objects {
             // CR 8.8.1: the victim's total effective Resist reduces the
             // damage dealt to it (CR 1.9.4.2), floored at zero; reduced to
@@ -405,13 +410,14 @@ impl Resolver {
                 DamageDelivery::Put => amount,
             };
             let Some(game_object) = state.objects.get_mut(object) else { continue };
+            victims += 1;
             let before = game_object.damage;
             game_object.damage = before.saturating_add(amount);
             if game_object.damage > before {
                 total += game_object.damage - before;
             }
         }
-        if total > 0 {
+        if amount > 0 && victims > 0 {
             let affected_cards: Vec<CardInstanceId> =
                 Self::top_cards_of(objects, state).into_iter().collect();
             // An explicit damage source is the event's provenance; absent

@@ -615,7 +615,12 @@ Implementation decisions that refine the semantics above:
 - Resist is summed as a valued keyword like Challenger: the reduction
   reads the character's total effective Resist — intrinsic instances,
   active effect grants, and continuous static grants — on the two
-  damage-deal paths only, floored at zero (CR 8.8.1–8.8.3).
+  damage-deal paths only, floored at zero (CR 8.8.1–8.8.3). A deal
+  fully reduced to zero is still a deal: the `DamageDealt` event fires
+  (so damage-deal triggers occur) while the placed counters are zero,
+  per CR 8.8.2's example ("Because Smash is still considered to deal
+  damage, Merida's Steady Aim triggered ability occurs"). Dealing a
+  base amount of zero is no deal and records nothing.
 
 ## Event queries
 

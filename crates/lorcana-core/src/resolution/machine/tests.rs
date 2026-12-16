@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn damage_reduced_to_zero_places_no_damage_and_records_no_event() {
+    fn damage_reduced_to_zero_places_no_damage_but_is_still_a_deal() {
         let (mut state, object) = play_state_with_resist(2);
         let effect = EffectExpr::DealDamage {
             target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
@@ -564,12 +564,16 @@ mod tests {
 
         assert_eq!(state.objects.get(&object).expect("object").damage, 0);
         match resolver.context().binding(&BindingId::new("dealt").expect("valid")) {
-            Some(Binding::Value(amount)) => assert_eq!(*amount, 0, "CR 8.8.2: no damage"),
+            Some(Binding::Value(amount)) => assert_eq!(*amount, 0, "CR 8.8.2: no damage taken"),
             other => panic!("expected the zeroed dealt amount, got {other:?}"),
         }
+        // The deal still happened: CR 8.8.2's example ("Because Smash is
+        // still considered to deal damage, Merida's Steady Aim triggered
+        // ability occurs") keeps a fully-reduced deal on the event log so
+        // damage-deal triggers fire.
         assert!(
-            !state.events.log.iter().any(|event| event.kind == EventKind::DamageDealt),
-            "a fully reduced deal is no damage at all"
+            state.events.log.iter().any(|event| event.kind == EventKind::DamageDealt),
+            "a fully-reduced deal is still considered to deal damage"
         );
     }
 

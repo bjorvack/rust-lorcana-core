@@ -937,6 +937,40 @@ impl TurnMachine {
         self.drive()
     }
 
+    /// Records one challenge-damage event when `dealt` is positive — the
+    /// dealt amount gates the event, not the placed one: a deal fully
+    /// reduced by Resist is still a deal (CR 8.8.2's example), so the
+    /// trigger substrate sees it.
+    fn record_challenge_deal_event(
+        state: &mut GameState,
+        attacker: ObjectInstanceId,
+        victim: ObjectInstanceId,
+        dealt: u32,
+    ) -> Result<(), GameStateError> {
+        if dealt == 0 {
+            return Ok(());
+        }
+        let victim_top = state.objects.get(&victim).and_then(Object::top_instance);
+        let controller = state
+            .objects
+            .get(&attacker)
+            .map_or_else(|| state.players.active(), |object| object.controller);
+        state.record_event(
+            EventKind::DamageDealt,
+            Some(attacker),
+            EventCause::Command,
+            controller,
+            victim_top.into_iter().collect(),
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )?;
+        Ok(())
+    }
+
     /// Runs one challenge step after its checkpoint completed
     /// (CR 4.6.6, CR 4.6.7, CR 4.6.9).
     pub(super) fn challenge_step(
@@ -987,16 +1021,21 @@ impl TurnMachine {
                 // CR 8.8.1: the victim's total effective Resist reduces the
                 // damage dealt to it before the counters are placed
                 // (CR 1.9.4.2, CR 4.6.6.1), floored at zero; reduced to zero
-                // means no damage (CR 8.8.2).
+                // means no damage (CR 8.8.2). The pre-Resist amounts stay
+                // the dealt amounts: a deal fully reduced by Resist still
+                // counts as dealing damage (CR 8.8.2's example), so its
+                // event fires even though no counters are placed.
                 let resist_of = |state: &GameState, object: ObjectInstanceId| {
                     state
                         .resist_total(object)
                         .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
                 };
+                let challenger_dealt = challenger_damage;
+                let defender_dealt = defender_damage;
                 let challenger_damage =
-                    challenger_damage.saturating_sub(resist_of(&self.state, defender)?);
+                    challenger_dealt.saturating_sub(resist_of(&self.state, defender)?);
                 let defender_damage =
-                    defender_damage.saturating_sub(resist_of(&self.state, challenger)?);
+                    defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
                 // CR 4.6.6.2: all damage is dealt simultaneously. The
                 // victim carries a mark of the challenge damage so the
                 // following game state check can attribute a banishment
@@ -1029,30 +1068,10 @@ impl TurnMachine {
                     }
                 }
                 for (attacker, victim, amount) in [
-                    (challenger, defender, challenger_damage),
-                    (defender, challenger, defender_damage),
+                    (challenger, defender, challenger_dealt),
+                    (defender, challenger, defender_dealt),
                 ] {
-                    if amount == 0 {
-                        continue;
-                    }
-                    let victim_top = candidate.objects.get(&victim).and_then(Object::top_instance);
-                    let controller = candidate
-                        .objects
-                        .get(&attacker)
-                        .map_or_else(|| candidate.players.active(), |object| object.controller);
-                    candidate.record_event(
-                        EventKind::DamageDealt,
-                        Some(attacker),
-                        EventCause::Command,
-                        controller,
-                        victim_top.into_iter().collect(),
-                        Vec::new(),
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                    )?;
+                    Self::record_challenge_deal_event(&mut candidate, attacker, victim, amount)?;
                 }
                 // CR 4.6.6.3: a game-state check occurs, then the bag
                 // drains before the challenge ends. The scan watermark
