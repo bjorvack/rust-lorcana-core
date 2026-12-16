@@ -64,7 +64,7 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
                 walk_effect(path, context, &activated.effect, &mut diagnostics);
             }
             AbilityExpr::Static(static_ability) => {
-                check_static_modifier(path, &static_ability.modifier, &mut diagnostics);
+                check_static_modifier(path, context, &static_ability.modifier, &mut diagnostics);
             }
             AbilityExpr::Replacement(replacement) => {
                 walk_effect(path, context, &replacement.effect, &mut diagnostics);
@@ -1055,6 +1055,7 @@ fn validate_banished_filter(
 /// kinds that carry statistics.
 fn check_static_modifier(
     path: &Path,
+    context: KindContext,
     modifier: &StaticModifier,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -1122,13 +1123,14 @@ fn check_static_modifier(
             (protected, true)
         }
     };
-    // A source target is character-shaped when the carrying card is a
-    // character; only query targets can name a non-character kind.
+    // A query target can name a non-character kind directly; a source
+    // target is character-shaped exactly when the carrying card is one —
+    // an item granting itself a keyword would be a silent no-op.
     let target_is_non_character = match target {
         StaticTarget::Query(query) => {
             !matches!(query.card_type, KindFilter::Character | KindFilter::Any)
         }
-        StaticTarget::Source => false,
+        StaticTarget::Source => !context.is_character(),
     };
     if character_only && target_is_non_character {
         diagnostics.push(Diagnostic::at_file(
@@ -1427,6 +1429,29 @@ mod tests {
         );
         let mut character = character();
         character.keywords = vec![Keyword::Ward];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &character), Vec::new());
+    }
+
+    #[test]
+    fn a_static_keyword_grant_to_source_on_a_non_character_is_rejected() {
+        let mut item = item();
+        item.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("HASTE".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::GrantKeyword {
+                target: StaticTarget::Source,
+                keyword: Keyword::Rush,
+            },
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/parse-mirror.ron"), &item);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        // The same static on a character stays valid.
+        let mut character = character();
+        character.abilities = item.abilities.clone();
         assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &character), Vec::new());
     }
 
