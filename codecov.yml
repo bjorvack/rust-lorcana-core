@@ -1,11 +1,14 @@
-# Coverage is informational during early development: report it on every PR
-# but never fail a check. Once the engine stabilizes, replace these with
-# enforced targets.
+# The project floor is the measured workspace line percentage (2026-12-16,
+# post-closure: 89.5%) minus one point of slack; patch coverage guards
+# changed lines. Re-measure and ratchet the project target after meaningful
+# coverage work. Branch coverage is reported by the same upload but stays
+# advisory (79.9% on lorcana-core; the uncovered tail is documented in
+# docs/testing.md § Coverage expectations).
 coverage:
   status:
     project:
       default:
-        informational: true
+        target: 88.5%
     patch:
       default:
-        informational: true
+        target: 80%

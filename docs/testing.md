@@ -346,7 +346,12 @@ These are not required for the first scaffold but are required before claiming a
 
 CI runs a coverage job alongside the quality gate. It generates an LCOV report with [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) and uploads it to Codecov, which renders the coverage badge in `README.md`.
 
-Coverage is informational only. There are no enforced thresholds; the project still measures coverage by behavior (see [Coverage expectations](#coverage-expectations)), not line percentage.
+Codecov enforces two targets on every PR (see `codecov.yml`):
+
+- **project**: the measured workspace line percentage minus one point of slack. The floor was set by re-measurement after the close-core-coverage-gaps closures landed (2026-12-16: 89.5% workspace lines), so the target is **88.5%**. Re-measure and move the target by ratchet when coverage meaningfully changes; never lower it to make a diff pass.
+- **patch**: 80% of the lines a change touches.
+
+Branch coverage stays a local advisory scan: instrumentation requires nightly (`-Z coverage-options=branch`), and moving CI to nightly for one metric is not worth the toolchain cost. The measured branch figure stands at **79.9%** for `lorcana-core`; the uncovered tail is audited and classified in [Coverage expectations](#coverage-expectations) rather than chased with contrived tests. The behavior-based contract in [Coverage expectations](#coverage-expectations) remains the primary gate; the floors are the backstop.
 
 Reproduce the CI report locally:
 
@@ -357,6 +362,41 @@ cargo llvm-cov --workspace --all-features --open
 ```
 
 `cargo-llvm-cov` requires the `llvm-tools-preview` component. The Codecov upload for this private repository uses the `CODECOV_TOKEN` secret; the README badge renders once the repository is connected on Codecov and the badge URL carries its badge token.
+
+### Measured baseline and local quirks
+
+Baseline scan of 2026-12-16 (`cargo llvm-cov --workspace --all-features
+--branch`, union across test binaries, verified reproducible at HEAD):
+**86.3% lines / 72.8% branches** workspace-wide, with `lorcana-core` src at
+**86.1% lines / 71.7% branches**. The remaining gap is concentrated in
+`lorcana-cards`/`lorcana-cli` diagnostics plus the core families tracked in
+[Coverage expectations](#coverage-expectations).
+
+Two local-tooling quirks when reproducing the reports on macOS:
+
+- `/opt/homebrew/bin/cargo` (a real Homebrew cargo, not the rustup shim)
+  usually shadows `~/.cargo/bin` in `PATH`. The Homebrew rust sysroot does not
+  carry `llvm-tools-preview`, so `llvm-profdata`/`llvm-cov` are not found
+  unless the rustup shim leads `PATH` — prefix coverage commands with
+  `PATH="$HOME/.cargo/bin:$PATH"`.
+- Branch instrumentation passes `-Z coverage-options=branch`, which requires
+  nightly. Line-only reports run on stable; branch reports must select the
+  nightly toolchain explicitly.
+
+Advisory branch scan (CI measures lines on stable only):
+
+```bash
+PATH="$HOME/.cargo/bin:$PATH" cargo +nightly llvm-cov --workspace --all-features --branch --lcov --output-path lcov-branch.info
+```
+
+Per-crate numbers come from summing the `SF: crates/<crate>/src` records of
+that report (`LF`/`LH` for lines, `BRF`/`BRH` for branches).
+
+Coverage counts production files only: `cargo-llvm-cov` excludes `tests.rs`
+module files and integration-test sources from the report, while inline
+`#[cfg(test)]` mods inside production files are counted. Tests exercise the
+same production arms wherever they live, but the reported percentages move
+only with the production code they execute.
 
 ## Fixtures
 
@@ -389,3 +429,14 @@ Line coverage alone is not a goal. Required coverage is behavior-based:
 - every unsupported capability has a clear failure test.
 
 The full Set 1 kernel is not complete if any non-vanilla card lacks a behavior test or any known timing edge case is untested.
+
+### Exempt regions
+
+Some uncovered code is deliberately untested. Every remaining uncovered region must be a closed behavior family (tracked by the coverage-gap change) or one of these exemptions:
+
+- **Diagnostics plumbing** — error `Display`/`From`/`Default` implementations, `fmt` arms, and constructor-only paths whose behavior is the rendered message itself: `resolution/error.rs`, `turn/command.rs`, `state/game/mod.rs` (`GameStateError` rendering), `state/player.rs`, `state/keyword.rs`.
+- **Defensive arms behind loud invariants** — rejection branches the type system or an upstream validation already prevents from firing: the planner's non-`OneOf` `submit_cost_branch` mismatch arm (single-branch payments auto-plan and never suspend), `apply_choice`'s `CostBranch` answer arm (branches are submitted through `submit_cost_branch`), and `resolve_objects`' `Select` arm (inline selections route through the choice work).
+- **Structurally uncoverable short-circuit sub-arms** — the tail of `&&`/`||` chains whose later conjuncts are only evaluated after an earlier conjunct already failed (for example the ink-allowance event scan's `cause`/`controller` conjuncts behind `event.kind == InkedCard`, or `watcher.is_some()` behind `event.source == watcher`). The behavior each chain encodes is tested; the individual sub-arms cannot be evaluated without impossible states.
+- **Mid-flight-mutation guards** — `let Some(...) else { continue }` arms for objects, definitions, or top cards that the engine's atomic command/commit structure removes no earlier than the surrounding function completes (dead-object skips inside effect loops, dangling-binding filters). The resolution seams filter stale references before these loops run.
+
+An exemption must name its region and the reason. When a gap can be closed with a behavior test through public seams, close it instead of listing it.

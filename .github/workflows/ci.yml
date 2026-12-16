@@ -72,6 +72,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           files: lcov.info
-          # Informational only: no coverage thresholds are enforced yet.
+          # Codecov's project and patch targets (codecov.yml) fail the PR
+          # status check when coverage regresses below the floor.
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
