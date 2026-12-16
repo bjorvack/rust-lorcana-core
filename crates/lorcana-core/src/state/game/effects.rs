@@ -353,6 +353,21 @@ impl GameState {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
         }
+        // Every keyword is character-shaped (CR 8): granting one to another
+        // card kind would be a silent no-op, so it fails loudly instead.
+        let is_character = self
+            .objects
+            .get(&target)
+            .and_then(crate::state::stack::Object::top_instance)
+            .and_then(|top| self.instances.get(&top).map(|instance| &instance.definition_id))
+            .is_some_and(|definition_id| {
+                self.kind_matches(definition_id, crate::expression::values::KindFilter::Character)
+            });
+        if !is_character {
+            return Err(GameStateError::InvalidMove(
+                "keyword grants require a character, not this card kind",
+            ));
+        }
         if duration == Duration::UntilConsumed {
             // Consumption tracking belongs to the payment layer; a keyword
             // grant has no use count to exhaust.

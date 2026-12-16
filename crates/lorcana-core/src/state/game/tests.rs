@@ -1551,6 +1551,52 @@ mod tests {
     }
 
     #[test]
+    fn keyword_grants_reject_non_character_targets() {
+        let (mut state, _, _) = two_player_play_state();
+        let item_def = CardDefinition {
+            id: "test-mirror".parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: "Test Mirror".to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Item,
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        };
+        state.add_definition(item_def.clone());
+        let item_card =
+            state.create_instance(item_def.id.clone(), PlayerId::new(1)).expect("create item");
+        state
+            .place_card(
+                item_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play item");
+        let item_object = state.object_for_instance(item_card).expect("item object");
+
+        let granted = state.grant_keyword(
+            item_object,
+            Keyword::Rush,
+            None,
+            Duration::ThisTurn,
+            PlayerId::new(1),
+            None,
+        );
+        assert!(
+            matches!(granted, Err(GameStateError::InvalidMove(_))),
+            "a keyword grant onto a non-character must fail loudly, not lie inert"
+        );
+        assert!(state.modifier_registry.keyword_grants.is_empty());
+    }
+
+    #[test]
     fn granted_keywords_expire_at_the_turn_boundary() {
         let (mut state, first, _) = two_player_play_state();
         state

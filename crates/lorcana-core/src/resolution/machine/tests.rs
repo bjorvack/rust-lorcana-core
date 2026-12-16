@@ -36,6 +36,7 @@ mod tests {
         CardDefinition, CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet,
     };
     use crate::state::queue::BagEntry;
+    use crate::state::GameStateError;
     use crate::state::Player;
 
     fn character(id: &str, cost: u8, strength: i32) -> CardDefinition {
@@ -667,6 +668,59 @@ mod tests {
             Some(Binding::Value(amount)) => assert_eq!(*amount, 2),
             other => panic!("expected the full moved amount, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_keyword_grant_onto_a_non_character_fails_loudly_instead_of_lying_inert() {
+        let (mut state, object) = play_state();
+        let item_definition = CardDefinition {
+            id: "test-mirror".parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: "Test Mirror".to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Item,
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        };
+        state.add_definition(item_definition.clone());
+        let item_card = state
+            .create_instance(item_definition.id.clone(), PlayerId::new(1))
+            .expect("create item");
+        state
+            .place_card(
+                item_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play item");
+
+        let binding = BindingId::new("recipient").expect("valid");
+        let effect = EffectExpr::GrantKeyword {
+            target: ObjectRef::Binding(binding.clone()),
+            keyword: Keyword::Resist(1),
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.context.bind_cards(binding, [item_card]);
+
+        let result = resolver.run(&mut state);
+        match result {
+            Err(ResolutionError::State(GameStateError::InvalidMove(reason))) => {
+                assert!(reason.contains("character"), "{reason}");
+            }
+            other => panic!("expected a loud refusal, got {other:?}"),
+        }
+        assert!(
+            state.modifier_registry.keyword_grants.is_empty(),
+            "no inert keyword grant may be stored on a non-character"
+        );
     }
 
     #[test]
