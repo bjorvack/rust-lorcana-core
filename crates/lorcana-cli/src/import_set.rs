@@ -742,8 +742,8 @@ fn map_keywords(
             "Rush" => Keyword::Rush,
             "Shift" => {
                 // The target requirement is stated by the display text's
-                // printed reminder; the structured reminder is not
-                // consulted (Set 2 leaves it empty).
+                // printed reminder; the structured source's reminder is
+                // never consulted, whatever it carries.
                 Keyword::Shift {
                     cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(keyword_value::<i32>(
                         instance, label, name,
@@ -817,8 +817,12 @@ fn printed_shift_reminder(text: &str) -> Option<&str> {
             && !rest[..offset].ends_with(|character: char| character.is_alphanumeric());
         if is_keyword_token {
             if let Some(reminder) = after[value_end..].strip_prefix(" (") {
-                let end = reminder.find(')')?;
-                return Some(&reminder[..end]);
+                // A malformed first candidate (no closing parenthesis)
+                // must not abort the scan: a later, well-formed reminder
+                // still wins.
+                if let Some(end) = reminder.find(')') {
+                    return Some(&reminder[..end]);
+                }
             }
         }
         rest = after;
