@@ -25,13 +25,16 @@ use std::collections::BTreeSet;
 )]
 mod tests {
     use super::*;
-    use crate::expression::effects::{ModifierCharacteristic, PerPlayerScope};
+    use crate::expression::ability::{AbilityId, Permission};
+    use crate::expression::effects::{ModifierOperation, PerPlayerScope, RevealSource};
     use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
-        CardQuery, Chooser, ComparisonOp, GroupRef, KindFilter, OutcomeMetric, Predicate,
-        Projection, TriggerExpr,
+        CardQuery, ChallengeDeclarationParticipation, ComparisonOp, CountSource, GroupRef,
+        KindFilter, OutcomeMetric, Predicate, Projection, ShuffleScope, TriggerExpr,
     };
-    use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
+    use crate::schema::{
+        CardDefinition, CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet,
+    };
     use crate::state::queue::BagEntry;
     use crate::state::Player;
 
@@ -564,7 +567,7 @@ mod tests {
                 amount: ValueTiming::Resolved(Box::new(ValueExpr::BoundValue(
                     BindingId::new("boost").expect("valid"),
                 ))),
-                operation: crate::expression::effects::ModifierOperation::Add,
+                operation: ModifierOperation::Add,
                 duration: Duration::ThisTurn,
             },
         ]);
@@ -811,10 +814,7 @@ mod tests {
             gain(2),
         ]);
         let triggered = TriggeredAbility {
-            id: Some(
-                crate::expression::ability::AbilityId::new("free_play_trigger")
-                    .expect("ability id"),
-            ),
+            id: Some(AbilityId::new("free_play_trigger").expect("ability id")),
             trigger: TriggerExpr::ThisCardPlayed,
             triggers: Vec::new(),
             origin: None,
@@ -868,6 +868,245 @@ mod tests {
             }),
             "the free play paid no ink"
         );
+    }
+
+    #[test]
+    fn effect_play_restrictions_reject_mismatched_candidates() {
+        let (mut state, object) = play_state();
+        let mut song = character("test-song", 2, 1);
+        song.kind = CardKind::Action { song: true };
+        state.add_definition(song.clone());
+        let song_card = state.create_instance(song.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(song_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let play_binding = BindingId::new("chosenplay").expect("binding");
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query: CardQuery {
+                        keyword: None,
+                        zone: Zone::Hand,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Any,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    },
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: play_binding.clone(),
+            },
+            EffectExpr::PlayCards {
+                cards: ReferenceExpr::Binding(play_binding),
+                player: PlayerRef::You,
+                cost: EffectPlayCost::Free,
+                restrictions: crate::expression::effects::EffectPlayRestrictions {
+                    kind: Some(KindFilter::Character),
+                    ..crate::expression::effects::EffectPlayRestrictions::default()
+                },
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("runs to the selection");
+        resolver.submit_cards(&[song_card]).expect("choose the song");
+        let result = resolver.run(&mut state);
+
+        assert!(matches!(
+            result,
+            Err(ResolutionError::PlayRestrictionViolation {
+                card,
+                reason: "card kind filter"
+            }) if card == song_card
+        ));
+        assert!(
+            state
+                .instances
+                .get(&song_card)
+                .and_then(|instance| instance.location)
+                .is_some_and(|location| location.zone == Zone::Hand),
+            "a refused candidate is not played"
+        );
+    }
+
+    #[test]
+    fn effect_plays_validate_every_candidate_before_playing_any() {
+        // CR 1.5.5.3: a refused candidate never leaves a partial play
+        // behind, so every referenced candidate is checked before any of
+        // them pays or moves.
+        let (mut state, object) = play_state();
+        let mut song = character("test-song", 2, 1);
+        song.kind = CardKind::Action { song: true };
+        state.add_definition(song.clone());
+        let character_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(character_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let song_card = state.create_instance(song.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(song_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query: CardQuery {
+                        keyword: None,
+                        zone: Zone::Hand,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Any,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    },
+                    quantity: Quantity::Exactly(2),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("pair").expect("binding"),
+            },
+            EffectExpr::PlayCards {
+                cards: ReferenceExpr::Binding(BindingId::new("pair").expect("binding")),
+                player: PlayerRef::You,
+                cost: EffectPlayCost::Free,
+                restrictions: crate::expression::effects::EffectPlayRestrictions {
+                    kind: Some(KindFilter::Character),
+                    ..crate::expression::effects::EffectPlayRestrictions::default()
+                },
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("runs to the selection");
+        resolver.submit_cards(&[character_card, song_card]).expect("choose both cards");
+
+        assert!(matches!(
+            resolver.run(&mut state),
+            Err(ResolutionError::PlayRestrictionViolation { reason: "card kind filter", .. })
+        ));
+        // The matching candidate was not played either: validation happens
+        // for the whole group before any candidate pays or moves.
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("ink"), 4);
+        assert!(!state.events.log.iter().any(|event| event.kind == EventKind::PlayedCard
+            && event.affected_cards.contains(&character_card)));
+        assert!(state
+            .instances
+            .get(&character_card)
+            .and_then(|instance| instance.location)
+            .is_some_and(|location| location.zone == Zone::Hand));
+    }
+
+    #[test]
+    fn effect_plays_enforce_printed_cost_and_classification_bounds() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let mut context = context_for(object);
+        context.triggering_card = Some(hand_card);
+
+        // The printed cost decides legality; payment modifiers and free
+        // plays only adjust the amount paid (CR 1.5.4, CR 4.3.5).
+        let too_expensive = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions {
+                printed_cost: Some(crate::expression::values::PrintedCostFilter {
+                    op: ComparisonOp::Greater,
+                    value: 5,
+                }),
+                ..crate::expression::effects::EffectPlayRestrictions::default()
+            },
+        };
+        let mut resolver = Resolver::for_effect(too_expensive, context);
+        assert!(matches!(
+            resolver.run(&mut state),
+            Err(ResolutionError::PlayRestrictionViolation { reason: "printed-cost bound", .. })
+        ));
+
+        let wrong_classification = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions {
+                classifications: Some(vec![Classification::from_unchecked("Dreamborn".to_owned())]),
+                ..crate::expression::effects::EffectPlayRestrictions::default()
+            },
+        };
+        let mut resolver = Resolver::for_effect(wrong_classification, context);
+        assert!(matches!(
+            resolver.run(&mut state),
+            Err(ResolutionError::PlayRestrictionViolation {
+                reason: "required classification",
+                ..
+            })
+        ));
+
+        // A matching printed-cost bound lets the play proceed, and a Normal
+        // cost pays the declared ink from ready ink cards.
+        let affordable = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Normal,
+            restrictions: crate::expression::effects::EffectPlayRestrictions {
+                printed_cost: Some(crate::expression::values::PrintedCostFilter {
+                    op: ComparisonOp::LessOrEqual,
+                    value: 5,
+                }),
+                ..crate::expression::effects::EffectPlayRestrictions::default()
+            },
+        };
+        let mut resolver = Resolver::for_effect(affordable, context);
+        resolver.run(&mut state).expect("the matching candidate plays");
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("ink"), 1, "the play paid ink");
+        assert!(
+            state
+                .instances
+                .get(&hand_card)
+                .and_then(|instance| instance.location)
+                .is_some_and(|location| location.zone == Zone::Play),
+            "the effect play entered the play zone"
+        );
+    }
+
+    #[test]
+    fn effect_plays_from_zones_other_than_the_hand_fail_loudly() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions {
+                source_zone: Some(Zone::Discard),
+                ..crate::expression::effects::EffectPlayRestrictions::default()
+            },
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
     }
 
     #[test]
@@ -1064,6 +1303,1150 @@ mod tests {
             .expect("a draw event");
         assert_eq!(event.affected_cards, vec![deck_card], "the drawn card is provenance");
     }
+
+    fn play_character_query_any() -> CardQuery {
+        CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        }
+    }
+
+    #[test]
+    fn up_to_damage_amounts_fail_loudly_and_zero_amounts_record_nothing() {
+        let (mut state, object) = play_state();
+        let up_to = EffectExpr::PutDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(up_to, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+
+        // Dealing zero damage changes nothing and records no event.
+        let zero = EffectExpr::PutDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(0))),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(zero, context_for(object));
+        resolver.run(&mut state).expect("zero damage resolves");
+        assert_eq!(state.objects.get(&object).expect("object").damage, 0);
+        assert!(!state.events.log.iter().any(|event| event.kind == EventKind::DamageDealt));
+    }
+
+    #[test]
+    fn modifier_selections_apply_through_the_choice_work() {
+        let (mut state, object) = play_state();
+        let second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                second,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let second_object = state.object_for_instance(second).expect("object");
+
+        let effect = EffectExpr::ApplyModifier {
+            target: ObjectRef::Select(Box::new(CardSelection {
+                query: play_character_query_any(),
+                quantity: Quantity::AllMatching,
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            })),
+            characteristic: ModifierCharacteristic::Strength,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+            operation: ModifierOperation::Add,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("applies without a subset choice");
+        let strength_of = |state: &GameState, object| {
+            state.effective_characteristic(object, Characteristic::Strength).expect("strength")
+        };
+        assert_eq!(strength_of(&state, object), 4);
+        assert_eq!(strength_of(&state, second_object), 4);
+    }
+
+    #[test]
+    fn single_branch_one_of_costs_never_suspend_for_a_branch_choice() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::PayThen {
+            cost: Box::new(CostExpr::OneOf(vec![CostExpr::Ink(ValueExpr::Fixed(1))])),
+            effect: Box::new(gain(2)),
+            bind_payment: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("completes without a branch submission");
+        assert!(resolver.pending_payment().is_none());
+        assert_eq!(lore(&state, PlayerId::new(1)), 2);
+    }
+
+    #[test]
+    fn inline_actions_skip_objects_that_are_gone() {
+        let (mut state, object) = play_state();
+        let top = state
+            .objects
+            .get(&object)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("top card");
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Exert {
+                target: ObjectRef::Binding(BindingId::new("gone").expect("binding")),
+                bind: None,
+            },
+            context_for(object),
+        );
+        resolver.context.bind_cards(BindingId::new("gone").expect("binding"), [top]);
+
+        // The bound card leaves play before the exert resolves; the inline
+        // action skips it without failing (CR 6.7.2).
+        state
+            .move_card(top, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("remove the card");
+        resolver.run(&mut state).expect("dead targets are skipped");
+        assert!(
+            !state.events.log.iter().any(|event| event.kind == EventKind::ObjectExerted),
+            "nothing was exerted"
+        );
+    }
+
+    #[test]
+    fn shuffling_zones_other_than_the_deck_fails_loudly() {
+        let (mut state, object) = play_state();
+        let effect =
+            EffectExpr::Shuffle { zone: Zone::Hand, owner: ShuffleScope::Player(PlayerRef::You) };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn effect_plays_of_actions_enter_without_drying() {
+        let (mut state, object) = play_state();
+        let mut song = character("test-song", 2, 1);
+        song.kind = CardKind::Action { song: true };
+        state.add_definition(song.clone());
+        let song_card = state.create_instance(song.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(song_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let mut context = context_for(object);
+        context.triggering_card = Some(song_card);
+        let effect = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions::default(),
+        };
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("the free play resolves");
+        // The action entered play, recorded its play event, and the nested
+        // work moved it to the discard. No drying state is ever created for
+        // non-characters (CR 5.1.2.2).
+        assert!(
+            state.events.log.iter().any(|event| {
+                event.kind == EventKind::PlayedCard && event.affected_cards.contains(&song_card)
+            }),
+            "the play event exists"
+        );
+        assert!(state
+            .zones
+            .cards_in_zone(Zone::Discard, PlayerId::new(1))
+            .expect("discard")
+            .contains(&song_card));
+    }
+
+    #[test]
+    fn effect_plays_require_the_card_to_be_in_the_players_hand() {
+        let (mut state, object) = play_state();
+        let theirs = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(2))
+            .expect("create");
+        state
+            .place_card(theirs, Zone::Hand, PlayerId::new(2), Visibility::FaceDown, None)
+            .expect("deal for player 2");
+        let mut context = context_for(object);
+        context.triggering_card = Some(theirs);
+        let effect = EffectExpr::PlayCards {
+            cards: ReferenceExpr::TriggeringCard,
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions::default(),
+        };
+        let mut resolver = Resolver::for_effect(effect, context);
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn empty_mode_lists_resolve_with_no_effect() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ChooseOne {
+            modes: vec![],
+            chooser: Chooser::Controller,
+            bind_mode: Some(BindingId::new("mode").expect("binding")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("an empty choice resolves with no effect");
+        assert!(
+            resolver.context().binding(&BindingId::new("mode").expect("binding")).is_none(),
+            "nothing was bound"
+        );
+    }
+
+    #[test]
+    fn moves_with_reveal_make_the_cards_public_knowledge() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let mut context = context_for(object);
+        context.triggering_card = Some(hand_card);
+        let effect = EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::TriggeringCard,
+            expected_zone: Some(Zone::Hand),
+            destination: Zone::Discard,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::CardOwner,
+            reveal: true,
+            enter_exerted: false,
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("moves with reveal");
+        assert_eq!(
+            state.instances.get(&hand_card).expect("instance").visibility,
+            Visibility::Revealed,
+            "a revealed move makes the card public (CR 7.4)"
+        );
+    }
+
+    #[test]
+    fn every_inline_action_skips_dead_targets_without_failing() {
+        // The same dead-target contract as the exert case, for each action
+        // family that claims objects through a binding.
+        for action in ["ready", "damage", "remove", "modifier", "banish"] {
+            let (mut state, object) = play_state();
+            let top = state
+                .objects
+                .get(&object)
+                .and_then(crate::state::stack::Object::top_instance)
+                .expect("top card");
+            let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+            resolver.context.bind_cards(BindingId::new("gone").expect("binding"), [top]);
+            state
+                .move_card(top, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+                .expect("remove the card");
+            let effect = match action {
+                "ready" => EffectExpr::Ready {
+                    target: ObjectRef::Binding(BindingId::new("gone").expect("binding")),
+                },
+                "damage" => EffectExpr::PutDamage {
+                    target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                        BindingId::new("gone").expect("binding"),
+                    ))),
+                    amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                    bind: None,
+                },
+                "remove" => EffectExpr::RemoveDamage {
+                    target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                        BindingId::new("gone").expect("binding"),
+                    ))),
+                    amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                    bind: None,
+                },
+                "modifier" => EffectExpr::ApplyModifier {
+                    target: ObjectRef::Binding(BindingId::new("gone").expect("binding")),
+                    characteristic: ModifierCharacteristic::Strength,
+                    amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+                    operation: ModifierOperation::Add,
+                    duration: Duration::ThisTurn,
+                },
+                _ => EffectExpr::Banish {
+                    target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                        BindingId::new("gone").expect("binding"),
+                    ))),
+                    bind: None,
+                },
+            };
+            let mut resolver = Resolver::for_effect(effect, context_for(object));
+            resolver.context.bind_cards(BindingId::new("gone").expect("binding"), [top]);
+            resolver.run(&mut state).expect("dead targets are skipped");
+        }
+    }
+
+    #[test]
+    fn rule_modifier_amounts_must_be_resolved_zero() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic: ModifierCharacteristic::CanQuest,
+            amount: ValueTiming::Current(Box::new(ValueExpr::Fixed(0))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn modifier_and_grant_primitives_skip_objects_that_are_gone() {
+        let (mut state, object) = play_state();
+        let dead = ObjectInstanceId::new(999);
+
+        // Direct primitive calls with a dead target skip it without failing;
+        // resolve_objects would have filtered it already, so these arms
+        // guard the primitive's own contract.
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        resolver
+            .apply_modifier_to_objects(
+                vec![dead],
+                ModifierCharacteristic::Strength,
+                &ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+                ModifierOperation::Add,
+                &Duration::ThisTurn,
+                &context_for(object),
+                &mut state,
+            )
+            .expect("dead targets are skipped");
+        let rule = resolver.apply_modifier_to_objects(
+            vec![dead],
+            ModifierCharacteristic::CanQuest,
+            &ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
+            ModifierOperation::Set,
+            &Duration::ThisTurn,
+            &context_for(object),
+            &mut state,
+        );
+        assert!(rule.is_ok());
+        Resolver::grant_keyword_to_objects(
+            vec![dead],
+            &Keyword::Evasive,
+            &Duration::ThisTurn,
+            &context_for(object),
+            &mut state,
+        )
+        .expect("dead targets are skipped");
+        assert!(state.modifier_registry.characteristic.is_empty());
+        assert!(state.modifier_registry.rule.is_empty());
+        assert!(state.modifier_registry.keyword_grants.is_empty());
+    }
+
+    #[test]
+    fn payment_reductions_require_nonnegative_amounts() {
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::CreatePaymentReduction {
+            amount: Box::new(ValueExpr::Fixed(-1)),
+            kind: None,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn floating_watchers_without_a_source_do_not_match_sourced_triggers() {
+        // A floating trigger with no source watches any event, but sourced
+        // trigger shapes (ChallengeDeclared, challenge banishments) can
+        // never match it: the role comparisons need a watcher identity.
+        let (mut state, object) = play_state();
+        let floating = EffectExpr::CreateTrigger {
+            trigger: TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            },
+            effect: Box::new(gain(1)),
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver =
+            Resolver::for_effect(floating, EffectContext::for_controller(PlayerId::new(1)));
+        resolver.run(&mut state).expect("the floating trigger is created");
+        assert!(
+            state
+                .durations
+                .generated
+                .values()
+                .any(|effect| effect.source.is_none() && effect.trigger.is_some()),
+            "the floating trigger exists with no source"
+        );
+        let _ = object;
+    }
+
+    #[test]
+    fn for_each_player_frames_complete_for_single_player_games() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character("test-bear", 3, 3);
+        state.add_definition(def);
+        let card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        let effect = EffectExpr::ForEachPlayer {
+            players: PerPlayerScope::All,
+            effect: Box::new(gain(1)),
+            per_player_bind: Some(BindingId::new("parts").expect("binding")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert_eq!(lore(&state, PlayerId::new(1)), 1);
+    }
+
+    #[test]
+    fn rule_modifier_clauses_prevent_actions_while_they_apply() {
+        let (mut state, object) = play_state();
+        let prevention = |characteristic| EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+        };
+        let effect = EffectExpr::Sequence(vec![
+            prevention(ModifierCharacteristic::CanQuest),
+            prevention(ModifierCharacteristic::CanChallenge),
+            prevention(ModifierCharacteristic::CanReady),
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        // Prevention supersedes permission (CR 1.2.2): each rule modifier
+        // denies its action while it applies.
+        assert!(state.rule_modifier_prevents(object, Permission::Quest).expect("evaluated"));
+        assert!(state.rule_modifier_prevents(object, Permission::Challenge).expect("evaluated"));
+        assert!(state.rule_modifier_prevents(object, Permission::Ready).expect("evaluated"));
+
+        // Only Set-to-false is a meaningful generated prevention; anything
+        // else fails loudly instead of becoming a no-op.
+        for operation in [ModifierOperation::Add, ModifierOperation::Subtract] {
+            let effect = EffectExpr::ApplyModifier {
+                target: ObjectRef::Source,
+                characteristic: ModifierCharacteristic::CanQuest,
+                amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
+                operation,
+                duration: Duration::ThisTurn,
+            };
+            let mut resolver = Resolver::for_effect(effect, context_for(object));
+            assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+        }
+        let granting = EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic: ModifierCharacteristic::CanQuest,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(granting, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn continuous_modifiers_reread_their_amount_from_state() {
+        let (mut state, object) = play_state();
+        let count_in_play = || {
+            ValueExpr::Count(Box::new(CountSource::Query(Box::new(CardQuery {
+                zone: Zone::Play,
+                owner: PlayerRef::Any,
+                card_type: KindFilter::Character,
+                keyword: None,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            }))))
+        };
+        let effect = EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic: ModifierCharacteristic::Strength,
+            amount: ValueTiming::Current(Box::new(count_in_play())),
+            operation: ModifierOperation::Add,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        let strength_of = |state: &GameState, object| {
+            state.effective_characteristic(object, Characteristic::Strength).expect("strength")
+        };
+        assert_eq!(strength_of(&state, object), 4, "one character is in play");
+
+        // A later entrant raises the count, so the effective strength moves
+        // without a new modifier (CR 6.4.2.2 continuous modifiers).
+        let another = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                another,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        assert_eq!(strength_of(&state, object), 5);
+    }
+
+    #[test]
+    fn grant_ability_clauses_track_their_duration_and_skip_dead_targets() {
+        let (mut state, object) = play_state();
+        let ability = AbilityId::new("test_granted").expect("valid ability id");
+        let effect = EffectExpr::GrantAbility {
+            target: ObjectRef::Source,
+            ability: ability.clone(),
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert!(
+            state
+                .ability_instances
+                .values()
+                .any(|instance| instance.source == object && instance.ability_id == ability),
+            "the object carries the granted ability instance"
+        );
+        assert!(
+            state.durations.generated.values().any(|generated| generated.source == Some(object)
+                && generated.duration == Duration::ThisTurn),
+            "the grant's duration is tracked as a generated effect"
+        );
+
+        // A reference naming an object that is no longer in play grants
+        // nothing and does not fail.
+        let before = state.ability_instances.len();
+        Resolver::grant_ability_to_objects(
+            vec![ObjectInstanceId::new(999)],
+            &ability,
+            &Duration::ThisTurn,
+            &context_for(object),
+            &mut state,
+        )
+        .expect("dead targets are skipped");
+        assert_eq!(state.ability_instances.len(), before);
+    }
+
+    #[test]
+    fn ready_selections_ready_the_answered_objects() {
+        let (mut state, object) = play_state();
+        state.exert_object(object).expect("exert");
+        let selection = CardSelection {
+            query: CardQuery {
+                zone: Zone::Play,
+                owner: PlayerRef::Any,
+                card_type: KindFilter::Character,
+                keyword: None,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::Controller,
+            visibility: SelectionVisibility::Public,
+            distinct_by: Distinctness::CardInstance,
+        };
+        let effect = EffectExpr::Ready { target: ObjectRef::Select(Box::new(selection)) };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("suspends for the selection");
+        let card = state
+            .objects
+            .get(&object)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("top card");
+        resolver.submit_cards(&[card]).expect("submit");
+        resolver.run(&mut state).expect("completes");
+
+        assert!(state.objects.get(&object).expect("object").ready);
+        assert!(
+            state.events.log.iter().any(|event| event.kind == EventKind::ObjectReadied),
+            "each readied object records its event"
+        );
+    }
+
+    #[test]
+    fn reveals_record_public_knowledge() {
+        let (mut state, object) = play_state();
+        let hand_first = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_first, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let hand_second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_second, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+
+        let effect = EffectExpr::Reveal {
+            from: RevealSource::Zone { zone: Zone::Hand, owner: PlayerRef::You },
+            visibility: SelectionVisibility::Public,
+            bind: Some(BindingId::new("revealed").expect("valid")),
+            per_player_bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        for card in [hand_first, hand_second] {
+            assert_eq!(
+                state.instances.get(&card).expect("instance").visibility,
+                Visibility::Revealed,
+                "a public reveal makes the card public knowledge"
+            );
+        }
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::CardRevealed)
+            .expect("a reveal event");
+        assert_eq!(event.affected_cards, vec![hand_first, hand_second]);
+        match resolver.context().binding(&BindingId::new("revealed").expect("valid")) {
+            Some(Binding::Cards(cards)) => assert_eq!(cards.len(), 2),
+            other => panic!("expected the revealed group, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn private_looks_stay_private_until_revealed() {
+        let (mut state, object) = play_state();
+        let deck_lowest = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(deck_lowest, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("put on deck");
+        let deck_second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(deck_second, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("put on deck");
+        let deck_top = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(deck_top, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("put on deck");
+
+        // Look at up to two cards from your deck: a private look grants
+        // PrivateKnown visibility only and records no reveal event (CR 7.4).
+        // The look takes from the top of the deck.
+        let look = EffectExpr::LookAt {
+            from: RevealSource::Zone { zone: Zone::Deck, owner: PlayerRef::You },
+            quantity: Quantity::UpTo(2),
+            chooser: Chooser::Controller,
+            bind: BindingId::new("looked").expect("valid"),
+        };
+        let mut resolver = Resolver::for_effect(look, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        for card in [deck_second, deck_top] {
+            assert_eq!(
+                state.instances.get(&card).expect("instance").visibility,
+                Visibility::PrivatelyKnown(PlayerId::new(1))
+            );
+        }
+        assert_eq!(
+            state.instances.get(&deck_lowest).expect("instance").visibility,
+            Visibility::FaceDown,
+            "the card under the looked-at cards stays unknown"
+        );
+        assert!(
+            !state.events.log.iter().any(|event| event.kind == EventKind::CardRevealed),
+            "a private look records no reveal"
+        );
+        let looked = match resolver.context().binding(&BindingId::new("looked").expect("valid")) {
+            Some(Binding::Cards(cards)) => cards.iter().copied().collect::<Vec<_>>(),
+            other => panic!("expected the looked group, got {other:?}"),
+        };
+        assert_eq!(looked, vec![deck_second, deck_top], "the top two cards are the ones looked at");
+
+        // Revealing the bound group in the same resolution makes it public
+        // knowledge, and only the reveal itself records an event.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::LookAt {
+                from: RevealSource::Zone { zone: Zone::Deck, owner: PlayerRef::You },
+                quantity: Quantity::UpTo(2),
+                chooser: Chooser::Controller,
+                bind: BindingId::new("looked").expect("valid"),
+            },
+            EffectExpr::Reveal {
+                from: RevealSource::Group(BindingId::new("looked").expect("valid")),
+                visibility: SelectionVisibility::Public,
+                bind: None,
+                per_player_bind: None,
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert_eq!(
+            state.instances.get(&deck_top).expect("instance").visibility,
+            Visibility::Revealed
+        );
+        assert_eq!(
+            state.instances.get(&deck_lowest).expect("instance").visibility,
+            Visibility::FaceDown,
+            "the card under the looked-at cards was never revealed"
+        );
+        let reveals: Vec<_> =
+            state.events.log.iter().filter(|event| event.kind == EventKind::CardRevealed).collect();
+        assert_eq!(reveals.len(), 1, "only the reveal records an event, not the look");
+        assert_eq!(reveals[0].affected_cards, vec![deck_second, deck_top]);
+
+        // A reveal from a binding that was never bound fails loudly.
+        let unknown = EffectExpr::Reveal {
+            from: RevealSource::Group(BindingId::new("missing").expect("valid")),
+            visibility: SelectionVisibility::Public,
+            bind: None,
+            per_player_bind: None,
+        };
+        let mut resolver = Resolver::for_effect(unknown, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::UnknownBinding(_))));
+    }
+
+    fn ink(amount: i32) -> CostExpr {
+        CostExpr::Ink(ValueExpr::Fixed(amount))
+    }
+
+    fn all_matching_play_selection() -> CardSelection {
+        CardSelection {
+            query: CardQuery {
+                keyword: None,
+                zone: Zone::Play,
+                owner: PlayerRef::Any,
+                card_type: KindFilter::Character,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::AllMatching,
+            chooser: Chooser::Controller,
+            visibility: SelectionVisibility::Public,
+            distinct_by: Distinctness::CardInstance,
+        }
+    }
+
+    #[test]
+    fn pending_payment_surfaces_the_branch_choice_and_validates_submissions() {
+        let (mut state, object) = play_state();
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let discard_branch = CostExpr::Discard(Box::new(CardSelection {
+            query: CardQuery {
+                keyword: None,
+                zone: Zone::Hand,
+                owner: PlayerRef::You,
+                card_type: KindFilter::Any,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            },
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::Controller,
+            visibility: SelectionVisibility::Public,
+            distinct_by: Distinctness::CardInstance,
+        }));
+        let cost = CostExpr::OneOf(vec![ink(1), discard_branch]);
+        let effect = EffectExpr::PayThen {
+            cost: Box::new(cost.clone()),
+            effect: Box::new(gain(1)),
+            bind_payment: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(
+            matches!(resolver.submit_cost_branch(0), Err(ResolutionError::NoPendingChoice)),
+            "there is no payment before the effect runs"
+        );
+        resolver.run(&mut state).expect("runs to the payment");
+
+        let pending = resolver.pending_payment().expect("a payment is pending");
+        assert_eq!(pending.payer, PlayerId::new(1));
+        assert_eq!(pending.cost, Box::new(cost.clone()));
+
+        // Out-of-range, double, and non-branch submissions fail loudly.
+        assert!(matches!(
+            resolver.submit_cost_branch(9),
+            Err(ResolutionError::IllegalChoice { reason: "branch index out of range" })
+        ));
+        resolver.submit_cost_branch(0).expect("choose the ink branch");
+        assert!(matches!(
+            resolver.submit_cost_branch(1),
+            Err(ResolutionError::IllegalChoice {
+                reason: "the pending payment already has a branch"
+            })
+        ));
+        assert!(resolver.pending_payment().is_none(), "the branch has been chosen");
+
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(lore(&state, PlayerId::new(1)), 1, "the dependent effect resolved");
+        assert_eq!(state.available_ink(PlayerId::new(1)).expect("ink"), 3, "branch 0 paid ink");
+
+        // A single-branch cost never suspends: the planner runs it
+        // deterministically and the effect completes without a submission.
+        let plain = EffectExpr::PayThen {
+            cost: Box::new(ink(1)),
+            effect: Box::new(gain(1)),
+            bind_payment: None,
+        };
+        let mut resolver = Resolver::for_effect(plain, context_for(object));
+        resolver.run(&mut state).expect("completes without a payment choice");
+        assert!(resolver.pending_payment().is_none());
+        assert!(matches!(resolver.submit_cost_branch(0), Err(ResolutionError::NoPendingChoice)));
+    }
+
+    #[test]
+    fn shuffle_scopes_resolve_to_the_decks_they_name() {
+        let (mut state, object) = play_state();
+        for owner in [PlayerId::new(1), PlayerId::new(2)] {
+            let card = state
+                .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), owner)
+                .expect("create");
+            state.place_card(card, Zone::Hand, owner, Visibility::FaceDown, None).expect("deal");
+        }
+        let context = context_for(object);
+        let resolver = Resolver::for_effect(EffectExpr::Sequence(vec![]), context);
+
+        let you = resolver
+            .resolve_shuffle_scope(
+                &ShuffleScope::Player(PlayerRef::You),
+                &context_for(object),
+                &state,
+            )
+            .expect("resolve");
+        assert_eq!(you, BTreeSet::from([PlayerId::new(1)]));
+        let opponent = resolver
+            .resolve_shuffle_scope(
+                &ShuffleScope::Player(PlayerRef::Opponent),
+                &context_for(object),
+                &state,
+            )
+            .expect("resolve");
+        assert_eq!(opponent, BTreeSet::from([PlayerId::new(2)]));
+
+        // Card-owner scopes collect the owners of the bound card group.
+        let mut owner_resolver =
+            Resolver::for_effect(EffectExpr::Sequence(vec![]), context_for(object));
+        let both_hands = state
+            .zones
+            .cards_in_zone(Zone::Hand, PlayerId::new(1))
+            .expect("hand")
+            .iter()
+            .copied()
+            .chain(
+                state
+                    .zones
+                    .cards_in_zone(Zone::Hand, PlayerId::new(2))
+                    .expect("hand")
+                    .iter()
+                    .copied(),
+            );
+        owner_resolver.context.bind_cards(BindingId::new("moved").expect("binding"), both_hands);
+        let owners = owner_resolver
+            .resolve_shuffle_scope(
+                &ShuffleScope::BoundCardOwners(BindingId::new("moved").expect("binding")),
+                &context_for(object),
+                &state,
+            )
+            .expect("resolve");
+        assert_eq!(owners, BTreeSet::from([PlayerId::new(1), PlayerId::new(2)]));
+
+        // Unknown and non-card bindings fail loudly.
+        assert!(matches!(
+            owner_resolver.resolve_shuffle_scope(
+                &ShuffleScope::BoundCardOwners(BindingId::new("missing").expect("binding")),
+                &context_for(object),
+                &state
+            ),
+            Err(ResolutionError::UnknownBinding(_))
+        ));
+        owner_resolver.context.bind_value(BindingId::new("scalar").expect("binding"), 1);
+        assert!(matches!(
+            owner_resolver.resolve_shuffle_scope(
+                &ShuffleScope::BoundCardOwners(BindingId::new("scalar").expect("binding")),
+                &context_for(object),
+                &state
+            ),
+            Err(ResolutionError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn all_matching_selections_apply_actions_without_a_subset_choice() {
+        let (mut state, object) = play_state();
+        let second_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(
+                second_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let second = state.object_for_instance(second_card).expect("second object");
+
+        // AllMatching with only a binding applies no action and binds every
+        // candidate without offering a subset choice.
+        let bind_only = EffectExpr::Select {
+            selection: Box::new(all_matching_play_selection()),
+            bind: BindingId::new("all").expect("binding"),
+        };
+        let mut resolver = Resolver::for_effect(bind_only, context_for(object));
+        resolver.run(&mut state).expect("resolves without a choice");
+        match resolver.context().binding(&BindingId::new("all").expect("binding")) {
+            Some(Binding::Cards(cards)) => assert_eq!(cards.len(), 2),
+            other => panic!("expected the full group, got {other:?}"),
+        }
+
+        // AllMatching actions apply to every candidate at once.
+        let grant = EffectExpr::GrantKeyword {
+            target: ObjectRef::Select(Box::new(all_matching_play_selection())),
+            keyword: Keyword::Evasive,
+            duration: Duration::ThisTurn,
+        };
+        let mut resolver = Resolver::for_effect(grant, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert!(state.has_keyword(object, KeywordKind::Evasive).expect("evaluated"));
+        assert!(state.has_keyword(second, KeywordKind::Evasive).expect("evaluated"));
+
+        let banish = EffectExpr::Banish {
+            target: ObjectTarget::Select(Box::new(all_matching_play_selection())),
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(banish, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+        assert!(!state.objects.contains_key(&object), "every candidate was banished");
+        assert!(!state.objects.contains_key(&second));
+    }
+
+    #[test]
+    fn object_references_fail_loudly_without_their_context() {
+        let (mut state, object) = play_state();
+        let banish_banisher = || EffectExpr::Banish {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
+            bind: None,
+        };
+
+        // A challenge-banisher reference requires a triggering event.
+        let mut resolver = Resolver::for_effect(banish_banisher(), context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+
+        // The triggering event must exist in the log.
+        let mut context = context_for(object);
+        context.generation_event = Some(crate::state::EventId::new(999));
+        let mut resolver = Resolver::for_effect(banish_banisher(), context);
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+
+        // The triggering event must carry challenge provenance.
+        let mut context = context_for(object);
+        let mut lore_resolver = Resolver::for_effect(gain(1), context_for(object));
+        lore_resolver.run(&mut state).expect("gains lore");
+        context.generation_event = state.events.log.last().map(|event| event.id);
+        let mut resolver = Resolver::for_effect(banish_banisher(), context);
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+
+        // A source reference with no source object resolves to nothing and
+        // the clause completes without effect.
+        let sourceless = EffectContext::for_controller(PlayerId::new(1));
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                bind: None,
+            },
+            sourceless,
+        );
+        resolver.run(&mut state).expect("no source, no targets, no error");
+    }
+
+    #[test]
+    fn exert_and_banish_bindings_hold_the_affected_cards() {
+        let (mut state, object) = play_state();
+
+        let effect = EffectExpr::Exert {
+            target: ObjectRef::Source,
+            bind: Some(BindingId::new("exerted").expect("binding")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("exerts");
+        match resolver.context().binding(&BindingId::new("exerted").expect("binding")) {
+            Some(Binding::Cards(cards)) => assert_eq!(cards.len(), 1),
+            other => panic!("expected the exerted group, got {other:?}"),
+        }
+
+        // A banish binds the cards it removed, by last-known instance
+        // (CR 7.1.6): effects referring to "that card" after a banishment
+        // still resolve.
+        let (mut state, object) = play_state();
+        let top = state
+            .objects
+            .get(&object)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("top card");
+        let effect = EffectExpr::Banish {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            bind: Some(BindingId::new("banished").expect("binding")),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("banishes");
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::Banished)
+            .expect("a banish event");
+        assert_eq!(event.affected_cards, vec![top]);
+        assert!(
+            state
+                .instances
+                .get(&top)
+                .is_some_and(|instance| instance.location.is_none_or(|l| l.zone == Zone::Discard)),
+            "the banished card is in the discard"
+        );
+        match resolver.context().binding(&BindingId::new("banished").expect("binding")) {
+            Some(Binding::Cards(cards)) => {
+                assert_eq!(cards.iter().copied().collect::<Vec<_>>(), vec![top]);
+            }
+            other => panic!("expected the banished group, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn per_player_references_act_on_each_players_bound_cards() {
+        let (mut state, object) = play_state();
+        let second = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(2))
+            .expect("create");
+        state
+            .place_card(
+                second,
+                Zone::Play,
+                PlayerId::new(2),
+                Visibility::FaceUp,
+                Some(PlayerId::new(2)),
+            )
+            .expect("play");
+        let second_object = state.object_for_instance(second).expect("object");
+        state.exert_object(object).expect("exert");
+        state.exert_object(second_object).expect("exert");
+
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Ready {
+                target: ObjectRef::PerPlayer(BindingId::new("parts").expect("binding")),
+            },
+            context_for(object),
+        );
+        let mut parts = std::collections::BTreeMap::new();
+        let mut first_part = crate::state::PerPlayerPart::new();
+        first_part.cards.insert(
+            state
+                .objects
+                .get(&object)
+                .and_then(crate::state::stack::Object::top_instance)
+                .expect("top card"),
+        );
+        let mut second_part = crate::state::PerPlayerPart::new();
+        second_part.cards.insert(
+            state
+                .objects
+                .get(&second_object)
+                .and_then(crate::state::stack::Object::top_instance)
+                .expect("top card"),
+        );
+        parts.insert(PlayerId::new(1), first_part);
+        parts.insert(PlayerId::new(2), second_part);
+        resolver.context.bind_per_player_group(BindingId::new("parts").expect("binding"), parts);
+
+        resolver.run(&mut state).expect("readies both parts");
+        assert!(state.objects.get(&object).expect("object").ready);
+        assert!(state.objects.get(&second_object).expect("object").ready);
+    }
+
+    #[test]
+    fn card_references_require_a_bound_card_group() {
+        let (mut state, object) = play_state();
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        resolver.context.bind_value(BindingId::new("scalar").expect("binding"), 3);
+
+        // A movement reference over a value binding fails loudly instead of
+        // silently moving nothing.
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::MoveReferencedCards {
+                reference: ReferenceExpr::Binding(BindingId::new("scalar").expect("binding")),
+                expected_zone: None,
+                destination: Zone::Discard,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                reveal: false,
+                enter_exerted: false,
+                bind: None,
+            },
+            context_for(object),
+        );
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
 }
 
 #[cfg(test)]
@@ -1074,7 +2457,7 @@ mod choice_validation_tests {
 
     use super::*;
     use crate::expression::values::{
-        CardQuery, CardSelection, Distinctness, KindFilter, SelectionVisibility,
+        CardQuery, CardSelection, Distinctness, KindFilter, SelectionVisibility, ShuffleScope,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -1253,6 +2636,264 @@ mod choice_validation_tests {
             filter_group: None,
             exclude: None,
         }
+    }
+
+    /// Parks a choice step on the resolver, the same way the naming and
+    /// mulligan coverage does: the choice layer's validation is the
+    /// behavior under test, not any production effect.
+    fn parked_choice(
+        resolver: &mut Resolver,
+        request: ChoiceRequest,
+        continuation: EffectExpr,
+        bind_outcome: Option<BindingId>,
+        action: Option<SelectionAction>,
+    ) {
+        resolver.pending.push_front(ResolutionStep::Choice {
+            request,
+            answer: None,
+            continuation: EffectCursor::new(continuation, context_for(ObjectInstanceId::new(1))),
+            bind_outcome,
+            action,
+            chooser: PlayerId::new(1),
+        });
+    }
+
+    fn noop_effect() -> EffectExpr {
+        EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(0)),
+            bind: None,
+        }
+    }
+
+    #[test]
+    fn submit_entry_points_reject_no_pending_and_foreign_requests() {
+        let (state, object) = play_state();
+        let mut resolver = Resolver::for_effect(noop_effect(), context_for(object));
+        let _ = state;
+
+        // With nothing pending every typed submission fails loudly.
+        assert!(matches!(resolver.submit_mode(0), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(resolver.submit_modes(&[0]), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(resolver.submit_cards(&[]), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(resolver.submit_players(&[]), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(
+            resolver.submit_name("test bear", &state),
+            Err(ResolutionError::NoPendingChoice)
+        ));
+        assert!(matches!(resolver.submit_ordering(&[]), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(resolver.submit_mulligan(&[]), Err(ResolutionError::NoPendingChoice)));
+        assert!(matches!(
+            resolver.submit_replacement(crate::state::EffectInstanceId::new(1)),
+            Err(ResolutionError::NoPendingChoice)
+        ));
+        assert!(matches!(
+            resolver.submit_bag_ability(crate::state::EffectInstanceId::new(1)),
+            Err(ResolutionError::NoPendingChoice)
+        ));
+
+        // A pending optional choice rejects every other request type.
+        parked_choice(&mut resolver, ChoiceRequest::Optional, noop_effect(), None, None);
+        assert!(matches!(resolver.submit_modes(&[0]), Err(ResolutionError::ChoiceMismatch { .. })));
+        assert!(matches!(resolver.submit_cards(&[]), Err(ResolutionError::ChoiceMismatch { .. })));
+        assert!(matches!(
+            resolver.submit_players(&[]),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_name("test bear", &state),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_ordering(&[]),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_mulligan(&[]),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_replacement(crate::state::EffectInstanceId::new(1)),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+        assert!(matches!(
+            resolver.submit_bag_ability(crate::state::EffectInstanceId::new(1)),
+            Err(ResolutionError::ChoiceMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn mode_and_card_submissions_validate_range_duplicates_and_quantities() {
+        let (mut state, object) = play_state();
+
+        // Modes: out-of-range, duplicates, and quantity violations.
+        let mut resolver = Resolver::for_effect(noop_effect(), context_for(object));
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::Modes { mode_count: 2, quantity: Quantity::Exactly(2) },
+            noop_effect(),
+            Some(BindingId::new("modes").expect("binding")),
+            None,
+        );
+        assert!(matches!(
+            resolver.submit_modes(&[2, 0]),
+            Err(ResolutionError::IllegalChoice { reason: "mode index out of range" })
+        ));
+        assert!(matches!(
+            resolver.submit_modes(&[0, 0]),
+            Err(ResolutionError::IllegalChoice { reason: "duplicate mode index" })
+        ));
+        assert!(matches!(
+            resolver.submit_modes(&[0]),
+            Err(ResolutionError::IllegalChoice { reason: "mode count violates quantity" })
+        ));
+        resolver.submit_modes(&[1, 0]).expect("both modes in written order");
+        // The answered choice is no longer a pending decision, so a second
+        // submission finds nothing to answer.
+        assert!(matches!(resolver.submit_modes(&[0, 1]), Err(ResolutionError::NoPendingChoice)));
+
+        // Cards: foreign candidates, duplicates, and quantity violations.
+        let hand_card = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        state
+            .place_card(hand_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let foreign = state
+            .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
+            .expect("create");
+        let mut resolver = Resolver::for_effect(noop_effect(), context_for(object));
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::Cards {
+                candidates: vec![hand_card],
+                quantity: Quantity::Between { min: 1, max: 2 },
+            },
+            noop_effect(),
+            Some(BindingId::new("picked").expect("binding")),
+            None,
+        );
+        assert!(matches!(
+            resolver.submit_cards(&[foreign]),
+            Err(ResolutionError::IllegalChoice {
+                reason: "a submitted card is not among the offered candidates"
+            })
+        ));
+        assert!(matches!(
+            resolver.submit_cards(&[hand_card, hand_card]),
+            Err(ResolutionError::IllegalChoice { reason: "duplicate card submission" })
+        ));
+        assert!(matches!(
+            resolver.submit_cards(&[]),
+            Err(ResolutionError::IllegalChoice { reason: "count violates the quantity" })
+        ));
+        resolver.submit_cards(&[hand_card]).expect("within the Between window");
+        assert!(matches!(
+            resolver.submit_cards(&[hand_card]),
+            Err(ResolutionError::NoPendingChoice)
+        ));
+    }
+
+    #[test]
+    fn ordering_replacement_and_bag_submissions_validate_their_options() {
+        let (mut state, object) = play_state();
+        let first = state
+            .objects
+            .get(&object)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("top card");
+        let mut resolver = Resolver::for_effect(noop_effect(), context_for(object));
+
+        // An ordering answer without a move to apply is accepted as a
+        // submission and fails loudly when the choice applies.
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::Ordering { cards: vec![first] },
+            noop_effect(),
+            None,
+            None,
+        );
+        resolver.submit_ordering(&[first]).expect("a valid permutation");
+        assert!(matches!(
+            resolver.run(&mut state),
+            Err(ResolutionError::IllegalChoice {
+                reason: "the pending ordering choice has no move to apply"
+            })
+        ));
+
+        // A non-permutation ordering submission fails loudly.
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::Ordering { cards: vec![first] },
+            noop_effect(),
+            None,
+            Some(SelectionAction::Move {
+                destination: Zone::Deck,
+                placement: Placement::Top,
+                destination_owner: DestinationOwner::CardOwner,
+                reveal: false,
+                enter_exerted: false,
+            }),
+        );
+        assert!(matches!(
+            resolver.submit_ordering(&[]),
+            Err(ResolutionError::IllegalChoice {
+                reason: "the submitted order is not a permutation of the offered cards"
+            })
+        ));
+
+        // Replacement and bag submissions validate the offered options.
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::Replacement { options: vec![crate::state::EffectInstanceId::new(4)] },
+            noop_effect(),
+            None,
+            None,
+        );
+        assert!(matches!(
+            resolver.submit_replacement(crate::state::EffectInstanceId::new(9)),
+            Err(ResolutionError::IllegalChoice {
+                reason: "the chosen replacement was not among the offered options"
+            })
+        ));
+        parked_choice(
+            &mut resolver,
+            ChoiceRequest::BagAbility { entries: vec![crate::state::EffectInstanceId::new(4)] },
+            noop_effect(),
+            None,
+            None,
+        );
+        assert!(matches!(
+            resolver.submit_bag_ability(crate::state::EffectInstanceId::new(9)),
+            Err(ResolutionError::IllegalChoice {
+                reason: "the selected ability is not among the offered bag entries"
+            })
+        ));
+
+        // A name choice without a binding still validates and completes.
+        parked_choice(&mut resolver, ChoiceRequest::Name, noop_effect(), None, None);
+        resolver.submit_name("test bear", &state).expect("a loaded name");
+        assert!(
+            resolver.context().name_binding(&BindingId::new("missing").expect("binding")).is_none(),
+            "no binding was requested"
+        );
+    }
+
+    #[test]
+    fn card_owner_shuffles_fail_loudly_on_unknown_bound_cards() {
+        let (state, object) = play_state();
+        let mut resolver = Resolver::for_effect(noop_effect(), context_for(object));
+        resolver
+            .context
+            .bind_cards(BindingId::new("moved").expect("binding"), [CardInstanceId::new(999)]);
+        assert!(matches!(
+            resolver.resolve_shuffle_scope(
+                &ShuffleScope::BoundCardOwners(BindingId::new("moved").expect("binding")),
+                &context_for(object),
+                &state
+            ),
+            Err(ResolutionError::State(crate::state::GameStateError::UnknownCard(_)))
+        ));
     }
 
     #[test]
@@ -1819,8 +3460,11 @@ mod trigger_and_bag_tests {
     use super::*;
     use crate::expression::ability::{AbilityExpr, AbilityId, ConditionTiming, TriggeredAbility};
     use crate::expression::cost::Placement;
+    use crate::expression::effects::ModifierOperation;
+    use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
-        CardQuery, KindFilter, NameFilter, NameMatchMode, Predicate, TriggerExpr, UsagePolicy,
+        BanishedCardFilter, BanishedCardSource, CardQuery, KindFilter, NameFilter, NameMatchMode,
+        PlayedCardFilter, Predicate, TriggerExpr, UsagePolicy,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -1881,7 +3525,7 @@ mod trigger_and_bag_tests {
             modifier: StaticModifier::Characteristic {
                 target: StaticTarget::Source,
                 characteristic: ModifierCharacteristic::Willpower,
-                operation: crate::expression::effects::ModifierOperation::Add,
+                operation: ModifierOperation::Add,
                 amount: Box::new(ValueExpr::Stat {
                     characteristic: Characteristic::Willpower,
                     of: Box::new(ReferenceExpr::Source),
@@ -2813,6 +4457,277 @@ mod trigger_and_bag_tests {
         assert_eq!(choice_count, 1, "the late trigger joined a later pass");
         assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 10);
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), []);
+    }
+
+    /// A character whose one ability watches `trigger`.
+    fn watcher_with(trigger: TriggerExpr, effect: EffectExpr) -> CardDefinition {
+        let mut definition =
+            definition_with_trigger("test-watcher", None, None, UsagePolicy::Unlimited, effect);
+        definition.abilities.clear();
+        definition.abilities.push(AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("on_banished").expect("valid")),
+            trigger,
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: gain(1),
+            usage_policy: UsagePolicy::Unlimited,
+        })));
+        definition
+    }
+
+    fn song_definition(id: &str) -> CardDefinition {
+        let mut definition =
+            definition_with_trigger(id, None, None, UsagePolicy::Unlimited, gain(0));
+        definition.kind = CardKind::Action { song: true };
+        definition.abilities.clear();
+        definition
+    }
+
+    fn in_play(
+        state: &mut GameState,
+        def: &CardDefinition,
+        controller: PlayerId,
+    ) -> ObjectInstanceId {
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), controller).expect("create");
+        state
+            .place_card(card, Zone::Play, controller, Visibility::FaceUp, Some(controller))
+            .expect("play");
+        state.object_for_instance(card).expect("object")
+    }
+
+    /// Banishes one in-play object through an effect so a `Banished` event
+    /// with keyword provenance exists.
+    fn banish_through_effect(state: &mut GameState, object: ObjectInstanceId) {
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                bind: None,
+            },
+            context_for(object),
+        );
+        resolver.run(state).expect("banish resolves");
+    }
+
+    /// Plays the watcher card so its ability watches events from play.
+    fn watcher_in_play(state: &mut GameState, held: CardInstanceId) -> ObjectInstanceId {
+        play_held(state, held);
+        state.object_for_instance(held).expect("watcher in play")
+    }
+
+    #[test]
+    fn banished_trigger_filters_read_the_victim_relationship_and_owner() {
+        let any_victim = BanishedCardFilter {
+            source: BanishedCardSource::OtherThanSource,
+            owner: Some(PlayerRef::Opponent),
+            keyword: None,
+            classifications: None,
+            name: None,
+        };
+        let watcher_def =
+            watcher_with(TriggerExpr::CharacterBanished { filter: any_victim }, gain(1));
+        let (mut state, held, _bear) = hand_state(watcher_def.clone());
+        let _watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(
+            &mut state,
+            &definition_with_trigger("test-victim", None, None, UsagePolicy::Unlimited, gain(0)),
+            PlayerId::new(2),
+        );
+
+        // A banished opposing character matches "a character other than
+        // this one, banished from the opponent's side". The resolving run
+        // itself scans the banishment and queues the watcher.
+        banish_through_effect(&mut state, victim);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+
+        // The same watcher does not count its own banishment.
+        let (mut state, held, _bear) = hand_state(watcher_def.clone());
+        let watcher = watcher_in_play(&mut state, held);
+        let _ = watcher;
+        banish_through_effect(&mut state, watcher);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "OtherThanSource excludes the watcher's own banishment"
+        );
+
+        // An owner filter for your own side stops counting opponent victims.
+        let own_side = BanishedCardFilter {
+            source: BanishedCardSource::Any,
+            owner: Some(PlayerRef::You),
+            keyword: None,
+            classifications: None,
+            name: None,
+        };
+        let (mut state, held, _bear) =
+            hand_state(watcher_with(TriggerExpr::CharacterBanished { filter: own_side }, gain(1)));
+        let watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(
+            &mut state,
+            &definition_with_trigger("test-victim", None, None, UsagePolicy::Unlimited, gain(0)),
+            PlayerId::new(2),
+        );
+        banish_through_effect(&mut state, victim);
+        run_noop(&mut state, watcher);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "no trigger was queued"
+        );
+    }
+
+    #[test]
+    fn banished_trigger_keyword_and_name_filters_read_the_victim() {
+        let mut victim_def =
+            definition_with_trigger("test-victim", None, None, UsagePolicy::Unlimited, gain(0));
+        victim_def.name = CardName { name: "Marked Victim".to_string(), also_named: vec![] };
+        victim_def.keywords = vec![Keyword::Evasive];
+        let keyword_filter = BanishedCardFilter {
+            source: BanishedCardSource::Any,
+            owner: None,
+            keyword: Some(KeywordKind::Evasive),
+            classifications: None,
+            name: Some(NameFilter {
+                name: "Marked Victim".to_string(),
+                mode: NameMatchMode::PrintedName,
+            }),
+        };
+        let (mut state, held, _bear) = hand_state(watcher_with(
+            TriggerExpr::CharacterBanished { filter: keyword_filter },
+            gain(1),
+        ));
+        let _watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &victim_def, PlayerId::new(2));
+
+        banish_through_effect(&mut state, victim);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "the keyword and printed-name filters both matched"
+        );
+
+        // A keyword filter for a keyword the victim did not have rejects
+        // the same banishment.
+        let ward_filter = BanishedCardFilter {
+            keyword: Some(KeywordKind::Ward),
+            ..BanishedCardFilter {
+                source: BanishedCardSource::Any,
+                owner: None,
+                keyword: None,
+                classifications: None,
+                name: None,
+            }
+        };
+        let (mut state, held, _bear) = hand_state(watcher_with(
+            TriggerExpr::CharacterBanished { filter: ward_filter },
+            gain(1),
+        ));
+        let _watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &victim_def, PlayerId::new(2));
+        banish_through_effect(&mut state, victim);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "no trigger was queued"
+        );
+
+        // An iterated owner reference is not valid in banishment filters.
+        let iterated = BanishedCardFilter {
+            source: BanishedCardSource::Any,
+            owner: Some(PlayerRef::Iterated),
+            keyword: None,
+            classifications: None,
+            name: None,
+        };
+        let (mut state, held, _bear) =
+            hand_state(watcher_with(TriggerExpr::CharacterBanished { filter: iterated }, gain(1)));
+        watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &victim_def, PlayerId::new(2));
+        // The scan that meets the banishment event fails loudly.
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::ThisCard)),
+                bind: None,
+            },
+            context_for(victim),
+        );
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn played_card_trigger_filters_scope_the_actor_and_the_card() {
+        // "Whenever you play a song named X": the actor scope and the
+        // provenance filters both gate the trigger.
+        let filter = PlayedCardFilter {
+            classifications: None,
+            name: Some(NameFilter {
+                name: "test song".to_string(),
+                mode: NameMatchMode::PrintedName,
+            }),
+            cost: None,
+        };
+        let watcher_def = watcher_with(
+            TriggerExpr::CardPlayed {
+                kind: KindFilter::Song,
+                player: PlayerRef::You,
+                filter: Some(filter),
+            },
+            gain(1),
+        );
+        let (mut state, held, _bear) = hand_state(watcher_def);
+        let watcher = watcher_in_play(&mut state, held);
+        let song = song_definition("test-song");
+        state.add_definition(song.clone());
+        let song_card = state.create_instance(song.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(song_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let other_song = song_definition("other-song");
+        state.add_definition(other_song.clone());
+        let other_card =
+            state.create_instance(other_song.id.clone(), PlayerId::new(2)).expect("create");
+        state
+            .place_card(other_card, Zone::Hand, PlayerId::new(2), Visibility::FaceDown, None)
+            .expect("deal");
+
+        // The opponent's song does not count for a You-scoped trigger.
+        state
+            .apply_command(&crate::state::Command::MoveCard {
+                instance_id: other_card,
+                destination: Zone::Play,
+                destination_owner: PlayerId::new(2),
+                visibility: Visibility::FaceUp,
+                controller: Some(PlayerId::new(2)),
+            })
+            .expect("the opponent plays their song");
+        run_noop(&mut state, watcher);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "no trigger was queued"
+        );
+
+        // Your matching song counts.
+        play_held(&mut state, song_card);
+        run_noop(&mut state, watcher);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+
+        // An iterated actor scope is not valid in play trigger scopes: the
+        // scan that meets the play event fails loudly.
+        let (mut state, held, _bear) = hand_state(watcher_with(
+            TriggerExpr::CardPlayed {
+                kind: KindFilter::Any,
+                player: PlayerRef::Iterated,
+                filter: None,
+            },
+            gain(1),
+        ));
+        watcher_in_play(&mut state, held);
+        let watcher = state.object_for_instance(held).expect("watcher object");
+        let mut resolver = Resolver::for_effect(gain(0), context_for(watcher));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
     }
 }
 
