@@ -23,7 +23,9 @@ mod names;
 mod state;
 mod vocab;
 
-pub use action::{ActionFeatures, ACTION_KINDS, ACTION_KIND_DECLINE_OPTIONAL, ACTION_KIND_LEN};
+pub use action::{
+    ActionFeatures, ACTION_KINDS, ACTION_KIND_DECLINE_OPTIONAL, ACTION_KIND_LEN, ACTION_SCALAR_LEN,
+};
 pub use card::{definition_families, CardFamilies, CardFeatures};
 pub use decision::{DecisionFeatures, EncodeError, Encoder};
 pub use state::{

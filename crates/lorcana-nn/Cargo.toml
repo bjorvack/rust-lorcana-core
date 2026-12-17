@@ -1,0 +1,16 @@
+[package]
+name = "lorcana-nn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+burn = { version = "=0.22.1", features = ["flex", "metal", "optim", "store", "rl"] }
+lorcana-arena = { path = "../lorcana-arena" }
+lorcana-core = { path = "../lorcana-core" }
+lorcana-encoding = { path = "../lorcana-encoding" }
+serde = { workspace = true }
