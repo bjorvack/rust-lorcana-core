@@ -4204,6 +4204,7 @@ dependencies = [
  "lorcana-cards",
  "lorcana-core",
  "lorcana-encoding",
+ "ron",
  "serde",
 ]
 

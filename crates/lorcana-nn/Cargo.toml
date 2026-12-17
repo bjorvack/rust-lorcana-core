@@ -16,4 +16,5 @@ burn = { version = "=0.22.1", features = ["flex", "metal", "optim", "store", "rl
 lorcana-arena = { path = "../lorcana-arena" }
 lorcana-core = { path = "../lorcana-core" }
 lorcana-encoding = { path = "../lorcana-encoding" }
+ron = { workspace = true }
 serde = { workspace = true }

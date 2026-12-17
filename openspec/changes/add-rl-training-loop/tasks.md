@@ -25,9 +25,9 @@
 
 ## 5. PPO training loop
 
-- [ ] 5.1 Implement the loop: parallel self-play workers on the current policy → `TransitionBuffer` → GAE → clipped PPO updates with entropy bonus and gradient clipping → checkpoint (model + optimizer + seeds + cursor).
-- [ ] 5.2 Implement resume + weight sync: a run restarts from its checkpoint; workers reload the latest policy on the sync cadence; telemetry shards continue recording during training.
-- [ ] 5.3 Tests: checkpoint/resume reproduces the run trajectory; weight sync changes worker behavior and is deterministic per seed; buffer batching is shape-correct under variable action counts.
+- [x] 5.1 Implement the loop: parallel self-play workers on the current policy → `TransitionBuffer` → GAE → clipped PPO updates with entropy bonus and gradient clipping → checkpoint (model + optimizer + seeds + cursor).
+- [x] 5.2 Implement resume + weight sync: a run restarts from its checkpoint; workers reload the latest policy on the sync cadence; telemetry shards continue recording during training.
+- [x] 5.3 Tests: checkpoint/resume reproduces the run trajectory; weight sync changes worker behavior and is deterministic per seed; buffer batching is shape-correct under variable action counts.
 
 ## 6. Eval harness + gates
 
