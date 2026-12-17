@@ -1,0 +1,101 @@
+# AI arena and training foundation
+
+The AI program trains two models against the deterministic engine: a deck
+builder (which decks win) and a play model (which moves win). This document
+is the design record for the arena foundation — the deterministic, testable
+layer both models consume — and the benchmark record for the training
+hardware. The ML layers (card encoder, policy/value networks, deck search,
+league) are later changes; this page records their contracts.
+
+## Verified rules anchors
+
+- **Deck construction, Constructed (CR 1.10.1.1)**: "each player's deck must
+  contain at least 60 cards, can't contain more than two ink types, can't
+  contain more than 4 cards with the same full name, and can't contain any
+  banned cards." There is no maximum deck size.
+- **Deck-construction adjustments (CR 1.10.1.3)**: "Some cards have abilities
+  that adjust deck construction rules. These abilities function outside of
+  the game but apply only if that card could be included in the deck in the
+  first place." The CR's own example is Christopher Robin – Hunny Sage
+  (Amethyst/Sapphire, Hunny classification): his ink check applies
+  unmodified, his exemption admits other Hunny characters regardless of ink.
+  Microbots (any number of copies of itself) and Donald Duck – Flustered
+  Sorcerer ("Opponents need 25 lore to win the game") are the other two
+  official rule-breaker shapes; none are in Set 1 or Set 2.
+- **Format rotation is real**: all 204 Set-1 cards are `not_legal` in the
+  `core` format and `legal` in `infinity` (lorcast, fetched 2026-12-17).
+  Legality is therefore a property of (card pool, format, date), and every
+  recorded game names the legality snapshot it was played under.
+
+## Determinism contract
+
+Games run on seeded, headless engine state. An agent sees only the redacted
+`GameView` for its seat, its own decklist, and the enumerated legal actions —
+never the underlying `GameState` — so hidden information cannot leak into a
+model's inputs by construction. The same seed plus the same decision log
+replays to an identical transcript; recorded games are stored as versioned
+bincode+zstd shards whose header carries the seed, both decklists, the engine
+version, the format name, and the legality-snapshot hash.
+
+## Format pinning
+
+The v1 training target is the `infinity` format over the Set-1 pool; `core`
+is kept as a fixture for rotation tests until later sets encode. Snapshots
+live in `fixtures/formats/` and are regenerated only from pinned Lorcast data
+(`research/sets/set-N/cards.json`) via `scripts/gen-format-snapshots.py`,
+which normalizes statuses (`legal` / `not_legal` / `banned` — rotation and
+ban are distinct) and pins the SHA-256 of the canonical content. A snapshot
+whose content does not match its hash fails loudly.
+
+## Architecture
+
+```text
+lorcana-cards::legality   FormatRules, format snapshots, deck modifications
+lorcana-arena             seeded episodes, probe-based legal-action
+                          enumeration, telemetry shards, Agent trait,
+                          reference agents, benchmark harness
+lorcana-wasm              engine + legality + arena facade compiled to wasm
+                          for the JS client (node parity test gates it)
+```
+
+The `Agent` trait decides from the redacted `GameView`, the seat's decklist,
+the public `Knowledge` surface (costs, inkability, characters, lore), and
+the enumerated `LegalAction` list; it returns an index. Enumeration is
+probe-based — every candidate is tried on a cloned machine — so the
+enumeration and the engine's acceptance agree by construction; the
+benchmark measures whether the clone cost is acceptable (it currently is;
+see the record below). Telemetry shards record one entry per decision
+point (view, enumeration, chosen index) plus a header carrying the seed,
+decklists, engine version, format, and legality-snapshot hash, and a footer
+carrying the result and final event log; replaying a shard's decision log
+reproduces its result exactly.
+
+Phase roadmap (each an openspec change):
+
+1. **This change** — deterministic foundation: legality, arena, telemetry,
+   reference agents, wasm parity. No model code.
+2. **Models** — `lorcana-encoding` (serde-only, wasm-clean feature
+   extraction), `lorcana-nn` (burn: card encoder, deck encoder,
+   policy/value), PPO self-play over the arena. Training stack decision
+   (burn backends per host) comes from the benchmark record below.
+3. **Deck search** — win-rate surrogate + population search over legal
+   decks; legality always enforced by `FormatRules`, never by the generator.
+4. **League** — snapshot + exploiter pools, Elo harness against curated
+   Set-1-era meta decks (infinity-legal, entirely inside the encoded pool).
+5. **Set generalization** — leave-one-set-out evaluation; new primitives
+   (keywords, rule modifications) enter through unknown-bucket embeddings
+   with confidence flags and over-sampling.
+
+## Benchmark record
+
+Measured with the arena harness (fixed seed corpus, `benchmark-report.json`).
+Record one line per host and backend; this is the input to the Phase-2
+device-split decision (worker inference on CPU vs GPU).
+
+| Host | Backend | Games/sec | Notes |
+| --- | --- | --- | --- |
+| macOS aarch64 (Apple Silicon, release) | Rust only (no model in the loop) | **4.6 games/s**, 330 decisions/s; p50 game 0.23 s, p99 0.33 s | heuristic vs random over 6 seeds; probe-based enumeration |
+
+The model-in-the-loop decision rate (policy inference added per decision) is
+the Phase-2 measurement; at 330 enumerated-and-applied decisions/s, policy
+inference has a ~3 ms decision budget before it becomes the bottleneck.
