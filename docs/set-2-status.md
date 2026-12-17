@@ -11,9 +11,9 @@ Last updated: 2026-12-17.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 97 |
-| Encoded | typed abilities, no test yet | 68 |
-| Pending | `Unencoded` placeholder remains | 39 |
+| Verified | encoded and exercised by a behavior test | 110 |
+| Encoded | typed abilities, no test yet | 72 |
+| Pending | `Unencoded` placeholder remains | 22 |
 | Total | | 204 |
 
 ## Done — verified
@@ -74,7 +74,9 @@ Last updated: 2026-12-17.
 | `kronk-junior-chipmunk` | `kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge` |
 | `kuzco-wanted-llama` | `kuzco_wanted_llama_draws_when_banished` |
 | `lady-tremaine-imperious-queen` | `lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters` |
+| `lady-tremaine-overbearing-matriarch` | `lady_tremaine_overbearing_matriarch_only_richer_opponents_lose_lore` |
 | `last-cannon` | `last_cannon_activates_to_grant_challenger_for_the_turn` |
+| `last-stand` | `last_stand_banishes_only_a_character_challenged_this_turn` |
 | `launch` | `launch_banishes_a_chosen_item_of_yours_to_deal_five_damage` |
 | `lawrence-jealous-manservant` | `lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged` |
 | `legend-of-the-sword-in-the-stone` | `legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn` |
@@ -85,6 +87,7 @@ Last updated: 2026-12-17.
 | `madam-mim-purple-dragon` | `madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand` |
 | `madam-mim-rival-of-merlin` | `madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn` |
 | `madam-mim-snake` | `madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand` |
+| `maurices-workshop` | `maurices_workshop_ignores_its_own_play_and_gates_the_draw_behind_the_pay` |
 | `merlin-crab` | `merlin_crab_grants_challenger_on_play_and_on_leaving_play` |
 | `merlin-goat` | `merlin_goat_gains_lore_on_play_and_on_leaving_play` |
 | `merlin-rabbit` | `merlin_rabbit_may_draw_on_play_and_on_leaving_play` |
@@ -114,9 +117,19 @@ Last updated: 2026-12-17.
 | `pick-a-fight` | `pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn` |
 | `pinocchio-on-the-run` | `pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand` |
 | `pinocchio-talkative-puppet` | `pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character` |
+| `prince-john-greediest-of-all` | `prince_john_greediest_of_all_draws_one_card_per_discarded_card` |
+| `queen-of-hearts-capricious-monarch` | `queen_of_hearts_capricious_monarch_readies_when_an_opposing_character_is_banished` |
 | `queen-of-hearts-quick-tempered` | `queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character` |
 | `queen-of-hearts-sensing-weakness` | `queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges` |
 | `rapunzel-gifted-artist` | `rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters` |
+| `ratigan-very-large-mouse` | `ratigan_very_large_mouse_exerts_a_low_strength_opponent_and_readies_without_questing` |
+| `raya-headstrong` | `raya_headstrong_readies_after_a_challenge_banish_and_cannot_quest_this_turn` |
+| `sardine-can` | `sardine_can_grants_ward_to_exerted_characters_only` |
+| `scar-vicious-cheater` | `scar_vicious_cheater_readies_after_a_challenge_banish_and_cannot_quest_this_turn` |
+| `shere-khan-menacing-predator` | `shere_khan_menacing_predator_gains_lore_when_your_characters_challenge` |
+| `sisu-divine-water-dragon` | `sisu_divine_water_dragon_looks_at_two_and_may_take_one_to_hand` |
+| `sleepys-flute` | `sleepys_flute_gains_lore_only_when_a_song_was_played_this_turn` |
+| `sneezy-very-allergic` | `sneezy_very_allergic_gives_minus_one_strength_when_a_seven_dwarfs_is_played` |
 
 ## Encoded, awaiting a behavior test
 
@@ -178,9 +191,13 @@ Last updated: 2026-12-17.
 | `prince-naveen-penniless-royal` |
 | `queen-of-hearts-impulsive-ruler` |
 | `rabbit-reluctant-host` |
+| `rapunzel-sunshine` |
 | `ratigan-criminal-mastermind` |
+| `ratigans-marvelous-trap` |
 | `ray-easygoing-firefly` |
 | `raya-warrior-of-kumandra` |
+| `ring-the-bell` |
+| `robin-hood-capable-fighter` |
 | `the-nokk-water-spirit` |
 | `the-prince-never-gives-up` |
 | `the-queen-regal-monarch` |
@@ -195,25 +212,8 @@ Last updated: 2026-12-17.
 
 | Card | What it still needs |
 | --- | --- |
-| `lady-tremaine-overbearing-matriarch` | Unsure: the "with more lore than you" clause needs a player-lore read; the value vocabulary (ValueExpr/Predicate) exposes only card characteristics, not a player's lore total, so the comparison cannot be expressed. |
-| `last-stand` | Unsure: "who was challenged this turn" needs a challenge-participation card filter (CardQuery state/event filter); StateFilter has only Ready/Exerted/Damaged/Undamaged and EventQuery::CountEvents cannot scope to the chosen card. |
-| `maurices-workshop` | Unsure: "another item" needs a self-exclusion on CardPlayed triggers — the engine's CardPlayed trigger has no exclude-self filter and a behavior test confirmed the workshop's own play queues its own trigger, so the printed self-exclusion cannot be expressed. |
-| `prince-john-greediest-of-all` | Unsure: no trigger primitive watches discards — EventKind::CardDiscarded has no TriggerExpr variant and TriggerExpr::CardMoved explicitly matches only CardMoved/CardLeftPlay events, so "whenever your opponent discards 1 or more cards" cannot fire; the per-discard event granularity would also need a count over the discarded batch. |
-| `queen-of-hearts-capricious-monarch` | _not yet triaged in detail_ |
-| `rapunzel-sunshine` | _not yet triaged in detail_ |
-| `ratigan-very-large-mouse` | _not yet triaged in detail_ |
-| `ratigans-marvelous-trap` | _not yet triaged in detail_ |
-| `raya-headstrong` | _not yet triaged in detail_ |
-| `raya-leader-of-heart` | _not yet triaged in detail_ |
-| `ring-the-bell` | _not yet triaged in detail_ |
-| `robin-hood-capable-fighter` | _not yet triaged in detail_ |
-| `sardine-can` | _not yet triaged in detail_ |
-| `scar-vicious-cheater` | _not yet triaged in detail_ |
-| `shere-khan-menacing-predator` | _not yet triaged in detail_ |
-| `sisu-divine-water-dragon` | _not yet triaged in detail_ |
-| `sleepy-nodding-off` | _not yet triaged in detail_ |
-| `sleepys-flute` | _not yet triaged in detail_ |
-| `sneezy-very-allergic` | _not yet triaged in detail_ |
+| `raya-leader-of-heart` | Unsure: the replacement seam exists for challenge damage, but "challenges a damaged character" cannot gate it — no predicate or query reads the active challenge's defender (or its state at declaration), and ProposedEvent carries only kind/victims/amount, so the damaged-defender condition and challenge-only scoping cannot be expressed without silently widening to every challenge. |
+| `sleepy-nodding-off` | Unsure: no primitive marks a card's own play as entering play exerted — the enter-exerted flag exists only on effect-initiated plays (PlayCards), and Bodyguard's enter-exerted is keyword-internal — so the printed static cannot be expressed without a workaround through a play trigger. |
 | `snow-white-lost-in-the-forest` | _not yet triaged in detail_ |
 | `snow-white-unexpected-houseguest` | _not yet triaged in detail_ |
 | `snow-white-well-wisher` | _not yet triaged in detail_ |
