@@ -1,0 +1,223 @@
+# Set 2 — Rise of the Floodborn: encoding status
+
+Last updated: 2026-12-17.
+
+> Living document, regenerated after each encoding batch with
+> `python3 scripts/gen-set-status.py`. Source of truth is the
+> machine-checked matrix `cards/sets/set-2-coverage.ron`;
+> this page is a projection of it, not an independent record.
+
+## Summary
+
+| Status | Meaning | Count |
+| --- | --- | --- |
+| Verified | encoded and exercised by a behavior test | 63 |
+| Encoded | typed abilities, no test yet | 68 |
+| Pending | `Unencoded` placeholder remains | 73 |
+| Total | | 204 |
+
+## Done — verified
+
+| Card | Behavior test |
+| --- | --- |
+| `alice-growing-girl` | `alice_growinggirl_grants_support_to_others_and_conditional_lore_at_ten_strength` |
+| `arthur-wizards-apprentice` | `arthur_wizards_apprentice_returns_another_character_to_gain_lore` |
+| `bashful-hopeless-romantic` | `bashful_hopeless_romantic_quests_only_with_another_seven_dwarfs_in_play` |
+| `basil-great-mouse-detective` | `basil_great_mouse_detective_draws_two_on_a_shift_play_and_not_on_a_base_play` |
+| `beast-relentless` | `beast_relentless_readies_on_opposing_damage_and_may_be_declined` |
+| `beast-tragic-hero` | `beast_tragic_hero_start_of_turn_draws_when_undamaged_and_boosts_when_damaged` |
+| `belle-hidden-archer` | `belle_hidden_archer_makes_the_challenger_discard_their_hand` |
+| `bibbidi-bobbidi-boo` | `bibbidi_bobbidi_boo_returns_a_character_and_plays_a_same_cost_character_free` |
+| `bounce` | `bounce_returns_one_of_yours_to_hand_and_another_to_its_owners_hand` |
+| `bucky-squirrel-squeak-tutor` | `bucky_squirrel_squeak_tutor_shift_floodborn_play_discards_and_base_play_does_not` |
+| `charge` | `charge_grants_challenger_and_resist_until_the_turn_ends` |
+| `chief-bogo-respected-officer` | `chief_bogo_respected_officer_damages_each_opposing_character_on_a_floodborn_play` |
+| `christopher-robin-adventurer` | `christopher_robin_adventurer_ready_step_gains_lore_only_with_two_other_characters` |
+| `croquet-mallet` | `croquet_mallet_banishes_itself_to_grant_rush_for_the_turn` |
+| `cruella-de-vil-fashionable-cruiser` | `cruella_de_vil_fashionable_cruiser_gains_evasive_only_during_her_turn` |
+| `daisy-duck-secret-agent` | `daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest` |
+| `donald-duck-sleepwalker` | `donald_duck_sleepwalker_gains_strength_when_an_action_is_played` |
+| `dopey-always-playful` | `dopey_always_playful_boosts_other_seven_dwarfs_until_his_controllers_next_turn` |
+| `dr-facilier-fortune-teller` | `dr_facilier_fortune_teller_denies_questing_during_the_targets_next_turn` |
+| `dragon-gem` | `dragon_gem_returns_a_support_character_from_discard_to_hand` |
+| `enchantress-unexpected-judge` | `enchantress_gets_plus_two_strength_only_while_her_challenge_is_in_progress` |
+| `fairy-godmother-mystic-armorer` | `fairy_godmother_mystic_armorer_grants_challenger_and_banish_return_for_the_turn` |
+| `fairy-godmother-pure-heart` | `fairy_godmother_pure_heart_exerts_a_chosen_character_on_cinderella` |
+| `falling-down-the-rabbit-hole` | `falling_down_the_rabbit_hole_puts_each_players_chosen_character_into_their_inkwell` |
+| `fang-crossbow` | `fang_crossbow_weakens_a_character_and_banishes_dragons` |
+| `flynn-rider-his-own-biggest-fan` | `flynn_rider_his_own_biggest_fan_loses_lore_for_cards_in_opponents_hands` |
+| `four-dozen-eggs` | `four_dozen_eggs_grants_resist_until_the_start_of_your_next_turn` |
+| `gaston-intellectual-powerhouse` | `gaston_intellectual_powerhouse_looks_at_top_three_and_may_take_one_into_hand` |
+| `gaston-scheming-suitor` | `gaston_scheming_suitor_gets_plus_three_strength_while_an_opponent_hand_is_empty` |
+| `go-the-distance` | `go_the_distance_readies_a_damaged_character_and_denies_questing` |
+| `grand-duke-advisor-to-the-king` | `grand_duke_boosts_only_prince_princess_king_and_queen_characters` |
+| `grand-pabbie-oldest-and-wisest` | `grand_pabbie_gains_two_lore_when_you_remove_damage` |
+| `gumbo-pot` | `gumbo_pot_exerts_itself_to_remove_one_damage_from_up_to_two_characters` |
+| `heihei-persistent-presence` | `heihei_persistent_presence_returns_to_hand_when_banished_in_a_challenge` |
+| `hiram-flaversham-toymaker` | `hiram_flaversham_banishes_an_item_to_draw_two_on_play_and_on_quest` |
+| `hold-still` | `hold_still_removes_up_to_four_damage_from_a_chosen_character` |
+| `honest-john-not-that-honest` | `honest_john_not_that_honest_makes_each_opponent_lose_lore_on_a_floodborn_play` |
+| `hypnotize` | `hypnotize_makes_each_opponent_discard_then_draws_a_card` |
+| `jafar-dreadnought` | `jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn` |
+| `jiminy-cricket-pinocchios-conscience` | `jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play` |
+| `kronk-junior-chipmunk` | `kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge` |
+| `kuzco-wanted-llama` | `kuzco_wanted_llama_draws_when_banished` |
+| `last-cannon` | `last_cannon_activates_to_grant_challenger_for_the_turn` |
+| `lawrence-jealous-manservant` | `lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged` |
+| `legend-of-the-sword-in-the-stone` | `legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn` |
+| `let-the-storm-rage-on` | `let_the_storm_rage_on_deals_two_damage_and_draws` |
+| `li-shang-archery-instructor` | `li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest` |
+| `namaari-nemesis` | `namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character` |
+| `nick-wilde-wily-fox` | `nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play` |
+| `nothing-to-hide` | `nothing_to_hide_reveals_each_opponents_hand_and_draws` |
+| `pack-tactics` | `pack_tactics_gains_lore_for_each_damaged_opposing_character` |
+| `pain-underworld-imp` | `pain_underworld_imp_gets_plus_two_lore_only_at_five_strength` |
+| `painting-the-roses-red` | `painting_the_roses_red_weakens_two_chosen_characters_and_draws` |
+| `panic-underworld-imp` | `panic_underworld_imp_boosts_the_chosen_character_and_four_when_named_pain` |
+| `pawpsicle` | `pawpsicle_may_draw_on_play_and_redwood_removes_up_to_two_damage` |
+| `perplexing-signposts` | `perplexing_signposts_banishes_itself_to_return_a_character_of_yours_to_hand` |
+| `pete-bad-guy` | `pete_bad_guy_stacks_action_strength_until_his_lore_threshold` |
+| `peter-pans-dagger` | `peter_pans_dagger_boosts_only_your_evasive_characters` |
+| `peter-pans-shadow-not-sewn-on` | `peter_pans_shadow_grants_evasive_to_your_other_rush_characters` |
+| `pinocchio-on-the-run` | `pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand` |
+| `pinocchio-talkative-puppet` | `pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character` |
+| `queen-of-hearts-quick-tempered` | `queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character` |
+| `rapunzel-gifted-artist` | `rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters` |
+
+## Encoded, awaiting a behavior test
+
+| Card |
+| --- |
+| `arthur-trained-swordsman` |
+| `baloo-fun-loving-bear` |
+| `basil-of-baker-street` |
+| `basil-perceptive-investigator` |
+| `beast-forbidding-recluse` |
+| `belle-bookworm` |
+| `benja-guardian-of-the-dragon-gem` |
+| `binding-contract` |
+| `blue-fairy-rewarding-good-deeds` |
+| `boun-precocious-entrepreneur` |
+| `card-soldiers-full-deck` |
+| `caterpillar-calm-and-collected` |
+| `cheshire-cat-always-grinning` |
+| `cheshire-cat-from-the-shadows` |
+| `chip-the-teacup-gentle-soul` |
+| `cinderella-ballroom-sensation` |
+| `cinderella-knight-in-training` |
+| `cobra-bubbles-just-a-social-worker` |
+| `cogsworth-grandfather-clock` |
+| `cruella-de-vil-perfectly-wretched` |
+| `doc-leader-of-the-seven-dwarfs` |
+| `donald-duck-deep-sea-diver` |
+| `dr-facilier-savvy-opportunist` |
+| `duke-weaselton-small-time-crook` |
+| `eli-la-bouff-big-daddy` |
+| `elsa-gloves-off` |
+| `eudora-accomplished-seamstress` |
+| `fairy-godmother-here-to-help` |
+| `felicia-always-hungry` |
+| `fidget-ratigans-henchman` |
+| `flynn-rider-confident-vagabond` |
+| `gaston-baritone-bully` |
+| `goofy-knight-for-a-day` |
+| `grumpy-bad-tempered` |
+| `happy-good-natured` |
+| `hercules-divine-hero` |
+| `hercules-hero-in-training` |
+| `improvise` |
+| `jafar-royal-vizier` |
+| `jasmine-heir-of-agrabah` |
+| `little-john-loyal-friend` |
+| `lumiere-hotheaded-candelabra` |
+| `magic-broom-industrial-model` |
+| `minnie-mouse-stylish-surfer` |
+| `minnie-mouse-zipping-around` |
+| `mouse-armor` |
+| `mulan-free-spirit` |
+| `mulan-soldier-in-training` |
+| `owl-logical-lecturer` |
+| `pacha-village-leader` |
+| `piglet-very-small-animal` |
+| `pinocchio-star-attraction` |
+| `prince-charming-heir-to-the-throne` |
+| `prince-naveen-penniless-royal` |
+| `queen-of-hearts-impulsive-ruler` |
+| `rabbit-reluctant-host` |
+| `ratigan-criminal-mastermind` |
+| `ray-easygoing-firefly` |
+| `raya-warrior-of-kumandra` |
+| `the-nokk-water-spirit` |
+| `the-prince-never-gives-up` |
+| `the-queen-regal-monarch` |
+| `tiana-diligent-waitress` |
+| `tiana-true-princess` |
+| `tuk-tuk-wrecking-ball` |
+| `virana-fang-chief` |
+| `winnie-the-pooh-hunny-wizard` |
+| `yzma-without-beauty-sleep` |
+
+## In flight — current batch
+
+Blocked on engine primitives that have since landed; being encoded now.
+
+`beast-selfless-protector`, `cinderella-stouthearted`, `cogsworth-talking-clock`, `dinner-bell`, `donald-duck-not-again`, `donald-duck-perfect-gentleman`, `gruesome-and-grim`, `judy-hopps-optimistic-officer`, `madam-mim-rival-of-merlin`, `merlin-crab`, `merlin-goat`, `merlin-rabbit`, `merlin-shapeshifter`, `merlin-squirrel`, `minnie-mouse-wide-eyed-diver`, `mufasa-betrayed-leader`, `mulan-reflecting`, `noi-orphaned-thief`, `queen-of-hearts-sensing-weakness`
+
+## Still needed
+
+| Card | What it still needs |
+| --- | --- |
+| `im-stuck` | _not yet triaged in detail_ |
+| `james-role-model` | _not yet triaged in detail_ |
+| `king-louie-jungle-vip` | _not yet triaged in detail_ |
+| `lady-tremaine-imperious-queen` | _not yet triaged in detail_ |
+| `lady-tremaine-overbearing-matriarch` | _not yet triaged in detail_ |
+| `last-stand` | _not yet triaged in detail_ |
+| `launch` | _not yet triaged in detail_ |
+| `lucifer-cunning-cat` | _not yet triaged in detail_ |
+| `madam-mim-fox` | _not yet triaged in detail_ |
+| `madam-mim-purple-dragon` | _not yet triaged in detail_ |
+| `madam-mim-snake` | _not yet triaged in detail_ |
+| `maurices-workshop` | _not yet triaged in detail_ |
+| `mickey-mouse-friendly-face` | _not yet triaged in detail_ |
+| `mother-gothel-withered-and-wicked` | _not yet triaged in detail_ |
+| `mrs-judson-housekeeper` | _not yet triaged in detail_ |
+| `namaari-morning-mist` | _not yet triaged in detail_ |
+| `nana-darling-family-pet` | _not yet triaged in detail_ |
+| `pick-a-fight` | _not yet triaged in detail_ |
+| `prince-john-greediest-of-all` | _not yet triaged in detail_ |
+| `queen-of-hearts-capricious-monarch` | _not yet triaged in detail_ |
+| `rapunzel-sunshine` | _not yet triaged in detail_ |
+| `ratigan-very-large-mouse` | _not yet triaged in detail_ |
+| `ratigans-marvelous-trap` | _not yet triaged in detail_ |
+| `raya-headstrong` | _not yet triaged in detail_ |
+| `raya-leader-of-heart` | _not yet triaged in detail_ |
+| `ring-the-bell` | _not yet triaged in detail_ |
+| `robin-hood-capable-fighter` | _not yet triaged in detail_ |
+| `sardine-can` | _not yet triaged in detail_ |
+| `scar-vicious-cheater` | _not yet triaged in detail_ |
+| `shere-khan-menacing-predator` | _not yet triaged in detail_ |
+| `sisu-divine-water-dragon` | _not yet triaged in detail_ |
+| `sleepy-nodding-off` | _not yet triaged in detail_ |
+| `sleepys-flute` | _not yet triaged in detail_ |
+| `sneezy-very-allergic` | _not yet triaged in detail_ |
+| `snow-white-lost-in-the-forest` | _not yet triaged in detail_ |
+| `snow-white-unexpected-houseguest` | _not yet triaged in detail_ |
+| `snow-white-well-wisher` | _not yet triaged in detail_ |
+| `strength-of-a-raging-fire` | _not yet triaged in detail_ |
+| `sword-in-the-stone` | _not yet triaged in detail_ |
+| `teeth-and-ambitions` | _not yet triaged in detail_ |
+| `the-huntsman-reluctant-enforcer` | _not yet triaged in detail_ |
+| `the-most-diabolical-scheme` | _not yet triaged in detail_ |
+| `the-queen-commanding-presence` | _not yet triaged in detail_ |
+| `the-queen-disguised-peddler` | _not yet triaged in detail_ |
+| `the-sorcerers-spellbook` | _not yet triaged in detail_ |
+| `tiana-celebrating-princess` | _not yet triaged in detail_ |
+| `tigger-one-of-a-kind` | _not yet triaged in detail_ |
+| `weight-set` | _not yet triaged in detail_ |
+| `what-did-you-call-me` | _not yet triaged in detail_ |
+| `winnie-the-pooh-having-a-think` | _not yet triaged in detail_ |
+| `worlds-greatest-criminal-mind` | _not yet triaged in detail_ |
+| `you-can-fly` | _not yet triaged in detail_ |
+| `yzma-scary-beyond-all-reason` | _not yet triaged in detail_ |
+| `zero-to-hero` | _not yet triaged in detail_ |

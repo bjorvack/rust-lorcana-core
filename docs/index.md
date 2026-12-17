@@ -30,6 +30,13 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`rust-guidelines.md`](rust-guidelines.md) | Rust engineering guidelines: types, errors, determinism, lints, and the review checklist |
 | [`references.md`](references.md) | Official and research sources |
 
+## Set encoding status
+
+Living status pages regenerated from the coverage matrices by `scripts/gen-set-status.py`:
+
+- [`set-1-status.md`](set-1-status.md) — The First Chapter (complete)
+- [`set-2-status.md`](set-2-status.md) — Rise of the Floodborn (in progress)
+
 ## Core architectural commitments
 
 1. Cards are configured data; Rust implements general rules and effect primitives.
