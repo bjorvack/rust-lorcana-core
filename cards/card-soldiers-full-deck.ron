@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "card-soldiers-full-deck",
+        name: CardName(
+            name: "Card Soldiers",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Full Deck",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

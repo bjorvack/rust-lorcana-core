@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-queen-disguised-peddler",
+        name: CardName(
+            name: "The Queen",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Disguised Peddler",
+            strength: 2,
+            willpower: 3,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Queen",
+        ],
+        abilities: [
+            Unencoded(
+                name: "A PERFECT DISGUISE",
+                kind: Activated,
+                text: "Gain lore equal to the discarded character\'s {L}.",
+            ),
+        ],
+    ),
+)

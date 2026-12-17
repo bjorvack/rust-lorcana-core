@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-queen-regal-monarch",
+        name: CardName(
+            name: "The Queen",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Regal Monarch",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Queen",
+        ],
+    ),
+)

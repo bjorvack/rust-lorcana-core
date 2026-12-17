@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "yzma-scary-beyond-all-reason",
+        name: CardName(
+            name: "Yzma",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Scary Beyond All Reason",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "CRUEL IRONY",
+                kind: Triggered,
+                text: "When you play this character, shuffle another chosen character card into their player\'s deck. That player draws 2 cards.",
+            ),
+        ],
+    ),
+)

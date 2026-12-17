@@ -1,0 +1,61 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "falling-down-the-rabbit-hole",
+        name: CardName(
+            name: "Falling Down the Rabbit Hole",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each player chooses one of their characters and puts them into their inkwell facedown and exerted.",
+        effects: [
+            ForEachPlayer(
+                players: All,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Iterated,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Specific(Iterated),
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Iterated,
+                                card_type: Character,
+                                filter_group: Some("chosen"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Specific(Iterated),
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Inkwell,
+                        placement: Top,
+                        destination_owner: IteratedPlayer,
+                        enter_exerted: true,
+                        bind: None,
+                    ),
+                ]),
+                per_player_bind: None,
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "raya-headstrong",
+        name: CardName(
+            name: "Raya",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Headstrong",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NOTE TO SELF, DON\'T DIE",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, you may ready this character. She can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

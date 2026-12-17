@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "noi-orphaned-thief",
+        name: CardName(
+            name: "Noi",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Orphaned Thief",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HIDE AND SEEK",
+                kind: Static,
+                text: "While you have an item in play, this character gains Resist +1 and Ward. (Damage dealt to this character is reduced by 1. Opponents can\'t choose this character except to challenge.)",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,2105 @@
+// Card-coverage matrix for this set, written by `lorcana-cli import-set`.
+// Machine-checked: entry IDs must exactly match the configured card files,
+// and statuses must match the evidence (Pending = an Unencoded placeholder
+// remains, Encoded = encoded but untested, Verified = a referenced test
+// exercises the card). Entries import as Pending; hand-encoding and
+// behavior tests move them forward. Data derives from the pinned research
+// snapshot (see SOURCE.ron); official English card text is authoritative.
+CoverageMatrix(
+    entries: [
+        CoverageEntry(
+            id: "alice-growing-girl",
+            family: [
+                KeywordGrant,
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 137, 213",
+            interpretation: None,
+            tests: ["alice_growinggirl_grants_support_to_others_and_conditional_lore_at_ten_strength"],
+        ),
+        CoverageEntry(
+            id: "arthur-trained-swordsman",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 069",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "arthur-wizards-apprentice",
+            family: [
+                Lore,
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 035, 207",
+            interpretation: None,
+            tests: [
+                "arthur_wizards_apprentice_returns_another_character_to_gain_lore",
+                "arthur_wizards_apprentice_decline_gains_only_the_quest_lore",
+            ],
+        ),
+        CoverageEntry(
+            id: "baloo-fun-loving-bear",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 103",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bashful-hopeless-romantic",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 001",
+            interpretation: None,
+            tests: ["bashful_hopeless_romantic_quests_only_with_another_seven_dwarfs_in_play"],
+        ),
+        CoverageEntry(
+            id: "basil-great-mouse-detective",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 138",
+            interpretation: None,
+            tests: ["basil_great_mouse_detective_draws_two_on_a_shift_play_and_not_on_a_base_play"],
+        ),
+        CoverageEntry(
+            id: "basil-of-baker-street",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "ROTF 139",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "basil-perceptive-investigator",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 140",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "beast-forbidding-recluse",
+            family: [
+                Damage,
+            ],
+            status: Encoded,
+            reference: "ROTF 171",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "beast-relentless",
+            family: [
+                ReadyExert,
+            ],
+            reference: "ROTF 070, 210",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "beast_relentless_readies_on_opposing_damage_and_may_be_declined",
+            ],
+        ),
+        CoverageEntry(
+            id: "beast-selfless-protector",
+            family: [
+                Unclassified,
+            ],
+            reference: "ROTF 172",
+            status: Pending,
+            interpretation: Some("SHIELD ANOTHER needs a replacement that rewrites ALL proposed damage. The landed proposed-event pipeline covers only PutDamage/RemoveDamage clauses (no printed effect deals damage that way; DealDamage nodes propose no facts), challenge damage bypasses the resolver pipeline entirely, and the ProposedEvent victim owner scope resolves against the proposing effect's controller, not the replacement's controller, so opponent-sourced damage never matches a character of the replacement controller's. No clean mapping; awaiting deal-damage proposal facts, challenge-damage proposal, and a replacement-controller-anchored victim scope."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "beast-tragic-hero",
+            family: [
+                DrawDiscard,
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 173",
+            interpretation: None,
+            tests: ["beast_tragic_hero_start_of_turn_draws_when_undamaged_and_boosts_when_damaged"],
+        ),
+        CoverageEntry(
+            id: "belle-bookworm",
+            family: [
+                Stats,
+            ],
+            status: Encoded,
+            reference: "ROTF 071",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "belle-hidden-archer",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 072",
+            interpretation: None,
+            tests: ["belle_hidden_archer_makes_the_challenger_discard_their_hand"],
+        ),
+        CoverageEntry(
+            id: "benja-guardian-of-the-dragon-gem",
+            family: [
+                Banish,
+            ],
+            status: Encoded,
+            reference: "ROTF 174",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bibbidi-bobbidi-boo",
+            family: [
+                Movement,
+            ],
+            reference: "ROTF 096",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "bibbidi_bobbidi_boo_returns_a_character_and_plays_a_same_cost_character_free",
+            ],
+        ),
+        CoverageEntry(
+            id: "binding-contract",
+            family: [
+                ReadyExert,
+            ],
+            status: Encoded,
+            reference: "ROTF 065",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "blue-fairy-rewarding-good-deeds",
+            family: [
+                DrawDiscard,
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 036",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "boun-precocious-entrepreneur",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 104",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bounce",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 097",
+            interpretation: None,
+            tests: ["bounce_returns_one_of_yours_to_hand_and_another_to_its_owners_hand"],
+        ),
+        CoverageEntry(
+            id: "bucky-squirrel-squeak-tutor",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 073",
+            interpretation: None,
+            tests: ["bucky_squirrel_squeak_tutor_shift_floodborn_play_discards_and_base_play_does_not"],
+        ),
+        CoverageEntry(
+            id: "card-soldiers-full-deck",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 105",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "caterpillar-calm-and-collected",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 141",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "charge",
+            family: [
+                Challenger,
+                Resist,
+            ],
+            status: Verified,
+            reference: "ROTF 198",
+            interpretation: None,
+            tests: ["charge_grants_challenger_and_resist_until_the_turn_ends"],
+        ),
+        CoverageEntry(
+            id: "cheshire-cat-always-grinning",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 074",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cheshire-cat-from-the-shadows",
+            family: [
+                Banish,
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 075",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chief-bogo-respected-officer",
+            family: [
+                Damage,
+            ],
+            status: Verified,
+            reference: "ROTF 175",
+            interpretation: None,
+            tests: ["chief_bogo_respected_officer_damages_each_opposing_character_on_a_floodborn_play"],
+        ),
+        CoverageEntry(
+            id: "chip-the-teacup-gentle-soul",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 037",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "christopher-robin-adventurer",
+            family: [
+                Lore,
+            ],
+            status: Verified,
+            reference: "ROTF 002",
+            interpretation: None,
+            tests: ["christopher_robin_adventurer_ready_step_gains_lore_only_with_two_other_characters"],
+        ),
+        CoverageEntry(
+            id: "cinderella-ballroom-sensation",
+            family: [
+                Singer,
+            ],
+            status: Encoded,
+            reference: "ROTF 003, 205",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cinderella-knight-in-training",
+            family: [
+                DrawDiscard,
+            ],
+            status: Encoded,
+            reference: "ROTF 176",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cinderella-stouthearted",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "ROTF 177",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cobra-bubbles-just-a-social-worker",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 004",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cogsworth-grandfather-clock",
+            family: [
+                Resist,
+            ],
+            status: Encoded,
+            reference: "ROTF 142",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cogsworth-talking-clock",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 143",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "croquet-mallet",
+            family: [
+                Rush,
+            ],
+            status: Verified,
+            reference: "ROTF 066",
+            interpretation: None,
+            tests: ["croquet_mallet_banishes_itself_to_grant_rush_for_the_turn"],
+        ),
+        CoverageEntry(
+            id: "cruella-de-vil-fashionable-cruiser",
+            family: [
+                Evasive,
+            ],
+            status: Verified,
+            reference: "ROTF 144",
+            interpretation: None,
+            tests: ["cruella_de_vil_fashionable_cruiser_gains_evasive_only_during_her_turn"],
+        ),
+        CoverageEntry(
+            id: "cruella-de-vil-perfectly-wretched",
+            family: [
+                Stats,
+            ],
+            status: Encoded,
+            reference: "ROTF 145",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "daisy-duck-secret-agent",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 076",
+            interpretation: None,
+            tests: ["daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest"],
+        ),
+        CoverageEntry(
+            id: "dinner-bell",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 134",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "doc-leader-of-the-seven-dwarfs",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "ROTF 005",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-deep-sea-diver",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 178",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-not-again",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "ROTF 106",
+            interpretation: Some("PHOOEY! needs a damage-count value: \"+1 {L} for each 1 damage on him\" reads the object's damage markers as a ValueExpr, and Characteristic has no Damage variant. No clean mapping; awaiting a damage-count value primitive."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-perfect-gentleman",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 077",
+            interpretation: Some("ALLOW ME needs each player to answer their own draw: ForEachPlayer(All, Optional(Draw(Iterated))) works structurally, but EffectExpr::Optional hardwires the chooser to the effect controller, so Donald's controller would decide whether the opponent draws. No clean mapping; awaiting an iterated-player optional chooser."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-sleepwalker",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 078",
+            interpretation: None,
+            tests: ["donald_duck_sleepwalker_gains_strength_when_an_action_is_played"],
+        ),
+        CoverageEntry(
+            id: "dopey-always-playful",
+            family: [
+                Stats,
+            ],
+            reference: "ROTF 006",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "dopey_always_playful_boosts_other_seven_dwarfs_until_his_controllers_next_turn",
+            ],
+        ),
+        CoverageEntry(
+            id: "dr-facilier-fortune-teller",
+            family: [
+                Evasive,
+                ReadyExert,
+            ],
+            status: Verified,
+            reference: "ROTF 079",
+            interpretation: None,
+            tests: ["dr_facilier_fortune_teller_denies_questing_during_the_targets_next_turn"],
+        ),
+        CoverageEntry(
+            id: "dr-facilier-savvy-opportunist",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 038",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dragon-gem",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 033",
+            interpretation: None,
+            tests: ["dragon_gem_returns_a_support_character_from_discard_to_hand"],
+        ),
+        CoverageEntry(
+            id: "duke-weaselton-small-time-crook",
+            family: [
+                Ward,
+            ],
+            status: Encoded,
+            reference: "ROTF 146",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "eli-la-bouff-big-daddy",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 179",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "elsa-gloves-off",
+            family: [
+                Challenger,
+            ],
+            status: Encoded,
+            reference: "ROTF 039",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "enchantress-unexpected-judge",
+            family: [
+                Stats,
+            ],
+            reference: "ROTF 080",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "enchantress_gets_plus_two_strength_only_while_her_challenge_is_in_progress",
+            ],
+        ),
+        CoverageEntry(
+            id: "eudora-accomplished-seamstress",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 007",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fairy-godmother-here-to-help",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 040",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fairy-godmother-mystic-armorer",
+            family: [
+                Challenger,
+                KeywordGrant,
+            ],
+            reference: "ROTF 041",
+            status: Verified,
+            interpretation: Some("The granted banish-return is defined on the granting card so the grant can resolve its payload; the banished-victim scan reads definition abilities without an expiry check (CR 1.8.2), so the granter herself always returns when banished in a challenge, grant or not. Other bearers' grants expire with their ThisTurn duration as printed."),
+            tests: [
+                "fairy_godmother_mystic_armorer_grants_challenger_and_banish_return_for_the_turn",
+                "fairy_godmother_mystic_armorer_grant_expires_before_the_opponents_challenge",
+            ],
+        ),
+        CoverageEntry(
+            id: "fairy-godmother-pure-heart",
+            family: [
+                ReadyExert,
+            ],
+            status: Verified,
+            reference: "ROTF 042",
+            interpretation: None,
+            tests: ["fairy_godmother_pure_heart_exerts_a_chosen_character_on_cinderella"],
+        ),
+        CoverageEntry(
+            id: "falling-down-the-rabbit-hole",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 162",
+            interpretation: None,
+            tests: ["falling_down_the_rabbit_hole_puts_each_players_chosen_character_into_their_inkwell"],
+        ),
+        CoverageEntry(
+            id: "fang-crossbow",
+            family: [
+                Stats,
+                Banish,
+            ],
+            status: Verified,
+            reference: "ROTF 166",
+            interpretation: Some("STAY BACK! prints {E}, Banish this item; the engine rejects ExertSource and BanishSource as two obligations on one object, so the cost is BanishSource alone. No observable difference: the item leaves play either way."),
+            tests: ["fang_crossbow_weakens_a_character_and_banishes_dragons"],
+        ),
+        CoverageEntry(
+            id: "felicia-always-hungry",
+            family: [
+                Reckless,
+            ],
+            status: Encoded,
+            reference: "ROTF 107",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fidget-ratigans-henchman",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 108",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flynn-rider-confident-vagabond",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 081",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flynn-rider-his-own-biggest-fan",
+            family: [
+                Evasive,
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 082",
+            interpretation: None,
+            tests: ["flynn_rider_his_own_biggest_fan_loses_lore_for_cards_in_opponents_hands"],
+        ),
+        CoverageEntry(
+            id: "four-dozen-eggs",
+            family: [
+                KeywordGrant,
+                Resist,
+            ],
+            status: Verified,
+            reference: "ROTF 163",
+            interpretation: None,
+            tests: ["four_dozen_eggs_grants_resist_until_the_start_of_your_next_turn"],
+        ),
+        CoverageEntry(
+            id: "gaston-baritone-bully",
+            family: [
+                Singer,
+            ],
+            status: Encoded,
+            reference: "ROTF 008",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gaston-intellectual-powerhouse",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 147",
+            interpretation: None,
+            tests: ["gaston_intellectual_powerhouse_looks_at_top_three_and_may_take_one_into_hand"],
+        ),
+        CoverageEntry(
+            id: "gaston-scheming-suitor",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 083",
+            interpretation: None,
+            tests: ["gaston_scheming_suitor_gets_plus_three_strength_while_an_opponent_hand_is_empty"],
+        ),
+        CoverageEntry(
+            id: "go-the-distance",
+            family: [
+                ReadyExert,
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 129",
+            interpretation: None,
+            tests: ["go_the_distance_readies_a_damaged_character_and_denies_questing"],
+        ),
+        CoverageEntry(
+            id: "goofy-knight-for-a-day",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 180",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "grand-duke-advisor-to-the-king",
+            family: [
+                Stats,
+            ],
+            reference: "ROTF 009",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "grand_duke_boosts_only_prince_princess_king_and_queen_characters",
+            ],
+        ),
+        CoverageEntry(
+            id: "grand-pabbie-oldest-and-wisest",
+            family: [
+                Lore,
+            ],
+            reference: "ROTF 148",
+            status: Verified,
+            interpretation: Some("The trigger scopes the remover (player: You); the healed-card owner half of 'from one of your characters' has no occurrence (DamageRemoved card filter supports only the source), so healing an opposing character would also queue. Documented over-coverage; tests exercise the matching branch."),
+            tests: [
+                "grand_pabbie_gains_two_lore_when_you_remove_damage",
+            ],
+        ),
+        CoverageEntry(
+            id: "gruesome-and-grim",
+            family: [
+                Unclassified,
+            ],
+            reference: "ROTF 062",
+            status: Pending,
+            interpretation: Some("Play a character (cost 4 or less) for free and grant Rush map to PlayCards with a printed-cost ceiling plus GrantKeyword, but the closing 'At the end of the turn, banish them' needs a floating EndOfTurn trigger that references the character bound earlier in the turn: generated triggers resolve with a fresh EffectContext (bindings do not carry), and CardQuery has no play-provenance filter to re-find the played character. No clean mapping."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "grumpy-bad-tempered",
+            family: [
+                Stats,
+            ],
+            status: Encoded,
+            reference: "ROTF 010",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gumbo-pot",
+            family: [
+                Healing,
+            ],
+            reference: "ROTF 167",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "gumbo_pot_exerts_itself_to_remove_one_damage_from_up_to_two_characters",
+            ],
+        ),
+        CoverageEntry(
+            id: "happy-good-natured",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "ROTF 011",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heihei-persistent-presence",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 043",
+            interpretation: None,
+            tests: ["heihei_persistent_presence_returns_to_hand_when_banished_in_a_challenge"],
+        ),
+        CoverageEntry(
+            id: "hercules-divine-hero",
+            family: [
+                Resist,
+            ],
+            status: Encoded,
+            reference: "ROTF 181, 215",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hercules-hero-in-training",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 182",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hiram-flaversham-toymaker",
+            family: [
+                Banish,
+                DrawDiscard,
+            ],
+            reference: "ROTF 149",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "hiram_flaversham_banishes_an_item_to_draw_two_on_play_and_on_quest",
+            ],
+        ),
+        CoverageEntry(
+            id: "hold-still",
+            family: [
+                Healing,
+            ],
+            status: Verified,
+            reference: "ROTF 028",
+            interpretation: None,
+            tests: ["hold_still_removes_up_to_four_damage_from_a_chosen_character"],
+        ),
+        CoverageEntry(
+            id: "honest-john-not-that-honest",
+            family: [
+                Lore,
+            ],
+            status: Verified,
+            reference: "ROTF 109",
+            interpretation: None,
+            tests: ["honest_john_not_that_honest_makes_each_opponent_lose_lore_on_a_floodborn_play"],
+        ),
+        CoverageEntry(
+            id: "hypnotize",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 098",
+            interpretation: None,
+            tests: ["hypnotize_makes_each_opponent_discard_then_draws_a_card"],
+        ),
+        CoverageEntry(
+            id: "im-stuck",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 063",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "improvise",
+            family: [Stats, DrawDiscard],
+            status: Encoded,
+            reference: "ROTF 099",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jafar-dreadnought",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 183",
+            interpretation: None,
+            tests: ["jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn"],
+        ),
+        CoverageEntry(
+            id: "jafar-royal-vizier",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 184",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "james-role-model",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 150",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jasmine-heir-of-agrabah",
+            family: [
+                Healing,
+            ],
+            status: Encoded,
+            reference: "ROTF 151",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jiminy-cricket-pinocchios-conscience",
+            family: [
+                Evasive,
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 044",
+            interpretation: None,
+            tests: ["jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play"],
+        ),
+        CoverageEntry(
+            id: "judy-hopps-optimistic-officer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 152",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "king-louie-jungle-vip",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 012",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kronk-junior-chipmunk",
+            family: [
+                Resist,
+                Damage,
+            ],
+            status: Verified,
+            reference: "ROTF 185",
+            interpretation: None,
+            tests: ["kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge"],
+        ),
+        CoverageEntry(
+            id: "kuzco-wanted-llama",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 045",
+            interpretation: None,
+            tests: ["kuzco_wanted_llama_draws_when_banished"],
+        ),
+        CoverageEntry(
+            id: "lady-tremaine-imperious-queen",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 110, 211",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lady-tremaine-overbearing-matriarch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 111",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "last-cannon",
+            family: [
+                Challenger,
+            ],
+            status: Verified,
+            reference: "ROTF 202",
+            interpretation: None,
+            tests: ["last_cannon_activates_to_grant_challenger_for_the_turn"],
+        ),
+        CoverageEntry(
+            id: "last-stand",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 029",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "launch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 164",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lawrence-jealous-manservant",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 186",
+            interpretation: None,
+            tests: ["lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged"],
+        ),
+        CoverageEntry(
+            id: "legend-of-the-sword-in-the-stone",
+            family: [
+                Challenger,
+            ],
+            status: Verified,
+            reference: "ROTF 064",
+            interpretation: None,
+            tests: ["legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn"],
+        ),
+        CoverageEntry(
+            id: "let-the-storm-rage-on",
+            family: [
+                Damage,
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 199",
+            interpretation: None,
+            tests: ["let_the_storm_rage_on_deals_two_damage_and_draws"],
+        ),
+        CoverageEntry(
+            id: "li-shang-archery-instructor",
+            family: [
+                Evasive,
+            ],
+            status: Verified,
+            reference: "ROTF 187",
+            interpretation: None,
+            tests: ["li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest"],
+        ),
+        CoverageEntry(
+            id: "little-john-loyal-friend",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 084",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lucifer-cunning-cat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 085",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lumiere-hotheaded-candelabra",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 112",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "madam-mim-fox",
+            family: [
+                Rush,
+            ],
+            status: Pending,
+            reference: "ROTF 046",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "madam-mim-purple-dragon",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "ROTF 047, 208",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "madam-mim-rival-of-merlin",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 048",
+            interpretation: Some("GRUESOME AND GRIM is {E} — Play a character (cost 4 or less) for free, they gain Rush, and \"At the end of the turn, banish them\" needs a floating EndOfTurn trigger that references the character bound earlier in the turn: generated triggers resolve with a fresh EffectContext (bindings do not carry), and CardQuery has no play-provenance filter to re-find the played character. GrantAbility-trigger scanning is also a known-missing primitive. No clean mapping."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "madam-mim-snake",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 049",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-industrial-model",
+            family: [
+                Resist,
+            ],
+            status: Encoded,
+            reference: "ROTF 188",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "maurices-workshop",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 168",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "merlin-crab",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 050",
+            interpretation: Some("READY OR NOT! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence (the matching arm only handles ThisCardPlayed, banishments, plays, quests, challenges, readyings, and turn boundaries), so the second occurrence cannot be encoded without silently dropping it."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "merlin-goat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 051",
+            interpretation: Some("HERE I COME! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "merlin-rabbit",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 052",
+            interpretation: Some("HOPPITY HIP! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "merlin-shapeshifter",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 053",
+            interpretation: Some("BATTLE OF WITS triggers whenever one of your other characters is returned to your hand from play; TriggerExpr has no card-moved/returned-to-hand occurrence (CardLeftPlay and CardMoved event kinds exist but no matching TriggerExpr variant), so the trigger cannot be encoded."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "merlin-squirrel",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 054",
+            interpretation: Some("LOOK BEFORE YOU LEAP triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it (the look-and-reorder clause itself maps to LookAt plus an Ordering choice)."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-friendly-face",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 013",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-stylish-surfer",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 113",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-wide-eyed-diver",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "ROTF 114",
+            interpretation: Some("UNDERSEA ADVENTURE needs a per-kind play count: \"Whenever you play a second action in a turn\" must count only action plays, but EventQuery::CountEvents(kind: PlayedCard) counts every play regardless of kind, so a first action after character plays would wrongly satisfy a >= 2 comparison. DidControllerPlayKindThisTurn is boolean only. No clean mapping."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-zipping-around",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 115",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mother-gothel-withered-and-wicked",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 116",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mouse-armor",
+            family: [
+                Resist,
+            ],
+            status: Encoded,
+            reference: "ROTF 203",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mrs-judson-housekeeper",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 153",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mufasa-betrayed-leader",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 014",
+            interpretation: Some("THE SUN WILL SET plays the revealed top card of the deck for free and has it enter play exerted: play_cards_for_effect only implements plays from the hand (other zones fail loudly) and effect-initiated plays carry no enter-play-exerted control. Reveal and the character-kind branch resolve fine, but the free deck-top play has no clean mapping."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-free-spirit",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "ROTF 015",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-reflecting",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 016",
+            interpretation: Some("HONOR TO THE ANCESTORS plays the revealed top card of the deck for free: effect-initiated plays are hand-only in play_cards_for_effect, so the free deck-top song play has no clean mapping. Awaiting a deck-top play primitive."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-soldier-in-training",
+            family: [
+                Rush,
+            ],
+            status: Encoded,
+            reference: "ROTF 117",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "namaari-morning-mist",
+            family: [
+                Bodyguard,
+            ],
+            status: Pending,
+            reference: "ROTF 189, 216",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "namaari-nemesis",
+            family: [
+                Banish,
+            ],
+            status: Verified,
+            reference: "ROTF 118",
+            interpretation: Some("THIS SHOULDN'T TAKE LONG prints {E}, Banish this character; the engine rejects ExertSource and BanishSource as two obligations on one object, so the cost is BanishSource alone. No observable difference: she leaves play either way."),
+            tests: ["namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character"],
+        ),
+        CoverageEntry(
+            id: "nana-darling-family-pet",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 017",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nick-wilde-wily-fox",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 154",
+            interpretation: None,
+            tests: ["nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play"],
+        ),
+        CoverageEntry(
+            id: "noi-orphaned-thief",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 155",
+            interpretation: Some("HIDE AND SEEK grants Resist +1 and Ward from one static ability; a StaticAbility carries exactly one StaticModifier and StaticModifier::GrantKeyword holds a single keyword, while splitting it into two abilities trips DuplicateAbilityName/MissingAbilityName. No clean mapping; awaiting a multi-keyword static grant."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nothing-to-hide",
+            family: [
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 165",
+            interpretation: None,
+            tests: ["nothing_to_hide_reveals_each_opponents_hand_and_draws"],
+        ),
+        CoverageEntry(
+            id: "owl-logical-lecturer",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 156",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pacha-village-leader",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 190",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pack-tactics",
+            family: [
+                Lore,
+            ],
+            status: Verified,
+            reference: "ROTF 100",
+            interpretation: None,
+            tests: ["pack_tactics_gains_lore_for_each_damaged_opposing_character"],
+        ),
+        CoverageEntry(
+            id: "pain-underworld-imp",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 086",
+            interpretation: None,
+            tests: ["pain_underworld_imp_gets_plus_two_lore_only_at_five_strength"],
+        ),
+        CoverageEntry(
+            id: "painting-the-roses-red",
+            family: [
+                Stats,
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 030",
+            interpretation: None,
+            tests: ["painting_the_roses_red_weakens_two_chosen_characters_and_draws"],
+        ),
+        CoverageEntry(
+            id: "panic-underworld-imp",
+            family: [
+                Stats,
+            ],
+            status: Verified,
+            reference: "ROTF 087",
+            interpretation: None,
+            tests: ["panic_underworld_imp_boosts_the_chosen_character_and_four_when_named_pain"],
+        ),
+        CoverageEntry(
+            id: "pawpsicle",
+            family: [
+                Healing,
+                DrawDiscard,
+            ],
+            status: Verified,
+            reference: "ROTF 169",
+            interpretation: None,
+            tests: ["pawpsicle_may_draw_on_play_and_redwood_removes_up_to_two_damage"],
+        ),
+        CoverageEntry(
+            id: "perplexing-signposts",
+            family: [
+                Movement,
+            ],
+            status: Verified,
+            reference: "ROTF 067",
+            interpretation: None,
+            tests: ["perplexing_signposts_banishes_itself_to_return_a_character_of_yours_to_hand"],
+        ),
+        CoverageEntry(
+            id: "pete-bad-guy",
+            family: [
+                Stats,
+            ],
+            reference: "ROTF 088, 209",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "pete_bad_guy_stacks_action_strength_until_his_lore_threshold",
+            ],
+        ),
+        CoverageEntry(
+            id: "peter-pans-dagger",
+            family: [
+                Stats,
+            ],
+            reference: "ROTF 135",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "peter_pans_dagger_boosts_only_your_evasive_characters",
+            ],
+        ),
+        CoverageEntry(
+            id: "peter-pans-shadow-not-sewn-on",
+            family: [
+                Evasive,
+                KeywordGrant,
+            ],
+            reference: "ROTF 055",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "peter_pans_shadow_grants_evasive_to_your_other_rush_characters",
+            ],
+        ),
+        CoverageEntry(
+            id: "pick-a-fight",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 200",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "piglet-very-small-animal",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 018",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pinocchio-on-the-run",
+            family: [
+                Movement,
+            ],
+            reference: "ROTF 057",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand",
+            ],
+        ),
+        CoverageEntry(
+            id: "pinocchio-star-attraction",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 056",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pinocchio-talkative-puppet",
+            family: [
+                ReadyExert,
+            ],
+            reference: "ROTF 058",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character",
+            ],
+        ),
+        CoverageEntry(
+            id: "prince-charming-heir-to-the-throne",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 157",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-john-greediest-of-all",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "ROTF 089",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-naveen-penniless-royal",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 191",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "queen-of-hearts-capricious-monarch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 192",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "queen-of-hearts-impulsive-ruler",
+            family: [
+                Rush,
+            ],
+            status: Encoded,
+            reference: "ROTF 119",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "queen-of-hearts-quick-tempered",
+            family: [
+                Damage,
+            ],
+            reference: "ROTF 090",
+            status: Verified,
+            interpretation: None,
+            tests: [
+                "queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character",
+            ],
+        ),
+        CoverageEntry(
+            id: "queen-of-hearts-sensing-weakness",
+            family: [
+                Unclassified,
+            ],
+            reference: "ROTF 120",
+            status: Pending,
+            interpretation: Some("LET THE GAME BEGIN triggers whenever ANY of your characters challenges; ChallengeDeclared participation matches only when the source card itself is the challenger or defender, so a whole-board challenge trigger has no occurrence (a CharacterDamaged proxy would miss 0-damage challenges and fire on the wrong timing). No clean mapping; awaiting a controlled-challenger trigger scope."),
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rabbit-reluctant-host",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 158",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rapunzel-gifted-artist",
+            family: [
+                DrawDiscard,
+            ],
+            reference: "ROTF 019",
+            status: Verified,
+            interpretation: Some("The trigger scopes the remover (player: You); the healed-card owner half of 'from one of your characters' has no occurrence (DamageRemoved card filter supports only the source), so healing an opposing character would also queue. Documented over-coverage; tests exercise the matching branch."),
+            tests: [
+                "rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters",
+            ],
+        ),
+        CoverageEntry(
+            id: "rapunzel-sunshine",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 020",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ratigan-criminal-mastermind",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 091",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ratigan-very-large-mouse",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 121",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ratigans-marvelous-trap",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 102",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ray-easygoing-firefly",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "ROTF 092",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-headstrong",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 122",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-leader-of-heart",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 123",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-warrior-of-kumandra",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 124",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ring-the-bell",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 101",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "robin-hood-capable-fighter",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 193",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sardine-can",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 170",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scar-vicious-cheater",
+            family: [
+                Rush,
+            ],
+            status: Pending,
+            reference: "ROTF 125",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "shere-khan-menacing-predator",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 126, 212",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sisu-divine-water-dragon",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 159, 214",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sleepy-nodding-off",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 021",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sleepys-flute",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 034",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sneezy-very-allergic",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 022",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "snow-white-lost-in-the-forest",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 023",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "snow-white-unexpected-houseguest",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 024",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "snow-white-well-wisher",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 025, 206",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "strength-of-a-raging-fire",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 201",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sword-in-the-stone",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 136",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "teeth-and-ambitions",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 130",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-huntsman-reluctant-enforcer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 194",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-most-diabolical-scheme",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 131",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-nokk-water-spirit",
+            family: [
+                Ward,
+            ],
+            status: Encoded,
+            reference: "ROTF 160",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-prince-never-gives-up",
+            family: [
+                Bodyguard,
+                Resist,
+            ],
+            status: Encoded,
+            reference: "ROTF 195",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-commanding-presence",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 026",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-disguised-peddler",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 093",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-regal-monarch",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 027",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-sorcerers-spellbook",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 068",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tiana-celebrating-princess",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "ROTF 196",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tiana-diligent-waitress",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 197",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tiana-true-princess",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 094",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tigger-one-of-a-kind",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 127",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tuk-tuk-wrecking-ball",
+            family: [
+                Reckless,
+            ],
+            status: Encoded,
+            reference: "ROTF 128",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "virana-fang-chief",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 095",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "weight-set",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 204",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "what-did-you-call-me",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 132",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "winnie-the-pooh-having-a-think",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 161",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "winnie-the-pooh-hunny-wizard",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 059",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "worlds-greatest-criminal-mind",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 031",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "you-can-fly",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 133",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "yzma-scary-beyond-all-reason",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 060",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "yzma-without-beauty-sleep",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "ROTF 061",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "zero-to-hero",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "ROTF 032",
+            interpretation: None,
+            tests: [],
+        ),
+    ],
+)

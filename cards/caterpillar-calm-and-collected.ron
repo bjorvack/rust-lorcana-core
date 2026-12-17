@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "caterpillar-calm-and-collected",
+        name: CardName(
+            name: "Caterpillar",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Calm and Collected",
+            strength: 1,
+            willpower: 3,
+            lore: 3,
+        ),
+        classifications: [
+            "Dreamborn",
+        ],
+    ),
+)

@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-zipping-around",
+        name: CardName(
+            name: "Minnie Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Zipping Around",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+    ),
+)

@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-industrial-model",
+        name: CardName(
+            name: "Magic Broom",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Industrial Model",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("MAKE IT SHINE"),
+                text: Some("When you play this character, chosen character gains Resist +1 until the start of your next turn. (Damage dealt to them is reduced by 1.)"),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Resist(1),
+                    duration: UntilStartOfNextTurn(You),
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

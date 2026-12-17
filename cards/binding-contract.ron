@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "binding-contract",
+        name: CardName(
+            name: "Binding Contract",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "for_all_eternity",
+                name: Some("FOR ALL ETERNITY"),
+                text: Some("Exert chosen character."),
+                cost: All([
+                    ExertSource,
+                    Exert(CardSelection(
+                        query: YourCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                ]),
+                usage_policy: Unlimited,
+                effect: Exert(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

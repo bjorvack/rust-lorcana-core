@@ -1,0 +1,58 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "queen-of-hearts-quick-tempered",
+        name: CardName(
+            name: "Queen of Hearts",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Quick-Tempered",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Queen",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ROYAL RAGE"),
+                text: Some("When you play this character, deal 1 damage to chosen damaged opposing character."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                                state: Some(Damaged),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    DealDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: Exactly(Fixed(1)),
+                        source: None,
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

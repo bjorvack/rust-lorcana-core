@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "donald-duck-deep-sea-diver",
+        name: CardName(
+            name: "Donald Duck",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Deep-Sea Diver",
+            strength: 6,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+    ),
+)

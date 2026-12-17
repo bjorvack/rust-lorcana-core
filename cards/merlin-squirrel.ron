@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "merlin-squirrel",
+        name: CardName(
+            name: "Merlin",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Squirrel",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "LOOK BEFORE YOU LEAP",
+                kind: Triggered,
+                text: "When you play this character and when he leaves play, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
+            ),
+        ],
+    ),
+)

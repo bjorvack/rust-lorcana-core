@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dr-facilier-savvy-opportunist",
+        name: CardName(
+            name: "Dr. Facilier",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Savvy Opportunist",
+            strength: 4,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

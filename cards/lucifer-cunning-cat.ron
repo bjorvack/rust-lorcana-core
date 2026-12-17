@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lucifer-cunning-cat",
+        name: CardName(
+            name: "Lucifer",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Cunning Cat",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MOUSE CATCHER",
+                kind: Triggered,
+                text: "When you play this character, each opponent chooses and discards either 2 cards or 1 action card.",
+            ),
+        ],
+    ),
+)

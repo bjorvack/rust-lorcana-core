@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lumiere-hotheaded-candelabra",
+        name: CardName(
+            name: "Lumiere",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Hotheaded Candelabra",
+            strength: 7,
+            willpower: 7,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+    ),
+)

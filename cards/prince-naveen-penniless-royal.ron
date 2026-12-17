@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-naveen-penniless-royal",
+        name: CardName(
+            name: "Prince Naveen",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Penniless Royal",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Prince",
+        ],
+    ),
+)

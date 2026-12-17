@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "basil-perceptive-investigator",
+        name: CardName(
+            name: "Basil",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Perceptive Investigator",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Detective",
+        ],
+    ),
+)

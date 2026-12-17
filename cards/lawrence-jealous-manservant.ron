@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lawrence-jealous-manservant",
+        name: CardName(
+            name: "Lawrence",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Jealous Manservant",
+            strength: 0,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("PAYBACK"),
+                text: Some("While this character has no damage, he gets +4 {S}."),
+                condition: Some(Predicate(SourceState(Undamaged))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(4),
+                ),
+            )),
+        ],
+    ),
+)

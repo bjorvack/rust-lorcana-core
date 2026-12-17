@@ -1,0 +1,8 @@
+SetDef(
+    schema_version: 2,
+    number: 2,
+    code: Some("rotf"),
+    name: "Rise of the Floodborn",
+    release_date: "2023-11-17",
+    expected_gameplay_cards: Some(204),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tuk-tuk-wrecking-ball",
+        name: CardName(
+            name: "Tuk Tuk",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Wrecking Ball",
+            strength: 4,
+            willpower: 5,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Reckless,
+        ],
+    ),
+)

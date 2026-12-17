@@ -1,0 +1,76 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "nick-wilde-wily-fox",
+        name: CardName(
+            name: "Nick Wilde",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Wily Fox",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("IT\'S CALLED A HUSTLE"),
+                text: Some("When you play this character, you may return an item card named Pawpsicle from your discard to your hand."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Discard,
+                                    owner: You,
+                                    card_type: Item,
+                                    name: Some(NameFilter(
+                                        name: "Pawpsicle",
+                                        mode: PrintedName,
+                                    )),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "returned",
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Discard,
+                                    owner: You,
+                                    card_type: Item,
+                                    filter_group: Some("returned"),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Hand,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

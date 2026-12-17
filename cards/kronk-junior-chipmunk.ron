@@ -1,0 +1,61 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "kronk-junior-chipmunk",
+        name: CardName(
+            name: "Kronk",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Junior Chipmunk",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Resist(1),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("SCOUT LEADER"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you may deal 2 damage to chosen character."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        DealDamage(
+                            target: Referenced(Binding("chosen")),
+                            amount: Exactly(Fixed(2)),
+                            source: None,
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

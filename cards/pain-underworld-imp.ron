@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pain-underworld-imp",
+        name: CardName(
+            name: "Pain",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Underworld Imp",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("COMING, YOUR MOST LUGUBRIOUSNESS"),
+                text: Some("While this character has 5 {S} or more, he gets +2 {L}."),
+                condition: Some(Predicate(ValueComparison(
+                    left: Stat(
+                        characteristic: Strength,
+                        of: Source,
+                    ),
+                    op: GreaterOrEqual,
+                    right: Fixed(5),
+                ))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+        ],
+    ),
+)

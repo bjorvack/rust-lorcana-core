@@ -1,0 +1,53 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dr-facilier-fortune-teller",
+        name: CardName(
+            name: "Dr. Facilier",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Fortune Teller",
+            strength: 4,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("YOU\'RE IN MY WORLD"),
+                text: Some("Whenever this character quests, chosen opposing character can\'t quest during their next turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: CanQuest,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: DuringNextTurnOfTargetController,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

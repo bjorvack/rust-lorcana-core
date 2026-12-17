@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "shere-khan-menacing-predator",
+        name: CardName(
+            name: "Shere Khan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Menacing Predator",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "DON\'T INSULT MY INTELLIGENCE",
+                kind: Triggered,
+                text: "Whenever one of your characters challenges another character, gain 1 lore.",
+            ),
+        ],
+    ),
+)

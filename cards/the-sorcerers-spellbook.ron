@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-sorcerers-spellbook",
+        name: CardName(
+            name: "The Sorcerer\'s Spellbook",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "KNOWLEDGE",
+                kind: Activated,
+                text: "Gain 1 lore.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,50 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "basil-great-mouse-detective",
+        name: CardName(
+            name: "Basil",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Great Mouse Detective",
+            strength: 3,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Detective",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("THERE\'S ALWAYS A CHANCE"),
+                text: Some("If you used Shift to play this character, you may draw 2 cards when he enters play."),
+                trigger: ThisCardPlayed,
+                condition: Some(Predicate(PlayedVia(Shift))),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(2),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "madam-mim-fox",
+        name: CardName(
+            name: "Madam Mim",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Fox",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Rush,
+        ],
+        abilities: [
+            Unencoded(
+                name: "CHASING THE RABBIT",
+                kind: Triggered,
+                text: "When you play this character, banish her or return another chosen character of yours to your hand.",
+            ),
+        ],
+    ),
+)

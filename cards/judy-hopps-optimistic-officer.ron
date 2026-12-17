@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "judy-hopps-optimistic-officer",
+        name: CardName(
+            name: "Judy Hopps",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Optimistic Officer",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "DON\'T CALL ME CUTE",
+                kind: Triggered,
+                text: "When you play this character, you may banish chosen item. Its player draws a card.",
+            ),
+        ],
+    ),
+)

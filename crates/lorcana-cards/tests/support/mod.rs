@@ -4,10 +4,11 @@
 // binary exercises a different subset of the reusable harness.
 #![allow(dead_code)]
 
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use lorcana_cards::loader;
-use lorcana_cards::registry::CardRegistry;
+use lorcana_cards::registry::{CardRegistry, Strictness};
 use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer, PendingChoice};
 use lorcana_core::schema::{CardDefinitionId, SetDef};
@@ -25,8 +26,29 @@ pub(crate) fn cards_dir() -> PathBuf {
         .expect("cards directory")
 }
 
-pub(crate) fn load_registry() -> CardRegistry {
+/// The committed registry of one set: card files with a printing in that
+/// set's printings file, built from its manifest and printings. Later sets
+/// import as Pending placeholder data into the shared cards directory, so
+/// each set's harness selects its own slice of it.
+pub(crate) fn load_registry_for_set(set: u16) -> CardRegistry {
+    load_registry_for_set_with(set, Strictness::Strict)
+}
+
+/// The lenient variant for an in-progress set: unencoded placeholders are
+/// reported but tolerated, so behavior tests can run while encoding is
+/// under way.
+pub(crate) fn load_registry_for_set_lenient(set: u16) -> CardRegistry {
+    load_registry_for_set_with(set, Strictness::Lenient)
+}
+
+fn load_registry_for_set_with(set: u16, strictness: Strictness) -> CardRegistry {
     let dir = cards_dir();
+    let manifest_path = dir.join("sets").join(format!("set-{set}.ron"));
+    let manifest: SetDef = loader::load_set_manifest(&manifest_path).expect("load manifest");
+    let printings_path = dir.join("sets").join(format!("set-{set}-printings.ron"));
+    let printings = loader::load_printings_file(&printings_path).expect("load printings");
+    let printed: BTreeSet<String> =
+        printings.printings.iter().map(|entry| entry.definition.to_string()).collect();
     let mut card_paths: Vec<PathBuf> = std::fs::read_dir(&dir)
         .expect("read cards")
         .collect::<Result<Vec<_>, _>>()
@@ -42,44 +64,39 @@ pub(crate) fn load_registry() -> CardRegistry {
             let file = loader::load_card_file(&path).expect("load card");
             (path, file)
         })
+        .filter(|(_, file)| printed.contains(file.definition.id.as_str()))
         .collect();
-    let manifest_path = dir.join("sets").join("set-1.ron");
-    let manifest: SetDef = loader::load_set_manifest(&manifest_path).expect("load manifest");
-    let printings = load_printings(&dir);
-    CardRegistry::build(&files, &[(manifest_path, manifest)], &printings).expect("valid catalog")
+    CardRegistry::build_with(
+        &files,
+        &[(manifest_path, manifest)],
+        &[(printings_path, printings)],
+        strictness,
+    )
+    .expect("valid catalog")
 }
 
-/// Every per-set printings file under `cards/sets/`, ordered by path.
-pub(crate) fn load_printings(dir: &Path) -> Vec<(PathBuf, lorcana_core::schema::PrintingsFile)> {
-    let sets_dir = dir.join("sets");
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)
-        .expect("read sets dir")
-        .collect::<Result<Vec<_>, _>>()
-        .expect("set entries")
-        .into_iter()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.is_file()
-                && path
-                    .file_name()
-                    .is_some_and(|name| name.to_string_lossy().ends_with("-printings.ron"))
-        })
-        .collect();
-    paths.sort();
-    paths
-        .into_iter()
-        .map(|path| {
-            let file = loader::load_printings_file(&path).expect("load printings");
-            (path, file)
-        })
-        .collect()
+pub(crate) fn load_registry() -> CardRegistry {
+    load_registry_for_set(1)
 }
 
 pub(crate) fn machine_with_catalog(registry: &CardRegistry) -> TurnMachine {
     let p1 = PlayerId::new(1);
     let p2 = PlayerId::new(2);
-    let filler: CardDefinitionId = "abu-mischievous-monkey".parse().expect("filler id");
-    let definitions: Vec<_> = registry.definitions().cloned().collect();
+    // An in-progress set still carries `Unencoded` placeholders, which the
+    // machine setup refuses to seat (CR 2.1); leave those definitions out so
+    // tests run against the encoded slice. Fully encoded sets are unaffected.
+    let definitions: Vec<_> = registry
+        .definitions()
+        .filter(|definition| {
+            definition.abilities.iter().all(|ability| {
+                !matches!(ability, lorcana_core::expression::ability::AbilityExpr::Unencoded { .. })
+            }) && definition.effects.iter().all(|effect| {
+                !matches!(effect, lorcana_core::expression::effects::EffectExpr::Unencoded { .. })
+            })
+        })
+        .cloned()
+        .collect();
+    let filler = deck_filler(&definitions);
     let decks = BTreeMap::from([(p1, vec![filler.clone(); 40]), (p2, vec![filler; 40])]);
     let mut machine =
         TurnMachine::setup(11, &[Player::new(p1), Player::new(p2)], definitions, &decks)
@@ -89,6 +106,23 @@ pub(crate) fn machine_with_catalog(registry: &CardRegistry) -> TurnMachine {
         machine.submit(TurnCommand::Mulligan { player, cards: Vec::new() }).expect("keep hand");
     }
     machine
+}
+
+/// The deck filler definition: the set-1 fixture when the registry carries
+/// it, otherwise the first inkable character in deterministic order.
+fn deck_filler(definitions: &[lorcana_core::schema::CardDefinition]) -> CardDefinitionId {
+    const SET_ONE_FILLER: &str = "abu-mischievous-monkey";
+    if definitions.iter().any(|definition| definition.id.as_str() == SET_ONE_FILLER) {
+        return SET_ONE_FILLER.parse().expect("filler id");
+    }
+    definitions
+        .iter()
+        .find(|definition| {
+            definition.inkable
+                && matches!(definition.kind, lorcana_core::schema::CardKind::Character { .. })
+        })
+        .map(|definition| definition.id.clone())
+        .expect("an inkable character to seed the decks")
 }
 
 pub(crate) fn deal_to_hand(
@@ -174,8 +208,6 @@ pub(crate) fn strip_deck_except(
 pub(crate) fn empty_deck(scenario: &mut BehaviorScenario, player: PlayerId) {
     strip_deck_except(scenario, player, &[]);
 }
-
-use std::collections::{BTreeMap, VecDeque};
 
 use lorcana_core::expression::keyword::KeywordKind;
 use lorcana_core::expression::values::{Characteristic, EventKind, PaymentPurpose};
@@ -349,9 +381,19 @@ pub(crate) struct BehaviorScenario {
 }
 
 impl BehaviorScenario {
+    /// A scenario over one set's registry; set 1 while its tests dominate.
     pub(crate) fn new() -> Self {
-        let registry = load_registry();
-        let mut machine = machine_with_catalog(&registry);
+        Self::for_set(1)
+    }
+
+    /// A scenario over an in-progress set: the lenient registry tolerates
+    /// the placeholders of cards this set's tests have not encoded yet.
+    pub(crate) fn for_set(set: u16) -> Self {
+        Self::for_registry(&load_registry_for_set_lenient(set))
+    }
+
+    fn for_registry(registry: &CardRegistry) -> Self {
+        let mut machine = machine_with_catalog(registry);
         for player in [PlayerId::new(1), PlayerId::new(2)] {
             let opening: Vec<_> = machine
                 .state()

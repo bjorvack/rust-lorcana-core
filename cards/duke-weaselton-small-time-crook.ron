@@ -1,0 +1,27 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "duke-weaselton-small-time-crook",
+        name: CardName(
+            name: "Duke Weaselton",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Small-Time Crook",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+        keywords: [
+            Ward,
+        ],
+    ),
+)

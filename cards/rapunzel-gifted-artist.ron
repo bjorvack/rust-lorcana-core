@@ -1,0 +1,51 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rapunzel-gifted-artist",
+        name: CardName(
+            name: "Rapunzel",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Gifted Artist",
+            strength: 0,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("LET YOUR POWER SHINE"),
+                text: Some("Whenever you remove 1 or more damage from one of your characters, you may draw a card."),
+                trigger: DamageRemoved(
+                    player: Some(You),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

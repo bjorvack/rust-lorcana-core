@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ratigan-criminal-mastermind",
+        name: CardName(
+            name: "Ratigan",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Criminal Mastermind",
+            strength: 4,
+            willpower: 1,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

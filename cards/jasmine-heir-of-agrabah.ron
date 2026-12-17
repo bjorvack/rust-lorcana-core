@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jasmine-heir-of-agrabah",
+        name: CardName(
+            name: "Jasmine",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Heir of Agrabah",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("I\'M A FAST LEARNER"),
+                text: Some("When you play this character, remove up to 1 damage from chosen character of yours."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: YourCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: UpTo(Fixed(1)),
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sleepys-flute",
+        name: CardName(
+            name: "Sleepy\'s Flute",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "A SILLY SONG",
+                kind: Activated,
+                text: "If you played a song this turn, gain 1 lore.",
+            ),
+        ],
+    ),
+)

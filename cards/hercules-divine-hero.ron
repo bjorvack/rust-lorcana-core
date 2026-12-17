@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hercules-divine-hero",
+        name: CardName(
+            name: "Hercules",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Divine Hero",
+            strength: 6,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Prince",
+            "Deity",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+            Resist(2),
+        ],
+    ),
+)

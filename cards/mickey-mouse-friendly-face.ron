@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mickey-mouse-friendly-face",
+        name: CardName(
+            name: "Mickey Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Friendly Face",
+            strength: 1,
+            willpower: 6,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "GLAD YOU\'RE HERE!",
+                kind: Triggered,
+                text: "Whenever this character quests, you pay 3 {I} less for the next character you play this turn.",
+            ),
+        ],
+    ),
+)

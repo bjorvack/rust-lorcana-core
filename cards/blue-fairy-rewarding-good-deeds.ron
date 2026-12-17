@@ -1,0 +1,54 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "blue-fairy-rewarding-good-deeds",
+        name: CardName(
+            name: "Blue Fairy",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Rewarding Good Deeds",
+            strength: 1,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Fairy",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ETHEREAL GLOW"),
+                text: Some("Whenever you play a Floodborn character, you may draw a card."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Floodborn",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

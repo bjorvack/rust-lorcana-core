@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "last-stand",
+        name: CardName(
+            name: "Last Stand",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen character who was challenged this turn.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen character who was challenged this turn.",
+            ),
+        ],
+    ),
+)

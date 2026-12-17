@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "raya-warrior-of-kumandra",
+        name: CardName(
+            name: "Raya",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Warrior of Kumandra",
+            strength: 5,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mrs-judson-housekeeper",
+        name: CardName(
+            name: "Mrs. Judson",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Housekeeper",
+            strength: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TIDY UP",
+                kind: Triggered,
+                text: "Whenever you play a Floodborn character, you may put the top card of your deck into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

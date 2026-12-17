@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "queen-of-hearts-capricious-monarch",
+        name: CardName(
+            name: "Queen of Hearts",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Capricious Monarch",
+            strength: 5,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Queen",
+        ],
+        abilities: [
+            Unencoded(
+                name: "OFF WITH THEIR HEADS!",
+                kind: Triggered,
+                text: "Whenever an opposing character is banished, you may ready this character.",
+            ),
+        ],
+    ),
+)

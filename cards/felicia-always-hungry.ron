@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "felicia-always-hungry",
+        name: CardName(
+            name: "Felicia",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Always Hungry",
+            strength: 3,
+            willpower: 1,
+            lore: 0,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Reckless,
+        ],
+    ),
+)

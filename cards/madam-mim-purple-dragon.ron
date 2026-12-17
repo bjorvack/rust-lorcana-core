@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "madam-mim-purple-dragon",
+        name: CardName(
+            name: "Madam Mim",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Purple Dragon",
+            strength: 5,
+            willpower: 7,
+            lore: 4,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+            "Dragon",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "I WIN, I WIN!",
+                kind: Triggered,
+                text: "When you play this character, banish her or return another 2 chosen characters of yours to your hand.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,47 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hypnotize",
+        name: CardName(
+            name: "Hypnotize",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each opponent chooses and discards a card. Draw a card.",
+        effects: [
+            Sequence([
+                ForEachPlayer(
+                    players: AllOpponents,
+                    effect: Discard(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: Iterated,
+                                card_type: Any,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Specific(Iterated),
+                            visibility: PrivateToChooser,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

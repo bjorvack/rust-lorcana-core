@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "worlds-greatest-criminal-mind",
+        name: CardName(
+            name: "World\'s Greatest Criminal Mind",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Banish chosen character with 5 {S} or more.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen character with 5 {S} or more.",
+            ),
+        ],
+    ),
+)

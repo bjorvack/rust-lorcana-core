@@ -1,0 +1,71 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "grand-duke-advisor-to-the-king",
+        name: CardName(
+            name: "Grand Duke",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Advisor to the King",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("YES, YOUR MAJESTY"),
+                text: Some("Your Prince, Princess, King, and Queen characters get +1 {S}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: AnyOf([
+                        CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Prince",
+                            ]),
+                        ),
+                        CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Princess",
+                            ]),
+                        ),
+                        CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "King",
+                            ]),
+                        ),
+                        CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Queen",
+                            ]),
+                        ),
+                    ]),
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
+        ],
+    ),
+)

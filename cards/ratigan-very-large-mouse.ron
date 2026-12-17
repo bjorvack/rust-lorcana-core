@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ratigan-very-large-mouse",
+        name: CardName(
+            name: "Ratigan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Very Large Mouse",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THIS IS MY KINGDOM",
+                kind: Triggered,
+                text: "When you play this character, exert chosen opposing character with 3 {S} or less. Choose one of your characters and ready them. They can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

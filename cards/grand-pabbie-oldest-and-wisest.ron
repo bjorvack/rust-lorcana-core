@@ -1,0 +1,41 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "grand-pabbie-oldest-and-wisest",
+        name: CardName(
+            name: "Grand Pabbie",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 7,
+        inkable: false,
+        kind: Character(
+            version: "Oldest and Wisest",
+            strength: 3,
+            willpower: 6,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ANCIENT INSIGHT"),
+                text: Some("Whenever you remove 1 or more damage from one of your characters, gain 2 lore."),
+                trigger: DamageRemoved(
+                    player: Some(You),
+                ),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(2),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

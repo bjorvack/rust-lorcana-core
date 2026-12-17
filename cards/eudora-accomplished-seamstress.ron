@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "eudora-accomplished-seamstress",
+        name: CardName(
+            name: "Eudora",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Accomplished Seamstress",
+            strength: 1,
+            willpower: 9,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

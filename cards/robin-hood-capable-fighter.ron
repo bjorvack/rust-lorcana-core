@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "robin-hood-capable-fighter",
+        name: CardName(
+            name: "Robin Hood",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Capable Fighter",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SKIRMISH",
+                kind: Activated,
+                text: "Deal 1 damage to chosen character.",
+            ),
+        ],
+    ),
+)

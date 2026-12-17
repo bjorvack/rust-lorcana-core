@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pans-shadow-not-sewn-on",
+        name: CardName(
+            name: "Peter Pan\'s Shadow",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Not Sewn On",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+            Rush,
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("TIPTOE"),
+                text: Some("Your other characters with Rush gain Evasive."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        keyword: Some(Rush),
+                        exclude: Some(Source),
+                    )),
+                    keyword: Evasive,
+                ),
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fidget-ratigans-henchman",
+        name: CardName(
+            name: "Fidget",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Ratigan\'s Henchman",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

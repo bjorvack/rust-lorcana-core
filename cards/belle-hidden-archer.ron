@@ -1,0 +1,57 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "belle-hidden-archer",
+        name: CardName(
+            name: "Belle",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Hidden Archer",
+            strength: 3,
+            willpower: 3,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("THORNY ARROWS"),
+                text: Some("Whenever this character is challenged, the challenging character\'s player discards all cards in their hand."),
+                trigger: ChallengeDeclared(
+                    participation: Defender,
+                ),
+                condition_timing: AtTrigger,
+                effect: Discard(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: Opponent,
+                            card_type: Any,
+                        ),
+                        quantity: AllMatching,
+                        chooser: TriggeringPlayer,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

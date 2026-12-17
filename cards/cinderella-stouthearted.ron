@@ -1,0 +1,41 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cinderella-stouthearted",
+        name: CardName(
+            name: "Cinderella",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Stouthearted",
+            strength: 5,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+            "Knight",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+            Resist(2),
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE SINGING SWORD",
+                kind: Triggered,
+                text: "Whenever you play a song, this character may challenge ready characters this turn.",
+            ),
+        ],
+    ),
+)

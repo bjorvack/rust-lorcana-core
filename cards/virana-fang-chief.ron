@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "virana-fang-chief",
+        name: CardName(
+            name: "Virana",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Fang Chief",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Queen",
+        ],
+    ),
+)

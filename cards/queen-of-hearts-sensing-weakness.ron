@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "queen-of-hearts-sensing-weakness",
+        name: CardName(
+            name: "Queen of Hearts",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Sensing Weakness",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Queen",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "LET THE GAME BEGIN",
+                kind: Triggered,
+                text: "Whenever one of your characters challenges another character, you may draw a card.",
+            ),
+        ],
+    ),
+)

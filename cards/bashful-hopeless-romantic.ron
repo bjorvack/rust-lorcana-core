@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bashful-hopeless-romantic",
+        name: CardName(
+            name: "Bashful",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Hopeless Romantic",
+            strength: 2,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Seven Dwarfs",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("OH, GOSH!"),
+                text: Some("This character can\'t quest unless you have another Seven Dwarfs character in play."),
+                condition: Some(Not(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    classifications: Some([
+                        "Seven Dwarfs",
+                    ]),
+                    exclude: Some(Source),
+                ))))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Prevent(
+                    target: Source,
+                    permission: Quest,
+                ),
+            )),
+        ],
+    ),
+)

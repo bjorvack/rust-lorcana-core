@@ -1,0 +1,50 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "flynn-rider-his-own-biggest-fan",
+        name: CardName(
+            name: "Flynn Rider",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "His Own Biggest Fan",
+            strength: 2,
+            willpower: 3,
+            lore: 4,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("ONE LAST, BIG SCORE"),
+                text: Some("This character gets -1 {L} for each card in your opponents\' hands."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Subtract,
+                    amount: Count(Query(CardQuery(
+                        zone: Hand,
+                        owner: Opponent,
+                        card_type: Any,
+                    ))),
+                ),
+            )),
+        ],
+    ),
+)

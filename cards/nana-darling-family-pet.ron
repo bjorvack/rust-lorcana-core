@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "nana-darling-family-pet",
+        name: CardName(
+            name: "Nana",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Darling Family Pet",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NURSEMAID",
+                kind: Triggered,
+                text: "Whenever you play a Floodborn character, you may remove all damage from chosen character.",
+            ),
+        ],
+    ),
+)

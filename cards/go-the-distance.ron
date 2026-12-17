@@ -1,0 +1,54 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "go-the-distance",
+        name: CardName(
+            name: "Go the Distance",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Ready chosen damaged character of yours. They can\'t quest for the rest of this turn. Draw a card.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Ready(
+                    target: Binding("chosen"),
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: CanQuest,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: ThisTurn,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

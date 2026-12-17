@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "namaari-nemesis",
+        name: CardName(
+            name: "Namaari",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Nemesis",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Princess",
+        ],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "this_shouldnt_take_long",
+                name: Some("THIS SHOULDN\'T TAKE LONG"),
+                text: Some("Banish chosen character."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

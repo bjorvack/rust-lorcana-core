@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "flynn-rider-confident-vagabond",
+        name: CardName(
+            name: "Flynn Rider",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Confident Vagabond",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+    ),
+)

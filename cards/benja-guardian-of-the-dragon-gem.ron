@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "benja-guardian-of-the-dragon-gem",
+        name: CardName(
+            name: "Benja",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Guardian of the Dragon Gem",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "King",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("WE HAVE A CHOICE"),
+                text: Some("When you play this character, you may banish chosen item."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Item,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

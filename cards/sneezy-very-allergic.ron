@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sneezy-very-allergic",
+        name: CardName(
+            name: "Sneezy",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Very Allergic",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Seven Dwarfs",
+        ],
+        abilities: [
+            Unencoded(
+                name: "AH-CHOO!",
+                kind: Triggered,
+                text: "Whenever you play this character or another Seven Dwarfs character, you may give chosen character -1 {S} this turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "merlin-crab",
+        name: CardName(
+            name: "Merlin",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Crab",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "READY OR NOT!",
+                kind: Triggered,
+                text: "When you play this character and when he leaves play, chosen character gains Challenger +3 this turn. (They get +3 {S} while challenging.)",
+            ),
+        ],
+    ),
+)

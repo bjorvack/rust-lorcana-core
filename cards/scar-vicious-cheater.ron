@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "scar-vicious-cheater",
+        name: CardName(
+            name: "Scar",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 7,
+        inkable: false,
+        kind: Character(
+            version: "Vicious Cheater",
+            strength: 6,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        keywords: [
+            Rush,
+        ],
+        abilities: [
+            Unencoded(
+                name: "DADDY ISN\'T HERE TO SAVE YOU",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, you may ready this character. He can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

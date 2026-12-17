@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sisu-divine-water-dragon",
+        name: CardName(
+            name: "Sisu",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Divine Water Dragon",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+            "Dragon",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I TRUST YOU",
+                kind: Triggered,
+                text: "Whenever this character quests, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order.",
+            ),
+        ],
+    ),
+)

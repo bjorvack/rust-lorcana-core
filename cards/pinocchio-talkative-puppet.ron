@@ -1,0 +1,47 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pinocchio-talkative-puppet",
+        name: CardName(
+            name: "Pinocchio",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Talkative Puppet",
+            strength: 1,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("TELLING LIES"),
+                text: Some("When you play this character, you may exert chosen opposing character."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Exert(
+                        target: Select(CardSelection(
+                            query: OpposingCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

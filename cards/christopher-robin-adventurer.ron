@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "christopher-robin-adventurer",
+        name: CardName(
+            name: "Christopher Robin",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Adventurer",
+            strength: 2,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("WE\'LL ALWAYS BE TOGETHER"),
+                text: Some("Whenever you ready this character, if you have 2 or more other characters in play, gain 2 lore."),
+                trigger: ObjectReadied(
+                    card: Some(Source),
+                    player: Some(You),
+                ),
+                condition: Some(Predicate(ValueComparison(
+                    left: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    ))),
+                    op: GreaterOrEqual,
+                    right: Fixed(2),
+                ))),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(2),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

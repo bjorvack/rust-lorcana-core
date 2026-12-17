@@ -1,0 +1,27 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-nokk-water-spirit",
+        name: CardName(
+            name: "The Nokk",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Water Spirit",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+        keywords: [
+            Ward,
+        ],
+    ),
+)

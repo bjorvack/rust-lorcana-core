@@ -1,0 +1,57 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "beast-tragic-hero",
+        name: CardName(
+            name: "Beast",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Tragic Hero",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("IT\'S BETTER THIS WAY"),
+                text: Some("At the start of your turn, if this character has no damage, draw a card. Otherwise, he gets +4 {S} this turn."),
+                trigger: StartOfTurn,
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: AtTrigger,
+                effect: If(
+                    condition: Predicate(SourceState(Undamaged)),
+                    then_effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    else_effect: Some(ApplyModifier(
+                        target: ThisCard,
+                        characteristic: Strength,
+                        amount: Resolved(Fixed(4)),
+                        operation: Add,
+                        duration: ThisTurn,
+                    )),
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

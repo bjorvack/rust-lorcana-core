@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "let-the-storm-rage-on",
+        name: CardName(
+            name: "Let the Storm Rage On",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Deal 2 damage to chosen character. Draw a card.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                DealDamage(
+                    target: Referenced(Binding("chosen")),
+                    amount: Exactly(Fixed(2)),
+                    source: None,
+                    bind: None,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "snow-white-well-wisher",
+        name: CardName(
+            name: "Snow White",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Well Wisher",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "WISHES COME TRUE",
+                kind: Triggered,
+                text: "Whenever this character quests, you may return a character card from your discard to your hand.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "four-dozen-eggs",
+        name: CardName(
+            name: "Four Dozen Eggs",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Your characters gain Resist +2 until the start of your next turn. (Damage dealt to them is reduced by 2.)",
+        effects: [
+            GrantKeyword(
+                target: Select(CardSelection(
+                    query: YourCharacter,
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                keyword: Resist(2),
+                duration: UntilStartOfNextTurn(You),
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,66 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pete-bad-guy",
+        name: CardName(
+            name: "Pete",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Bad Guy",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("TAKE THAT!"),
+                text: Some("Whenever you play an action, this character gets +2 {S} this turn."),
+                trigger: CardPlayed(
+                    kind: Action,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: ThisCard,
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Static(StaticAbility(
+                name: Some("WHO\'S NEXT?"),
+                text: Some("While this character has 7 {S} or more, he gets +2 {L}."),
+                condition: Some(Predicate(ValueComparison(
+                    left: Stat(
+                        characteristic: Strength,
+                        of: Source,
+                    ),
+                    op: GreaterOrEqual,
+                    right: Fixed(7),
+                ))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+        ],
+    ),
+)

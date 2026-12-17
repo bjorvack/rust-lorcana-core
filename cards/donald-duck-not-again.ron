@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "donald-duck-not-again",
+        name: CardName(
+            name: "Donald Duck",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Not Again!",
+            strength: 1,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "PHOOEY!",
+                kind: Static,
+                text: "This character gets +1 {L} for each 1 damage on him.",
+            ),
+        ],
+    ),
+)

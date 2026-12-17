@@ -1,0 +1,65 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pinocchio-on-the-run",
+        name: CardName(
+            name: "Pinocchio",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "On the Run",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("LISTEN TO YOUR CONSCIENCE"),
+                text: Some("When you play this character, you may return chosen character or item with cost 3 or less to their player\'s hand."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Any,
+                                cost: Some(PrintedCostFilter(
+                                    op: LessOrEqual,
+                                    value: 3,
+                                )),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-most-diabolical-scheme",
+        name: CardName(
+            name: "The Most Diabolical Scheme",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Banish chosen Villain of yours to banish chosen character.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen Villain of yours to banish chosen character.",
+            ),
+        ],
+    ),
+)

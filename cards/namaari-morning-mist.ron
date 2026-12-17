@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "namaari-morning-mist",
+        name: CardName(
+            name: "Namaari",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Morning Mist",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Princess",
+        ],
+        keywords: [
+            Bodyguard,
+        ],
+        abilities: [
+            Unencoded(
+                name: "BLADES",
+                kind: Static,
+                text: "This character can challenge ready characters.",
+            ),
+        ],
+    ),
+)

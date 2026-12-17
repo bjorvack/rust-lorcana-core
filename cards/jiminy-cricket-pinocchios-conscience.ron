@@ -1,0 +1,54 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jiminy-cricket-pinocchios-conscience",
+        name: CardName(
+            name: "Jiminy Cricket",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Pinocchio\'s Conscience",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("THAT STILL, SMALL VOICE"),
+                text: Some("When you play this character, if you have a character named Pinocchio in play, you may draw a card."),
+                trigger: ThisCardPlayed,
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Pinocchio",
+                        mode: PrintedName,
+                    )),
+                )))),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

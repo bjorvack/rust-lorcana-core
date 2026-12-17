@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-john-greediest-of-all",
+        name: CardName(
+            name: "Prince John",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Greediest of All",
+            strength: 1,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Prince",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "I SENTENCE YOU",
+                kind: Triggered,
+                text: "Whenever your opponent discards 1 or more cards, you may draw a card for each card discarded.",
+            ),
+        ],
+    ),
+)

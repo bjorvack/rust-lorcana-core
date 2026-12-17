@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jafar-royal-vizier",
+        name: CardName(
+            name: "Jafar",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Royal Vizier",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("I DON\'T TRUST HIM, SIRE"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
+        ],
+    ),
+)

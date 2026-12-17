@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tiana-diligent-waitress",
+        name: CardName(
+            name: "Tiana",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Diligent Waitress",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+    ),
+)

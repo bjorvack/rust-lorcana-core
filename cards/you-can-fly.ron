@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "you-can-fly",
+        name: CardName(
+            name: "You Can Fly!",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.)",
+        effects: [
+            Unencoded(
+                text: "Chosen character gains Evasive until the start of your\nnext turn. (Only characters with Evasive can challenge\nthem.)",
+            ),
+        ],
+    ),
+)

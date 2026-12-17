@@ -1,0 +1,60 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "alice-growing-girl",
+        name: CardName(
+            name: "Alice",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Growing Girl",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("GOOD ADVICE"),
+                text: Some("Your other characters gain Support. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                    keyword: Support,
+                ),
+            )),
+            Static(StaticAbility(
+                name: Some("WHAT DID I DO?"),
+                text: Some("While this character has 10 {S} or more, she gets +4 {L}."),
+                condition: Some(Predicate(ValueComparison(
+                    left: Stat(
+                        characteristic: Strength,
+                        of: Source,
+                    ),
+                    op: GreaterOrEqual,
+                    right: Fixed(10),
+                ))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(4),
+                ),
+            )),
+        ],
+    ),
+)

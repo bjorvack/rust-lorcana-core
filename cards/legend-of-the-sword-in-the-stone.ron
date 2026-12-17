@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "legend-of-the-sword-in-the-stone",
+        name: CardName(
+            name: "Legend of the Sword in the Stone",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen character gains Challenger +3 this turn. (They get +3 {S} while challenging.)",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                GrantKeyword(
+                    target: Binding("chosen"),
+                    keyword: Challenger(3),
+                    duration: ThisTurn,
+                ),
+            ]),
+        ],
+    ),
+)

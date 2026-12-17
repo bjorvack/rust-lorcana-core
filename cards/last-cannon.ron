@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "last-cannon",
+        name: CardName(
+            name: "Last Cannon",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "arm_yourself",
+                name: Some("ARM YOURSELF"),
+                text: Some("Chosen character gains Challenger +3 this turn. (They get +3 {S} while challenging.)"),
+                cost: All([
+                    Ink(Fixed(1)),
+                    BanishSource,
+                ]),
+                usage_policy: Unlimited,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Challenger(3),
+                    duration: ThisTurn,
+                ),
+            )),
+        ],
+    ),
+)

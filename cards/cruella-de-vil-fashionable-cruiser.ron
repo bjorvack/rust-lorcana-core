@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cruella-de-vil-fashionable-cruiser",
+        name: CardName(
+            name: "Cruella De Vil",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Fashionable Cruiser",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("NOW GET GOING"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
+        ],
+    ),
+)

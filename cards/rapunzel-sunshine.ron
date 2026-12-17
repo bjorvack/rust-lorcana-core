@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rapunzel-sunshine",
+        name: CardName(
+            name: "Rapunzel",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Sunshine",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MAGIC HAIR",
+                kind: Activated,
+                text: "Remove up to 2 damage from chosen character.",
+            ),
+        ],
+    ),
+)

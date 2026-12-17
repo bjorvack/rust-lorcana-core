@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "launch",
+        name: CardName(
+            name: "Launch",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen item of yours to deal 5 damage to chosen character.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen item of yours to deal 5 damage to\nchosen character.",
+            ),
+        ],
+    ),
+)

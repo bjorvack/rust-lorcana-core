@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-charming-heir-to-the-throne",
+        name: CardName(
+            name: "Prince Charming",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Heir to the Throne",
+            strength: 3,
+            willpower: 3,
+            lore: 3,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Prince",
+        ],
+    ),
+)

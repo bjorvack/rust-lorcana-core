@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "strength-of-a-raging-fire",
+        name: CardName(
+            name: "Strength of a Raging Fire",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Deal damage to chosen character equal to the number of characters you have in play.",
+        effects: [
+            Unencoded(
+                text: "Deal damage to chosen character equal to the number of\ncharacters you have in play.",
+            ),
+        ],
+    ),
+)

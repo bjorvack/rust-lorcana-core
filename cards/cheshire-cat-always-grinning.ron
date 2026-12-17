@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cheshire-cat-always-grinning",
+        name: CardName(
+            name: "Cheshire Cat",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Always Grinning",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+    ),
+)

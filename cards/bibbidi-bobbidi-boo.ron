@@ -1,0 +1,77 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bibbidi-bobbidi-boo",
+        name: CardName(
+            name: "Bibbidi Bobbidi Boo",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Return chosen character of yours to your hand to play another character with the same cost or less for free.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            filter_group: Some("chosen"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Hand,
+                            owner: You,
+                            card_type: Character,
+                            exclude: Some(Binding("chosen")),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosenplay",
+                ),
+                PlayCards(
+                    cards: Binding("chosenplay"),
+                    player: You,
+                    cost: Free,
+                    restrictions: EffectPlayRestrictions(
+                        kind: Some(Character),
+                        at_most_cost_of: Some("chosen"),
+                    ),
+                ),
+            ]),
+        ],
+    ),
+)

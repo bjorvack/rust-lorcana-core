@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mulan-reflecting",
+        name: CardName(
+            name: "Mulan",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Reflecting",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "HONOR TO THE ANCESTORS",
+                kind: Triggered,
+                text: "Whenever this character quests, you may reveal the top card of your deck. If it\'s a song card, you may play it for free. Otherwise, put it on the top of your deck.",
+            ),
+        ],
+    ),
+)

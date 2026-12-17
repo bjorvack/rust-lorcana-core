@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mouse-armor",
+        name: CardName(
+            name: "Mouse Armor",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "protection",
+                name: Some("PROTECTION"),
+                text: Some("Chosen character gains Resist +1 until the start of your next turn. (Damage dealt to them is reduced by 1.)"),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Resist(1),
+                    duration: UntilStartOfNextTurn(You),
+                ),
+            )),
+        ],
+    ),
+)

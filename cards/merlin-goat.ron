@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "merlin-goat",
+        name: CardName(
+            name: "Merlin",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Goat",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HERE I COME!",
+                kind: Triggered,
+                text: "When you play this character and when he leaves play, gain 1 lore.",
+            ),
+        ],
+    ),
+)

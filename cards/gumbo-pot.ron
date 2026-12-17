@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gumbo-pot",
+        name: CardName(
+            name: "Gumbo Pot",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "best_ive_ever_tasted",
+                name: Some("THE BEST I\'VE EVER TASTED"),
+                text: Some("Remove 1 damage each from up to 2 chosen characters."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: UpTo(2),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: Exactly(Fixed(1)),
+                        bind: None,
+                    ),
+                ]),
+            )),
+        ],
+    ),
+)

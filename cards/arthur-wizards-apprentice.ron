@@ -1,0 +1,90 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "arthur-wizards-apprentice",
+        name: CardName(
+            name: "Arthur",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Wizard\'s Apprentice",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Sorcerer",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("STUDENT"),
+                text: Some("Whenever this character quests, you may return another chosen character of yours to your hand to gain 2 lore."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Character,
+                                    exclude: Some(Source),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Character,
+                                    filter_group: Some("chosen"),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Hand,
+                            placement: Top,
+                            destination_owner: CardOwner,
+                            enter_exerted: false,
+                            bind: Some("returned"),
+                        ),
+                        If(
+                            condition: Predicate(CardExists(CardQuery(
+                                zone: Hand,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("returned"),
+                            ))),
+                            then_effect: GainLore(
+                                player: You,
+                                amount: Fixed(2),
+                                bind: None,
+                            ),
+                            else_effect: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

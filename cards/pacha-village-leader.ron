@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pacha-village-leader",
+        name: CardName(
+            name: "Pacha",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Village Leader",
+            strength: 4,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+    ),
+)

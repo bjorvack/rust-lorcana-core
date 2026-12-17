@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ring-the-bell",
+        name: CardName(
+            name: "Ring the Bell",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen damaged character.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen damaged character.",
+            ),
+        ],
+    ),
+)

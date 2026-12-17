@@ -1,0 +1,55 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cheshire-cat-from-the-shadows",
+        name: CardName(
+            name: "Cheshire Cat",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 8,
+        inkable: true,
+        kind: Character(
+            version: "From the Shadows",
+            strength: 5,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "wicked_smile",
+                name: Some("WICKED SMILE"),
+                text: Some("Banish chosen damaged character."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

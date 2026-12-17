@@ -1,0 +1,50 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "beast-forbidding-recluse",
+        name: CardName(
+            name: "Beast",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Forbidding Recluse",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Prince",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("YOU\'RE NOT WELCOME HERE"),
+                text: Some("When you play this character, you may deal 1 damage to chosen character."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: DealDamage(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(1)),
+                        source: None,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

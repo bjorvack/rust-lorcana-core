@@ -107,18 +107,29 @@ type LoadedCatalog = (CardRegistry, Vec<PathBuf>, BTreeSet<String>);
 
 fn load_catalog() -> Result<LoadedCatalog, Box<dyn std::error::Error>> {
     let dir = cards_dir()?;
-    let mut card_paths: Vec<PathBuf> = std::fs::read_dir(&dir)?
+    // Set 1's slice of the shared cards directory: definitions with a
+    // printing in set 1, so later sets' imported placeholder files stay
+    // out of the First Chapter completeness assertions.
+    let printings_path = dir.join("sets").join("set-1-printings.ron");
+    let set_printings = loader::load_printings_file(&printings_path)?;
+    let printed: BTreeSet<String> =
+        set_printings.printings.iter().map(|entry| entry.definition.to_string()).collect();
+    let mut all_paths: Vec<PathBuf> = std::fs::read_dir(&dir)?
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
         .collect();
-    card_paths.sort();
+    all_paths.sort();
 
     let mut files = Vec::new();
-    for path in &card_paths {
-        files.push((path.clone(), loader::load_card_file(path)?));
+    for path in &all_paths {
+        let file = loader::load_card_file(path)?;
+        if printed.contains(file.definition.id.as_str()) {
+            files.push((path.clone(), file));
+        }
     }
+    let card_paths: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
     let unencoded = files
         .iter()
         .filter(|(path, file)| {
@@ -134,29 +145,10 @@ fn load_catalog() -> Result<LoadedCatalog, Box<dyn std::error::Error>> {
     let manifest: SetDef = loader::load_set_manifest(&manifest_path)?;
     // Lenient loading lets the gap report classify placeholders as Pending;
     // every other validation failure remains fatal.
-    let printings: Vec<(PathBuf, lorcana_core::schema::PrintingsFile)> = {
-        let sets_dir = dir.join("sets");
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)?
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .map(|entry| entry.path())
-            .filter(|path| {
-                path.is_file()
-                    && path
-                        .file_name()
-                        .is_some_and(|name| name.to_string_lossy().ends_with("-printings.ron"))
-            })
-            .collect();
-        paths.sort();
-        paths
-            .into_iter()
-            .map(|path| Ok((path.clone(), loader::load_printings_file(&path)?)))
-            .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?
-    };
     let registry = CardRegistry::build_with(
         &files,
         &[(manifest_path, manifest)],
-        &printings,
+        &[(printings_path, set_printings)],
         Strictness::Lenient,
     )
     .map_err(|diagnostics| format!("catalog validation failed: {diagnostics:?}"))?;

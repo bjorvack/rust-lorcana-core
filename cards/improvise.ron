@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "improvise",
+        name: CardName(
+            name: "Improvise",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen character gets +1 {S} this turn. Draw a card.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

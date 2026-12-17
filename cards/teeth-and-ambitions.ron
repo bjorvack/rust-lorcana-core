@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "teeth-and-ambitions",
+        name: CardName(
+            name: "Teeth and Ambitions",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Deal 2 damage to chosen character of yours to deal 2 damage to another chosen character.",
+        effects: [
+            Unencoded(
+                text: "Deal 2 damage to chosen character of yours to deal 2 damage\nto another chosen character.",
+            ),
+        ],
+    ),
+)

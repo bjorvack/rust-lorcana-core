@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-wide-eyed-diver",
+        name: CardName(
+            name: "Minnie Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Wide-Eyed Diver",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "UNDERSEA ADVENTURE",
+                kind: Triggered,
+                text: "Whenever you play a second action in a turn, this character gets +2 {L} this turn.",
+            ),
+        ],
+    ),
+)

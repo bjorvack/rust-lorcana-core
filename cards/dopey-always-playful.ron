@@ -1,0 +1,59 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dopey-always-playful",
+        name: CardName(
+            name: "Dopey",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Always Playful",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Seven Dwarfs",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ODD ONE OUT"),
+                text: Some("When this character is banished, your other Seven Dwarfs characters get +2 {S} until the start of your next turn."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Seven Dwarfs",
+                            ]),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Add,
+                    duration: UntilStartOfNextTurn(You),
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

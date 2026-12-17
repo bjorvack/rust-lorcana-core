@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "painting-the-roses-red",
+        name: CardName(
+            name: "Painting the Roses Red",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Up to 2 chosen characters get -1 {S} this turn. Draw a card.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: UpTo(2),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(-1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

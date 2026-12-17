@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pans-dagger",
+        name: CardName(
+            name: "Peter Pan\'s Dagger",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Static(StaticAbility(
+                name: Some(""),
+                text: Some("Your characters with Evasive get +1 {S}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        keyword: Some(Evasive),
+                    )),
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
+        ],
+    ),
+)

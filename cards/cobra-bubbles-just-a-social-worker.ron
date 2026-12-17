@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cobra-bubbles-just-a-social-worker",
+        name: CardName(
+            name: "Cobra Bubbles",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Just a Social Worker",
+            strength: 5,
+            willpower: 9,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dinner-bell",
+        name: CardName(
+            name: "Dinner Bell",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "YOU KNOW WHAT HAPPENS",
+                kind: Activated,
+                text: "Draw cards equal to the damage on chosen character of yours, then banish them.",
+            ),
+        ],
+    ),
+)

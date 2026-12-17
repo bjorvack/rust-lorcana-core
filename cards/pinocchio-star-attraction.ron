@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pinocchio-star-attraction",
+        name: CardName(
+            name: "Pinocchio",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Star Attraction",
+            strength: 1,
+            willpower: 1,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+    ),
+)

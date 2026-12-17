@@ -1,0 +1,66 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fang-crossbow",
+        name: CardName(
+            name: "Fang Crossbow",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "careful_aim",
+                name: Some("CAREFUL AIM"),
+                text: Some("Chosen character gets -2 {S} this turn."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
+            )),
+            Activated(ActivatedAbility(
+                id: "stay_back",
+                name: Some("STAY BACK!"),
+                text: Some("Banish chosen Dragon character."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            classifications: Some([
+                                "Dragon",
+                            ]),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

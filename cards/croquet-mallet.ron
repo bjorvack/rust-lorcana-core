@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "croquet-mallet",
+        name: CardName(
+            name: "Croquet Mallet",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "hurtling_hedgehog",
+                name: Some("HURTLING HEDGEHOG"),
+                text: Some("Chosen character gains Rush this turn. (They can challenge the turn they\'re played.)"),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Rush,
+                    duration: ThisTurn,
+                ),
+            )),
+        ],
+    ),
+)

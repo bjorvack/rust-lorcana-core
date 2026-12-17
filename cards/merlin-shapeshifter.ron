@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "merlin-shapeshifter",
+        name: CardName(
+            name: "Merlin",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Shapeshifter",
+            strength: 1,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "BATTLE OF WITS",
+                kind: Triggered,
+                text: "Whenever one of your other characters is returned to your hand from play, this character gets +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

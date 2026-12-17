@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tigger-one-of-a-kind",
+        name: CardName(
+            name: "Tigger",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "One of a Kind",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Tigger",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ENERGETIC",
+                kind: Triggered,
+                text: "Whenever you play an action, this character gets +2 {S} this turn.",
+            ),
+        ],
+    ),
+)

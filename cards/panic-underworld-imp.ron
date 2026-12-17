@@ -1,0 +1,66 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "panic-underworld-imp",
+        name: CardName(
+            name: "Panic",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Underworld Imp",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("I CAN HANDLE IT"),
+                text: Some("When you play this character, chosen character gets +2 {S} this turn. If the chosen character is named Pain, he gets +4 {S} instead."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    ApplyModifier(
+                        target: Binding("chosen"),
+                        characteristic: Strength,
+                        amount: Resolved(Conditional(
+                            condition: Predicate(CardExists(CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                name: Some(NameFilter(
+                                    name: "Pain",
+                                    mode: PrintedName,
+                                )),
+                                filter_group: Some("chosen"),
+                            ))),
+                            then_value: Fixed(4),
+                            else_value: Fixed(2),
+                        )),
+                        operation: Add,
+                        duration: ThisTurn,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

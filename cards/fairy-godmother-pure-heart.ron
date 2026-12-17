@@ -1,0 +1,57 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fairy-godmother-pure-heart",
+        name: CardName(
+            name: "Fairy Godmother",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Pure Heart",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Fairy",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("JUST LEAVE IT TO ME"),
+                text: Some("Whenever you play a character named Cinderella, you may exert chosen character."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        name: Some(NameFilter(
+                            name: "Cinderella",
+                            mode: PrintedName,
+                        )),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Exert(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

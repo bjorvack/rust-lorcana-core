@@ -1,0 +1,108 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gaston-intellectual-powerhouse",
+        name: CardName(
+            name: "Gaston",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Intellectual Powerhouse",
+            strength: 4,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("DEVELOPED BRAIN"),
+                text: Some("When you play this character, look at the top 3 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 3,
+                            owner: You,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        bind: "looked",
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: UpTo(1),
+                            chooser: Controller,
+                            visibility: PrivateToChooser,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "taken",
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("taken"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                group: Some(GroupFilter(
+                                    group: "taken",
+                                    require_member: false,
+                                )),
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Bottom,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

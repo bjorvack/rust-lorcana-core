@@ -1,0 +1,56 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cinderella-knight-in-training",
+        name: CardName(
+            name: "Cinderella",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Knight in Training",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+            "Knight",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("HAVE COURAGE"),
+                text: Some("When you play this character, you may draw a card, then choose and discard a card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        Discard(
+                            selection: CardSelection(
+                                query: YourHand,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

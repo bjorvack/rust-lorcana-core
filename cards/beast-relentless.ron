@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "beast-relentless",
+        name: CardName(
+            name: "Beast",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Relentless",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("SECOND WIND"),
+                text: Some("Whenever an opposing character takes damage, you may ready this character."),
+                trigger: CharacterDamaged(
+                    victim: Some(Opponent),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Ready(
+                        target: Source,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

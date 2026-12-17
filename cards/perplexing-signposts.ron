@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "perplexing-signposts",
+        name: CardName(
+            name: "Perplexing Signposts",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "to_wonderland",
+                name: Some("TO WONDERLAND"),
+                text: Some("Return chosen character of yours to your hand."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

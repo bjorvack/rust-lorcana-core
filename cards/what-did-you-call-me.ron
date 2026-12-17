@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "what-did-you-call-me",
+        name: CardName(
+            name: "What Did You Call Me?",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen damaged character gets +3 {S} this turn.",
+        effects: [
+            Unencoded(
+                text: "Chosen damaged character gets +3 {S} this turn.",
+            ),
+        ],
+    ),
+)

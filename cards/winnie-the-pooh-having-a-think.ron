@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "winnie-the-pooh-having-a-think",
+        name: CardName(
+            name: "Winnie the Pooh",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Having a Think",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HUNNY POT",
+                kind: Triggered,
+                text: "Whenever this character quests, you may put a card from your hand into your inkwell facedown.",
+            ),
+        ],
+    ),
+)

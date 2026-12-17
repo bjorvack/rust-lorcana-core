@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gruesome-and-grim",
+        name: CardName(
+            name: "Gruesome and Grim",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Play a character with cost 4 or less for free. They gain Rush. At the end of the turn, banish them. (They can challenge the turn they\'re played.)",
+        effects: [
+            Unencoded(
+                text: "Play a character with cost 4 or less for free. They gain\nRush. At the end of the turn, banish them. (They can\nchallenge the turn they\'re played.)",
+            ),
+        ],
+    ),
+)

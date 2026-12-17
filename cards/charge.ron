@@ -1,0 +1,44 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "charge",
+        name: CardName(
+            name: "Charge!",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen character gains Challenger +2 and Resist +2 this turn. (They get +2 {S} while challenging. Damage dealt to them is reduced by 2.)",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                GrantKeyword(
+                    target: Binding("chosen"),
+                    keyword: Challenger(2),
+                    duration: ThisTurn,
+                ),
+                GrantKeyword(
+                    target: Binding("chosen"),
+                    keyword: Resist(2),
+                    duration: ThisTurn,
+                ),
+            ]),
+        ],
+    ),
+)

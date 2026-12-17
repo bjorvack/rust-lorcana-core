@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "donald-duck-sleepwalker",
+        name: CardName(
+            name: "Donald Duck",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Sleepwalker",
+            strength: 0,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("STARTLED AWAKE"),
+                text: Some("Whenever you play an action, this character gets +2 {S} this turn."),
+                trigger: CardPlayed(
+                    kind: Action,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: ThisCard,
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

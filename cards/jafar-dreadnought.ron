@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jafar-dreadnought",
+        name: CardName(
+            name: "Jafar",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Dreadnought",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("NOW WHERE WERE WE?"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you may draw a card."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

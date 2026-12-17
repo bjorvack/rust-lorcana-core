@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "kuzco-wanted-llama",
+        name: CardName(
+            name: "Kuzco",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Wanted Llama",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "King",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("OK, WHERE AM I?"),
+                text: Some("When this character is banished, you may draw a card."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

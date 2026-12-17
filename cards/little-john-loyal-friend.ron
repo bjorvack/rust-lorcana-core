@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "little-john-loyal-friend",
+        name: CardName(
+            name: "Little John",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Loyal Friend",
+            strength: 6,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

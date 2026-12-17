@@ -1,0 +1,55 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cruella-de-vil-perfectly-wretched",
+        name: CardName(
+            name: "Cruella De Vil",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Perfectly Wretched",
+            strength: 4,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("OH, NO YOU DON\'T"),
+                text: Some("Whenever this character quests, chosen opposing character gets -2 {S} this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

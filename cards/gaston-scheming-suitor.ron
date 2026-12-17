@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gaston-scheming-suitor",
+        name: CardName(
+            name: "Gaston",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Scheming Suitor",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("YES, I\'M INTIMIDATING"),
+                text: Some("While one or more opponents have no cards in their hands, this character gets +3 {S}."),
+                condition: Some(Not(Predicate(CardExists(CardQuery(
+                    zone: Hand,
+                    owner: Opponent,
+                    card_type: Any,
+                ))))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(3),
+                ),
+            )),
+        ],
+    ),
+)

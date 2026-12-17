@@ -1,0 +1,42 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "nothing-to-hide",
+        name: CardName(
+            name: "Nothing to Hide",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each opponent reveals their hand. Draw a card.",
+        effects: [
+            Sequence([
+                ForEachPlayer(
+                    players: AllOpponents,
+                    effect: Reveal(
+                        from: Zone(
+                            zone: Hand,
+                            owner: Iterated,
+                        ),
+                        visibility: Public,
+                        bind: None,
+                        per_player_bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

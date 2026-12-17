@@ -1,0 +1,48 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "belle-bookworm",
+        name: CardName(
+            name: "Belle",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Bookworm",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("USE YOUR IMAGINATION"),
+                text: Some("While an opponent has no cards in their hand, this character gets +2 {L}."),
+                condition: Some(Predicate(ValueComparison(
+                    left: Count(Query(CardQuery(
+                        zone: Hand,
+                        owner: Opponent,
+                        card_type: Any,
+                    ))),
+                    op: Equal,
+                    right: Fixed(0),
+                ))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+        ],
+    ),
+)

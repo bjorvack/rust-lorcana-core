@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mufasa-betrayed-leader",
+        name: CardName(
+            name: "Mufasa",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Betrayed Leader",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "King",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE SUN WILL SET",
+                kind: Triggered,
+                text: "When this character is banished, you may reveal the top card of your deck. If it\'s a character card, you may play that character for free and they enter play exerted. Otherwise, put it on the top of your deck.",
+            ),
+        ],
+    ),
+)

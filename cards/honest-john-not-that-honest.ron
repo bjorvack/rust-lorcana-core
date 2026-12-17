@@ -1,0 +1,51 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "honest-john-not-that-honest",
+        name: CardName(
+            name: "Honest John",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Not That Honest",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("EASY STREET"),
+                text: Some("Whenever you play a Floodborn character, each opponent loses 1 lore."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Floodborn",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: LoseLore(
+                        player: Iterated,
+                        amount: Fixed(1),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

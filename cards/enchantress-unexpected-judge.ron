@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "enchantress-unexpected-judge",
+        name: CardName(
+            name: "Enchantress",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Unexpected Judge",
+            strength: 1,
+            willpower: 1,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Sorcerer",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("TRUE FORM"),
+                text: Some("While being challenged, this character gets +2 {S}."),
+                condition: Some(Predicate(InChallenge(Defender))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+        ],
+    ),
+)

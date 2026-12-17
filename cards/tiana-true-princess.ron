@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tiana-true-princess",
+        name: CardName(
+            name: "Tiana",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "True Princess",
+            strength: 5,
+            willpower: 3,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+    ),
+)

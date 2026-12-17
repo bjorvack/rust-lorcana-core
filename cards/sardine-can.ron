@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sardine-can",
+        name: CardName(
+            name: "Sardine Can",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "FLIGHT CABIN",
+                kind: Static,
+                text: "Your exerted characters gain Ward. (Opponents can\'t choose them except to challenge.)",
+            ),
+        ],
+    ),
+)

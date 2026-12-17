@@ -1,0 +1,67 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hiram-flaversham-toymaker",
+        name: CardName(
+            name: "Hiram Flaversham",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Toymaker",
+            strength: 1,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Inventor",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ARTIFICER"),
+                text: Some("When you play this character and whenever he quests, you may banish one of your items to draw 2 cards."),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterQuested(
+                        card: Some(Source),
+                    ),
+                ],
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Item,
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "item",
+                        ),
+                        Banish(
+                            target: Referenced(Binding("item")),
+                            bind: None,
+                        ),
+                        Draw(
+                            player: You,
+                            count: Fixed(2),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

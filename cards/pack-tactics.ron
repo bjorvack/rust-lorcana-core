@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pack-tactics",
+        name: CardName(
+            name: "Pack Tactics",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Gain 1 lore for each damaged character opponents have in play.",
+        effects: [
+            GainLore(
+                player: You,
+                amount: Count(Query(CardQuery(
+                    zone: Play,
+                    owner: Opponent,
+                    card_type: Character,
+                    state: Some(Damaged),
+                ))),
+                bind: None,
+            ),
+        ],
+    ),
+)

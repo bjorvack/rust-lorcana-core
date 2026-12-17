@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "madam-mim-snake",
+        name: CardName(
+            name: "Madam Mim",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Snake",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "JUST YOU WAIT",
+                kind: Triggered,
+                text: "When you play this character, banish her or return another chosen character of yours to your hand.",
+            ),
+        ],
+    ),
+)

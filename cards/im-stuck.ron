@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "im-stuck",
+        name: CardName(
+            name: "I\'m Stuck!",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen exerted character can\'t ready at the start of their next turn.",
+        effects: [
+            Unencoded(
+                text: "Chosen exerted character can\'t ready at the start of\ntheir next turn.",
+            ),
+        ],
+    ),
+)

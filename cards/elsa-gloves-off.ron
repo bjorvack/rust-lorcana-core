@@ -1,0 +1,30 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "elsa-gloves-off",
+        name: CardName(
+            name: "Elsa",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Gloves Off",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Queen",
+            "Sorcerer",
+        ],
+        keywords: [
+            Challenger(3),
+        ],
+    ),
+)

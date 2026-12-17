@@ -1,0 +1,48 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dragon-gem",
+        name: CardName(
+            name: "Dragon Gem",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Activated(ActivatedAbility(
+                id: "bring_back_to_life",
+                name: Some("BRING BACK TO LIFE"),
+                text: Some("Return a character card with Support from your discard to your hand."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(3)),
+                ]),
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Discard,
+                            owner: You,
+                            card_type: Character,
+                            keyword: Some(Support),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            )),
+        ],
+    ),
+)

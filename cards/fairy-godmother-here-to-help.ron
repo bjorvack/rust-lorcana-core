@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fairy-godmother-here-to-help",
+        name: CardName(
+            name: "Fairy Godmother",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Here to Help",
+            strength: 3,
+            willpower: 7,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Fairy",
+        ],
+    ),
+)

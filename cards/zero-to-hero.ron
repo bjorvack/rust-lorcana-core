@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "zero-to-hero",
+        name: CardName(
+            name: "Zero to Hero",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Count the number of characters you have in play. You pay that amount of {I} less for the next character you play this turn.",
+        effects: [
+            Unencoded(
+                text: "Count the number of characters you have in play. You\npay that amount of {I} less for the next character you\nplay this turn.",
+            ),
+        ],
+    ),
+)

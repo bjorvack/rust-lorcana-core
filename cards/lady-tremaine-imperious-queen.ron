@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lady-tremaine-imperious-queen",
+        name: CardName(
+            name: "Lady Tremaine",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Imperious Queen",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Queen",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "POWER TO RULE AT LAST",
+                kind: Triggered,
+                text: "When you play this character, each opponent chooses and banishes one of their characters.",
+            ),
+        ],
+    ),
+)

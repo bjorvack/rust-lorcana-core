@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tiana-celebrating-princess",
+        name: CardName(
+            name: "Tiana",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Celebrating Princess",
+            strength: 1,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Resist(2),
+        ],
+        abilities: [
+            Unencoded(
+                name: "WHAT YOU GIVE IS WHAT YOU GET",
+                kind: Static,
+                text: "While this character is exerted and you have no cards in your hand, opponents can\'t play actions.",
+            ),
+        ],
+    ),
+)

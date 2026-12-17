@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "james-role-model",
+        name: CardName(
+            name: "James",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Role Model",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NEVER, EVER LOSE SIGHT",
+                kind: Triggered,
+                text: "When this character is banished, you may put this card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

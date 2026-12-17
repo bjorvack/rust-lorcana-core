@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "snow-white-lost-in-the-forest",
+        name: CardName(
+            name: "Snow White",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Lost in the Forest",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I WON\'T HURT YOU",
+                kind: Triggered,
+                text: "When you play this character, you may remove up to 2 damage from chosen character.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,47 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "li-shang-archery-instructor",
+        name: CardName(
+            name: "Li Shang",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Archery Instructor",
+            strength: 3,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ARCHERY LESSON"),
+                text: Some("Whenever this character quests, your characters gain Evasive this turn. (They can challenge characters with Evasive.)"),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: YourCharacter,
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Evasive,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

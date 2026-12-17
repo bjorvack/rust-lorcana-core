@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "donald-duck-perfect-gentleman",
+        name: CardName(
+            name: "Donald Duck",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Perfect Gentleman",
+            strength: 2,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "ALLOW ME",
+                kind: Triggered,
+                text: "At the start of your turn, each player may draw a card.",
+            ),
+        ],
+    ),
+)

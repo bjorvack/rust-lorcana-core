@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pick-a-fight",
+        name: CardName(
+            name: "Pick a Fight",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen character can challenge ready characters this turn.",
+        effects: [
+            Unencoded(
+                text: "Chosen character can challenge ready characters this\nturn.",
+            ),
+        ],
+    ),
+)

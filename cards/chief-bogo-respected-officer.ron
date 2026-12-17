@@ -1,0 +1,53 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "chief-bogo-respected-officer",
+        name: CardName(
+            name: "Chief Bogo",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Respected Officer",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("INSUBORDINATION!"),
+                text: Some("Whenever you play a Floodborn character, deal 1 damage to each opposing character."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Floodborn",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: DealDamage(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: Exactly(Fixed(1)),
+                    source: None,
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

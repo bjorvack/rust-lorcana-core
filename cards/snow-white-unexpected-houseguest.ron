@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "snow-white-unexpected-houseguest",
+        name: CardName(
+            name: "Snow White",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Unexpected Houseguest",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HOW DO YOU DO?",
+                kind: Static,
+                text: "You pay 1 {I} less to play Seven Dwarfs characters.",
+            ),
+        ],
+    ),
+)

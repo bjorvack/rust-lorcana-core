@@ -1,0 +1,58 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pawpsicle",
+        name: CardName(
+            name: "Pawpsicle",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("JUMBO POP"),
+                text: Some("When you play this item, you may draw a card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Activated(ActivatedAbility(
+                id: "thats_redwood",
+                name: Some("THAT\'S REDWOOD"),
+                text: Some("Remove up to 2 damage from chosen character."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: UpTo(Fixed(2)),
+                        bind: None,
+                    ),
+                ]),
+            )),
+        ],
+    ),
+)

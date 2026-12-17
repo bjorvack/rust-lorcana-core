@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-huntsman-reluctant-enforcer",
+        name: CardName(
+            name: "The Huntsman",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Reluctant Enforcer",
+            strength: 1,
+            willpower: 1,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CHANGE OF HEART",
+                kind: Triggered,
+                text: "Whenever this character quests, you may draw a card, then choose and discard a card.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "winnie-the-pooh-hunny-wizard",
+        name: CardName(
+            name: "Winnie the Pooh",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Hunny Wizard",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Sorcerer",
+        ],
+    ),
+)

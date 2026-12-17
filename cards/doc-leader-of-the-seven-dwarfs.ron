@@ -1,0 +1,42 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "doc-leader-of-the-seven-dwarfs",
+        name: CardName(
+            name: "Doc",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Leader of the Seven Dwarfs",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Seven Dwarfs",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("SHARE AND SHARE ALIKE"),
+                text: Some("Whenever this character quests, you pay 1 {I} less for the next character you play this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(1),
+                    kind: Some(Character),
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

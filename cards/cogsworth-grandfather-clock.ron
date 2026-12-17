@@ -1,0 +1,48 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cogsworth-grandfather-clock",
+        name: CardName(
+            name: "Cogsworth",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Grandfather Clock",
+            strength: 2,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+            Ward,
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("UNWIND"),
+                text: Some("Your other characters gain Resist +1 (Damage dealt to them is reduced by 1.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                    keyword: Resist(1),
+                ),
+            )),
+        ],
+    ),
+)

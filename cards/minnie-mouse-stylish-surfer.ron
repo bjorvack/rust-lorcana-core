@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-stylish-surfer",
+        name: CardName(
+            name: "Minnie Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Stylish Surfer",
+            strength: 1,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

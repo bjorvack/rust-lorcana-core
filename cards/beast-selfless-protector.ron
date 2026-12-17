@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "beast-selfless-protector",
+        name: CardName(
+            name: "Beast",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Selfless Protector",
+            strength: 2,
+            willpower: 8,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SHIELD ANOTHER",
+                kind: Triggered,
+                text: "Whenever one of your other characters would be dealt damage, put that many damage counters on this character instead.",
+            ),
+        ],
+    ),
+)
