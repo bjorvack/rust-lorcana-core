@@ -1,0 +1,121 @@
+# rust-lorcana-core — architecture decisions
+
+## New-set import (lorcana-cli)
+- 2026-12-15: Sets bootstrap from pinned snapshots in `research/sets/set-N/` (cards.json=Lorcast, abilities.json=LorcanaJSON, SOURCE.ron with per-file SHA-256); `import-set` verifies hashes before anything else.
+- 2026-12-15: Import is append-only and typed-only: new-ID card files with `Unencoded` placeholders, Pending matrix entries, field-level drift reported never applied; `--check` fails CI on `missing-ability` (one CI line per completed set).
+- 2026-12-15: `befuddle` text is the one committed edit that differs from the pinned snapshot ("chosen character" wording) — its drift finding is expected, not a defect.
+- 2026-12-15: `lorcana-cli draft <id>` is output-only by spec; no command may write drafts into card files (the Anna defect motivated this).
+- 2026-12-15: SHA-256 is hand-rolled in lorcana-cli (NIST-vector pinned) to keep deps at serde/ron/serde_json; `many_single_char_names` expect sits on `sha256_hex` (spec's a..h working variables).
+- 2026-12-15: Coverage matrix types carry Serialize/Clone/PartialEq so import can rewrite the matrix canonically while preserving its comment header.
+- 2026-12-16: Shift target requirements derive from Lorcast display text (named/classification/any templates; unrecognizable text fails the import), never from LorcanaJSON reminderText; `LorcanaAbility.reminder_text` was removed as dead code.
+- 2026-12-16: Decided convention from set 2 onward: imported card texts carry stat glyphs normalized to braced notation (`¤`→`{S}`, `⬡`→`{I}`, `⟳`→`{E}`, `◊`→`{L}`; Lorcana prints no willpower glyph), in written files and report echoes; drift compares normalized-to-normalized. Pinned snapshots keep raw glyphs.
+
+## Behavior-test organization (multi-set)
+- 2026-12-15: Effect tests live in set-agnostic family modules (`behavior_*`); only vanilla/keyword representative sweeps are per-set (`set_one_representatives`).
+- 2026-12-15: A reprint adds a `Printing` to the existing definition — never a new definition, matrix entry, or test; errata go in the matrix `interpretation` field.
+- 2026-12-15: Printings live in `cards/sets/set-N-printings.ron` — paired with the set manifest by filename, sorted by collector number; card files hold only the definition, and every definition must be printed.
+- 2026-12-15: A new set adds `cards/sets/set-N.ron` + `set-N-coverage.ron` plus its own representatives module; its new definitions join the shared `behavior_*` modules.
+
+## Coverage evidence mechanics
+- 2026-12-15: A card is Verified only when a referenced test's body contains its quoted definition ID; statuses are re-derived on every test run.
+- 2026-12-15: Every new test module must be registered in both evidence lists — `crates/lorcana-cli/src/main.rs` and `set_one_catalog.rs` `test_sources()`.
+- 2026-12-15: Set 1 completion gate runs un-ignored: any card regressing to Pending/Encoded fails the normal quality gate.
+
+## Set 2 (Rise of the Floodborn)
+- 2026-12-16: Resist (CR 8.8) reduces only damage dealt — challenge or effect DealDamage; put/moved damage bypasses (8.8.3); floored at 0; valued, so instances stack.
+- 2026-12-16: Reduction is a damage modifier applied before counters are placed (1.9.4.2, 4.6.6.1); `DamageDelivery::{Dealt,Put}` carries the mode through `damage_step`/`apply_damage` because the application path is shared.
+- 2026-12-16: `GameState::resist_total` (eval/liveness.rs) mirrors `challenger_bonus`: intrinsic instances + grants + continuous statics, duration-aware.
+- 2026-12-16: Set-2 snapshot dry-run maps all 216 entries → 204 new definitions (12 reprints of set-1 definitions), zero refusals.
+- 2026-12-16: LorcanaJSON abilities.json keys are camelCase (`reminderText`) — snake_case reads silently return None; always verify against the real key.
+- 2026-12-16: `set_two_keywords.rs` coverage tests build synthetic definitions through the real `CardRegistry::build` (validation included) because no set-2 card data exists yet; they drive the turn machine directly.
+- 2026-12-16: Set 2 imported (`import-set --set 2 --write`): 204 card files as Pending placeholders, printings, Pending coverage matrix; manifest `cards/sets/set-2.ron` (code `rotf`, 2023-11-17, 204 cards) is hand-authored; matrix references normalized from the `SET2` fallback to `ROTF`.
+- 2026-12-16: Corpus test harnesses are set-scoped: `support::load_registry_for_set(N)` picks card files by that set's printings and builds strictly; Set 1 tests stay green while Set 2 sits unencoded, and set-2 harnesses reuse it later.
+- 2026-12-16: CLI `load_corpus` globs every `set-N.ron` manifest (was hard-coded `set-1.ron`) so catalog commands pair printings of all committed sets.
+
+## Encoding round 3 engine gaps (openspec change 2026-12-16-encoding-round-3-engine-gaps)
+- 2026-12-16: `TriggerExpr::CardLeftPlay { card, player }` + the extended leaves-play watcher scan (banished-scan pattern; departure provenance names the departed object for effect moves AND command `MoveCard` — provenance scans rely on `event.source`).
+- 2026-12-16: `TriggerExpr::CardMoved { from, to, filter }` matches `CardMoved` AND play-origin `CardLeftPlay` (a play→hand return records `CardLeftPlay`, not `CardMoved`); zone-change events carry origin/destination via `record_card_event`'s new zones param.
+- 2026-12-16: `PlayerRef` lost `Copy` (`OwnerOf(BindingId)`); reference-bound reads clone explicitly. Trigger scopes reject `OwnerOf` like `Iterated`. CLI needed 2 mechanical fixes (CreateTrigger literal field, clone in draft.rs parse_chosen) — disclosed to the batch runner.
+- 2026-12-16: `ValueExpr::DamageOn { of }` sums damage over in-play referenced objects (Source/ThisCard/Binding); static amounts evaluate with scope.source = the static's source, so `of: Source` reads the bearer itself.
+- 2026-12-16: `StaticModifier::GrantKeywords` (non-empty, one printed static → several keywords) and `StaticModifier::GrantAbility { target, ability }` (continuous activated-ability grant, query-time payload from the granter's definition, no instances). Grant payloads: explicit id + EMPTY printed name; direct activation of an empty-named activated ability is legal only through an active static grant covering the object.
+- 2026-12-16: `EffectExpr::Optional` offers the choice to `iterated_player.unwrap_or(controller)` inside ForEachPlayer.
+- 2026-12-16: `EventQuery::CountKindPlayedThisTurn { kind }` counts the controller's matching plays this turn (provenance kind read); gate triggers with `ValueComparison >= n` + AtTrigger. Direct `place_card` records NO event — plays must go through `Command::MoveCard` or the machine.
+- 2026-12-16: `EffectExpr::GrantPermission { target, grant, duration }` + `PermissionModifier` registry (`ModifierRegistry.permission_grants`, mirrors rule-modifier duration semantics); `validate_defender` takes the challenger and waives the ready-defender check (and the Bodyguard limiter counts ready Bodyguards) under `ChallengeReadyCharacters`.
+- 2026-12-16: `EffectContext.bindings` + `GeneratedEffect.bindings` + `CreateTrigger.carry_bindings`: snapshot at creation → generated effect → queued context → seeded via `ResolutionContext.seed_binding` at bag resolution. Queue-time guards see NO carried bindings.
+- 2026-12-16: `EffectPlayRestrictions.source_zone` is honored (default Hand) and `PlayCards.enter_exerted` exerts entering characters; candidates validate against the declared zone with the playing player as zone owner.
+- 2026-12-16: Machine test modules in resolution/machine/tests.rs are siloed (`tests`/`choice_validation_tests`/`trigger_and_bag_tests`/`duration_and_replacement_tests`) — helpers are per-module; round-3 behavior tests live in `trigger_and_bag_tests`. Empty decks draw nothing: deal deck cards before draw assertions. Single-card `Select` (non-AllMatching) suspends for a choice — submit via `submit_cards`.
+- 2026-12-16: Addendum: challenge damage proposes to replacements via `ChallengeStep::DamageRewrites` (one rewrite per pass, pre-Resist amount in `ProposedEventFacts`); `damage_watermark` captured BEFORE `propose_challenge_damage` or `CharacterDamaged` triggers never queue (bit beast-relentless). Rewrite resolvers need `set_schedules_check(false)` or their events queue twice at the post-damage check.
+- 2026-12-16: Addendum: `DamageRemoved.card` is now a full `CardQuery` (Play zone required, owner scope = healed card's owner); `CharacterDamaged` keeps Source/ThisCard-only. `ControlledChallenger`/`ControlledDefender` added to `ChallengeDeclarationParticipation` for whole-board wordings. Dissolved-source query references degrade to empty set; `Stat`/`DamageOn` stay loud.
+- 2026-12-16: Addendum gotcha: `ObjectRef::ThisCard` in a target resolves to `context.source` — a test DealDamage helper with source=attacker damages the ATTACKER, not the victim; seed a `Binding::Cards` on `EffectContext.bindings` and target `ObjectRef::Binding` instead.
+- 2026-12-16: Tracked limitation (documented in engine-model.md): multiple applicable challenge-damage rewrites apply in fixed order (victim-own first, then id) — CR 6.5.3 affected-player choice NOT implemented.
+
+## Encoding round 2 engine gaps (openspec change 2026-12-16-encoding-round-2-engine-gaps)
+- 2026-12-16: `add_modifier`/`add_rule_modifier` take `controller: PlayerId` explicitly; no `players.active()` fallback — player-relative durations anchor to the effect controller (CR 3.2.1.3). `UntilStartOfNextTurn` stays active through the whole Start-of-Turn phase of the anchor turn (engine-model duration note); state-unit tests must be parity-consistent (`turn.number` vs player order) and phase-aware.
+- 2026-12-16: `TriggerExpr::CharacterDamaged { card, victim }` matches `DamageDealt` with victim-owner scoping (event controller = damage source); `DamageRemoved { card, player }` matches `DamageRemoved` (event controller = remover). `CharacterDamaged.card` accepts only Source/ThisCard; `DamageRemoved.card` was retyped to a CardQuery in the round-3 addendum (see above).
+- 2026-12-16: Replacement applicability derives `ProposedEventFacts { kind, victims, amount }` from the clause at the proposal checkpoint (`run_cursor_work`), rides `EvalScope.proposed_event` and the rewrite frame's `EffectContext.proposed_event`; `Predicate::ProposedEvent` is replacement-only (diagnostic `proposed-event-outside-replacement`), `ValueExpr::ProposedEventAmount` reads "that much".
+- 2026-12-16: `GameState.challenge: Option<ActiveChallenge>` spans declaration → end step; `Predicate::InChallenge(ChallengeRole)` reads it in static conditions.
+- 2026-12-16: `AbilityInstance` carries `granted: Option<AbilityExpr>` + `grant_effect` anchor. `granted_ability_payload` resolves the named ability from the granting card's definition at grant time (loud error when undefined). Trigger scan queues granted triggered payloads (in-play scan + banished snapshot, no expiry check in the banished snapshot so bearer-anchored grants fire their own banishment); printed ability IDs shadow granted ones (no double-fire); boundary sweeps drop instances with dead anchors.
+- 2026-12-16: `StaticTarget::AnyOf(Vec<CardQuery>)` ORs whole sub-queries (each stays AND-composed); semantic rejects empty AnyOf (`empty-any-of-target`) and character-only modifiers when any alternative is non-character; dissolves DuplicateAbilityName for multi-classification statics.
+- 2026-12-16: `EffectPlayRestrictions.at_most_cost_of: Option<BindingId>` caps a candidate's printed cost at the single bound card's definition cost; missing binding → `UnknownBinding`, multi-card → `Unsupported`, over-ceiling → `PlayRestrictionViolation`. `PrintedCostFilter` serde shape untouched.
+- 2026-12-16: clippy gates require `-D warnings` cleanliness on test targets too: `#[expect(clippy::too_many_lines, reason=..)]` on long test fns, no `crate::` qualifications where imports exist, file-level `#![expect(clippy::expect_used, ..)]` for integration fixtures (resist.rs/granted_triggers.rs pattern).
+
+## BehaviorScenario harness gotchas
+- 2026-12-15: `active_player()` desynchronizes `turn.number` from the live cursor — cross-turn windows (DuringNextTurnOf…) need real `end_turn`s.
+- 2026-12-15: Directly arranged in-play objects are `drying=false`; only real plays set drying. Payment choices inside resolution are deterministic, not scriptable.
+
+## Agent test-writing policy
+- 2026-12-15: Engine contradictions found by tests block progression: keep failing repro as `#[ignore]` with the defect, never weaken assertions; report leads with "Engine bugs / gaps".
+- 2026-12-16: Behavior tests must assert the documented rules reading (rules-map/engine-model CR references), not current output; a divergence is a defect lead, not an expectation to relax.
+
+## Coverage gate (close-core-coverage-gaps)
+- 2026-12-16: Codecov enforces project 88% workspace lines (measured 89.1% minus one point; ratchet by re-measurement, never lower to pass) and patch 80%; branch coverage stays a nightly local advisory scan.
+- 2026-12-16: Baseline re-measurement corrected the planning numbers: workspace 86.3% lines / 72.8% branches pre-closure (planning draft claimed 87.7/74.6; did not reproduce).
+- 2026-12-16: Coverage exemptions (docs/testing.md § Coverage expectations): diagnostics plumbing (error Display/From/fmt), defensive arms behind loud invariants (planner non-OneOf submit_cost_branch, apply_choice CostBranch, resolve_objects Select), and tracked engine gaps (banish bind_affected empty binding, CR 7.1.6).
+
+## split-large-modules mechanics
+- 2026-12-15: Splitting a module's `impl` into submodules: child modules see the parent's private items (fields, methods, flow enums) for free; only items a submodule DEFINES and a sibling/parent CALLS need `pub(super)` (48 widenings in resolution/machine: 46 methods + 2 matching.rs free fns; 11 in turn/machine: 8 actions.rs + 3 steps.rs).
+- 2026-12-15: turn/machine split placements: `plan_failure` moved to actions.rs (its only callers), `draw_one` stayed in mod.rs (2 of 3 call sites); rustfmt rewrapped ensure_actionable/activate_ability/start_of_turn_step vertically.
+- 2026-12-15: `pub(super) ` pushes some single-line signatures past 100 chars; rustfmt then re-wraps them into vertical argument lists WITH a trailing comma. Verbatim-move audits must compare whitespace- and `,)`-insensitively; 6 such rewraps in the resolution/machine split.
+- 2026-12-15: Test mods moved into `tests.rs`: inner mods gain a module level, so their `super::super::X` paths break (fix to `crate::X`); `use super::*;` chains work if the file does `use super::*;` first (planner/tests.rs pattern). Only `mod tests` inside `tests.rs` needs the `clippy::module_inception` expect.
+- 2026-12-15: rustdoc (nightly only) emits pre-existing `redundant_explicit_links` warnings at lib.rs:12/15 on the baseline; stable rustdoc — the check.sh gate — is clean. Don't chase them during splits.
+
+## Set-2 encoding batch 10 (2026-12-17)
+- 2026-12-17: `ChoiceScript::bag_from_source` errors when a source queues MULTIPLE entries ("matched 2 entries") — use `FirstBag` per entry (prince-john's per-discard draws).
+- 2026-12-17: `MoveCards` to Deck Bottom of >1 card asks an `Ordering` choice; script `ChoiceScript::ordering(&[...])` (sisu).
+- 2026-12-17: Challenge rejections: "the challenged character must be exerted" — arrange the defender exerted before `scenario.challenge` (last-stand).
+- 2026-12-17: `PayThen(Ink(1))` auto-pays from ready inkwell ink with no script; leave ink headroom beyond the played card's own cost (maurices-workshop: gumbo-pot cost 2 + 1 for the pay).
+- 2026-12-17: `CountKindPlayedThisTurn` is turn-scoped: an "If you played a song this turn" activated gate must have song + activation in the SAME turn (sleepys-flute).
+- 2026-12-17: Challenge-damage proposals carry the challenge participants (`ProposedEventFacts.challenge`) and evaluate against the pre-damage state — CR 4.6.6.2 simultaneity: one side's placed damage must not flip the other side's gate mid-loop.
+- 2026-12-17: "Enters play exerted" is `StaticModifier::EntersPlayExerted`, an entry state both play paths consume after Shift inheritance (no exert event); validated to unconditional + while-source-in-play + character-only (`invalid-entry-marker`).
+- 2026-12-17: Round-5 engine gaps closed (raya's defender-gated rewrite, sleepy's own-play exerted entry) — intended as the final engine round of the Set 2 campaign; uncommitted, gate green.
+
+## Set-2 encoding batch 11 (2026-12-17)
+- 2026-12-17: Empty-named `ActivatedAbility` is a grant payload (design D9): direct activation rejects with `AbilityUnknown` unless a static `GrantAbility` covers the object; an unnamed printed self-activated ability cannot be encoded (sword-in-the-stone, Unsure).
+- 2026-12-17: `ReferenceExpr::PaidWith` is declared but unimplemented (eval catch-all → UnsupportedValue) and cost payments never enter effect bindings (activation seam passes empty bindings), so cost-referencing amounts like "the discarded character's {L}" cannot resolve (the-queen-disguised-peddler, Unsure).
+- 2026-12-17: `PlayedCardFilter` has no stat comparison and trigger guards cannot read the triggering card's characteristics, so strength-gated play triggers like "a character with 4 {S} or more" cannot gate (weight-set, Unsure).
+- 2026-12-17: `StaticModifier::Prevent` denies only Quest/Challenge/Ready/SingSongs; no primitive denies playing actions ("opponents can't play actions", tiana-celebrating-princess, Unsure).
+- 2026-12-17: `strip_deck_except` moves stripped deck cards into the DISCARD — it poisons discard-scoped effects and selection candidates; do not strip when the test asserts on discards.
+- 2026-12-17: Choice-script order: an action's own selects ask before the post-play BagAbility ask; quest triggers ask BagAbility right after quest resolution; optional-wrapped selections ask accept first, then the selection.
+- 2026-12-17: Paid ink cards stay in the Inkwell zone (exerted in place) — assert ink exertion via labeled cards, never zone counts; plays auto-pay from ready ink.
+- 2026-12-17: Coverage-matrix `tests:` need module prefixes ("set_two_behavior::<fn>") or the gaps tool counts the card Encoded; repaired 130 pre-existing bare set-2 references.
+- 2026-12-17: "Shuffle into their player's deck; that player draws" composes as Search(Discard, Any)+Shuffle(BoundCardOwners)+Draw(OwnerOf) (yzma); PlayerRef::OwnerOf resolves in effect scopes only.
+
+## Encoding round 6 engine gaps (2026-12-17-encoding-round-6-engine-gaps)- 2026-12-17: Empty-named activated ability is a grant payload only when a static `GrantAbility` on the SAME definition references its id (derived, no `payload_only` field — CLI's full struct literal is frozen); otherwise it is a directly activatable unnamed printed ability (sword-in-the-stone).
+- 2026-12-17: `CostExpr::DiscardBound { selection, bind }` (new leaf; plain `Discard` frozen by the CLI) records paid cards in `PaymentPlan.payment_bindings`; the activation seam seeds them as `Binding::Cards` into `EffectContext.bindings` — the round-3 carried-bindings path does the rest.
+- 2026-12-17: `PaidWith` resolves like a card binding; `Stat { of: PaidWith }` reads the single paid card's PRINTED definition characteristic (card is usually in the discard); `Stat { of: Binding }` and `DamageOn { of: PaidWith }` stay loud-unsupported. Validation pre-resolves an activated ability's cost bindings into its effect scope.
+- 2026-12-17: `StaticModifier::PreventPlay { players, kind }` scopes PLAYERS (You/Opponent/Any from the source's controller) + KindFilter; checked at declaration on both play paths (hand → new `RejectionKind::PlayPrevented`, effect → `PlayRestrictionViolation`); no target, so no character-only rule.
+- 2026-12-17: `PlayedCardFilter.stat` (StatFilter) compares the played card's PRINTED definition characteristic; threshold evaluates at trigger time with NO effect bindings (validation walks it with an empty scope); definition without the stat fails loudly. PlayedCardFilter lost its unused Hash derive (ValueExpr is not Hash).
+- 2026-12-17: Payment planner's selection resolution accepts kind/owner/state only — name/classification/ink/stat/group/exclude filters fail loudly there; test determinism comes from single-candidate hands (clear the opening hand first).
+
+## AI arena foundation (add-ai-arena-foundation)
+- 2026-12-17: SHA-256 moved from lorcana-cli to `lorcana_core::sha256` (pub, NIST-pinned); the CLI imports it; zero new deps.
+- 2026-12-17: Deck legality lives in `lorcana-cards/src/legality.rs` (`FormatRules`, CR 1.10.1.1 defaults: ≥60, ≤4/full name, ≤2 inks, no max, no banned). `format.rs` is the RON formatter — do not confuse them.
+- 2026-12-17: Format snapshots `fixtures/formats/{core,infinity}.ron` regenerate via `scripts/gen-format-snapshots.py` from pinned `research/sets/set-1/cards.json`; loader verifies canonical-content SHA-256. All 204 Set-1 cards are core-`not_legal` (rotation), infinity-`legal`; v1 AI target format is infinity.
+- 2026-12-17: CR 1.10.1.3 rule modifiers live in `FormatRules::card_modifications` (map keyed by definition, not a CardDefinition field yet). Seed rule: a self copy-override relaxes the copy-count seed; the ink seed always applies (CR's Christopher Robin example).
+- 2026-12-17: Collector numbers join zero-stripped (printings pad to 3 digits, lorcast doesn't). Lorcast dual-ink cards carry an `inks` array with `ink: null`.
+- 2026-12-17: Errata siblings (same full name, distinct ids) are not expressible through registry validation yet; legality copy grouping already keys on `full_name()`, so no legality-side change needed later.
+- 2026-12-17: crosscheck --set 1 findings pending review: if-its-not-baroque capitalization (registry "It's" vs lorcast "it's", fatal class); simba-returned-king Challenger reminder "While" vs official "When"; belle-strange-but-special generated ink-reminder wording (befuddle finding is the known committed edit).
+- 2026-12-17: add-ai-arena-foundation complete (29/29): `lorcana-arena` (probe-based enumeration, run/run_recorded, telemetry shards bincode2+zstd, RandomAgent/HeuristicAgent, benchmark harness), `lorcana-wasm` (wasm-bindgen facade, node parity via `RUSTC=~/.cargo/bin/rustc wasm-pack test --node`), core decision types gained serde derives.
+- 2026-12-17: Agent trait = decide(GameView, own_deck, &Knowledge, &[LegalAction]) -> usize; Knowledge is public card data (costs/inkable/characters/lore). Enumeration is probe-on-clone: guaranteed alignment with engine acceptance; ~4.6 games/s release on macOS aarch64 (330 decisions/s) — policy inference budget ~3ms/decision.
+- 2026-12-17: wasm gotchas: Homebrew cargo shadows rustup (no wasm32 std) — use `RUSTC=~/.cargo/bin/rustc ~/.cargo/bin/cargo`; arena's batch module is `#[cfg(not(target_arch = "wasm32"))]`.
+- 2026-12-17: crosscheck --set 1 still-open data findings for review: if-its-not-baroque capitalization, simba-returned-king Challenger reminder ("While" vs "When"), belle-strange-but-special ink-reminder wording.
