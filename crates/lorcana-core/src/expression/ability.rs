@@ -14,7 +14,7 @@ use crate::expression::cost::CostExpr;
 use crate::expression::effects::{EffectExpr, ModifierCharacteristic, ModifierOperation};
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
-    CardQuery, ConditionExpr, Duration, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
+    CardQuery, ConditionExpr, Duration, KindFilter, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
 };
 
 /// A stable local ability ID used by grants and ability references.
@@ -333,6 +333,20 @@ pub enum StaticModifier {
         target: StaticTarget,
         /// The denied action.
         permission: Permission,
+    },
+    /// A continuous prevention of playing cards: while the ability applies,
+    /// the scoped players cannot play cards of the denied kind (CR 1.2.2's
+    /// supersession example: "opponents can't play actions"). The static's
+    /// own condition carries the "while this character is exerted" part; the
+    /// prevention exists exactly while the source is in play and that
+    /// condition holds.
+    PreventPlay {
+        /// Which players cannot play. `You` and `Opponent` resolve from the
+        /// static source's controller; the iterated player and binding
+        /// owners have no meaning on a static and are rejected.
+        players: PlayerRef,
+        /// The card kind that cannot be played.
+        kind: KindFilter,
     },
     /// Reduces the amount paid to play matching cards. Continuous
     /// non-self-referential reductions evaluate while their source is in

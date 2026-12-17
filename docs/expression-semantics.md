@@ -108,10 +108,17 @@ Binding("chosen")
 Binding("singers")
 AffectedBy(previous_effect)
 RemainderOf("looked_at")
-PaidWith(payment)
+PaidWith("discarded")
 CardsUnder(stack)
 LastKnown(reference)
 ```
+
+`PaidWith` names a **payment** a cost declared: a `DiscardBound` cost leaf
+records the cards it paid under its binding, the activation seeds them into
+the effect context, and the reference resolves to them. The paid card has
+usually left play, so a `Stat` read on a payment reference answers from the
+card's printed definition and requires the binding to hold exactly one card
+(see [costs and payments](costs-and-payments.md#named-payments)).
 
 ### Why selected is not affected
 
@@ -421,6 +428,17 @@ a property of either side, so a low-cost challenger may still choose an
 unprotected legal target and a higher-cost challenger may choose the
 protected one.
 
+`StaticModifier::PreventPlay` prevents **playing** cards — the one action
+`Prevent` cannot name, because the prevented card is not an in-play object
+yet. It scopes players instead of objects: `players` (the source
+controller's `You`, their `Opponent`, or `Any`) names who cannot play, and
+`kind` names the denied card kind. "While this character is exerted and you
+have no cards in your hand, opponents can't play actions" is one static
+whose `condition` carries the while-clauses. Both play paths check the
+prevention at declaration, superseding permission (CR 1.2.2): the hand play
+is rejected and an effect-initiated play fails as a play-restriction
+violation, each without paying anything.
+
 `StaticModifier::EntersPlayExerted` marks the character to enter play
 exerted. It is an entry state the play paths apply when the marked card
 enters play (CR 4.3.3) — the same enter-play state as Bodyguard's optional
@@ -547,7 +565,10 @@ kind reads event provenance rather than the card's current zone, so an
 action still matches after it leaves the Play zone for the discard.
 Songs are actions, so the `Action` filter includes them while the `Song`
 filter narrows to songs only. `filter` may additionally require printed
-classifications, a printed-name match, a printed-cost comparison, or the
+classifications, a printed-name match, a printed-cost comparison, a
+characteristic comparison against the played card's printed definition
+(`PlayedCardFilter.stat`, a `StatFilter`: "whenever you play a character
+with 4 {S} or more"), or the
 named play option the play used (`PlayedCardFilter.play`, a
 `PlayOptionFilter` family: normal, Shift, Sing, free). The filter can also
 require the played card's relation to the watching object
@@ -563,6 +584,10 @@ used Shift to play them" is an event filter, not a payment query —
 always means the definition's printed cost, never the amount paid after a
 payment modifier or free play ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4),
 [CR 4.3.5-4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)).
+The stat filter reads the definition like the other provenance filters
+(instances keep their characteristics after leaving play) and evaluates
+its threshold at trigger time, where no effect bindings exist — a binding
+read in the threshold fails validation.
 `ObjectRef::TriggeringCard` lets the resolving effect use the played card
 identified by the event rather than the watching card.
 

@@ -1,7 +1,7 @@
 //! Effective characteristics, static-ability application, and prevention checks.
 
 use crate::expression::keyword::{Keyword, KeywordKind};
-use crate::expression::values::{CardQuery, Characteristic, Duration, PlayerRef, Zone};
+use crate::expression::values::{CardQuery, Characteristic, Duration, KindFilter, PlayerRef, Zone};
 use crate::schema::{CardDefinitionId, CardKind};
 
 use crate::state::game::{GameState, GameStateError};
@@ -386,6 +386,64 @@ impl GameState {
                 object_id,
                 &scope,
             )? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether any in-play static prevention denies playing `definition` to
+    /// `player`. Prevention supersedes permissions (CR 1.2.2): the denial is
+    /// checked at the play's declaration like the other preventions, so an
+    /// affected play is illegal, not merely more expensive.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static's condition cannot be
+    /// evaluated or its player scope cannot resolve.
+    pub fn play_prevention_applies(
+        &self,
+        player: PlayerId,
+        definition: &crate::schema::CardDefinition,
+    ) -> Result<bool, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::PreventPlay { players, kind } = &static_ability.modifier else {
+                continue;
+            };
+            if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
+                return Err(GameStateError::UnsupportedValue(
+                    "card static abilities with durations other than while-source-in-play",
+                ));
+            }
+            let scope =
+                EvalScope::state_only(Some(source_object.id), None, source_object.controller);
+            if let Some(condition) = &static_ability.condition {
+                if !self.evaluate_condition_with(condition, &scope)? {
+                    continue;
+                }
+            }
+            let covered = match players {
+                PlayerRef::You => source_object.controller == player,
+                PlayerRef::Opponent => {
+                    self.players.opponents_of(source_object.controller)?.contains(&player)
+                }
+                PlayerRef::Any => true,
+                PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "prevent-play statics cannot scope to the iterated player or a bound \
+                         card's owner",
+                    ));
+                }
+            };
+            if !covered {
+                continue;
+            }
+            let kind_matches = match kind {
+                KindFilter::Any => true,
+                required => self.kind_matches(&definition.id, *required),
+            };
+            if kind_matches {
                 return Ok(true);
             }
         }

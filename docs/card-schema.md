@@ -280,6 +280,20 @@ encodings would double-fire on every banishment.
 
 A static ability's `target` is typed: `Source` ("this character"), `Query(..)` (a zone query, with `exclude: Source` for "your other characters"), or `AnyOf([query, ..])` — the modifier applies when at least one sub-query matches, so "Prince, Princess, King, or Queen characters get +1 {S}" is one named static with four single-classification sub-queries instead of four same-named statics (which would fail `duplicate-ability-name`). Each sub-query stays AND-composed internally; an empty `AnyOf` is rejected with `empty-any-of-target`.
 
+A `PreventPlay { players, kind }` static prevents **playing** cards — the
+one action the object-scoped `Prevent` cannot name, since the prevented
+card is not in play yet. "While this character is exerted and you have no
+cards in your hand, opponents can't play actions" (Tiana – Celebrating
+Princess, CR 1.2.2's supersession example) is one static: the `condition`
+carries the while-clauses, `players: Opponent` scopes the denied players
+from the source's controller (`You`/`Opponent`/`Any`; the iterated player
+and binding owners never resolve on a static and fail validation), and
+`kind: Action` names the denied kind. Both play paths check the prevention
+at declaration — a hand play is rejected with `play-prevented`, an
+effect-initiated play fails as a play-restriction violation — and like
+every continuous static it exists exactly while the source is in play and
+the condition holds.
+
 An effect-initiated play's `restrictions` (see [costs and payments](costs-and-payments.md#effect-initiated-plays)) compose a fixed printed-cost comparison (`printed_cost`) with a relative ceiling: `at_most_cost_of: "binding"` caps the candidate's printed cost at the bound card's printed cost, encoding "play a character with the same cost or less for free" after an earlier clause binds the reference card. `source_zone` names the zone the play comes from (default: the hand; `Deck` for deck-top plays), and the play expression's `enter_exerted: true` marks printed "they enter play exerted" wordings.
 
 A triggered effect may **create a delayed trigger**:
@@ -336,6 +350,15 @@ the printed-ability surface, and activating it on an object is legal
 exactly when an active static grant covers that object. The payload must
 be an activated ability on the same definition, or validation fails with
 `unresolved-ability-reference`.
+
+An empty printed name alone does not make an ability a grant payload: what
+marks it is the grant on the same definition that references it. An
+empty-named activated ability **no** grant on its definition references is
+an unnamed printed ability of the card itself — Sword in the Stone's
+"{E}, 2 {I}: chosen character gets +1 {S} …" prints no ability name — and
+activates directly, paying its cost like any named ability. The engine
+derives the distinction at activation time, so no encoding-side marker is
+needed.
 
 A **multi-keyword** static grant, `GrantKeywords { target, keywords }`,
 expresses one printed static that grants several keywords — "gains

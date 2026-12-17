@@ -19,10 +19,10 @@ mod play;
 mod shift;
 mod sing;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::cost::{CostExpr, PlayOptionKind};
-use crate::expression::values::{CardSelection, PaymentKind, PaymentPurpose, Zone};
+use crate::expression::values::{BindingId, CardSelection, PaymentKind, PaymentPurpose, Zone};
 
 use super::events::EventCause;
 use super::id::{CardInstanceId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId};
@@ -182,12 +182,16 @@ struct Reservations {
 }
 
 /// The outcome of planning one cost node: its ordered operations plus the
-/// declared and quoted ink totals it contributed.
+/// declared and quoted ink totals it contributed, and any named payment
+/// bindings its leaves recorded.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct NodePlan {
     operations: Vec<PaymentOperation>,
     declared_ink: u32,
     quoted_ink: u32,
+    /// The resources identity-claiming leaves paid, by the payment binding
+    /// the cost declared for them (CR 1.5.4's named payments).
+    payment_bindings: BTreeMap<BindingId, Vec<CardInstanceId>>,
 }
 
 /// A concrete payment plan: the selected branch, the quoted totals, and the
@@ -209,6 +213,10 @@ pub struct PaymentPlan {
     pub consumed_modifiers: Vec<PaymentModifierId>,
     /// The ordered operations; ink first, then identity-claiming actions.
     pub operations: Vec<PaymentOperation>,
+    /// The resources identity-claiming leaves paid, keyed by the payment
+    /// binding the cost declared for them. The paying ability's effect
+    /// reads these through `PaidWith`.
+    pub payment_bindings: BTreeMap<BindingId, Vec<CardInstanceId>>,
     /// Why the payment is made.
     pub purpose: PaymentPurpose,
     /// The player paying the cost.

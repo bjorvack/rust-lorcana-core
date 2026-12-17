@@ -3,8 +3,8 @@
 
 use crate::expression::effects::ObjectRef;
 use crate::expression::values::{
-    CardQuery, ChallengeDeclarationParticipation, DiscardedCardFilter, EventKind, KindFilter,
-    NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef, ReferenceExpr,
+    CardQuery, ChallengeDeclarationParticipation, Characteristic, DiscardedCardFilter, EventKind,
+    KindFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef, ReferenceExpr,
 };
 use crate::resolution::error::ResolutionError;
 use crate::state::{CardInstanceId, EvalScope, GameState, ObjectInstanceId, PlayerId};
@@ -497,7 +497,7 @@ fn card_played_trigger_matches(
         if matched {
             return Ok(true);
         }
-        played_card_matches(state, *card, kind, filter)
+        played_card_matches(state, *card, kind, filter, source, controller)
     })
 }
 
@@ -583,12 +583,16 @@ fn banished_filter_matches(
 }
 
 /// Whether one played card satisfies the kind and optional printed-definition
-/// filters of a play trigger.
+/// filters of a play trigger. `source` and `controller` are the watching
+/// ability's object and controller: the stat filter's value expression
+/// evaluates from the watcher's perspective.
 fn played_card_matches(
     state: &GameState,
     card: CardInstanceId,
     kind: KindFilter,
     filter: Option<&PlayedCardFilter>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
 ) -> Result<bool, ResolutionError> {
     let Some(instance) = state.instances.get(&card) else { return Ok(false) };
     if !state.kind_matches(&instance.definition_id, kind) {
@@ -621,10 +625,51 @@ fn played_card_matches(
             return Ok(false);
         }
     }
+    if let Some(stat) = &filter.stat {
+        // The comparison reads the played card's printed definition, the
+        // same provenance discipline as the classification and name
+        // filters; the value evaluates at trigger time from the watcher's
+        // scope, where no effect bindings exist.
+        let printed = printed_definition_characteristic(definition, stat.characteristic)?;
+        let scope = EvalScope::state_only(source, None, controller);
+        let value = state.evaluate_value_with(&stat.value, &scope)?;
+        if !stat.op.holds(printed, value) {
+            return Ok(false);
+        }
+    }
     if let Some(cost) = filter.cost {
         return Ok(cost.op.holds(i64::from(definition.cost), i64::from(cost.value)));
     }
     Ok(true)
+}
+
+/// One printed definition characteristic, failing loudly when the
+/// definition has no such stat: a characteristic comparison against a
+/// definition without that stat is unanswerable, not zero.
+fn printed_definition_characteristic(
+    definition: &crate::schema::CardDefinition,
+    characteristic: Characteristic,
+) -> Result<i64, ResolutionError> {
+    use crate::schema::CardKind;
+    let loud = || {
+        ResolutionError::Unsupported(
+            "the played card's definition has no such printed characteristic",
+        )
+    };
+    match (&definition.kind, characteristic) {
+        (CardKind::Character { strength, .. }, Characteristic::Strength) => {
+            Ok(i64::from(*strength))
+        }
+        (
+            CardKind::Character { willpower, .. } | CardKind::Location { willpower, .. },
+            Characteristic::Willpower,
+        ) => Ok(i64::from(*willpower)),
+        (
+            CardKind::Character { lore, .. } | CardKind::Location { lore, .. },
+            Characteristic::Lore,
+        ) => Ok(i64::from(*lore)),
+        _ => Err(loud()),
+    }
 }
 
 /// Whether a discard event satisfies the owner scope and the

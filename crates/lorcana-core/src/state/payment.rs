@@ -105,6 +105,14 @@ pub enum QuotedCost {
     ExertSource,
     /// Discard the selected cards.
     Discard(Box<CardSelection>),
+    /// Discard the selected cards and record them under the payment
+    /// binding, mirroring [`crate::expression::cost::CostExpr::DiscardBound`].
+    DiscardBound {
+        /// Which cards.
+        selection: Box<CardSelection>,
+        /// The payment binding the discarded cards are recorded under.
+        bind: crate::expression::values::BindingId,
+    },
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
     /// Banish the object whose ability or effect is being paid for.
@@ -355,6 +363,9 @@ impl GameState {
             CostExpr::Exert(selection) => Ok(QuotedCost::Exert(selection.clone())),
             CostExpr::ExertSource => Ok(QuotedCost::ExertSource),
             CostExpr::Discard(selection) => Ok(QuotedCost::Discard(selection.clone())),
+            CostExpr::DiscardBound { selection, bind } => {
+                Ok(QuotedCost::DiscardBound { selection: selection.clone(), bind: bind.clone() })
+            }
             CostExpr::Banish(selection) => Ok(QuotedCost::Banish(selection.clone())),
             CostExpr::BanishSource => Ok(QuotedCost::BanishSource),
             CostExpr::MoveCards { cards, destination, placement } => Ok(QuotedCost::MoveCards {

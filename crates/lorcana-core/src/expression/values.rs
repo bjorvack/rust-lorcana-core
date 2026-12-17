@@ -1111,7 +1111,7 @@ pub enum PlayOptionFilter {
 /// filters must match the played card's definition, except `play`, which
 /// reads the play's recorded option provenance, and `source`, which reads
 /// the event's source relation.
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayedCardFilter {
     /// How the played card relates to the trigger's source, encoding
@@ -1128,6 +1128,13 @@ pub struct PlayedCardFilter {
     /// A printed-cost comparison.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<PrintedCostFilter>,
+    /// A characteristic comparison against the played card's printed
+    /// definition ("a character with 4 {S} or more"). Like the other
+    /// provenance filters it reads the definition — instances keep their
+    /// characteristics after leaving play — and its value expression
+    /// evaluates at trigger time without effect bindings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stat: Option<StatFilter>,
     /// The named play option the play must have used. A play without a
     /// named option — an effect paying a configured unnamed alternate
     /// cost — matches no filter.

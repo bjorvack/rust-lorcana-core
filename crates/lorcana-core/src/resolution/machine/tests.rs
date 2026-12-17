@@ -5247,6 +5247,7 @@ mod trigger_and_bag_tests {
                 mode: NameMatchMode::PrintedName,
             }),
             cost: None,
+            stat: None,
             play: None,
         };
         let watcher_def = watcher_with(
@@ -5478,6 +5479,7 @@ mod trigger_and_bag_tests {
                     classifications: None,
                     name: None,
                     cost: None,
+                    stat: None,
                     play: None,
                 }),
             },
@@ -5528,6 +5530,7 @@ mod trigger_and_bag_tests {
                 classifications: None,
                 name: None,
                 cost: None,
+                stat: None,
                 play: None,
             }),
         };

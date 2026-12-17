@@ -39,6 +39,28 @@ fn plan_failure(error: GameStateError) -> TurnError {
     }
 }
 
+/// Whether an activated ability carries an empty printed name — the grant
+/// payload's reserved shape (design D9).
+fn activated_name_is_empty(found: Option<&crate::expression::ability::ActivatedAbility>) -> bool {
+    found.is_some_and(|activated| activated.name.as_deref().is_some_and(str::is_empty))
+}
+
+/// Whether an ability expression is a static continuous grant of `ability`.
+fn grants_ability(
+    expression: &crate::expression::ability::AbilityExpr,
+    ability: &AbilityId,
+) -> bool {
+    use crate::expression::ability::{AbilityExpr, StaticModifier};
+    matches!(
+        expression,
+        AbilityExpr::Static(static_ability)
+            if matches!(
+                &static_ability.modifier,
+                StaticModifier::GrantAbility { ability: granted, .. } if granted == ability
+            )
+    )
+}
+
 impl TurnMachine {
     // ------------------------------------------------------------------
     // Shared guards
@@ -201,6 +223,12 @@ impl TurnMachine {
             .definition(&instance.definition_id)
             .ok_or(ActionRejection::new(RejectionKind::UnknownCard { card }))?
             .clone();
+        // CR 1.2.2 with CR 4.3.1: continuous play prevention is a play
+        // limiter checked at declaration, superseding permission; nothing is
+        // planned or paid for a prevented play.
+        if self.state.play_prevention_applies(player, &definition)? {
+            return Err(RejectionKind::PlayPrevented.into());
+        }
         match &definition.kind {
             // CR 5.6: locations have no implemented play process in this
             // milestone; playing one must fail loudly instead of entering
@@ -445,11 +473,20 @@ impl TurnMachine {
             }
             _ => None,
         });
-        // An empty printed name marks a grant payload: the ability is
-        // defined only so a grant can carry it, and it is legal exactly
-        // when an active static grant covers this object (design D9).
+        // Design D9: an empty printed name keeps an ability off the
+        // printed-ability surface. When the same definition also carries a
+        // static grant referencing the ability, the empty-named ability is
+        // that grant's payload and is legal exactly when an active static
+        // grant covers this object — cogsworth's quoted "{E} — Gain 1
+        // lore." is the shape. An empty-named ability no grant on the
+        // definition references is an unnamed printed ability of the card
+        // itself — sword-in-the-stone's "{E}, 2 {I}: ..." — and activates
+        // directly like any named one. Name emptiness alone cannot tell
+        // the two apart; the definition's own grant is the typed marker.
+        let is_grant_payload = activated_name_is_empty(found.as_deref())
+            && definition.abilities.iter().any(|expression| grants_ability(expression, &ability));
         let activated = match found {
-            Some(activated) if activated.name.as_deref().is_some_and(str::is_empty) => {
+            Some(_) if is_grant_payload => {
                 match self.state.statically_granted_activated_ability(object, &ability)? {
                     Some(granted) => granted,
                     None => return Err(RejectionKind::AbilityUnknown { ability }.into()),
@@ -491,6 +528,14 @@ impl TurnMachine {
         planner::commit_payment(&mut candidate, &plan, &ctx)?;
         self.state = candidate;
 
+        // Named payments become effect bindings: a `DiscardBound` cost part
+        // records the cards it paid under its binding name, so the ability's
+        // effect reads "the discarded character" through `PaidWith`
+        // (CR 1.5.4's named payments).
+        let mut bindings = std::collections::BTreeMap::new();
+        for (name, cards) in plan.payment_bindings {
+            bindings.insert(name, crate::state::Binding::Cards(cards.into_iter().collect()));
+        }
         let context = EffectContext {
             source: Some(object),
             controller: player,
@@ -500,7 +545,7 @@ impl TurnMachine {
             iterated_player: None,
             usage_key: Some(usage_key),
             proposed_event: None,
-            bindings: std::collections::BTreeMap::new(),
+            bindings,
         };
         let mut resolver =
             Resolver::for_effect_with_watermark(activated.effect.clone(), context, watermark);

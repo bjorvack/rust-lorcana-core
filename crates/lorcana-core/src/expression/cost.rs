@@ -13,7 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::expression::values::{CardSelection, Chooser, Quantity, ValueExpr, Zone};
+use crate::expression::values::{BindingId, CardSelection, Chooser, Quantity, ValueExpr, Zone};
 
 /// Where a moved card is placed in its destination zone or stack.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ impl CounterId {
     /// Returns [`crate::expression::values::InvalidBindingId`] when the
     /// string is not a valid identifier shape.
     pub fn new(id: &str) -> Result<Self, crate::expression::values::InvalidBindingId> {
-        crate::expression::values::BindingId::new(id).map(|binding| Self(binding.into()))
+        BindingId::new(id).map(|binding| Self(binding.into()))
     }
 
     /// The counter ID as a string slice.
@@ -47,8 +47,8 @@ impl CounterId {
     }
 }
 
-impl From<crate::expression::values::BindingId> for CounterId {
-    fn from(binding: crate::expression::values::BindingId) -> Self {
+impl From<BindingId> for CounterId {
+    fn from(binding: BindingId) -> Self {
         Self(String::from(binding))
     }
 }
@@ -86,6 +86,17 @@ pub enum CostExpr {
     ExertSource,
     /// Discard the selected cards.
     Discard(Box<CardSelection>),
+    /// Discard the selected cards, recording them as a named payment
+    /// binding the paying ability's effect reads with
+    /// [`crate::expression::values::ReferenceExpr::PaidWith`] — "gain lore
+    /// equal to the discarded character's {L}". The payment binds at plan
+    /// time, before the effect resolves.
+    DiscardBound {
+        /// Which cards.
+        selection: Box<CardSelection>,
+        /// The payment binding the discarded cards are recorded under.
+        bind: BindingId,
+    },
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
     /// Banish the object whose ability or effect is being paid for.
@@ -237,7 +248,7 @@ impl CostExpr {
                 Ok(())
             }
             CostExpr::Exert(selection) => check_exert_selection(selection),
-            CostExpr::Discard(selection) => {
+            CostExpr::Discard(selection) | CostExpr::DiscardBound { selection, .. } => {
                 if selection.query.zone != Zone::Hand {
                     return Err(CostShapeError::InvalidSelectionZone);
                 }
@@ -263,6 +274,7 @@ fn is_identity_claiming(leaf: &CostExpr) -> bool {
         CostExpr::Exert(_)
             | CostExpr::ExertSource
             | CostExpr::Discard(_)
+            | CostExpr::DiscardBound { .. }
             | CostExpr::Banish(_)
             | CostExpr::BanishSource
             | CostExpr::MoveCards { .. }

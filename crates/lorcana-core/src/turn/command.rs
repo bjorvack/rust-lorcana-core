@@ -165,6 +165,9 @@ impl std::fmt::Display for ActionRejection {
                 write!(f, "object {object} is not legal for this action: {reason}")
             }
             RejectionKind::IllegalTarget { reason } => write!(f, "illegal target: {reason}"),
+            RejectionKind::PlayPrevented => {
+                f.write_str("a prevention effect keeps this card from being played")
+            }
             RejectionKind::UnpayableCost { reason } => write!(f, "cost cannot be paid: {reason}"),
             RejectionKind::CharacterNotAvailable { reason } => {
                 write!(f, "character cannot act: {reason}")
@@ -260,6 +263,9 @@ pub enum RejectionKind {
         /// Why the target is illegal.
         reason: &'static str,
     },
+    /// A prevention effect keeps this card from being played (CR 1.2.2);
+    /// the denial supersedes any permission and nothing was paid.
+    PlayPrevented,
     /// The cost cannot be paid; nothing was applied (CR 4.1.4).
     UnpayableCost {
         /// Why the cost cannot be paid.

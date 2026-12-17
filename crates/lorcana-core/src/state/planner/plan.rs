@@ -1,6 +1,6 @@
 //! Payment planning: quoting, branch selection, and resource reservation.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
@@ -436,6 +436,7 @@ fn plan_node(
                 node.operations.extend(child.operations);
                 node.declared_ink += child.declared_ink;
                 node.quoted_ink += child.quoted_ink;
+                node.payment_bindings.extend(child.payment_bindings);
             }
             node
         }
@@ -452,6 +453,7 @@ fn plan_node(
                 declared_ink: declared_ink_amount(declared)?,
                 quoted_ink: *amount,
                 operations,
+                payment_bindings: BTreeMap::new(),
             }
         }
         QuotedCost::Exert(selection) => {
@@ -461,6 +463,22 @@ fn plan_node(
         QuotedCost::BanishSource => plan_source_banish(state, ctx, reservations)?,
         QuotedCost::Discard(selection) => {
             plan_leaf(state, selection, CardAction::Discard, ctx, choices, reservations)?
+        }
+        QuotedCost::DiscardBound { selection, bind } => {
+            let mut node =
+                plan_leaf(state, selection, CardAction::Discard, ctx, choices, reservations)?;
+            // The payment binding records exactly the cards this obligation
+            // paid, read from the planned operations.
+            let paid: Vec<CardInstanceId> = node
+                .operations
+                .iter()
+                .filter_map(|operation| match operation {
+                    PaymentOperation::DiscardCard { instance, .. } => Some(*instance),
+                    _ => None,
+                })
+                .collect();
+            node.payment_bindings.insert(bind.clone(), paid);
+            node
         }
         QuotedCost::Banish(selection) => {
             plan_leaf(state, selection, CardAction::Banish, ctx, choices, reservations)?
@@ -479,7 +497,12 @@ fn plan_node(
         QuotedCost::LoseLore { player, amount } => {
             let payer = resolve_chooser(player, state, ctx)?;
             let operations = vec![PaymentOperation::LoseLore { player: payer, amount: *amount }];
-            NodePlan { operations, declared_ink: 0, quoted_ink: 0 }
+            NodePlan {
+                operations,
+                declared_ink: 0,
+                quoted_ink: 0,
+                payment_bindings: BTreeMap::new(),
+            }
         }
     };
     Ok(node)
@@ -576,6 +599,7 @@ fn plan_source_exert(
         operations: vec![PaymentOperation::ExertObject { object }],
         declared_ink: 0,
         quoted_ink: 0,
+        payment_bindings: BTreeMap::new(),
     })
 }
 
@@ -599,6 +623,7 @@ fn plan_source_banish(
         operations: vec![PaymentOperation::BanishCard { instance, from: Zone::Play }],
         declared_ink: 0,
         quoted_ink: 0,
+        payment_bindings: BTreeMap::new(),
     })
 }
 
@@ -612,7 +637,7 @@ fn plan_leaf(
     reservations: &mut Reservations,
 ) -> Result<NodePlan, GameStateError> {
     let operations = plan_card_action(state, selection, action, ctx, choices, reservations)?;
-    Ok(NodePlan { operations, declared_ink: 0, quoted_ink: 0 })
+    Ok(NodePlan { operations, declared_ink: 0, quoted_ink: 0, payment_bindings: BTreeMap::new() })
 }
 
 /// Plans a counter-removal leaf.
@@ -645,7 +670,7 @@ fn plan_counter_removal(
     reservations.ink_drop_counters += count;
     let operations =
         vec![PaymentOperation::RemoveInkDropCounters { player: ctx.controller, count }];
-    Ok(NodePlan { operations, declared_ink: 0, quoted_ink: 0 })
+    Ok(NodePlan { operations, declared_ink: 0, quoted_ink: 0, payment_bindings: BTreeMap::new() })
 }
 
 /// Plans the payment for `cost` without mutating state.
@@ -711,6 +736,7 @@ pub fn plan_payment(
         modifier_adjustment,
         consumed_modifiers,
         operations: ink_operations,
+        payment_bindings: node.payment_bindings,
         purpose: ctx.purpose,
         controller: ctx.controller,
     })

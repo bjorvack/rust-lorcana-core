@@ -12,9 +12,9 @@ use lorcana_core::expression::cost::{
 };
 use lorcana_core::expression::effects::{EffectExpr, ObjectRef};
 use lorcana_core::expression::values::{
-    ComparisonOp, ConditionExpr, EventKind, KindFilter, NameFilter, NameMatchMode,
+    Characteristic, ComparisonOp, ConditionExpr, EventKind, KindFilter, NameFilter, NameMatchMode,
     PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter,
-    TriggerExpr, UsagePolicy, ValueExpr, Zone,
+    StatFilter, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::expression::Keyword;
 use lorcana_core::schema::CardDefinition;
@@ -200,6 +200,7 @@ fn play_trigger_filters_match_printed_name_classification_and_cost() {
         classifications: None,
         name: None,
         cost: None,
+        stat: None,
         play: None,
     };
     let anna = character("anna-test", "Anna", "Test", 1, [1, 2, 1], vec![]);
@@ -254,11 +255,75 @@ fn play_trigger_cost_filter_ignores_free_payment() {
         classifications: None,
         name: None,
         cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 }),
+        stat: None,
         play: None,
     };
     assert!(
         !filtered_play_triggered(&costly, filter, Some(1)),
         "playing a cost-3 character for free does not make its printed cost 2 or less"
+    );
+}
+
+#[test]
+fn play_trigger_stat_filter_reads_the_played_cards_printed_strength() {
+    let empty = PlayedCardFilter {
+        source: PlayedCardSource::Any,
+        classifications: None,
+        name: None,
+        cost: None,
+        stat: None,
+        play: None,
+    };
+    let strong = character("strong-test", "Strong", "Test", 1, [4, 2, 1], vec![]);
+    let weak = character("weak-test", "Weak", "Test", 1, [3, 2, 1], vec![]);
+    // "Whenever you play a character with 4 {{S}} or more": the printed
+    // definition strength gates the trigger, not the live value.
+    let filter = PlayedCardFilter {
+        stat: Some(StatFilter {
+            characteristic: Characteristic::Strength,
+            op: ComparisonOp::GreaterOrEqual,
+            value: Box::new(ValueExpr::Fixed(4)),
+        }),
+        ..empty
+    };
+    assert!(
+        filtered_play_triggered(&strong, filter.clone(), None),
+        "a 4 {{S}} play satisfies the strength floor"
+    );
+    assert!(
+        !filtered_play_triggered(&weak, filter, None),
+        "a 3 {{S}} play does not satisfy the strength floor"
+    );
+}
+
+#[test]
+fn play_trigger_stat_filter_composes_with_kind_and_classification_filters() {
+    let mut floodborn_strong =
+        character("floodborn-strong", "Floodborn Strong", "Test", 1, [4, 2, 1], vec![]);
+    floodborn_strong.classifications = vec![Classification::from_unchecked("Floodborn".into())];
+    let mut plain_strong = character("plain-strong", "Plain Strong", "Test", 1, [5, 2, 1], vec![]);
+    plain_strong.classifications = vec![Classification::from_unchecked("Ally".into())];
+    // Kind comes from the trigger (a character watcher), the classification
+    // and the stat from the filter: all three must hold at once.
+    let filter = PlayedCardFilter {
+        source: PlayedCardSource::Any,
+        classifications: Some(vec![Classification::from_unchecked("Floodborn".into())]),
+        name: None,
+        cost: None,
+        stat: Some(StatFilter {
+            characteristic: Characteristic::Strength,
+            op: ComparisonOp::GreaterOrEqual,
+            value: Box::new(ValueExpr::Fixed(4)),
+        }),
+        play: None,
+    };
+    assert!(
+        filtered_play_triggered(&floodborn_strong, filter.clone(), None),
+        "a Floodborn 4 {{S}} character satisfies every filter at once"
+    );
+    assert!(
+        !filtered_play_triggered(&plain_strong, filter, None),
+        "a strong character without Floodborn does not match the composed filter"
     );
 }
 
@@ -410,6 +475,7 @@ fn shift_floodborn_watcher() -> CardDefinition {
                     )]),
                     name: None,
                     cost: None,
+                    stat: None,
                     play: Some(PlayOptionFilter::Shift),
                 }),
             },
@@ -625,6 +691,7 @@ fn a_played_via_filter_distinguishes_sung_plays() {
                         classifications: None,
                         name: None,
                         cost: None,
+                        stat: None,
                         play: Some(play),
                     }),
                 },

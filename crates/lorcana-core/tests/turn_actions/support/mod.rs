@@ -557,6 +557,26 @@ pub(crate) fn deal_to_hand(
     dealt
 }
 
+/// Moves every hand card back onto the deck, so hand-scoped conditions read
+/// as "no cards in hand" and hand selections have a single candidate.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+pub(crate) fn clear_hand(machine: &mut TurnMachine, player: PlayerId) {
+    let hand: Vec<CardInstanceId> =
+        machine.state().zones.cards_in_zone(Zone::Hand, player).expect("hand").to_vec();
+    for card in hand {
+        machine
+            .state_mut()
+            .apply_command(&lorcana_core::state::events::Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Deck,
+                destination_owner: player,
+                visibility: Visibility::FaceDown,
+                controller: None,
+            })
+            .expect("move the hand card to the deck");
+    }
+}
+
 /// Places `count` ready ink cards into `player`'s inkwell.
 #[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
 pub(crate) fn inkwell(

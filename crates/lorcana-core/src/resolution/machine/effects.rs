@@ -774,6 +774,15 @@ impl Resolver {
                 })?
                 .clone();
             self.check_play_restrictions(card, &definition, restrictions, state)?;
+            // CR 1.2.2: a continuous play prevention denies the play itself,
+            // exactly like the turn-action path — an effect cannot launder a
+            // play the rules prevent.
+            if state.play_prevention_applies(player, &definition)? {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "play prevention",
+                });
+            }
             resolved.push((card, owner, location, definition));
         }
         for (card, owner, location, definition) in resolved {

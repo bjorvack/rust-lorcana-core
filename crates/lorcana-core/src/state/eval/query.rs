@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use crate::expression::values::{
-    CardQuery, Characteristic, ConditionExpr, CountSource, EventKind, KindFilter, PlayerRef,
-    Predicate, Projection, ReferenceExpr, ValueExpr, Zone,
+    BindingId, CardQuery, Characteristic, ConditionExpr, CountSource, EventKind, KindFilter,
+    PlayerRef, Predicate, Projection, ReferenceExpr, ValueExpr, Zone,
 };
 use crate::schema::{CardDefinitionId, CardKind};
 
@@ -53,6 +53,10 @@ impl GameState {
         )
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per value source keeps the evaluator scannable"
+    )]
     pub(crate) fn evaluate_value_with(
         &self,
         expr: &ValueExpr,
@@ -61,6 +65,12 @@ impl GameState {
         match expr {
             ValueExpr::Fixed(n) => Ok(i64::from(*n)),
             ValueExpr::Stat { characteristic, of } => {
+                // A payment reference is historical: the paid card may have
+                // left play (a discarded character), so its read comes from
+                // the printed definition, which the instance keeps.
+                if let ReferenceExpr::PaidWith(name) = &**of {
+                    return self.paid_card_characteristic(name, *characteristic, scope);
+                }
                 let object_id = Self::resolve_reference(of, scope)?;
                 self.raw_characteristic_with(
                     object_id,
@@ -833,7 +843,7 @@ impl GameState {
                     None => Ok(BTreeSet::new()),
                 }
             }
-            ReferenceExpr::Binding(name) => {
+            ReferenceExpr::Binding(name) | ReferenceExpr::PaidWith(name) => {
                 let context = scope.resolution_ctx()?;
                 match context.binding(name) {
                     Some(Binding::Cards(cards)) => Ok(cards.clone()),
@@ -845,6 +855,58 @@ impl GameState {
             _ => {
                 Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
             }
+        }
+    }
+
+    /// The printed characteristic of the single card a named payment bound.
+    ///
+    /// "Gain lore equal to the discarded character's {L}" reads the paid
+    /// card's definition: the card has left play, so a live characteristic
+    /// read is unanswerable and the printed stat is the honest one. A
+    /// binding that holds not exactly one card, or a definition without the
+    /// requested stat, fails loudly instead of guessing.
+    fn paid_card_characteristic(
+        &self,
+        name: &BindingId,
+        characteristic: Characteristic,
+        scope: &EvalScope<'_>,
+    ) -> Result<i64, GameStateError> {
+        let context = scope.resolution_ctx()?;
+        let Some(Binding::Cards(cards)) = context.binding(name) else {
+            return Err(GameStateError::UnsupportedValue(
+                "a payment reference must resolve to the cards a named payment bound",
+            ));
+        };
+        if cards.len() != 1 {
+            return Err(GameStateError::UnsupportedValue(
+                "a characteristic read requires the payment binding to hold exactly one card",
+            ));
+        }
+        let Some(&card) = cards.iter().next() else {
+            return Err(GameStateError::UnsupportedValue(
+                "a characteristic read requires the payment binding to hold exactly one card",
+            ));
+        };
+        let instance = self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+        let definition = self
+            .definitions
+            .get(&instance.definition_id)
+            .ok_or_else(|| GameStateError::UnknownDefinition(instance.definition_id.clone()))?;
+        match (&definition.kind, characteristic) {
+            (CardKind::Character { strength, .. }, Characteristic::Strength) => {
+                Ok(i64::from(*strength))
+            }
+            (
+                CardKind::Character { willpower, .. } | CardKind::Location { willpower, .. },
+                Characteristic::Willpower,
+            ) => Ok(i64::from(*willpower)),
+            (
+                CardKind::Character { lore, .. } | CardKind::Location { lore, .. },
+                Characteristic::Lore,
+            ) => Ok(i64::from(*lore)),
+            _ => Err(GameStateError::UnsupportedValue(
+                "the paid card's definition has no such printed characteristic",
+            )),
         }
     }
 

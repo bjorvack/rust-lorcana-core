@@ -200,12 +200,29 @@ fn walk_clause(
     }
 }
 
+/// Collects the payment bindings a cost declares: a `DiscardBound` leaf
+/// names the payment its resources are recorded under, and the paying
+/// ability's effect may read those names.
+fn collect_cost_bindings(cost: &lorcana_core::expression::cost::CostExpr, scope: &mut Scope) {
+    use lorcana_core::expression::cost::CostExpr;
+    match cost {
+        CostExpr::All(costs) | CostExpr::OneOf(costs) => {
+            for inner in costs {
+                collect_cost_bindings(inner, scope);
+            }
+        }
+        CostExpr::DiscardBound { bind, .. } => scope.insert(bind),
+        _ => {}
+    }
+}
+
 /// Validates every effect and ability of one definition for unresolved
 /// references: binding and effect-step references against the scoped
 /// clauses, and ability grants against the abilities the definition
 /// carries. Action effects resolve as one ordered sequence of clauses;
-/// each ability starts from an empty scope because trigger guards and
-/// costs have no effect bindings in scope.
+/// each ability starts from an empty scope because trigger guards read no
+/// bindings — except an activated ability's cost, whose declared payment
+/// bindings are established before the effect resolves.
 #[must_use]
 pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
@@ -276,7 +293,12 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
                 }
             }
             AbilityExpr::Activated(activated) => {
-                walk_clause_in_sequence(path, &activated.effect, &mut diagnostics);
+                // The cost is paid before the effect resolves, so its
+                // declared payment bindings are established by the time any
+                // effect clause runs.
+                let mut scope = Scope::default();
+                collect_cost_bindings(&activated.cost, &mut scope);
+                walk_clause(path, &activated.effect, &mut scope, &mut diagnostics);
                 check_grants(path, &activated.effect, &defined_abilities, &mut diagnostics);
             }
             AbilityExpr::Static(static_ability) => {
@@ -773,6 +795,18 @@ fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mu
         // No references: the allowance is a per-player constant, and an
         // entry marker is read from the printed ability by the play paths.
         StaticModifier::AdditionalInk { .. } | StaticModifier::EntersPlayExerted => {}
+        // A play prevention scopes players, not cards: the iterated player
+        // and binding owners have no meaning on a continuous static.
+        StaticModifier::PreventPlay { players, .. } => {
+            if matches!(players, PlayerRef::Iterated | PlayerRef::OwnerOf(_)) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "play prevention statics cannot scope to the iterated player or a bound \
+                     card's owner",
+                ));
+            }
+        }
         // Both sides of the relational restriction are queries and may
         // reference bindings.
         StaticModifier::PreventChallenge { challenger, protected } => {
@@ -971,7 +1005,10 @@ fn read_cost(
             }
         }
         CostExpr::Ink(value) => read_value(path, value, scope, diagnostics),
-        CostExpr::Exert(selection) | CostExpr::Discard(selection) | CostExpr::Banish(selection) => {
+        CostExpr::Exert(selection)
+        | CostExpr::Discard(selection)
+        | CostExpr::DiscardBound { selection, .. }
+        | CostExpr::Banish(selection) => {
             read_selection(path, selection, scope, diagnostics);
         }
         CostExpr::MoveCards { cards, .. } => {
@@ -1302,7 +1339,9 @@ fn validate_trigger_player_scope(
 
 /// A played-card trigger's name filter reads printed definitions, so a
 /// reference-derived name can never match and is reported instead of
-/// silently configuring a dead trigger.
+/// silently configuring a dead trigger. The stat filter's value expression
+/// evaluates at trigger time with no effect bindings in scope, so a
+/// binding reference there is equally dead.
 fn validate_played_card_filter(
     path: &Path,
     filter: Option<&lorcana_core::expression::values::PlayedCardFilter>,
@@ -1316,6 +1355,9 @@ fn validate_played_card_filter(
             path,
             "reference-derived names are not valid in played-card trigger filters",
         ));
+    }
+    if let Some(stat) = filter.and_then(|filter| filter.stat.as_ref()) {
+        read_value(path, &stat.value, &Scope::default(), diagnostics);
     }
 }
 
@@ -1374,6 +1416,10 @@ fn check_entry_marker_shape(
 /// Static modifiers apply continuously to a target query; permission
 /// modifiers only make sense for characters, and stat modifiers only for
 /// kinds that carry statistics.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match arm per static modifier keeps the kind checks scannable"
+)]
 fn check_static_modifier(
     path: &Path,
     context: KindContext,
@@ -1436,6 +1482,20 @@ fn check_static_modifier(
                     DiagnosticCode::InvalidTriggerScope,
                     path,
                     "additional-ink statics cannot scope to the iterated player",
+                ));
+            }
+            return;
+        }
+        // A play prevention scopes players, not cards, so it has no target
+        // and no character-only concern: an item may lock actions just as
+        // well as a character.
+        StaticModifier::PreventPlay { players, .. } => {
+            if matches!(players, PlayerRef::Iterated | PlayerRef::OwnerOf(_)) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "play prevention statics cannot scope to the iterated player or a bound \
+                     card's owner",
                 ));
             }
             return;
@@ -1698,9 +1758,9 @@ mod tests {
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
-        BindingId, CardQuery, CardSelection, Chooser, ComparisonOp, ConditionExpr, Distinctness,
-        Duration, EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate, Quantity,
-        SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+        BindingId, CardQuery, CardSelection, Chooser, ComparisonOp, ConditionExpr, CountSource,
+        Distinctness, Duration, EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate,
+        Quantity, SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
@@ -2113,6 +2173,65 @@ mod tests {
             effect: EffectExpr::Sequence(vec![]),
         })));
         assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn paid_with_references_resolve_from_the_cost_bindings() {
+        let bind = BindingId::new("discarded").expect("valid");
+        let stat_of_paid = EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Stat {
+                characteristic: lorcana_core::expression::values::Characteristic::Lore,
+                of: Box::new(ReferenceExpr::PaidWith(bind.clone())),
+            }),
+            bind: None,
+        };
+        let activated = |cost| {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+                id: AbilityId::new("a_perfect_disguise").expect("valid"),
+                name: Some("A PERFECT DISGUISE".to_owned()),
+                text: None,
+                cost,
+                usage_policy: UsagePolicy::default(),
+                effect: stat_of_paid.clone(),
+            }))];
+            definition
+        };
+        // The cost declares the payment binding the effect reads.
+        let paid = activated(CostExpr::DiscardBound {
+            selection: Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Hand,
+                    owner: PlayerRef::You,
+                    card_type: lorcana_core::expression::values::KindFilter::Character,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            }),
+            bind: bind.clone(),
+        });
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &paid), Vec::new());
+
+        // A payment reference the cost never bound is unresolved.
+        let unpaid = activated(CostExpr::Ink(ValueExpr::Fixed(1)));
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &unpaid)),
+            vec![DiagnosticCode::UnresolvedBinding],
+        );
     }
 
     #[test]
@@ -3026,6 +3145,7 @@ mod tests {
                     mode: NameMatchMode::AnyNameOf(Box::new(ReferenceExpr::Source)),
                 }),
                 cost: None,
+                stat: None,
                 play: None,
             }),
         })];
@@ -3044,12 +3164,109 @@ mod tests {
                 classifications: None,
                 name: None,
                 cost: None,
+                stat: None,
                 play: None,
             }),
         })];
         assert!(
             validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
             "'whenever you play another item' is a valid play trigger"
+        );
+    }
+
+    #[test]
+    fn play_prevention_statics_validate_their_player_scope() {
+        use lorcana_core::expression::values::KindFilter;
+        let locker = |players: PlayerRef| {
+            let mut definition = item();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("LOCK".to_owned()),
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::PreventPlay { players, kind: KindFilter::Action },
+            }))];
+            definition
+        };
+        for players in [PlayerRef::You, PlayerRef::Opponent, PlayerRef::Any] {
+            assert!(
+                validate_kind_semantics(Path::new("cards/x.ron"), &locker(players.clone()))
+                    .is_empty(),
+                "a static may prevent plays for {players:?}"
+            );
+        }
+        for players in [PlayerRef::Iterated, PlayerRef::OwnerOf(BindingId::new("x").expect("x"))] {
+            assert_eq!(
+                codes(&validate_kind_semantics(Path::new("cards/x.ron"), &locker(players))),
+                vec![DiagnosticCode::InvalidTriggerScope],
+                "a static cannot scope plays to a player that never resolves"
+            );
+        }
+    }
+
+    #[test]
+    fn played_card_stat_filters_walk_their_value_expression() {
+        use lorcana_core::expression::values::StatFilter;
+        let stat = |value: ValueExpr| lorcana_core::expression::values::PlayedCardFilter {
+            source: lorcana_core::expression::values::PlayedCardSource::Any,
+            classifications: None,
+            name: None,
+            cost: None,
+            stat: Some(StatFilter {
+                characteristic: lorcana_core::expression::values::Characteristic::Strength,
+                op: ComparisonOp::GreaterOrEqual,
+                value: Box::new(value),
+            }),
+            play: None,
+        };
+        let filter_of = |value: ValueExpr| {
+            let mut definition = item();
+            definition.abilities = vec![round4_triggered(TriggerExpr::CardPlayed {
+                kind: KindFilter::Item,
+                player: PlayerRef::You,
+                filter: Some(stat(value)),
+            })];
+            definition
+        };
+
+        // A fixed threshold validates cleanly.
+        let mut definition = filter_of(ValueExpr::Fixed(4));
+        assert!(
+            validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
+            "a fixed stat threshold is a valid play-trigger filter"
+        );
+
+        // Trigger filters evaluate without effect bindings, so a binding
+        // read in the threshold can never resolve and is reported.
+        definition = filter_of(ValueExpr::BoundValue(BindingId::new("never").expect("valid")));
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::UnresolvedBinding],
+            "a stat threshold reads no effect bindings at trigger time"
+        );
+
+        // A query inside the threshold is walked like any other value.
+        definition =
+            filter_of(ValueExpr::Count(Box::new(CountSource::Query(Box::new(CardQuery {
+                keyword: None,
+                zone: Zone::Play,
+                owner: PlayerRef::You,
+                card_type: KindFilter::Character,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+            })))));
+        assert!(
+            validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
+            "a count-based stat threshold validates its query"
         );
     }
 

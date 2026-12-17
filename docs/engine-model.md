@@ -421,8 +421,8 @@ Core turn actions are explicit processes, implemented by the turn machine
 | Action | Required process |
 | --- | --- |
 | Ink a card | Verify inkable, once-per-turn limit, move face down to inkwell |
-| Play a card | Announce, choose cost option, calculate total, pay, enter play or resolve action |
-| Use activated ability | Announce, choose cost option, calculate total, pay, resolve effect |
+| Play a card | Announce, check play prevention, choose cost option, calculate total, pay, enter play or resolve action |
+| Use activated ability | Announce, choose cost option, calculate total, pay (named payments bind their paid cards), resolve effect |
 | Quest | Declare, check limits and costs, exert, gain lore, resolve triggers |
 | Challenge | Declaration step, bag, damage step, game-state check, bag, end challenge |
 | Move a character | Declare, choose location, calculate and pay cost, move |
@@ -443,7 +443,11 @@ trigger scan starts at the event-log watermark captured before the action
 committed, so only the action's own events are scanned, exactly once.
 
 Play options delegate to the payment planner (normal, Shift, singing, and
-free play; CR 4.3.2.2). The announced card's zone is re-derived from its
+free play; CR 4.3.2.2). Continuous play prevention (`PreventPlay` statics)
+is a play limiter checked at declaration on both play paths — hand plays
+reject with `play-prevented`, effect-initiated plays fail as a
+play-restriction violation — before anything is planned or paid
+(CR 1.2.2). The announced card's zone is re-derived from its
 instance after payment, so a card that changed zones during its own play
 process is played from its new zone (CR 4.3.2). Enter-play application is
 part of the play step: a played character enters play drying (CR 5.1.1.11),

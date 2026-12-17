@@ -16,6 +16,10 @@ enum CostExpr {
     Exert(Selection),
     ExertSource,
     Discard(Selection),
+    DiscardBound {
+        selection: Selection,
+        bind: BindingId,
+    },
     Banish(Selection),
     BanishSource,
     MoveCards {
@@ -30,6 +34,19 @@ enum CostExpr {
     },
 }
 ```
+
+### Named payments
+
+`DiscardBound` is a discard that records the cards it paid under a name: the
+planner collects the discarded instances into the payment plan's
+`payment_bindings`, and the activation seam seeds them into the resolving
+effect context. The ability's effect then reads "the discarded character"
+through `PaidWith("discarded")`. A payment reference is historical — the
+paid card has usually left play — so a characteristic read on it
+(`Stat { of: PaidWith(..) }`) answers from the card's printed definition,
+and a binding that does not hold exactly one card, or a definition without
+the requested stat, fails loudly. A `PaidWith` name the cost never declared
+fails validation (`unresolved-binding`) and evaluation alike.
 
 The atomic variants will grow as official mechanics require them. The algebra cannot predict a wholly new atomic payment mechanic; it can only compose known payment operations.
 

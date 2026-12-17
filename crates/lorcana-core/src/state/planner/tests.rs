@@ -1699,7 +1699,7 @@ mod tests {
                 "group",
                 Box::new(|s: &mut CardSelection| {
                     s.query.group = Some(crate::expression::values::GroupFilter {
-                        group: crate::expression::values::BindingId::new("g").expect("valid"),
+                        group: BindingId::new("g").expect("valid"),
                         require_member: true,
                     });
                 }),
@@ -1707,8 +1707,7 @@ mod tests {
             (
                 "filter_group",
                 Box::new(|s: &mut CardSelection| {
-                    s.query.filter_group =
-                        Some(crate::expression::values::BindingId::new("g").expect("valid"));
+                    s.query.filter_group = Some(BindingId::new("g").expect("valid"));
                 }),
             ),
             (

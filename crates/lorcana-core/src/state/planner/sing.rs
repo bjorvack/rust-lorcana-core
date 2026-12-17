@@ -1,6 +1,8 @@
 //! Singing: effective singer costs, eligible singers, and the singing payment.
 
 use crate::expression::keyword::Keyword;
+use std::collections::BTreeMap;
+
 use crate::expression::values::{
     CardQuery, CardSelection, Chooser, KindFilter, PaymentPurpose, PlayerRef, Quantity, Zone,
 };
@@ -163,6 +165,7 @@ pub fn plan_singing(
         modifier_adjustment,
         consumed_modifiers,
         operations: vec![PaymentOperation::ExertObject { object }],
+        payment_bindings: BTreeMap::new(),
         purpose: PaymentPurpose::AlternateCost,
         controller,
     })
