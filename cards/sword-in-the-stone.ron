@@ -14,11 +14,37 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "",
-                kind: Activated,
-                text: "Chosen character gets +1 {S} this turn for each 1 damage on them.",
-            ),
+            Activated(ActivatedAbility(
+                id: "sharpen",
+                name: Some(""),
+                text: Some("Chosen character gets +1 {S} this turn for each 1 damage on them."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    ApplyModifier(
+                        target: Binding("chosen"),
+                        characteristic: Strength,
+                        amount: Resolved(Add(Fixed(1), DamageOn(
+                            of: Binding("chosen"),
+                        ))),
+                        operation: Add,
+                        duration: ThisTurn,
+                    ),
+                ]),
+            )),
         ],
     ),
 )

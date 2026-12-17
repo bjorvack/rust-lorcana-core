@@ -1833,12 +1833,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "sword-in-the-stone",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 136",
-            interpretation: Some("Unsure: the printed ability has no name and the cost ({E}, 2 {I}) is expressible, but the engine's design D9 reserves empty-named activated abilities for grant payloads, so a card-authored self-activated ability without a printed name can never be activated directly; fabricating a name or a self-grant static would misrepresent the printed card."),
-            tests: [],
+            interpretation: Some("The printed ability has no name; encoded as a card-authored unnamed activated ability (id: sharpen) that the engine activates directly when no grant on the definition references it (design D9's printed-ability branch)."),
+            tests: ["set_two_behavior::sword_in_the_stone_boosts_one_strength_per_point_of_damage_for_the_turn"],
         ),
         CoverageEntry(
             id: "teeth-and-ambitions",
@@ -1904,12 +1904,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "the-queen-disguised-peddler",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 093",
-            interpretation: Some("Unsure: the cost ({E}, choose and discard a character card) is expressible, but 'Gain lore equal to the discarded character's {L}' must read the cost-paid card; ReferenceExpr::PaidWith is declared but unimplemented in the state engine, CostExpr::Discard carries no binding, and the activation seam passes empty effect bindings, so the printed amount cannot resolve."),
-            tests: [],
+            interpretation: None,
+            tests: ["set_two_behavior::the_queen_disguised_peddler_gains_lore_equal_to_the_discarded_characters_lore"],
         ),
         CoverageEntry(
             id: "the-queen-regal-monarch",
@@ -1934,12 +1934,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "tiana-celebrating-princess",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 196",
-            interpretation: Some("Unsure: 'opponents can't play actions' needs a play prevention; StaticModifier::Prevent denies only Quest/Challenge/Ready/SingSongs (the Permission enum has no action-play denial), so the printed static cannot be expressed."),
-            tests: [],
+            interpretation: None,
+            tests: ["set_two_behavior::tiana_celebrating_princess_blocks_opponent_actions_only_while_exerted_with_an_empty_hand"],
         ),
         CoverageEntry(
             id: "tiana-diligent-waitress",
@@ -1995,12 +1995,12 @@ CoverageMatrix(
             id: "weight-set",
             family: [
                 DrawDiscard,
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 204",
-            interpretation: Some("Unsure: the 'character with 4 {S} or more' play trigger needs a played-card strength filter; PlayedCardFilter carries only source/classifications/name/cost/play, and trigger guards cannot read the triggering card's characteristics, so the printed condition cannot gate the trigger."),
-            tests: [],
+            interpretation: None,
+            tests: ["set_two_behavior::weight_set_draws_behind_the_optional_pay_when_a_four_strength_character_is_played"],
         ),
         CoverageEntry(
             id: "what-did-you-call-me",

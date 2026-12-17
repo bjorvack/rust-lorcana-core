@@ -26,11 +26,19 @@ CardFile(
             Resist(2),
         ],
         abilities: [
-            Unencoded(
-                name: "WHAT YOU GIVE IS WHAT YOU GET",
-                kind: Static,
-                text: "While this character is exerted and you have no cards in your hand, opponents can\'t play actions.",
-            ),
+            Static(StaticAbility(
+                name: Some("WHAT YOU GIVE IS WHAT YOU GET"),
+                text: Some("While this character is exerted and you have no cards in your hand, opponents can\'t play actions."),
+                condition: Some(All([
+                    Predicate(SourceState(Exerted)),
+                    Not(Predicate(CardExists(YourHand))),
+                ])),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventPlay(
+                    players: Opponent,
+                    kind: Action,
+                ),
+            )),
         ],
     ),
 )

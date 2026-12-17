@@ -4329,3 +4329,225 @@ fn zero_to_hero_reduces_the_next_characters_cost_by_characters_in_play() {
         enter_exerted: false,
     });
 }
+
+#[test]
+fn sword_in_the_stone_boosts_one_strength_per_point_of_damage_for_the_turn() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // The unnamed ability activates directly from the item (no grant): 2
+    // damage means +3 {S} — the flat +1 plus +1 per damage (CR 4.4, CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("sword", p1, "sword-in-the-stone")
+        .card_in_play("hurt", p2, "cobra-bubbles-just-a-social-worker")
+        .arrange_object("hurt", ObjectArrangement::new().damage(2))
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["hurt"])])
+        .activate_ability("sword", "sharpen");
+    scenario
+        .expect_characteristic("hurt", Characteristic::Strength, 8)
+        .expect_object_state("sword", false, false, 0);
+
+    // The boost is a this-turn modifier: it expires with the turn (CR 6.2).
+    scenario.end_turn(p1);
+    scenario.expect_characteristic("hurt", Characteristic::Strength, 5);
+
+    // An undamaged target still gets the flat +1 {S} (CR 4.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("sword", p1, "sword-in-the-stone")
+        .card_in_play("hale", p2, "piglet-very-small-animal")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["hale"])])
+        .activate_ability("sword", "sharpen");
+    scenario.expect_characteristic("hale", Characteristic::Strength, 3);
+}
+
+#[test]
+fn the_queen_disguised_peddler_gains_lore_equal_to_the_discarded_characters_lore() {
+    let p1 = PlayerId::new(1);
+
+    // A PERFECT DISGUISE: the cost's paid character answers the lore read;
+    // a 2 {L} discard gains exactly 2 (CR 1.5.4's named payments).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("queen", p1, "the-queen-disguised-peddler")
+        .card_in_hand("rich", p1, "piglet-very-small-animal")
+        .active_player(p1)
+        .begin_behavior()
+        .activate_ability("queen", "a_perfect_disguise");
+    scenario
+        .expect_lore(p1, 2)
+        .expect_in_zone("rich", Zone::Discard, p1)
+        .expect_object_state("queen", false, false, 0);
+
+    // A 0 {L} discard gains exactly 0 — the read still answers, not an
+    // absence (CR 1.5.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("queen", p1, "the-queen-disguised-peddler")
+        .card_in_hand("flat", p1, "the-queen-disguised-peddler")
+        .active_player(p1)
+        .begin_behavior()
+        .activate_ability("queen", "a_perfect_disguise");
+    scenario
+        .expect_lore(p1, 0)
+        .expect_in_zone("flat", Zone::Discard, p1)
+        .expect_object_state("queen", false, false, 0);
+}
+
+#[test]
+fn tiana_celebrating_princess_blocks_opponent_actions_only_while_exerted_with_an_empty_hand() {
+    use lorcana_core::turn::RejectionKind;
+
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // WHAT YOU GIVE IS WHAT YOU GET: exerted Tiana with an empty hand
+    // denies the opponent's actions (CR 1.2.2's supersession example).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-celebrating-princess")
+        .arrange_object("tiana", ObjectArrangement::new().exerted())
+        .card_in_hand("tactics", p2, "pack-tactics")
+        .card_in_hand("recruit", p2, "piglet-very-small-animal")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 7)
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    let tactics = scenario.card("tactics");
+    let rejection = scenario.expect_command_rejected(TurnCommand::PlayCard {
+        card: tactics,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::PlayPrevented),
+        "the denied action is rejected as prevented: {rejection:?}"
+    );
+
+    // The denial's kind scope is exact: the opponent's characters still
+    // play under the same blocked state (CR 1.2.2).
+    scenario.play_card("recruit");
+
+    // Ready Tiana lifts the denial; the action resolves and gains nothing
+    // (no damaged opposing characters).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-celebrating-princess")
+        .card_in_hand("tactics", p2, "pack-tactics")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .play_card("tactics");
+    scenario.expect_in_zone("tactics", Zone::Discard, p2).expect_lore(p2, 0);
+
+    // A card in the controller's hand lifts the "no cards in your hand"
+    // half of the condition.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-celebrating-princess")
+        .arrange_object("tiana", ObjectArrangement::new().exerted())
+        .card_in_hand("spare", p1, "piglet-very-small-animal")
+        .card_in_hand("tactics", p2, "pack-tactics")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .play_card("tactics");
+    scenario.expect_in_zone("tactics", Zone::Discard, p2).expect_lore(p2, 0);
+
+    // The denial ends with Tiana: banishing her releases the action
+    // (CR 6.1's continuous-modifier lifetime, CR 4.6.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-celebrating-princess")
+        .arrange_object("tiana", ObjectArrangement::new().exerted().damage(2))
+        .card_in_play("bruiser", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("tactics", p2, "pack-tactics")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    let tactics = scenario.card("tactics");
+    let rejection = scenario.expect_command_rejected(TurnCommand::PlayCard {
+        card: tactics,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    });
+    assert!(matches!(rejection.kind, RejectionKind::PlayPrevented));
+    scenario.challenge("bruiser", "tiana");
+    scenario.expect_in_zone("tiana", Zone::Discard, p1);
+    scenario.play_card("tactics");
+    scenario.expect_in_zone("tactics", Zone::Discard, p2).expect_lore(p2, 0);
+}
+
+#[test]
+fn weight_set_draws_behind_the_optional_pay_when_a_four_strength_character_is_played() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // TRAINING: Arthur's printed 4 {S} meets the threshold; accepting pays
+    // 1 {I} and draws exactly one (CR 6.2, CR 4.1.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("weight", p1, "weight-set")
+        .card_in_hand("strong", p1, "arthur-trained-swordsman")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 5)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("weight"), ChoiceScript::accept()])
+        .play_card("strong");
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+
+    // Declining draws nothing and pays nothing: exactly the play's 4 {I}
+    // of the 5 are gone (CR 6.2's "may").
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("weight", p1, "weight-set")
+        .card_in_hand("strong", p1, "arthur-trained-swordsman")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 5)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("weight"), ChoiceScript::decline()])
+        .play_card("strong");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+    assert_eq!(
+        scenario.machine().state().available_ink(p1).expect("ink"),
+        1,
+        "a declined optional pays no ink"
+    );
+
+    // A 3 {S} play never queues the trigger: no choice is scripted, so a
+    // wrongly queued trigger would fail the pump (CR 6.2's filter).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("weight", p1, "weight-set")
+        .card_in_hand("weak", p1, "beast-tragic-hero")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 6)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("weak");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+
+    // The opponent's 4 {S}+ play is outside the You scope: p2's board
+    // changes, p1 draws nothing (CR 6.2's player scope).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("weight", p1, "weight-set")
+        .card_in_hand("strong", p2, "arthur-trained-swordsman")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .play_card("strong");
+    scenario.expect_zone_count(Zone::Hand, p1, 0).expect_zone_count(Zone::Hand, p2, 1);
+}

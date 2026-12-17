@@ -23,11 +23,37 @@ CardFile(
             "Queen",
         ],
         abilities: [
-            Unencoded(
-                name: "A PERFECT DISGUISE",
-                kind: Activated,
-                text: "Gain lore equal to the discarded character\'s {L}.",
-            ),
+            Activated(ActivatedAbility(
+                id: "a_perfect_disguise",
+                name: Some("A PERFECT DISGUISE"),
+                text: Some("Gain lore equal to the discarded character\'s {L}."),
+                cost: All([
+                    ExertSource,
+                    DiscardBound(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: You,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "discarded",
+                    ),
+                ]),
+                usage_policy: Unlimited,
+                effect: GainLore(
+                    player: You,
+                    amount: Stat(
+                        characteristic: Lore,
+                        of: PaidWith("discarded"),
+                    ),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

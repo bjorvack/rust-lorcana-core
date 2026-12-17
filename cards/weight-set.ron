@@ -14,11 +14,35 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "TRAINING",
-                kind: Triggered,
-                text: "Whenever you play a character with 4 {S} or more, you may pay 1 {I} to draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("TRAINING"),
+                text: Some("Whenever you play a character with 4 {S} or more, you may pay 1 {I} to draw a card."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        stat: Some(StatFilter(
+                            characteristic: Strength,
+                            op: GreaterOrEqual,
+                            value: Fixed(4),
+                        )),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: PayThen(
+                        cost: Ink(Fixed(1)),
+                        effect: Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        bind_payment: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
