@@ -133,6 +133,50 @@ The effect vocabulary should be extensible enough for later mechanics:
 | Cards beneath cards | Queries need stack-position and visibility constraints |
 | Deck-building abilities | Some abilities function outside the game entirely |
 
+## Deck-building rule modifiers
+
+CR 1.10.1.3: "Some cards have abilities that adjust deck construction rules.
+These abilities function outside of the game but apply only if that card
+could be included in the deck in the first place." Three official cards fix
+the shape:
+
+- **Microbots** (set 6): "You may have any number of cards named Microbots
+  in your deck." — a copy-limit override targeting the card's own full name.
+- **Christopher Robin – Hunny Sage** (set 13): "You can have other Hunny
+  characters in your deck regardless of ink type." — a classification-filtered
+  ink exemption; the CR's example notes the card itself can only be included
+  in an Amethyst/Sapphire deck, so its own ink check applies unmodified.
+- **Donald Duck – Flustered Sorcerer** (set 7): "Opponents need 25 lore to
+  win the game." — an in-play, player-scoped modification of the CR 1.8.1.1
+  lore threshold, not a deck-construction rule.
+
+The deck-construction forms are implemented in
+`crates/lorcana-cards/src/legality.rs` as typed `DeckModification`s
+(`CopyLimitOverride`, `InkExemption`) held in
+`FormatRules::card_modifications`, keyed by the adjusting definition.
+Application is a bounded fixed-point honoring the CR seed rule — an
+adjustment applies only while its card is in the deck and passes every check
+its own adjustments do not relax (a self copy-limit override relaxes the
+copy-count seed; the ink seed always applies) — and reports
+`rule-modifier-cycle` instead of looping when a chain does not converge.
+None of the three cards are in Set 1 or Set 2, so the shipped modifier list
+is empty; tests exercise the pipeline with synthetic definitions.
+
+Later work, deliberately not built yet:
+
+- **Definition-authored modifiers**: when the first real modification card
+  is encoded, `CardDefinition` gains an additive `deck_modifications` field
+  and `FormatRules` collects from definitions instead of the external map.
+- **In-play scope** (Donald): the lore threshold becomes per-player state
+  derived from active rule modifiers via the existing `add_rule_modifier`
+  machinery; whether the threshold reverts when the source leaves play must
+  be verified against current CR/official rulings at implementation time.
+- **Cross-definition copy grouping**: errata siblings sharing one full name
+  already group correctly (limits key on `full_name()`), but such
+  definitions are not yet expressible through registry validation
+  (`expected_id` requires the plain full-name slug); the legality side
+  needs no change when they land.
+
 ## Locations
 
 The first runtime does not implement locations, but the schema should have a clear extension point.

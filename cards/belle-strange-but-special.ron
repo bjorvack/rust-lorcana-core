@@ -25,7 +25,7 @@ CardFile(
         abilities: [
             Static(StaticAbility(
                 name: Some("READ A BOOK"),
-                text: Some("During your turn, you may ink an additional card."),
+                text: Some("During your turn, you may put an additional card from your hand into your inkwell facedown."),
                 condition: Some(Predicate(ControllerIsActive)),
                 duration: IndefiniteWhileSourceInPlay,
                 modifier: AdditionalInk(

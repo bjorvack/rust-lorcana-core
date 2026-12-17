@@ -178,6 +178,35 @@ impl CardRegistry {
         Ok(Self { definitions, printings: printings_by_definition, sets })
     }
 
+    /// Builds a definitions-only registry without printings: the shape
+    /// wasm clients carry. Only gameplay lookups are supported; printing
+    /// queries return nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns diagnostics when two definitions claim one gameplay ID.
+    pub fn build_from_definitions(
+        definitions: impl IntoIterator<Item = CardDefinition>,
+    ) -> Result<Self, Vec<Diagnostic>> {
+        let mut map = BTreeMap::new();
+        let mut duplicate: Option<String> = None;
+        for definition in definitions {
+            let id = definition.id.clone();
+            if map.insert(id.clone(), definition).is_some() {
+                duplicate = Some(id.as_str().to_owned());
+                break;
+            }
+        }
+        if let Some(id) = duplicate {
+            return Err(vec![Diagnostic::at_file(
+                DiagnosticCode::DuplicateDefinitionId,
+                Path::new("<definitions>"),
+                format!("gameplay ID {id:?} appears twice"),
+            )]);
+        }
+        Ok(Self { definitions: map, printings: BTreeMap::new(), sets: BTreeMap::new() })
+    }
+
     /// All definitions, ordered by gameplay ID.
     pub fn definitions(&self) -> impl Iterator<Item = &CardDefinition> {
         self.definitions.values()

@@ -11,7 +11,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::sha256::sha256_hex;
+use lorcana_core::sha256::sha256_hex;
 
 /// The provenance recorded in a snapshot's `SOURCE.ron`.
 #[derive(Debug, Deserialize)]
@@ -207,7 +207,7 @@ pub(crate) mod fixture {
 
     use std::path::Path;
 
-    use crate::sha256::sha256_hex;
+    use lorcana_core::sha256::sha256_hex;
 
     /// Writes `cards.json` and `abilities.json` plus a matching
     /// `SOURCE.ron` into `dir`.

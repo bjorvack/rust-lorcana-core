@@ -68,7 +68,7 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
     Ok(outcome.exit_code)
 }
 
-fn default_research_dir() -> PathBuf {
+pub(crate) fn default_research_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("research").join("sets")
 }
 

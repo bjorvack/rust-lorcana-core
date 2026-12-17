@@ -6,6 +6,7 @@
 pub mod coverage;
 pub mod diagnostics;
 pub mod format;
+pub mod legality;
 pub mod loader;
 pub mod migrate;
 pub mod registry;

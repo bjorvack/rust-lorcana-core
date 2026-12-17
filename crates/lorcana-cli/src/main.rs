@@ -51,8 +51,9 @@ use std::str::FromStr;
 
 mod draft;
 mod import_set;
-mod sha256;
 mod snapshot;
+
+mod crosscheck;
 
 #[cfg(test)]
 mod import_parity_tests;
@@ -69,6 +70,8 @@ commands:
   migrate                            split embedded printings into per-set printings files
   import-set --set N [--write] [--check]
                                      import a pinned research snapshot (dry-run default; --check fails on missing abilities)
+  crosscheck --set N [--strict] [--snapshot PATH] [--refresh]
+                                     diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
   draft <id>                         print suggested clauses for a card's placeholders
   primitives                         print the authoring vocabulary";
 
@@ -125,6 +128,11 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         "migrate" => migrate(&cards_dir),
         "import-set" => import_set::command(&cards_dir, &rest[1..]),
+        "crosscheck" => {
+            let (registry, _) = load_catalog(&cards_dir)?;
+            let research_root = import_set::default_research_dir();
+            crosscheck::command(&registry, &research_root, &rest[1..])
+        }
         "draft" => {
             let id = rest.get(1).ok_or("draft requires a card id")?;
             println!("{}", draft::draft(&cards_dir, id)?);
