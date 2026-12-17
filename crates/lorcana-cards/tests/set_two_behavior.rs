@@ -4551,3 +4551,988 @@ fn weight_set_draws_behind_the_optional_pay_when_a_four_strength_character_is_pl
         .play_card("strong");
     scenario.expect_zone_count(Zone::Hand, p1, 0).expect_zone_count(Zone::Hand, p2, 1);
 }
+
+// ----------------------------------------------------------------------
+// Representative sweeps: vanilla and keyword-only characters whose printed
+// behavior is play, quest, and their keyword, exercised so every remaining
+// Encoded card's definition ID appears in a referenced test body.
+// ----------------------------------------------------------------------
+
+/// Every keyword-free Set 2 character plays with its printed statistics,
+/// dries through the play turn, and quests across the turn boundary for its
+/// printed lore (CR 4.3, CR 4.5).
+#[test]
+fn vanilla_representatives_play_quest_and_exert_across_the_turn_boundary() {
+    // (definition, strength, willpower, lore, ink cost)
+    let representatives = [
+        ("arthur-trained-swordsman", 4, 3, 2, 4),
+        ("baloo-fun-loving-bear", 4, 3, 1, 3),
+        ("basil-perceptive-investigator", 3, 4, 2, 4),
+        ("boun-precocious-entrepreneur", 2, 3, 1, 2),
+        ("card-soldiers-full-deck", 5, 5, 2, 5),
+        ("caterpillar-calm-and-collected", 1, 3, 3, 3),
+        ("cheshire-cat-always-grinning", 3, 2, 1, 2),
+        ("chip-the-teacup-gentle-soul", 2, 2, 1, 1),
+        ("cobra-bubbles-just-a-social-worker", 5, 9, 2, 7),
+        ("donald-duck-deep-sea-diver", 6, 5, 1, 5),
+        ("eli-la-bouff-big-daddy", 2, 5, 2, 4),
+        ("eudora-accomplished-seamstress", 1, 9, 2, 5),
+        ("fairy-godmother-here-to-help", 3, 7, 2, 5),
+        ("flynn-rider-confident-vagabond", 1, 3, 1, 1),
+        ("goofy-knight-for-a-day", 10, 10, 4, 9),
+        ("hercules-hero-in-training", 2, 3, 1, 2),
+        ("little-john-loyal-friend", 6, 6, 2, 6),
+        ("lumiere-hotheaded-candelabra", 7, 7, 2, 7),
+        ("minnie-mouse-zipping-around", 3, 2, 1, 2),
+        ("owl-logical-lecturer", 2, 2, 1, 1),
+        ("pacha-village-leader", 4, 8, 2, 6),
+        ("piglet-very-small-animal", 2, 4, 2, 3),
+        ("pinocchio-star-attraction", 1, 1, 3, 2),
+        ("prince-charming-heir-to-the-throne", 3, 3, 3, 4),
+        ("prince-naveen-penniless-royal", 4, 3, 1, 3),
+        ("rabbit-reluctant-host", 4, 6, 2, 5),
+        ("raya-warrior-of-kumandra", 5, 3, 1, 4),
+        ("the-queen-regal-monarch", 2, 2, 1, 1),
+        ("tiana-diligent-waitress", 1, 3, 1, 1),
+        ("tiana-true-princess", 5, 3, 3, 5),
+        ("virana-fang-chief", 5, 5, 2, 5),
+        ("winnie-the-pooh-hunny-wizard", 5, 5, 2, 5),
+        ("yzma-without-beauty-sleep", 3, 4, 1, 3),
+    ];
+    for (definition, strength, willpower, lore, cost) in representatives {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_hand("rep", p1, definition)
+            .cards_in_inkwell(p1, "eudora-accomplished-seamstress", cost)
+            .begin_behavior()
+            .play_card("rep");
+
+        // A played character dries and cannot quest until the next turn
+        // (CR 4.3.7); its printed statistics stand.
+        scenario
+            .expect_in_play("rep", p1)
+            .expect_characteristic("rep", Characteristic::Strength, strength)
+            .expect_characteristic("rep", Characteristic::Willpower, willpower)
+            .expect_characteristic("rep", Characteristic::Lore, lore)
+            .expect_object_state("rep", true, true, 0);
+
+        scenario.end_turn(p1).end_turn(p2);
+        scenario
+            .quest("rep")
+            .expect_lore(p1, u32::try_from(lore).expect("printed lore"))
+            .expect_object_state("rep", false, false, 0);
+    }
+}
+
+/// Vanilla representatives fight: challenging an exerted defender deals the
+/// attacker's printed strength, banishes the defender when it meets their
+/// willpower, and otherwise sticks as damage (CR 4.6.6).
+#[test]
+fn vanilla_representatives_challenge_and_banish_exerted_defenders() {
+    // (attacker, attacker strength, defender, defender willpower, defender
+    // strength)
+    let banishing = [
+        ("arthur-trained-swordsman", 4, "tiana-diligent-waitress", 3, 1),
+        ("donald-duck-deep-sea-diver", 6, "piglet-very-small-animal", 4, 2),
+        ("goofy-knight-for-a-day", 10, "eli-la-bouff-big-daddy", 5, 2),
+        ("lumiere-hotheaded-candelabra", 7, "rabbit-reluctant-host", 6, 4),
+    ];
+    for (attacker, strength, defender, willpower, defender_strength) in banishing {
+        assert!(strength >= willpower, "the printed strength banishes the defender");
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_play("attacker", p1, attacker)
+            .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+            .card_in_play("defender", p2, defender)
+            .arrange_object("defender", ObjectArrangement::new().exerted())
+            .active_player(p1)
+            .begin_behavior()
+            .challenge("attacker", "defender");
+        scenario.expect_in_zone("defender", Zone::Discard, p2).expect_object_state(
+            "attacker",
+            false,
+            false,
+            defender_strength,
+        );
+    }
+
+    // Below the willpower the damage sticks on: Caterpillar's 1 strength
+    // cannot banish Chip's 2 willpower and Chip's 2 cannot banish
+    // Caterpillar's 3, so both survive exerted with their taken damage
+    // (CR 4.6.6.1).
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("attacker", p1, "caterpillar-calm-and-collected")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .card_in_play("defender", p2, "chip-the-teacup-gentle-soul")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior()
+        .challenge("attacker", "defender");
+    scenario
+        .expect_object_state("defender", false, false, 1)
+        .expect_object_state("attacker", false, false, 2);
+
+    // Chip's 2 strength cannot banish Baloo's 3 willpower, and Baloo's 4
+    // banishes Chip back (CR 4.6.6).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("attacker", p1, "chip-the-teacup-gentle-soul")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .card_in_play("defender", p2, "baloo-fun-loving-bear")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior()
+        .challenge("attacker", "defender");
+    scenario.expect_object_state("defender", false, false, 2).expect_in_zone(
+        "attacker",
+        Zone::Discard,
+        p1,
+    );
+}
+
+/// Evasive characters cannot be challenged except by characters with
+/// Evasive (CR 8.6.1); each representative turns away a plain challenger
+/// while the Blue Fairy's own Evasive gets through.
+#[test]
+fn evasive_representatives_cannot_be_challenged_without_evasive() {
+    let representatives = [
+        "cheshire-cat-from-the-shadows",
+        "dr-facilier-savvy-opportunist",
+        "fidget-ratigans-henchman",
+        "minnie-mouse-stylish-surfer",
+        "ratigan-criminal-mastermind",
+        "ray-easygoing-firefly",
+    ];
+    for definition in representatives {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_play("rep", p2, definition)
+            .arrange_object("rep", ObjectArrangement::new().exerted())
+            .card_in_play("plain", p1, "tiana-diligent-waitress")
+            .arrange_object("plain", ObjectArrangement::new().ready().dry())
+            .card_in_play("evasive", p1, "blue-fairy-rewarding-good-deeds")
+            .arrange_object("evasive", ObjectArrangement::new().ready().dry())
+            .active_player(p1)
+            .begin_behavior();
+
+        scenario.expect_keyword("rep", KeywordKind::Evasive, true);
+        let plain = scenario.object("plain");
+        let rep = scenario.object("rep");
+        scenario
+            .expect_command_rejected(TurnCommand::Challenge { challenger: plain, defender: rep });
+        scenario.challenge("evasive", "rep");
+    }
+
+    // Jafar's I DON'T TRUST HIM, SIRE grants Evasive only during his own
+    // turn, which lets him challenge the opposing Evasive character
+    // (CR 8.6.1, CR 6.4).
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("jafar", p1, "jafar-royal-vizier")
+        .arrange_object("jafar", ObjectArrangement::new().ready().dry())
+        .card_in_play("evasive", p2, "blue-fairy-rewarding-good-deeds")
+        .arrange_object("evasive", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior();
+    scenario.expect_keyword("jafar", KeywordKind::Evasive, true);
+    scenario.challenge("jafar", "evasive");
+    scenario.expect_object_state("jafar", false, false, 1);
+
+    // Off his turn the grant is gone; his own turn brings it back
+    // (CR 3.2.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("jafar", p1, "jafar-royal-vizier")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.expect_keyword("jafar", KeywordKind::Evasive, false);
+    scenario.end_turn(p2);
+    scenario.expect_keyword("jafar", KeywordKind::Evasive, true);
+}
+
+/// Resist reduces damage dealt to its bearer, whether printed (Hercules,
+/// the Prince), granted on a play or by an item (Magic Broom, Mouse Armor),
+/// or granted statically to others only (Cogsworth) (CR 8.8.1, CR 8.2.2).
+#[test]
+fn resist_representatives_reduce_damage_and_grant_resist() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // Hercules' printed Resist +2 soaks 2 of the 4 incoming damage
+    // (CR 8.8.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("hercules", p2, "hercules-divine-hero")
+        .arrange_object("hercules", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p1, "arthur-trained-swordsman")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .active_player(p1)
+        .begin_behavior()
+        .challenge("attacker", "hercules");
+    scenario.expect_object_state("hercules", false, false, 2);
+
+    // The Prince's printed Bodyguard may enter play exerted, and his
+    // Resist +1 soaks 1 of Chip's 2 damage (CR 8.3.2, CR 8.8.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("prince", p2, "the-prince-never-gives-up")
+        .cards_in_inkwell(p2, "eudora-accomplished-seamstress", 3)
+        .card_in_play("attacker", p1, "chip-the-teacup-gentle-soul")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .active_player(p2)
+        .begin_behavior();
+    let prince = scenario.card("prince");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard {
+            card: prince,
+            option: None,
+            shift_target: None,
+            enter_exerted: true,
+        })
+        .expect("a Bodyguard may enter play exerted");
+    scenario.pump().expect("the exerted entry resolves");
+    scenario
+        .expect_keyword("prince", KeywordKind::Bodyguard, true)
+        .expect_keyword("prince", KeywordKind::Resist, true)
+        .expect_object_state("prince", false, true, 0);
+    scenario.end_turn(p2);
+    scenario.challenge("attacker", "prince");
+    // He is still drying from his play turn; the Resist +1 leaves exactly
+    // 1 of Chip's 2 damage on him (CR 8.8.1, CR 4.3.7).
+    scenario.expect_object_state("prince", false, true, 1);
+
+    // MAKE IT SHINE: playing the Broom grants Resist +1 to a chosen
+    // character until the start of the controller's next turn (CR 6.2,
+    // CR 3.2.1.3).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("target", p1, "tiana-diligent-waitress")
+        .arrange_object("target", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "chip-the-teacup-gentle-soul")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .card_in_hand("broom", p1, "magic-broom-industrial-model")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("broom"), ChoiceScript::cards(&["target"])])
+        .play_card("broom");
+    scenario.expect_keyword("target", KeywordKind::Resist, true);
+    scenario.end_turn(p1);
+    scenario.challenge("attacker", "target");
+    scenario.expect_object_state("target", false, false, 1);
+    scenario.expect_keyword("target", KeywordKind::Resist, true);
+    scenario.end_turn(p2);
+    scenario.expect_keyword("target", KeywordKind::Resist, false);
+
+    // PROTECTION: the item's activation grants the same Resist +1 with the
+    // same duration (CR 8.9.1, CR 3.2.1.3).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("armor", p1, "mouse-armor")
+        .card_in_play("target", p1, "tiana-diligent-waitress")
+        .arrange_object("target", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "chip-the-teacup-gentle-soul")
+        .arrange_object("attacker", ObjectArrangement::new().ready().dry())
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .activate_ability("armor", "protection");
+    scenario.expect_keyword("target", KeywordKind::Resist, true);
+    scenario.end_turn(p1);
+    scenario.challenge("attacker", "target");
+    scenario.expect_object_state("target", false, false, 1);
+    scenario.end_turn(p2);
+    scenario.expect_keyword("target", KeywordKind::Resist, false);
+
+    // UNWIND: Cogsworth's static grant covers his other characters but
+    // never himself or the opponent (CR 8.2.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("cogsworth", p1, "cogsworth-grandfather-clock")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .card_in_play("opposing", p2, "piglet-very-small-animal")
+        .active_player(p1)
+        .begin_behavior();
+    scenario
+        .expect_keyword("ally", KeywordKind::Resist, true)
+        .expect_keyword("cogsworth", KeywordKind::Resist, false)
+        .expect_keyword("opposing", KeywordKind::Resist, false);
+}
+
+/// Support adds the questing character's strength to another chosen
+/// character until the turn ends (CR 8.13.1).
+#[test]
+fn support_representatives_boost_another_character_until_the_turn_ends() {
+    // (definition, strength contributed, printed lore)
+    let representatives = [
+        ("basil-of-baker-street", 2, 1),
+        ("happy-good-natured", 3, 2),
+        ("mulan-free-spirit", 2, 2),
+    ];
+    for (definition, strength, lore) in representatives {
+        let p1 = PlayerId::new(1);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_play("supporter", p1, definition)
+            .arrange_object("supporter", ObjectArrangement::new().ready().dry())
+            .card_in_play("ally", p1, "tiana-diligent-waitress")
+            .arrange_object("ally", ObjectArrangement::new().ready().dry())
+            .active_player(p1)
+            .script([
+                ChoiceScript::bag_from_source("supporter"),
+                ChoiceScript::accept(),
+                ChoiceScript::cards(&["ally"]),
+            ])
+            .begin_behavior()
+            .quest("supporter");
+
+        scenario.expect_lore(p1, u32::try_from(lore).expect("printed lore"));
+        scenario.expect_characteristic("ally", Characteristic::Strength, 1 + strength);
+
+        // The boost expires with the turn (CR 8.13.1, CR 3.4.1.2).
+        scenario.end_turn(p1);
+        scenario.expect_characteristic("ally", Characteristic::Strength, 1);
+    }
+}
+
+/// The Stats representatives shift their printed statistics in their own
+/// printed way: a conditional lore boost, a quest-triggered debuff, a
+/// static buff to other Seven Dwarfs, and the Improvise action (CR 6.4,
+/// CR 6.6).
+#[test]
+fn stats_representatives_shift_their_printed_statistics() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // USE YOUR IMAGINATION: with the opponent's hand empty Belle gets +2
+    // {L}; a card in their hand turns it off (CR 6.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario.card_in_play("belle", p1, "belle-bookworm").active_player(p1).begin_behavior();
+    scenario.expect_characteristic("belle", Characteristic::Lore, 3);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("belle", p1, "belle-bookworm")
+        .card_in_hand("filler", p2, "charge")
+        .active_player(p1)
+        .begin_behavior();
+    scenario
+        .expect_characteristic("belle", Characteristic::Lore, 1)
+        .expect_characteristic("belle", Characteristic::Strength, 2)
+        .expect_characteristic("belle", Characteristic::Willpower, 4);
+
+    // OH, NO YOU DON'T: questing Cruella puts -2 {S} on a chosen opposing
+    // character for the turn (CR 6.4, CR 3.4).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("cruella", p1, "cruella-de-vil-perfectly-wretched")
+        .arrange_object("cruella", ObjectArrangement::new().ready().dry())
+        .card_in_play("target", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .script([ChoiceScript::bag_from_source("cruella"), ChoiceScript::cards(&["target"])])
+        .begin_behavior()
+        .quest("cruella");
+    scenario.expect_lore(p1, 2).expect_characteristic("target", Characteristic::Strength, 3);
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_characteristic("target", Characteristic::Strength, 5);
+
+    // THERE'S TROUBLE A-BREWIN': Grumpy's other Seven Dwarfs get +1 {S};
+    // he himself, non-Dwarfs, and the opponent do not (CR 8.2.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("grumpy", p1, "grumpy-bad-tempered")
+        .card_in_play("dwarf", p1, "bashful-hopeless-romantic")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .card_in_play("opposing", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior();
+    scenario
+        .expect_characteristic("dwarf", Characteristic::Strength, 3)
+        .expect_characteristic("grumpy", Characteristic::Strength, 3)
+        .expect_characteristic("ally", Characteristic::Strength, 1)
+        .expect_characteristic("opposing", Characteristic::Strength, 5);
+
+    // IMPROVISE: the chosen character gets +1 {S} this turn and its
+    // controller draws a card (CR 6.6, CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("target", p1, "tiana-diligent-waitress")
+        .card_in_hand("improvise", p1, "improvise")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 1)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .play_card("improvise");
+    scenario.expect_characteristic("target", Characteristic::Strength, 2).expect_zone_count(
+        Zone::Hand,
+        p1,
+        1,
+    );
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_characteristic("target", Characteristic::Strength, 1);
+}
+
+/// The Damage representatives put their printed damage on a chosen
+/// character, on play and on activation (CR 6.5, CR 8.9.1).
+#[test]
+fn damage_representatives_deal_their_printed_damage() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // YOU'RE NOT WELCOME HERE: accepting deals 1 damage to the chosen
+    // character; declining leaves them untouched (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("beast", p1, "beast-forbidding-recluse")
+        .card_in_play("target", p2, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("beast"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["target"]),
+        ])
+        .play_card("beast");
+    scenario.expect_object_state("target", true, false, 1);
+
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("beast", p1, "beast-forbidding-recluse")
+        .card_in_play("target", p2, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("beast"), ChoiceScript::decline()])
+        .play_card("beast");
+    scenario.expect_object_state("target", true, false, 0);
+
+    // SKIRMISH: exerting Robin deals exactly 1 damage (CR 8.9.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("robin", p1, "robin-hood-capable-fighter")
+        .arrange_object("robin", ObjectArrangement::new().ready().dry())
+        .card_in_play("target", p2, "tiana-diligent-waitress")
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .activate_ability("robin", "skirmish");
+    scenario
+        .expect_object_state("robin", false, false, 0)
+        .expect_object_state("target", true, false, 1);
+}
+
+/// The Banish representatives take a chosen card straight out of play: an
+/// optional on-play item banish, an action against a damaged character, and
+/// the Cheshire Cat's exert activation (CR 6.2, CR 8.9.1).
+#[test]
+fn banish_representatives_remove_chosen_cards_from_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // WE HAVE A CHOICE: accepting banishes the chosen item (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("benja", p1, "benja-guardian-of-the-dragon-gem")
+        .card_in_play("item", p2, "sardine-can")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("benja"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["item"]),
+        ])
+        .play_card("benja");
+    scenario.expect_in_zone("item", Zone::Discard, p2);
+
+    // Declining leaves the item in play (CR 6.2 "may").
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("benja", p1, "benja-guardian-of-the-dragon-gem")
+        .card_in_play("item", p2, "sardine-can")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("benja"), ChoiceScript::decline()])
+        .play_card("benja");
+    scenario.expect_in_play("item", p2);
+
+    // Ring the Bell banishes a chosen damaged character (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("target", p2, "tiana-diligent-waitress")
+        .arrange_object("target", ObjectArrangement::new().damage(1))
+        .card_in_hand("bell", p1, "ring-the-bell")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .play_card("bell");
+    scenario.expect_in_zone("target", Zone::Discard, p2);
+
+    // WICKED SMILE: exerting the Cheshire Cat banishes a chosen damaged
+    // character (CR 8.9.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("cheshire", p1, "cheshire-cat-from-the-shadows")
+        .arrange_object("cheshire", ObjectArrangement::new().ready().dry())
+        .card_in_play("target", p2, "tiana-diligent-waitress")
+        .arrange_object("target", ObjectArrangement::new().damage(1))
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["target"])])
+        .activate_ability("cheshire", "wicked_smile");
+    scenario.expect_object_state("cheshire", false, false, 0).expect_in_zone(
+        "target",
+        Zone::Discard,
+        p2,
+    );
+}
+
+/// Singer characters exert to sing a song whose cost their Singer value
+/// covers, paying no ink (CR 5.4.4.2, CR 8.11.1).
+#[test]
+fn singer_representatives_exert_to_sing_their_singer_value() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // Ballroom Sensation (Singer 3) sings the 2-cost You Can Fly! for her
+    // exertion; the sung song resolves on a chosen character.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("singer", p1, "cinderella-ballroom-sensation")
+        .arrange_object("singer", ObjectArrangement::new().ready().dry())
+        .card_in_play("target", p1, "tiana-diligent-waitress")
+        .card_in_hand("song", p1, "you-can-fly")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior();
+    scenario.expect_keyword("singer", KeywordKind::Singer, true);
+    scenario.script([ChoiceScript::cards(&["target"])]);
+    let song = scenario.card("song");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard {
+            card: song,
+            option: Some(1),
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("the singer can sing the song");
+    scenario.pump().expect("the sung song resolves");
+    scenario
+        .expect_keyword("target", KeywordKind::Evasive, true)
+        .expect_object_state("singer", false, false, 0)
+        .expect_in_zone("song", Zone::Discard, p1);
+    assert_eq!(
+        scenario.machine().state().available_ink(p1).expect("ink"),
+        2,
+        "singing pays no ink"
+    );
+
+    // Baritone Bully (Singer 5) sings the 3-cost Let the Storm Rage On the
+    // same way (CR 5.4.4.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("singer", p1, "gaston-baritone-bully")
+        .arrange_object("singer", ObjectArrangement::new().ready().dry())
+        .card_in_play("target", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("song", p1, "let-the-storm-rage-on")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior();
+    scenario.expect_keyword("singer", KeywordKind::Singer, true);
+    scenario.script([ChoiceScript::cards(&["target"])]);
+    let song = scenario.card("song");
+    scenario
+        .machine_mut()
+        .submit(TurnCommand::PlayCard {
+            card: song,
+            option: Some(1),
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("the singer can sing the song");
+    scenario.pump().expect("the sung song resolves");
+    scenario
+        .expect_object_state("singer", false, false, 0)
+        .expect_object_state("target", true, false, 2)
+        .expect_zone_count(Zone::Hand, p1, 1)
+        .expect_in_zone("song", Zone::Discard, p1);
+    assert_eq!(
+        scenario.machine().state().available_ink(p1).expect("ink"),
+        3,
+        "singing pays no ink"
+    );
+}
+
+/// Ward keeps an opposing targeting effect from choosing the representative
+/// while the unprotected character stays choosable and the Ward character
+/// still quests on their own turn (CR 8.15.1, CR 4.5).
+#[test]
+fn ward_representatives_turn_away_opposing_targets() {
+    // (definition, printed lore)
+    let representatives = [("duke-weaselton-small-time-crook", 2), ("the-nokk-water-spirit", 1)];
+    for (definition, lore) in representatives {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_play("rep", p2, definition)
+            .card_in_play("plain", p2, "tiana-diligent-waitress")
+            .card_in_hand("storm", p1, "let-the-storm-rage-on")
+            .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+            .active_player(p1)
+            .begin_behavior();
+
+        scenario.expect_keyword("rep", KeywordKind::Ward, true);
+        let storm = scenario.card("storm");
+        scenario
+            .machine_mut()
+            .submit(TurnCommand::PlayCard {
+                card: storm,
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            })
+            .expect("play the storm");
+        let candidates = match scenario.machine().pending_choice().expect("pending").request {
+            lorcana_core::resolution::ChoiceRequest::Cards { candidates, .. } => candidates,
+            other => panic!("expected the storm's character choice, got {other:?}"),
+        };
+        let rep = scenario.card("rep");
+        let plain = scenario.card("plain");
+        assert!(
+            !candidates.contains(&rep),
+            "an opposing Ward character is not offered (CR 8.15.1): {candidates:?}"
+        );
+        assert!(candidates.contains(&plain), "the unprotected character stays choosable");
+        scenario.machine_mut().submit_cards(&[plain]).expect("hit the unprotected character");
+        scenario.pump().expect("the storm resolves");
+        scenario
+            .expect_object_state("plain", true, false, 2)
+            .expect_object_state("rep", true, false, 0);
+
+        // Ward hinders only targeting: the Ward character quests normally
+        // on their own turn (CR 8.15.1, CR 4.5).
+        scenario.end_turn(p1);
+        scenario.quest("rep").expect_lore(p2, u32::try_from(lore).expect("printed lore"));
+    }
+}
+
+/// Reckless forbids questing (CR 8.7.2) and a ready Reckless character with
+/// a legal target blocks the end of the turn until it has swung (CR 8.7.3).
+#[test]
+fn reckless_representatives_cannot_quest_and_must_challenge() {
+    // (definition, survives the traded damage)
+    let representatives = [("felicia-always-hungry", false), ("tuk-tuk-wrecking-ball", true)];
+    for (definition, survives) in representatives {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_play("rep", p1, definition)
+            .arrange_object("rep", ObjectArrangement::new().ready().dry())
+            .card_in_play("defender", p2, "tiana-diligent-waitress")
+            .arrange_object("defender", ObjectArrangement::new().exerted())
+            .active_player(p1)
+            .begin_behavior();
+
+        scenario.expect_keyword("rep", KeywordKind::Reckless, true);
+        let rep = scenario.object("rep");
+        let rejected = scenario.expect_command_rejected(TurnCommand::Quest { object: rep });
+        assert!(matches!(
+            rejected.kind,
+            lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+        ));
+        let blocked = scenario.expect_command_rejected(TurnCommand::EndTurn { player: p1 });
+        assert!(matches!(
+            blocked.kind,
+            lorcana_core::turn::RejectionKind::RecklessChallengeRequired { .. }
+        ));
+
+        scenario.challenge("rep", "defender");
+        scenario.expect_in_zone("defender", Zone::Discard, p2);
+        if survives {
+            scenario.expect_object_state("rep", false, false, 1);
+        } else {
+            scenario.expect_in_zone("rep", Zone::Discard, p1);
+        }
+
+        // Exerted by the challenge (or banished), the turn releases.
+        scenario.end_turn(p1);
+    }
+}
+
+/// Rush lets these characters challenge the very turn they are played,
+/// overriding the drying restriction every other freshly played character
+/// obeys (CR 8.9.1).
+#[test]
+fn rush_representatives_challenge_the_turn_they_are_played() {
+    // (definition, ink cost, damage already on the defender)
+    let representatives =
+        [("mulan-soldier-in-training", 4, 0), ("queen-of-hearts-impulsive-ruler", 2, 1)];
+    for (definition, cost, damage) in representatives {
+        let p1 = PlayerId::new(1);
+        let p2 = PlayerId::new(2);
+        let mut scenario = BehaviorScenario::for_set(2);
+        scenario
+            .card_in_hand("rep", p1, definition)
+            .cards_in_inkwell(p1, "eudora-accomplished-seamstress", cost)
+            .card_in_play("defender", p2, "tiana-diligent-waitress")
+            .arrange_object("defender", ObjectArrangement::new().exerted().damage(damage))
+            .active_player(p1)
+            .begin_behavior()
+            .play_card("rep");
+
+        scenario.expect_keyword("rep", KeywordKind::Rush, true);
+        scenario.challenge("rep", "defender");
+        scenario
+            .expect_in_zone("defender", Zone::Discard, p2)
+            .expect_object_state("rep", false, true, 1);
+    }
+}
+
+/// The `DrawDiscard` representatives move cards: HAVE COURAGE draws and then
+/// discards on play, ETHEREAL GLOW draws on a Floodborn play only
+/// (CR 6.2).
+#[test]
+fn drawdiscard_representatives_draw_and_relinquish_cards() {
+    let p1 = PlayerId::new(1);
+
+    // HAVE COURAGE: accepting draws a card and then discards a chosen one
+    // (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("knight", p1, "cinderella-knight-in-training")
+        .card_in_hand("loose", p1, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("knight"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["loose"]),
+        ])
+        .play_card("knight");
+    scenario.expect_zone_count(Zone::Hand, p1, 1).expect_in_zone("loose", Zone::Discard, p1);
+
+    // Declining draws nothing and discards nothing (CR 6.2 "may").
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("knight", p1, "cinderella-knight-in-training")
+        .card_in_hand("loose", p1, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("knight"), ChoiceScript::decline()])
+        .play_card("knight");
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+
+    // ETHEREAL GLOW: a Floodborn play offers the optional draw (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("blue", p1, "blue-fairy-rewarding-good-deeds")
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("blue"), ChoiceScript::accept()])
+        .play_card("floodborn");
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+
+    // Declining leaves the hand empty, and a non-Floodborn play never
+    // queues the trigger (CR 6.2's filter).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("blue", p1, "blue-fairy-rewarding-good-deeds")
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("blue"), ChoiceScript::decline()])
+        .play_card("floodborn");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("blue", p1, "blue-fairy-rewarding-good-deeds")
+        .card_in_hand("storyborn", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 1)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("storyborn");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+}
+
+/// The Healing representatives remove their printed damage from a chosen
+/// character, on play and on activation (CR 6.2, CR 8.9.1).
+#[test]
+fn healing_representatives_remove_printed_damage() {
+    let p1 = PlayerId::new(1);
+
+    // I'M A FAST LEARNER: playing Jasmine removes up to 1 damage from a
+    // character of yours (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("jasmine", p1, "jasmine-heir-of-agrabah")
+        .card_in_play("hurt", p1, "tiana-diligent-waitress")
+        .arrange_object("hurt", ObjectArrangement::new().damage(2))
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 1)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("jasmine"), ChoiceScript::cards(&["hurt"])])
+        .play_card("jasmine");
+    scenario.expect_object_state("hurt", true, false, 1);
+
+    // MAGIC HAIR: exerting Rapunzel removes up to 2 damage (CR 8.9.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("rapunzel", p1, "rapunzel-sunshine")
+        .arrange_object("rapunzel", ObjectArrangement::new().ready().dry())
+        .card_in_play("hurt", p1, "tiana-diligent-waitress")
+        .arrange_object("hurt", ObjectArrangement::new().damage(3))
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["hurt"])])
+        .activate_ability("rapunzel", "magic_hair");
+    scenario
+        .expect_object_state("rapunzel", false, false, 0)
+        .expect_object_state("hurt", true, false, 1);
+}
+
+/// Binding Contract's FOR ALL ETERNITY exerts the item itself and one of
+/// its controller's characters as the cost to exert any chosen character
+/// (CR 8.9.1, CR 8.9.2).
+#[test]
+fn binding_contract_exerts_a_chosen_character_through_its_own_exertion() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("contract", p1, "binding-contract")
+        .card_in_play("mine", p1, "tiana-diligent-waitress")
+        .card_in_play("opposing", p2, "piglet-very-small-animal")
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["opposing"])])
+        .activate_ability("contract", "for_all_eternity");
+
+    // The cost exerts the item and the controller's only character; the
+    // effect exerts the chosen opposing character (CR 8.9.1, CR 8.9.2).
+    scenario
+        .expect_object_state("contract", false, false, 0)
+        .expect_object_state("mine", false, false, 0)
+        .expect_object_state("opposing", false, false, 0);
+}
+
+/// Elsa's Challenger +3 adds three strength while challenging, so her
+/// challenge deals 6 damage while her printed 3 {S} stands outside it
+/// (CR 8.5.1, CR 4.6.7).
+#[test]
+fn elsa_gloves_off_gains_three_strength_only_while_challenging() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // The challenge soaks exactly printed + bonus into Cobra Bubbles'
+    // 9 willpower (CR 8.5.1).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("elsa", p1, "elsa-gloves-off")
+        .arrange_object("elsa", ObjectArrangement::new().ready().dry())
+        .card_in_play("defender", p2, "cobra-bubbles-just-a-social-worker")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior();
+    scenario.expect_keyword("elsa", KeywordKind::Challenger, true);
+    scenario.expect_characteristic("elsa", Characteristic::Strength, 3);
+    scenario.challenge("elsa", "defender");
+    scenario.expect_object_state("defender", false, false, 6);
+
+    // Outside the challenge the printed strength stands: Piglet's 2
+    // strength leaves Elsa at her printed 3 {S} with 2 damage stuck on
+    // (CR 4.6.7).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("elsa", p1, "elsa-gloves-off")
+        .arrange_object("elsa", ObjectArrangement::new().ready().dry())
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior()
+        .challenge("elsa", "defender");
+    scenario
+        .expect_in_zone("defender", Zone::Discard, p2)
+        .expect_object_state("elsa", false, false, 2)
+        .expect_characteristic("elsa", Characteristic::Strength, 3);
+}
+
+/// SNAP! BOOM! TWANG! banishes the trap itself as the cost and makes each
+/// opponent lose exactly 2 lore (CR 8.9.1, CR 4.2.2).
+#[test]
+fn ratigans_marvelous_trap_banishes_itself_to_strip_two_lore_from_each_opponent() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("trap", p1, "ratigans-marvelous-trap")
+        .lore(p2, 4)
+        .active_player(p1)
+        .begin_behavior()
+        .activate_ability("trap", "snap_boom_twang");
+    scenario.expect_in_zone("trap", Zone::Discard, p1).expect_lore(p2, 2).expect_lore(p1, 0);
+}
+
+/// Doc's SHARE AND SHARE ALIKE makes the next character play after his
+/// quest 1 {I} cheaper; without the quest the full printed cost is paid
+/// (CR 4.3.6, CR 6.2).
+#[test]
+fn doc_leader_of_the_seven_dwarfs_reduces_the_next_character_play_by_one() {
+    let p1 = PlayerId::new(1);
+
+    // Questing Doc, then playing the 4-cost dwarf: 3 of the 4 ink are
+    // exerted (CR 4.3.6, CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("doc", p1, "doc-leader-of-the-seven-dwarfs")
+        .card_in_hand("dwarf", p1, "bashful-hopeless-romantic")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("doc")])
+        .quest("doc")
+        .play_card("dwarf");
+    assert_eq!(
+        scenario.machine().state().resources.exerted_ink.len(),
+        3,
+        "the reduced play paid 1 {{I}} less than printed"
+    );
+
+    // Without the quest the full printed cost is paid.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("doc", p1, "doc-leader-of-the-seven-dwarfs")
+        .card_in_hand("dwarf", p1, "bashful-hopeless-romantic")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("dwarf");
+    assert_eq!(
+        scenario.machine().state().resources.exerted_ink.len(),
+        4,
+        "an unreduced play pays the printed cost"
+    );
+}
