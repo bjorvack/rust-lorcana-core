@@ -7,6 +7,8 @@
 //! so historical queries can distinguish paying ink from removing
 //! resources for another purpose.
 
+use serde::{Deserialize, Serialize};
+
 use crate::expression::ability::{AbilityExpr, PaymentReductionTarget, StaticModifier};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
@@ -72,7 +74,7 @@ pub struct PaymentModifier {
 /// Recorded only on events caused by a cost, after the payment succeeded;
 /// the resource flags let historical queries distinguish ink paid by
 /// exerting ink cards from ink drop counters removed for another purpose.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PaymentProvenance {
     /// The payment this event belongs to.
     pub id: PaymentId,

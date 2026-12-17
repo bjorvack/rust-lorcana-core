@@ -1,5 +1,7 @@
 //! Scheduled resolution work: the typed step vocabulary.
 
+use serde::{Deserialize, Serialize};
+
 use crate::expression::cost::CostExpr;
 use crate::expression::effects::EffectExpr;
 use std::collections::BTreeMap;
@@ -216,7 +218,7 @@ impl EffectCursor {
 }
 
 /// A player decision the machine waits for.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum ChoiceRequest {
     /// Accept or decline an optional clause.
     Optional,
@@ -277,7 +279,7 @@ pub enum ChoiceRequest {
 }
 
 /// The answer to a pending choice.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum ChoiceAnswer {
     /// Accept or decline an optional clause.
     Optional(OptionalAnswer),
@@ -384,7 +386,7 @@ pub enum SelectionAction {
 }
 
 /// Whether a player accepted an optional clause.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OptionalAnswer {
     /// The player declined; the clause does not run.
     Declined,
@@ -393,7 +395,7 @@ pub enum OptionalAnswer {
 }
 
 /// A choice waiting for a player's answer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct PendingChoice {
     /// What is being decided.
     pub request: ChoiceRequest,
@@ -402,7 +404,7 @@ pub struct PendingChoice {
 }
 
 /// A payment the machine waits for before continuing its dependent clause.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct PendingPayment {
     /// The cost to pay.
     pub cost: Box<CostExpr>,

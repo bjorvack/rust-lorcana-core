@@ -4,6 +4,8 @@
 //! exchanged. IDs are positive integers issued from a shared counter per type,
 //! which makes ordering and replay deterministic.
 
+use serde::{Deserialize, Serialize};
+
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -59,7 +61,9 @@ impl<T: From<u64>> Default for IdGenerator<T> {
 
 macro_rules! id_type {
     ($name:ident) => {
-        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+        #[derive(
+            Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
+        )]
         #[doc = concat!("Strongly typed `u64` identifier for a ", stringify!($name), ".")]
         pub struct $name(u64);
 

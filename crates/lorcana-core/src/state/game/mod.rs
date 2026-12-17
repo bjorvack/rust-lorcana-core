@@ -4,6 +4,8 @@
 //! effects. Mutations are deterministic and validate before committing; this
 //! module does not implement turn actions or the resolution machine.
 
+use serde::{Deserialize, Serialize};
+
 mod effects;
 mod events;
 mod objects;
@@ -63,7 +65,7 @@ impl CardInstance {
 }
 
 /// Which zone and which player owns that zone copy of a card.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ZoneLocation {
     /// The zone the card occupies.
     pub zone: Zone,
@@ -167,7 +169,7 @@ pub struct ReplacementEffect {
 }
 
 /// One phase of a turn.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TurnPhase {
     /// Start-of-turn ready, set, and draw.
     StartOfTurn,
@@ -178,7 +180,7 @@ pub enum TurnPhase {
 }
 
 /// Current turn and phase.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct TurnState {
     /// The active player.
     pub active_player: PlayerId,
@@ -302,7 +304,7 @@ impl From<ZoneError> for GameStateError {
 }
 
 /// Why the game ended (CR 2.3.3).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameEndReason {
     /// A player reached 20 or more lore at a game-state check
     /// (CR 1.8.1.1).
@@ -315,7 +317,7 @@ pub enum GameEndReason {
 /// The recorded end of the game. When several players' results are met in
 /// the same check, turn order picks the winner (CR 1.8.4); for a deck-out,
 /// the winner is the first remaining player in turn order (CR 2.3.3.2).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GameResult {
     /// The player who won.
     pub winner: PlayerId,
@@ -381,7 +383,7 @@ pub struct ModifierRegistry {
 }
 
 /// Committed events and the per-turn event sequence.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct EventLog {
     /// Committed event log.
     pub log: Vec<EventRecord>,

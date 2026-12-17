@@ -3,12 +3,14 @@
 //! Modifiers are records that derive current characteristics from printed
 //! values. They never overwrite a card's printed statistics.
 
+use serde::{Deserialize, Serialize};
+
 use crate::expression::ability::Permission;
 use crate::expression::values::{Characteristic, Duration, ValueExpr};
 
 use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId, PlayerId};
 /// How a modifier combines with the current characteristic value.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ModifierOperation {
     /// Add the amount to the current value.
     Add,
@@ -23,7 +25,7 @@ pub enum ModifierOperation {
 }
 
 /// When a modifier's amount is evaluated.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AmountTiming {
     /// Evaluated once when the modifier is created.
     ResolvedOnce,
