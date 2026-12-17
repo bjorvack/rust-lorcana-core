@@ -418,7 +418,27 @@ Scenario fixtures may be synthetic. They should not be mistaken for official car
 - Treat broken rustdoc links as errors.
 - Update design docs when behavior or schema changes.
 
+## WebAssembly
+
+The engine, catalog, and arena compile to `wasm32-unknown-unknown` for the
+JS client (`crates/lorcana-wasm`, a wasm-bindgen facade exposing game
+creation, legality, enumeration, and submission over JSON).
+
+```sh
+# Build the npm package (requires the wasm32 target and wasm-pack):
+RUSTC=~/.cargo/bin/rustc wasm-pack build crates/lorcana-wasm \
+  --target nodejs --out-dir crates/lorcana-wasm/pkg
+
+# The node parity smoke test (native-vs-wasm transcript agreement):
+RUSTC=~/.cargo/bin/rustc wasm-pack test --node --release -p lorcana-wasm
+```
+
+`RUSTC` must point at the rustup-managed `rustc` — the Homebrew `cargo`
+shadows it and Homebrew's rust has no wasm32 std. CI runs the node parity
+test so a native/wasm divergence fails the build.
+
 ## Coverage expectations
+
 
 Line coverage alone is not a goal. Required coverage is behavior-based:
 

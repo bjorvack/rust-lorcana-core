@@ -1,0 +1,94 @@
+[
+  {
+    "id": "abu-mischievous-monkey",
+    "name": {
+      "name": "Abu",
+      "also_named": []
+    },
+    "inks": [
+      "Ruby"
+    ],
+    "cost": 3,
+    "inkable": true,
+    "kind": {
+      "Character": {
+        "version": "Mischievous Monkey",
+        "strength": 3,
+        "willpower": 2,
+        "lore": 2
+      }
+    },
+    "classifications": [
+      "Storyborn"
+    ]
+  },
+  {
+    "id": "aladdin-cornered-swordsman",
+    "name": {
+      "name": "Aladdin",
+      "also_named": []
+    },
+    "inks": [
+      "Steel"
+    ],
+    "cost": 2,
+    "inkable": true,
+    "kind": {
+      "Character": {
+        "version": "Cornered Swordsman",
+        "strength": 2,
+        "willpower": 1,
+        "lore": 2
+      }
+    },
+    "classifications": [
+      "Storyborn"
+    ]
+  },
+  {
+    "id": "archimedes-highly-educated-owl",
+    "name": {
+      "name": "Archimedes",
+      "also_named": []
+    },
+    "inks": [
+      "Amethyst"
+    ],
+    "cost": 1,
+    "inkable": true,
+    "kind": {
+      "Character": {
+        "version": "Highly Educated Owl",
+        "strength": 2,
+        "willpower": 2,
+        "lore": 1
+      }
+    },
+    "classifications": [
+      "Storyborn"
+    ]
+  },
+  {
+    "id": "aurora-regal-princess",
+    "name": {
+      "name": "Aurora",
+      "also_named": []
+    },
+    "inks": [
+      "Sapphire"
+    ],
+    "cost": 2,
+    "inkable": true,
+    "kind": {
+      "Character": {
+        "version": "Regal Princess",
+        "strength": 2,
+        "willpower": 2,
+        "lore": 2
+      }
+    },
+    "classifications": [
+      "Storyborn"
+    ]
+  }
+]
