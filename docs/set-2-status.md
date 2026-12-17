@@ -11,9 +11,9 @@ Last updated: 2026-12-17.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 128 |
+| Verified | encoded and exercised by a behavior test | 132 |
 | Encoded | typed abilities, no test yet | 72 |
-| Pending | `Unencoded` placeholder remains | 4 |
+| Pending | `Unencoded` placeholder remains | 0 |
 | Total | | 204 |
 
 ## Done — verified
@@ -136,12 +136,16 @@ Last updated: 2026-12-17.
 | `snow-white-unexpected-houseguest` | `set_two_behavior::snow_white_unexpected_houseguest_reduces_seven_dwarfs_play_costs_by_one` |
 | `snow-white-well-wisher` | `set_two_behavior::snow_white_well_wisher_may_return_a_character_from_discard_on_quest` |
 | `strength-of-a-raging-fire` | `set_two_behavior::strength_of_a_raging_fire_deals_damage_equal_to_characters_in_play` |
+| `sword-in-the-stone` | `set_two_behavior::sword_in_the_stone_boosts_one_strength_per_point_of_damage_for_the_turn` |
 | `teeth-and-ambitions` | `set_two_behavior::teeth_and_ambitions_deals_two_to_yours_then_two_to_another` |
 | `the-huntsman-reluctant-enforcer` | `set_two_behavior::the_huntsman_reluctant_enforcer_may_draw_then_discard_on_quest` |
 | `the-most-diabolical-scheme` | `set_two_behavior::the_most_diabolical_scheme_banishes_your_villain_to_banish_a_character` |
 | `the-queen-commanding-presence` | `set_two_behavior::the_queen_commanding_presence_swings_four_strength_on_quest` |
+| `the-queen-disguised-peddler` | `set_two_behavior::the_queen_disguised_peddler_gains_lore_equal_to_the_discarded_characters_lore` |
 | `the-sorcerers-spellbook` | `set_two_behavior::the_sorcerers_spellbook_gains_one_lore_for_exert_and_one_ink` |
+| `tiana-celebrating-princess` | `set_two_behavior::tiana_celebrating_princess_blocks_opponent_actions_only_while_exerted_with_an_empty_hand` |
 | `tigger-one-of-a-kind` | `set_two_behavior::tigger_one_of_a_kind_gets_plus_two_strength_when_you_play_an_action` |
+| `weight-set` | `set_two_behavior::weight_set_draws_behind_the_optional_pay_when_a_four_strength_character_is_played` |
 | `what-did-you-call-me` | `set_two_behavior::what_did_you_call_me_gives_plus_three_strength_to_a_damaged_character` |
 | `winnie-the-pooh-having-a-think` | `set_two_behavior::winnie_the_pooh_having_a_think_may_ink_a_card_from_hand_on_quest` |
 | `worlds-greatest-criminal-mind` | `set_two_behavior::worlds_greatest_criminal_mind_banishes_only_characters_with_five_strength_or_more` |
@@ -228,9 +232,4 @@ Last updated: 2026-12-17.
 
 ## Still needed
 
-| Card | What it still needs |
-| --- | --- |
-| `sword-in-the-stone` | Unblocked, encoding pending: the unnamed printed ability now activates directly — an empty-named activated ability is a grant payload only when a static grant on the same definition references it, and this card has none. Encode as an unnamed (`name: Some("")`) `Activated` ability with cost `All([ExertSource, Ink(Fixed(2))])`. |
-| `the-queen-disguised-peddler` | Unblocked, encoding pending: `CostExpr::DiscardBound { selection, bind }` records the discarded cards as a payment binding, the activation seeds it into the effect context, and `PaidWith` + `Stat` read the paid card's printed {L}. |
-| `tiana-celebrating-princess` | Unblocked, encoding pending: `StaticModifier::PreventPlay { players, kind }` prevents playing cards by player scope and kind; the static's `condition` carries "while exerted and hand empty". |
-| `weight-set` | Unblocked, encoding pending: `PlayedCardFilter.stat` is a `StatFilter` compared against the played card's printed definition ("a character with 4 {S} or more"). |
+_None — every card in the set is encoded._
