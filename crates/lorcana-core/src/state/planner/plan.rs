@@ -139,7 +139,7 @@ fn candidates_for_query(
                     continue;
                 }
                 if let Some(state_filter) = query.state {
-                    if !object_matches_state_filter(object, state_filter) {
+                    if !object_matches_state_filter(state, object, state_filter) {
                         continue;
                     }
                 }
@@ -189,6 +189,7 @@ fn candidates_for_query(
 
 /// Whether an in-play object satisfies a card-state filter.
 fn object_matches_state_filter(
+    state: &GameState,
     object: &crate::state::stack::Object,
     filter: crate::expression::values::StateFilter,
 ) -> bool {
@@ -198,6 +199,7 @@ fn object_matches_state_filter(
         StateFilter::Exerted => !object.ready,
         StateFilter::Damaged => object.damage > 0,
         StateFilter::Undamaged => object.damage == 0,
+        StateFilter::ChallengedThisTurn => state.challenged_this_turn.contains(&object.id),
     }
 }
 

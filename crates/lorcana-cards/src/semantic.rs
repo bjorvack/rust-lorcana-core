@@ -672,6 +672,17 @@ fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut V
         ValueExpr::Stat { of, .. } | ValueExpr::DamageOn { of } => {
             read_reference(path, of, scope, diagnostics);
         }
+        ValueExpr::PlayerLore(player) => match player {
+            // Only single-player scopes can resolve: `You` is the
+            // evaluating controller and `Iterated` is threaded through
+            // per-player iteration; anything else has no single answer.
+            PlayerRef::You | PlayerRef::Iterated => {}
+            _ => diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidValuePlayerScope,
+                path,
+                "player-lore values must name a single player: You or the iterated player",
+            )),
+        },
         ValueExpr::BoundValue(binding) => {
             check_resolved(path, binding, scope, diagnostics);
         }
@@ -1105,8 +1116,25 @@ fn validate_trigger(
     // Triggers match events outside per-player iteration, so the iterated
     // player can never resolve in a trigger scope; binding-derived owners
     // equally never resolve at queue time.
-    if let TriggerExpr::CardPlayed { player, .. } = trigger {
+    if let TriggerExpr::CardPlayed { player, filter, .. } = trigger {
         validate_trigger_player_scope(path, Some(player), "play", diagnostics);
+        validate_played_card_filter(path, filter.as_ref(), diagnostics);
+    }
+    if let TriggerExpr::CardDiscarded { filter, player } = trigger {
+        validate_trigger_player_scope(path, player.as_ref(), "discard", diagnostics);
+        if let Some(filter) = filter {
+            if filter
+                .name
+                .as_ref()
+                .is_some_and(|name| matches!(name.mode, NameMatchMode::AnyNameOf(_)))
+            {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "reference-derived names are not valid in discarded-card trigger filters",
+                ));
+            }
+        }
     }
     if let TriggerExpr::CharacterQuested { player: Some(player), .. } = trigger {
         validate_trigger_player_scope(path, Some(player), "quest", diagnostics);
@@ -1254,6 +1282,25 @@ fn validate_trigger_player_scope(
             DiagnosticCode::InvalidTriggerScope,
             path,
             format!("{what} triggers cannot scope to a bound card's owner"),
+        ));
+    }
+}
+
+/// A played-card trigger's name filter reads printed definitions, so a
+/// reference-derived name can never match and is reported instead of
+/// silently configuring a dead trigger.
+fn validate_played_card_filter(
+    path: &Path,
+    filter: Option<&lorcana_core::expression::values::PlayedCardFilter>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if filter.as_ref().is_some_and(|filter| {
+        filter.name.as_ref().is_some_and(|name| matches!(name.mode, NameMatchMode::AnyNameOf(_)))
+    }) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "reference-derived names are not valid in played-card trigger filters",
         ));
     }
 }
@@ -2861,6 +2908,157 @@ mod tests {
                 "a well-formed damage trigger validates: {diagnostics:?}"
             );
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Round-4 vocabulary validation
+    // ------------------------------------------------------------------
+
+    fn round4_triggered(trigger: TriggerExpr) -> AbilityExpr {
+        AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ROUND FOUR".to_owned()),
+            text: None,
+            trigger,
+            triggers: Vec::new(),
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::default(),
+        }))
+    }
+
+    #[test]
+    fn discard_triggers_reject_the_iterated_player_and_derived_names() {
+        let mut definition = character();
+        definition.abilities = vec![round4_triggered(TriggerExpr::CardDiscarded {
+            filter: None,
+            player: Some(PlayerRef::Iterated),
+        })];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope],
+            "the iterated player can never resolve in a trigger scope"
+        );
+
+        let mut definition = character();
+        definition.abilities = vec![round4_triggered(TriggerExpr::CardDiscarded {
+            filter: Some(lorcana_core::expression::values::DiscardedCardFilter {
+                kind: None,
+                classifications: None,
+                name: Some(lorcana_core::expression::values::NameFilter {
+                    name: "x".to_owned(),
+                    mode: NameMatchMode::AnyNameOf(Box::new(ReferenceExpr::Source)),
+                }),
+            }),
+            player: Some(PlayerRef::OwnerOf(BindingId::new("its_item").expect("valid"))),
+        })];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(
+            codes(&diagnostics),
+            vec![DiagnosticCode::InvalidTriggerScope, DiagnosticCode::InvalidTriggerScope],
+            "a binding-derived owner and a reference-derived name never resolve"
+        );
+    }
+
+    #[test]
+    fn played_card_trigger_filters_reject_derived_names_and_accept_the_source_relation() {
+        let mut definition = item();
+        definition.abilities = vec![round4_triggered(TriggerExpr::CardPlayed {
+            kind: KindFilter::Item,
+            player: PlayerRef::You,
+            filter: Some(lorcana_core::expression::values::PlayedCardFilter {
+                source: lorcana_core::expression::values::PlayedCardSource::OtherThanSource,
+                classifications: None,
+                name: Some(lorcana_core::expression::values::NameFilter {
+                    name: "x".to_owned(),
+                    mode: NameMatchMode::AnyNameOf(Box::new(ReferenceExpr::Source)),
+                }),
+                cost: None,
+                play: None,
+            }),
+        })];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope],
+            "a reference-derived name can never match a played card"
+        );
+
+        let mut definition = item();
+        definition.abilities = vec![round4_triggered(TriggerExpr::CardPlayed {
+            kind: KindFilter::Item,
+            player: PlayerRef::You,
+            filter: Some(lorcana_core::expression::values::PlayedCardFilter {
+                source: lorcana_core::expression::values::PlayedCardSource::OtherThanSource,
+                classifications: None,
+                name: None,
+                cost: None,
+                play: None,
+            }),
+        })];
+        assert!(
+            validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
+            "'whenever you play another item' is a valid play trigger"
+        );
+    }
+
+    fn a_player_lore_condition(player: PlayerRef) -> ConditionExpr {
+        ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::PlayerLore(player)),
+            op: ComparisonOp::Greater,
+            right: Box::new(ValueExpr::PlayerLore(PlayerRef::You)),
+        })
+    }
+
+    #[test]
+    fn player_lore_values_reject_multi_player_scopes() {
+        for player in [PlayerRef::Opponent, PlayerRef::Any] {
+            let mut definition = character();
+            definition.abilities = vec![round4_triggered(TriggerExpr::ThisCardPlayed)];
+            definition.abilities[0] = AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                name: Some("ROUND FOUR".to_owned()),
+                text: None,
+                trigger: TriggerExpr::ThisCardPlayed,
+                triggers: Vec::new(),
+                origin: None,
+                condition: Some(a_player_lore_condition(player.clone())),
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::Sequence(vec![]),
+                usage_policy: UsagePolicy::default(),
+            }));
+            let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+            assert_eq!(
+                codes(&diagnostics),
+                vec![DiagnosticCode::InvalidValuePlayerScope],
+                "{player:?} cannot resolve to one player"
+            );
+        }
+
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ROUND FOUR".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            triggers: Vec::new(),
+            origin: None,
+            condition: Some(a_player_lore_condition(PlayerRef::Iterated)),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::default(),
+        }))];
+        assert!(
+            validate_references(Path::new("cards/x.ron"), &definition).is_empty(),
+            "You and the iterated player are legal in player-lore values"
+        );
     }
 
     #[test]

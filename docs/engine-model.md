@@ -43,6 +43,7 @@ GameState
 ├── active modifiers
 ├── generated effects
 ├── in-progress challenge
+├── challenged-this-turn defenders
 ├── bag
 ├── resolution continuations
 ├── event log
@@ -391,6 +392,12 @@ triggers resolve from the bag first, then the machine ends `ThisTurn`
 effects (CR 3.4.1.2) and resolves any triggers the expiry caused, and the
 final game-state check runs before the turn advances. The state layer's
 boundary sweep remains as a backstop for effects created during the phase.
+
+The turn advance also clears the per-turn challenge record: the set of
+objects that were challenged this turn as the defender of a declared
+challenge (CR 4.6.4), which `StateFilter::ChallengedThisTurn` reads for
+"was challenged this turn" wordings. Only defenders are recorded — the
+printed wordings so far ask who **was challenged**, not who challenged.
 
 Duration evaluation is a distinct predicate from current application: a
 `DuringNextTurn` modifier applies nothing between its creation and its

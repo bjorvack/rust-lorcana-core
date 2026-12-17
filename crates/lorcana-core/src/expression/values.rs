@@ -527,6 +527,10 @@ pub enum ValueExpr {
         /// Whose characteristic.
         of: Box<ReferenceExpr>,
     },
+    /// A player's current lore total. Only single-player scopes are legal —
+    /// `You`, and `Iterated` inside per-player iteration — because a
+    /// multi-player scope has no single answer; anything else fails loudly.
+    PlayerLore(PlayerRef),
     /// The damage currently on the referenced objects, summed. Every
     /// referenced card must be in play; damage is not a modifiable
     /// characteristic, so it stays outside [`Characteristic`].
@@ -1035,6 +1039,9 @@ pub enum StateFilter {
     Damaged,
     /// Has no damage on it.
     Undamaged,
+    /// Was challenged this turn as the defender of a declared challenge
+    /// (CR 4.6.4); the turn boundary clears the participation record.
+    ChallengedThisTurn,
 }
 
 /// Position on a stack of cards.
@@ -1086,10 +1093,16 @@ pub enum PlayOptionFilter {
 
 /// Filters on a played card beyond its kind and actor. All configured
 /// filters must match the played card's definition, except `play`, which
-/// reads the play's recorded option provenance.
+/// reads the play's recorded option provenance, and `source`, which reads
+/// the event's source relation.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayedCardFilter {
+    /// How the played card relates to the trigger's source, encoding
+    /// "whenever you play another item" wordings. `Any` is the default and
+    /// is omitted from canonical card files.
+    #[serde(default, skip_serializing_if = "PlayedCardSource::is_any")]
+    pub source: PlayedCardSource,
     /// Required classifications, all of which must match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub classifications: Option<Vec<Classification>>,
@@ -1104,6 +1117,27 @@ pub struct PlayedCardFilter {
     /// cost — matches no filter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub play: Option<PlayOptionFilter>,
+}
+
+/// How a played card must relate to the trigger's source object.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PlayedCardSource {
+    /// Any played card may match.
+    #[default]
+    Any,
+    /// The card carrying the ability itself was played.
+    Source,
+    /// A card other than the source was played.
+    OtherThanSource,
+}
+
+impl PlayedCardSource {
+    /// Whether the relation is the default any-play relation, so canonical
+    /// card files omit it.
+    #[must_use]
+    pub const fn is_any(source: &Self) -> bool {
+        matches!(source, Self::Any)
+    }
 }
 
 /// A bound-group membership filter for queries.
@@ -1373,6 +1407,23 @@ pub struct MovedCardFilter {
     pub kind: Option<KindFilter>,
 }
 
+/// Filters identifying the discarded card: its definition kind and printed
+/// definition. A discarded card leaves play-less zones with its instance
+/// but no object, so there is no live state and no keyword snapshot to
+/// read — only printed data.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct DiscardedCardFilter {
+    /// The discarded card's definition kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<KindFilter>,
+    /// Printed classifications the discarded card must have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifications: Option<Vec<Classification>>,
+    /// A printed-name filter the discarded card must satisfy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<NameFilter>,
+}
+
 /// When an ability triggers. Independent trigger conditions are separate
 /// `TriggerExpr` values, not one compound predicate.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1471,6 +1522,21 @@ pub enum TriggerExpr {
         card: Option<Box<CardQuery>>,
         /// Who must have removed the damage, relative to the trigger
         /// controller. `None` preserves the any-remover meaning.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+    },
+    /// A card was discarded from a hand. One event is recorded per
+    /// discarded card, so a batch discard is one trigger opportunity per
+    /// card. The `player` scope resolves against the discarded card's
+    /// owner — the player whose hand the card left — not the event's
+    /// controller, which names the discarding effect's controller.
+    CardDiscarded {
+        /// Printed-kind, classification, or name filters on the discarded
+        /// card.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter: Option<DiscardedCardFilter>,
+        /// Whose discard counts, relative to the trigger controller. `None`
+        /// matches any owner.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         player: Option<PlayerRef>,
     },

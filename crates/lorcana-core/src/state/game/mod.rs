@@ -426,6 +426,10 @@ pub struct GameState {
     /// The challenge currently in progress, from its declaration to its end
     /// step (CR 4.6.4-4.6.7); `None` outside that window.
     pub challenge: Option<ActiveChallenge>,
+    /// Objects that were challenged this turn as the defender of a
+    /// declared challenge (CR 4.6.4), read by "was challenged this turn"
+    /// wordings; cleared when the turn advances.
+    pub challenged_this_turn: BTreeSet<ObjectInstanceId>,
     /// Committed events and the event sequence within the turn.
     pub events: EventLog,
     /// Seeded random source.
@@ -457,6 +461,7 @@ impl GameState {
             zones,
             ability_instances: BTreeMap::new(),
             challenge: None,
+            challenged_this_turn: BTreeSet::new(),
             durations: DurationRegistry {
                 generated: BTreeMap::new(),
                 replacements: BTreeMap::new(),

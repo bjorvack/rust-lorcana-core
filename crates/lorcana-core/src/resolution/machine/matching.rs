@@ -3,8 +3,8 @@
 
 use crate::expression::effects::ObjectRef;
 use crate::expression::values::{
-    CardQuery, ChallengeDeclarationParticipation, EventKind, KindFilter, PlayedCardFilter,
-    PlayerRef, ReferenceExpr,
+    CardQuery, ChallengeDeclarationParticipation, DiscardedCardFilter, EventKind, KindFilter,
+    NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef, ReferenceExpr,
 };
 use crate::resolution::error::ResolutionError;
 use crate::state::{CardInstanceId, EvalScope, GameState, ObjectInstanceId, PlayerId};
@@ -329,9 +329,22 @@ pub(super) fn event_matches_trigger(
                 Some(source) => Ok(event.source == Some(source)),
             }
         }
-        TriggerExpr::CardPlayed { kind, player, filter } => {
-            card_played_trigger_matches(state, event, *kind, player, filter.as_ref(), controller)
-        }
+        TriggerExpr::CardPlayed { kind, player, filter } => card_played_trigger_matches(
+            state,
+            event,
+            *kind,
+            player,
+            filter.as_ref(),
+            source,
+            controller,
+        ),
+        TriggerExpr::CardDiscarded { filter, player } => card_discarded_trigger_matches(
+            state,
+            event,
+            filter.as_ref(),
+            player.as_ref(),
+            controller,
+        ),
         TriggerExpr::CharacterQuested { card, player } => quest_trigger_matches(
             event,
             card.as_deref(),
@@ -435,20 +448,37 @@ pub(super) fn event_matches_trigger(
     }
 }
 
-/// Whether a play event satisfies a `CardPlayed` trigger's player scope and
-/// kind/play-option/classification filters.
+/// Whether a play event satisfies a `CardPlayed` trigger's player scope,
+/// source relation, and kind/play-option/classification filters.
 fn card_played_trigger_matches(
     state: &GameState,
     event: &crate::state::events::EventRecord,
     kind: KindFilter,
     player: &PlayerRef,
     filter: Option<&PlayedCardFilter>,
+    source: Option<ObjectInstanceId>,
     controller: PlayerId,
 ) -> Result<bool, ResolutionError> {
     if event.kind != EventKind::PlayedCard {
         return Ok(false);
     }
     if !trigger_player_matches(state, event.controller, controller, player)? {
+        return Ok(false);
+    }
+    // The source relation compares the event's source — the in-play object
+    // the play created — with the watching ability's object, so "another
+    // item" excludes the watcher's own play. A trigger without a source
+    // (a floating generated trigger with no bound source) can never
+    // establish the relation, so Source/OtherThanSource match nothing
+    // instead of matching everything.
+    let played_by_source = source.is_some() && event.source == source;
+    let relation = filter.map_or(PlayedCardSource::Any, |filter| filter.source);
+    let source_matches = match relation {
+        PlayedCardSource::Any => true,
+        PlayedCardSource::Source => played_by_source,
+        PlayedCardSource::OtherThanSource => source.is_some() && !played_by_source,
+    };
+    if !source_matches {
         return Ok(false);
     }
     // The play-option filter reads event provenance, not the
@@ -593,6 +623,62 @@ fn played_card_matches(
     }
     if let Some(cost) = filter.cost {
         return Ok(cost.op.holds(i64::from(definition.cost), i64::from(cost.value)));
+    }
+    Ok(true)
+}
+
+/// Whether a discard event satisfies the owner scope and the
+/// discarded-card filters. "Whose discard" reads the discarded card's
+/// owner — the player whose hand the card left — not the event's
+/// controller, which names the discarding effect's controller (mirroring
+/// the damage victim's owner scope).
+fn card_discarded_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    filter: Option<&DiscardedCardFilter>,
+    player: Option<&PlayerRef>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::CardDiscarded {
+        return Ok(false);
+    }
+    let Some(discarded) = event.affected_cards.first() else { return Ok(false) };
+    let Some(instance) = state.instances.get(discarded) else { return Ok(false) };
+    if let Some(player) = player {
+        if !trigger_player_matches(state, instance.owner, controller, player)? {
+            return Ok(false);
+        }
+    }
+    let Some(filter) = filter else { return Ok(true) };
+    if let Some(kind) = filter.kind {
+        if !state.kind_matches(&instance.definition_id, kind) {
+            return Ok(false);
+        }
+    }
+    let Some(definition) = state.definitions.get(&instance.definition_id) else {
+        return Ok(false);
+    };
+    if let Some(required) = &filter.classifications {
+        let has_all = required
+            .iter()
+            .all(|wanted| definition.classifications.iter().any(|have| have == wanted));
+        if !has_all {
+            return Ok(false);
+        }
+    }
+    if let Some(name) = &filter.name {
+        let matched = match &name.mode {
+            NameMatchMode::PrintedName => definition.name.matches_printed_name(&name.name),
+            NameMatchMode::AnyName => definition.name.matches_any_name(&name.name),
+            NameMatchMode::AnyNameOf(_) => {
+                return Err(ResolutionError::Unsupported(
+                    "reference-derived names are not valid in discarded-card trigger filters",
+                ));
+            }
+        };
+        if !matched {
+            return Ok(false);
+        }
     }
     Ok(true)
 }

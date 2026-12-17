@@ -13,8 +13,8 @@ use lorcana_core::expression::cost::{
 use lorcana_core::expression::effects::{EffectExpr, ObjectRef};
 use lorcana_core::expression::values::{
     ComparisonOp, ConditionExpr, EventKind, KindFilter, NameFilter, NameMatchMode,
-    PlayOptionFilter, PlayedCardFilter, PlayerRef, Predicate, PrintedCostFilter, TriggerExpr,
-    UsagePolicy, ValueExpr, Zone,
+    PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter,
+    TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::expression::Keyword;
 use lorcana_core::schema::CardDefinition;
@@ -195,7 +195,13 @@ fn play_kind_trigger_scopes_matching_to_the_configured_player() {
 
 #[test]
 fn play_trigger_filters_match_printed_name_classification_and_cost() {
-    let empty = PlayedCardFilter { classifications: None, name: None, cost: None, play: None };
+    let empty = PlayedCardFilter {
+        source: PlayedCardSource::Any,
+        classifications: None,
+        name: None,
+        cost: None,
+        play: None,
+    };
     let anna = character("anna-test", "Anna", "Test", 1, [1, 2, 1], vec![]);
     let elsa = character("elsa-test", "Elsa", "Test", 1, [1, 2, 1], vec![]);
     let name_filter = PlayedCardFilter {
@@ -244,6 +250,7 @@ fn play_trigger_cost_filter_ignores_free_payment() {
     let mut costly = character("costly-free", "Costly", "Test", 3, [1, 2, 1], vec![]);
     costly.play_options = vec![PlayOption { kind: PlayOptionKind::Free, cost: CostExpr::None }];
     let filter = PlayedCardFilter {
+        source: PlayedCardSource::Any,
         classifications: None,
         name: None,
         cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 }),
@@ -397,6 +404,7 @@ fn shift_floodborn_watcher() -> CardDefinition {
                 kind: KindFilter::Character,
                 player: PlayerRef::You,
                 filter: Some(PlayedCardFilter {
+                    source: PlayedCardSource::Any,
                     classifications: Some(vec![Classification::from_unchecked(
                         "Floodborn".to_owned(),
                     )]),
@@ -613,6 +621,7 @@ fn a_played_via_filter_distinguishes_sung_plays() {
                     kind: KindFilter::Song,
                     player: PlayerRef::You,
                     filter: Some(PlayedCardFilter {
+                        source: PlayedCardSource::Any,
                         classifications: None,
                         name: None,
                         cost: None,

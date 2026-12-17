@@ -157,6 +157,7 @@ impl Resolver {
     ) -> Result<i64, ResolutionError> {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context)
+            .with_iterated(context.iterated_player)
             .with_proposed_event(context.proposed_event.as_ref());
         Ok(state.evaluate_value_with(expr, &scope)?)
     }
@@ -169,6 +170,7 @@ impl Resolver {
     ) -> Result<bool, ResolutionError> {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context)
+            .with_iterated(context.iterated_player)
             .with_proposed_event(context.proposed_event.as_ref());
         Ok(state.evaluate_condition_with(condition, &scope)?)
     }

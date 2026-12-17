@@ -264,7 +264,17 @@ The legacy `guard` and `resolution_condition` fields are version-1 input only. A
 
 `trigger` is the primary trigger and `triggers` lists additional ones. Each occurrence is an independent trigger opportunity of the same named ability, so "when you play this character and whenever she quests" is one ability. Listing the same trigger twice fails with `duplicate-ability-trigger`.
 
-Triggers are typed event predicates (see [expression semantics](expression-semantics.md#trigger-semantics)). A `CardPlayed` trigger's filter can also require the named play option the play used (`play: Some(Shift)` encodes "if you used Shift to play them"), and `ObjectReadied` triggers fire when the source card is readied, scoped to who readied it. Damage is watchable the same way: `CharacterDamaged { card, victim }` fires on `DamageDealt` events (the `victim` scope reads the damaged card's **owner**, because the event's controller is the damage source's controller), and `DamageRemoved { card, player }` fires on `DamageRemoved` events, whose controller is the remover. On both, `card` accepts only `Source`/`ThisCard` — anything else is rejected with `invalid-trigger-scope` because it could never match.
+Triggers are typed event predicates (see [expression semantics](expression-semantics.md#trigger-semantics)). A `CardPlayed` trigger's filter can also require the named play option the play used (`play: Some(Shift)` encodes "if you used Shift to play them") or exclude the watching card itself (`source: OtherThanSource` encodes "whenever you play **another** item"), and `ObjectReadied` triggers fire when the source card is readied, scoped to who readied it. Damage is watchable the same way: `CharacterDamaged { card, victim }` fires on `DamageDealt` events (the `victim` scope reads the damaged card's **owner**, because the event's controller is the damage source's controller), and `DamageRemoved { card, player }` fires on `DamageRemoved` events, whose controller is the remover. On both, `card` accepts only `Source`/`ThisCard` — anything else is rejected with `invalid-trigger-scope` because it could never match. Discards are watchable with `CardDiscarded { filter, player }`: the `player` scope reads the discarded card's **owner** (the event's controller is the discarding effect), and the filter matches printed data only.
+
+### "Leaves play" wordings
+
+Banishments record `EventKind::Banished` (or `CharacterBanishedInChallenge`
+in a challenge), which `CardLeftPlay` deliberately does **not** match.
+"When X leaves play" is therefore encoded as one ability with two
+independent trigger occurrences — `CharacterBanished(source: Source)` plus
+`CardLeftPlay(card: Some(Source))` — as `cards/merlin-crab.ron` does.
+Folding banishment into `CardLeftPlay` is **not** wanted: existing dual
+encodings would double-fire on every banishment.
 
 ### Static targets and play restrictions
 
@@ -304,6 +314,12 @@ list must be non-empty (`empty-keyword-grant`).
 ### Named selectors and inline selections
 
 Wherever a `CardQuery` appears, RON accepts either an explicit `CardQuery(..)` or a named selector: `AnyCharacter`, `YourCharacter`, `OpposingCharacter`, `YourHand`, `YourDeck`, `YourDiscardItems` (`NamedSelector`). The loader expands the name to the explicit query, so the engine only sees explicit queries. When a query equals a selector's expansion, serialization writes the selector name back, which keeps ownership words visible in canonical card files.
+
+A query over in-play characters can carry a `state` filter: `Ready`,
+`Exerted`, `Damaged`, `Undamaged`, or `ChallengedThisTurn` (the character
+was the defender of a challenge declared this turn — "Banish chosen
+character who was challenged this turn"). State filters read live object
+state, so they require the queried cards to be in play.
 
 A single-target effect may take `target: Select(CardSelection(..))` directly. The selection is its own single-use binding and cannot be referenced later; reuse across steps still goes through `Select(selection: .., bind: "name")` and `Referenced(Binding("name"))`.
 

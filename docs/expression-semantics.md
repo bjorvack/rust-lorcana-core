@@ -149,6 +149,8 @@ Count(CardQuery)
 CountDistinct(projection, group)
 Sum(projection, group)
 Stat(characteristic, reference)
+DamageOn(reference)
+PlayerLore(player)
 BoundValue(binding)
 ActualOutcome(effect, metric)
 EventCount(EventQuery)
@@ -159,6 +161,15 @@ Subtract(a, b)
 Max(a, b)
 Min(a, b)
 ```
+
+`PlayerLore(player)` reads a player's current lore total. Only
+single-player scopes are legal: `You` (the evaluating controller) and, inside
+per-player iteration, `Iterated` — the encoding of "each opponent with more
+lore than you" is a `ValueComparison` of `PlayerLore(Iterated)` against
+`PlayerLore(You)` inside `ForEachPlayer`. Conditions and values inside
+per-player iteration resolve `Iterated` to the player whose clauses are
+running. A multi-player scope (`Opponent`, `Any`) or a binding-derived owner
+has no single answer: validation rejects it, and evaluation fails loudly.
 
 `ProposedEventAmount` reads the amount of the event a replacement is
 rewriting ("remove **that much** damage"). It exists only inside a
@@ -515,7 +526,14 @@ Songs are actions, so the `Action` filter includes them while the `Song`
 filter narrows to songs only. `filter` may additionally require printed
 classifications, a printed-name match, a printed-cost comparison, or the
 named play option the play used (`PlayedCardFilter.play`, a
-`PlayOptionFilter` family: normal, Shift, Sing, free). The play option is
+`PlayOptionFilter` family: normal, Shift, Sing, free). The filter can also
+require the played card's relation to the watching object
+(`PlayedCardFilter.source`): `OtherThanSource` encodes "whenever you play
+**another** item" — the played event's source is the in-play object the
+play created, so the watcher's own play never matches. A trigger without a
+source object (a floating generated trigger with no bound source) can never
+establish that relation, so `Source` and `OtherThanSource` match nothing
+rather than everything. The play option is
 recorded on the `PlayedCard` event as provenance (CR 4.3.2.2), so "if you
 used Shift to play them" is an event filter, not a payment query —
 `WasPaymentUsed(AlternateCost)` cannot distinguish Shift from Sing. Cost
@@ -589,6 +607,19 @@ play" is `from: Play, to: Hand`, other-than-source, owner `You`, kind
 `Character`. Trigger scopes never see resolution bindings or per-player
 iteration, so `OwnerOf` and `Iterated` player references are validation
 errors in every trigger scope.
+
+Discards are watchable too: `TriggerExpr::CardDiscarded { filter, player
+}` matches a `CardDiscarded` event, one per discarded card, so a batch
+discard of N cards is N trigger opportunities. The `player` scope resolves
+against the discarded card's **owner** — the player whose hand the card
+left — because the event's controller names the discarding effect (the
+same separation as the damage victim's scope). The optional
+`DiscardedCardFilter` reads only printed data (definition kind,
+classifications, name): a discarded card keeps its instance but has no
+object, so there is no live state and no keyword snapshot to read.
+Discards that a payment plan applies as a **cost** record no
+`CardDiscarded` event today (only `PaymentApplied`), so a discard trigger
+observes effect discards, not cost discards.
 
 Independent trigger clauses are separate trigger occurrences of one
 `TriggeredAbility`: `trigger` plus the entries of `triggers`. A John

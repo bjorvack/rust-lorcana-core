@@ -1679,3 +1679,172 @@ mod state_primitive_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod player_value_and_state_filter_tests {
+    //! Player-lore values and the challenged-this-turn state filter.
+
+    use super::*;
+    use crate::expression::values::{ConditionExpr, Predicate, StateFilter};
+    use crate::schema::{CardDefinition, CardName, Ink, InkSet};
+    use crate::state::player::Player;
+    use crate::state::Visibility;
+
+    fn character(id: &str) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "1".to_string(),
+                strength: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn two_characters_in_play() -> (GameState, ObjectInstanceId, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let def = character("test-bear");
+        state.add_definition(def.clone());
+        let mut cards = Vec::new();
+        for owner in [PlayerId::new(1), PlayerId::new(2)] {
+            let card = state.create_instance(def.id.clone(), owner).expect("create");
+            state
+                .place_card(card, Zone::Play, owner, Visibility::FaceUp, Some(owner))
+                .expect("play");
+            cards.push(state.object_for_instance(card).expect("object"));
+        }
+        (state, cards[0], cards[1])
+    }
+
+    fn value_in_context(
+        state: &GameState,
+        expr: &ValueExpr,
+        controller: PlayerId,
+    ) -> Result<i64, GameStateError> {
+        state.evaluate_value_in_context(expr, None, None, controller, &ResolutionContext::new())
+    }
+
+    #[test]
+    fn player_lore_reads_the_controller_and_the_iterated_player() {
+        let (mut state, _, _) = two_characters_in_play();
+        state.gain_lore(PlayerId::new(1), 7).expect("lore");
+        state.gain_lore(PlayerId::new(2), 3).expect("lore");
+
+        let you = ValueExpr::PlayerLore(PlayerRef::You);
+        assert_eq!(
+            value_in_context(&state, &you, PlayerId::new(1)).expect("you"),
+            7,
+            "You reads the evaluating controller's lore"
+        );
+
+        let iterated = ValueExpr::PlayerLore(PlayerRef::Iterated);
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1))
+            .with_iterated(Some(PlayerId::new(2)));
+        assert_eq!(
+            state.evaluate_value_with(&iterated, &scope).expect("iterated"),
+            3,
+            "Iterated reads the per-player iteration's player"
+        );
+    }
+
+    #[test]
+    fn player_lore_fails_loudly_without_one_player() {
+        let (state, _, _) = two_characters_in_play();
+        for player in [PlayerRef::Opponent, PlayerRef::Any] {
+            let error =
+                value_in_context(&state, &ValueExpr::PlayerLore(player.clone()), PlayerId::new(1))
+                    .expect_err("multi-player scopes have no single answer");
+            assert!(
+                matches!(error, GameStateError::UnsupportedValue(_)),
+                "{player:?} must fail loudly"
+            );
+        }
+        let error =
+            value_in_context(&state, &ValueExpr::PlayerLore(PlayerRef::Iterated), PlayerId::new(1))
+                .expect_err("iterated needs per-player iteration");
+        assert!(matches!(error, GameStateError::UnsupportedValue(_)));
+    }
+
+    #[test]
+    fn a_player_lore_comparison_compares_two_players() {
+        let (mut state, _, _) = two_characters_in_play();
+        state.gain_lore(PlayerId::new(1), 5).expect("lore");
+        state.gain_lore(PlayerId::new(2), 6).expect("lore");
+        let condition = ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::PlayerLore(PlayerRef::Iterated)),
+            op: crate::expression::values::ComparisonOp::Greater,
+            right: Box::new(ValueExpr::PlayerLore(PlayerRef::You)),
+        });
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1))
+            .with_iterated(Some(PlayerId::new(2)));
+        assert!(
+            state.evaluate_condition_with(&condition, &scope).expect("condition"),
+            "the iterated opponent with 6 lore has more than you with 5"
+        );
+    }
+
+    #[test]
+    fn the_challenged_this_turn_filter_reads_the_defender_set_and_clears() {
+        let (mut state, mine, theirs) = two_characters_in_play();
+        state.challenged_this_turn.insert(theirs);
+
+        let challenged_query = CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: Some(StateFilter::ChallengedThisTurn),
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        };
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
+        let matched = state.matching_cards(&challenged_query, &scope).expect("match");
+        assert_eq!(
+            matched,
+            vec![state
+                .objects
+                .get(&theirs)
+                .and_then(crate::state::stack::Object::top_instance)
+                .expect("defender card")],
+            "only the defender challenged this turn matches"
+        );
+
+        let source_condition =
+            ConditionExpr::Predicate(Predicate::SourceState(StateFilter::ChallengedThisTurn));
+        let defender_scope =
+            crate::state::EvalScope::state_only(Some(theirs), None, PlayerId::new(1));
+        assert!(
+            state.evaluate_condition_with(&source_condition, &defender_scope).expect("condition"),
+            "the defender's own state predicate holds"
+        );
+        let other_scope = crate::state::EvalScope::state_only(Some(mine), None, PlayerId::new(1));
+        assert!(
+            !state.evaluate_condition_with(&source_condition, &other_scope).expect("condition"),
+            "a character not challenged this turn does not hold"
+        );
+
+        state.advance_turn().expect("turn 2");
+        let matched = state.matching_cards(&challenged_query, &scope).expect("match");
+        assert!(matched.is_empty(), "the turn boundary clears the challenged-this-turn record");
+    }
+}

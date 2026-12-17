@@ -30,6 +30,7 @@ impl GameState {
         self.turn.active_player = new_active;
         self.turn.number += 1;
         self.turn.phase = TurnPhase::StartOfTurn;
+        self.challenged_this_turn.clear();
         self.expire_modifiers()?;
         self.expire_rule_modifiers()?;
         self.expire_permission_modifiers()?;

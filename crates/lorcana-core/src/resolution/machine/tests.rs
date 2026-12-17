@@ -3915,8 +3915,8 @@ mod trigger_and_bag_tests {
     use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
         BanishedCardFilter, BanishedCardSource, CardQuery, ComparisonOp, EventQuery, KindFilter,
-        MovedCardFilter, MovedCardSource, NameFilter, NameMatchMode, PlayedCardFilter, Predicate,
-        TriggerExpr, UsagePolicy,
+        MovedCardFilter, MovedCardSource, NameFilter, NameMatchMode, PlayedCardFilter,
+        PlayedCardSource, Predicate, TriggerExpr, UsagePolicy,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -5240,6 +5240,7 @@ mod trigger_and_bag_tests {
         // "Whenever you play a song named X": the actor scope and the
         // provenance filters both gate the trigger.
         let filter = PlayedCardFilter {
+            source: PlayedCardSource::Any,
             classifications: None,
             name: Some(NameFilter {
                 name: "test song".to_string(),
@@ -5307,6 +5308,257 @@ mod trigger_and_bag_tests {
         let watcher = state.object_for_instance(held).expect("watcher object");
         let mut resolver = Resolver::for_effect(gain(0), context_for(watcher));
         assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    /// Discards one card from `owner`'s hand through an effect controlled
+    /// by player 1, recording a `CardDiscarded` event whose controller is
+    /// the discarding effect — not the card's owner.
+    fn discard_through_effect(
+        state: &mut GameState,
+        source: ObjectInstanceId,
+        owner: &PlayerRef,
+        count: usize,
+    ) {
+        let mut resolver = Resolver::for_effect(
+            EffectExpr::Discard {
+                selection: Box::new(CardSelection {
+                    query: CardQuery {
+                        zone: Zone::Hand,
+                        owner: owner.clone(),
+                        card_type: KindFilter::Any,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        keyword: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    },
+                    quantity: Quantity::Exactly(u32::try_from(count).expect("count")),
+                    chooser: Chooser::Specific(owner.clone()),
+                    visibility: SelectionVisibility::PrivateToChooser,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: None,
+            },
+            context_for(source),
+        );
+        let outcome = resolver.run(state).expect("runs to the discard choice");
+        if matches!(outcome, ResolutionOutcome::AwaitingChoice(_)) {
+            let zone_owner = match owner {
+                PlayerRef::You => PlayerId::new(1),
+                PlayerRef::Opponent => PlayerId::new(2),
+                _ => panic!("test driver scopes discards to You or Opponent"),
+            };
+            let hand: Vec<CardInstanceId> =
+                state.zones.cards_in_zone(Zone::Hand, zone_owner).expect("hand").to_vec();
+            resolver.submit_cards(&hand[..count]).expect("choose the discarded cards");
+            resolver.run(state).expect("the discard completes");
+        }
+    }
+
+    /// Deals a fresh card of `definition` to `owner`'s hand.
+    fn deal_to_hand(
+        state: &mut GameState,
+        definition: &CardDefinition,
+        owner: PlayerId,
+    ) -> CardInstanceId {
+        state.add_definition(definition.clone());
+        let card = state.create_instance(definition.id.clone(), owner).expect("create hand card");
+        state.place_card(card, Zone::Hand, owner, Visibility::FaceDown, None).expect("deal");
+        card
+    }
+
+    #[test]
+    fn a_discard_trigger_scopes_to_the_discarded_cards_owner() {
+        // "Whenever your opponent discards a card": whose discard is read
+        // from the discarded card's owner, because the event's controller
+        // names the discarding effect (CR 4.6.6-style actor separation).
+        let watcher_def = watcher_with(
+            TriggerExpr::CardDiscarded { filter: None, player: Some(PlayerRef::Opponent) },
+            gain(1),
+        );
+        let (mut state, held, _bear) = hand_state(watcher_def.clone());
+        let watcher = watcher_in_play(&mut state, held);
+        deal_to_hand(
+            &mut state,
+            &definition_with_trigger("test-losing", None, None, UsagePolicy::Unlimited, gain(0)),
+            PlayerId::new(2),
+        );
+
+        discard_through_effect(&mut state, watcher, &PlayerRef::Opponent, 1);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+
+        // The same trigger does not count a discard from player 1's own
+        // hand: the discarded card's owner is not the opponent.
+        let (mut state, held, _bear) = hand_state(watcher_def);
+        let watcher = watcher_in_play(&mut state, held);
+        deal_to_hand(
+            &mut state,
+            &definition_with_trigger("test-own", None, None, UsagePolicy::Unlimited, gain(0)),
+            PlayerId::new(1),
+        );
+        discard_through_effect(&mut state, watcher, &PlayerRef::You, 1);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "an opponent-scoped discard trigger ignores the controller's own discard"
+        );
+
+        // Without a scope, any owner's discard counts.
+        let (mut state, held, _) = hand_state(watcher_with(
+            TriggerExpr::CardDiscarded { filter: None, player: None },
+            gain(1),
+        ));
+        let watcher = watcher_in_play(&mut state, held);
+        deal_to_hand(
+            &mut state,
+            &definition_with_trigger("test-any", None, None, UsagePolicy::Unlimited, gain(0)),
+            PlayerId::new(1),
+        );
+        discard_through_effect(&mut state, watcher, &PlayerRef::You, 1);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+    }
+
+    #[test]
+    fn a_discard_trigger_filter_reads_the_discarded_cards_definition() {
+        let watcher_def = watcher_with(
+            TriggerExpr::CardDiscarded {
+                filter: Some(crate::expression::values::DiscardedCardFilter {
+                    kind: Some(KindFilter::Item),
+                    classifications: None,
+                    name: None,
+                }),
+                player: Some(PlayerRef::Opponent),
+            },
+            gain(1),
+        );
+        let (mut state, held, _) = hand_state(watcher_def);
+        let watcher = watcher_in_play(&mut state, held);
+
+        // A discarded character does not satisfy the item filter.
+        let mut character_def =
+            definition_with_trigger("test-lost-bear", None, None, UsagePolicy::Unlimited, gain(0));
+        character_def.kind =
+            CardKind::Character { version: "1".to_string(), strength: 1, willpower: 1, lore: 1 };
+        deal_to_hand(&mut state, &character_def, PlayerId::new(2));
+        discard_through_effect(&mut state, watcher, &PlayerRef::Opponent, 1);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "a non-item discard does not match the kind filter"
+        );
+
+        // A discarded item matches.
+        let mut item_def =
+            definition_with_trigger("test-lost-item", None, None, UsagePolicy::Unlimited, gain(0));
+        item_def.kind = CardKind::Item;
+        deal_to_hand(&mut state, &item_def, PlayerId::new(2));
+        discard_through_effect(&mut state, watcher, &PlayerRef::Opponent, 1);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+    }
+
+    #[test]
+    fn an_other_than_source_play_trigger_excludes_its_own_play() {
+        // Maurice's Workshop shape: "Whenever you play another item". The
+        // watcher itself is an item, so its own play event exists and must
+        // be excluded by the source relation.
+        let mut watcher_def =
+            definition_with_trigger("test-workshop", None, None, UsagePolicy::Unlimited, gain(0));
+        watcher_def.kind = CardKind::Item;
+        watcher_def.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("on_another_item").expect("valid")),
+            trigger: TriggerExpr::CardPlayed {
+                kind: KindFilter::Item,
+                player: PlayerRef::You,
+                filter: Some(PlayedCardFilter {
+                    source: PlayedCardSource::OtherThanSource,
+                    classifications: None,
+                    name: None,
+                    cost: None,
+                    play: None,
+                }),
+            },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: gain(1),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let (mut state, held, _) = hand_state(watcher_def.clone());
+        let watcher = watcher_in_play(&mut state, held);
+        run_noop(&mut state, watcher);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "the workshop's own play does not match 'another item'"
+        );
+
+        // Another item's play matches.
+        let (mut state, held, _) = hand_state(watcher_def.clone());
+        let watcher = watcher_in_play(&mut state, held);
+        let mut item_def =
+            definition_with_trigger("test-item", None, None, UsagePolicy::Unlimited, gain(0));
+        item_def.kind = CardKind::Item;
+        // The played item must carry no ability of its own, so the only
+        // possible trigger is the workshop's.
+        item_def.abilities.clear();
+        let other = deal_to_hand(&mut state, &item_def, PlayerId::new(1));
+        play_held(&mut state, other);
+        run_noop(&mut state, watcher);
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+    }
+
+    #[test]
+    fn a_sourceless_other_than_source_play_trigger_never_matches() {
+        // A floating "another X" trigger with no source object can never
+        // establish the relation, so it matches nothing instead of
+        // matching every play.
+        let trigger = TriggerExpr::CardPlayed {
+            kind: KindFilter::Item,
+            player: PlayerRef::You,
+            filter: Some(PlayedCardFilter {
+                source: PlayedCardSource::OtherThanSource,
+                classifications: None,
+                name: None,
+                cost: None,
+                play: None,
+            }),
+        };
+        let (mut state, _held, _) = hand_state(definition_with_trigger(
+            "test-float",
+            None,
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        ));
+        let mut item_def = definition_with_trigger(
+            "test-played-item",
+            None,
+            None,
+            UsagePolicy::Unlimited,
+            gain(0),
+        );
+        item_def.kind = CardKind::Item;
+        let item = deal_to_hand(&mut state, &item_def, PlayerId::new(1));
+        play_held(&mut state, item);
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::PlayedCard)
+            .expect("play");
+        assert!(
+            !matching::event_matches_trigger(&state, event, &trigger, None, PlayerId::new(1))
+                .expect("match check"),
+            "a source-less other-than-source trigger matches no play"
+        );
     }
 
     /// Deals damage to one in-play object through the machine, recording

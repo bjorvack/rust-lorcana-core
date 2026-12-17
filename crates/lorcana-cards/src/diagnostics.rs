@@ -121,6 +121,10 @@ pub enum DiagnosticCode {
     /// An any-of static target lists no alternative queries, so it can
     /// never match and the modifier is a silent no-op.
     EmptyAnyOfTarget,
+    /// A player-referencing value names a player scope that cannot resolve
+    /// to a single player, such as a multi-opponent or binding-derived
+    /// scope in a player-lore value.
+    InvalidValuePlayerScope,
 }
 
 impl DiagnosticCode {
@@ -175,6 +179,7 @@ impl DiagnosticCode {
             Self::UnencodedEffect => "unencoded-effect",
             Self::ProposedEventOutsideReplacement => "proposed-event-outside-replacement",
             Self::EmptyAnyOfTarget => "empty-any-of-target",
+            Self::InvalidValuePlayerScope => "invalid-value-player-scope",
         }
     }
 }

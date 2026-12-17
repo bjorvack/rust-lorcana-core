@@ -5,6 +5,7 @@
 mod abilities;
 mod challenge;
 mod challenge_triggers;
+mod challenged_filter;
 mod durations;
 mod effect_plays;
 mod granted_triggers;

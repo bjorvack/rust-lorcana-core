@@ -943,6 +943,9 @@ impl TurnMachine {
         // "while being challenged" conditions hold for the declaration
         // triggers, the damage step, and everything between.
         candidate.challenge = Some(crate::state::game::ActiveChallenge { challenger, defender });
+        // "Was challenged this turn" wordings read the defender set, which
+        // the turn boundary clears.
+        candidate.challenged_this_turn.insert(defender);
         // CR 4.6.4.4: the challenging player exerts the challenging
         // character.
         candidate.set_object_ready_in_place(challenger, false)?;

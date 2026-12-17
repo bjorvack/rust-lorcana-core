@@ -69,6 +69,15 @@ impl GameState {
                     scope.depth + 1,
                 )
             }
+            ValueExpr::PlayerLore(player) => {
+                let player = Self::resolve_single_player(player, scope)?;
+                let lore = self
+                    .resources
+                    .lore
+                    .get(&player)
+                    .ok_or(GameStateError::UnknownPlayer(player))?;
+                Ok(i64::from(*lore))
+            }
             ValueExpr::DamageOn { of } => {
                 let objects = self.resolve_value_reference(of, scope)?;
                 objects.into_iter().try_fold(0i64, |total, object| {
@@ -148,6 +157,28 @@ impl GameState {
                     "the proposed event has no determined amount to read",
                 ))
             }
+        }
+    }
+
+    /// Resolves a player reference that must name exactly one player: the
+    /// evaluating controller for `You`, the iterated player inside
+    /// per-player iteration. A multi-player scope has no single answer, so
+    /// it fails loudly instead of guessing a player.
+    fn resolve_single_player(
+        player: &PlayerRef,
+        scope: &EvalScope<'_>,
+    ) -> Result<PlayerId, GameStateError> {
+        match player {
+            PlayerRef::You => Ok(scope.controller),
+            PlayerRef::Iterated => scope.iterated.ok_or(GameStateError::UnsupportedValue(
+                "player values cannot resolve the iterated player outside per-player iteration",
+            )),
+            PlayerRef::Opponent | PlayerRef::Any => {
+                Err(GameStateError::UnsupportedValue("player values must name a single player"))
+            }
+            PlayerRef::OwnerOf(_) => Err(GameStateError::UnsupportedValue(
+                "owner-of-binding references are not supported by player values",
+            )),
         }
     }
 
@@ -322,6 +353,9 @@ impl GameState {
                     crate::expression::values::StateFilter::Exerted => !object.ready,
                     crate::expression::values::StateFilter::Damaged => object.damage > 0,
                     crate::expression::values::StateFilter::Undamaged => object.damage == 0,
+                    crate::expression::values::StateFilter::ChallengedThisTurn => {
+                        self.challenged_this_turn.contains(&source)
+                    }
                 })
             }
             Predicate::ProposedEvent { kind, victim } => {
@@ -692,6 +726,9 @@ impl GameState {
                 crate::expression::values::StateFilter::Exerted => !game_object.ready,
                 crate::expression::values::StateFilter::Damaged => game_object.damage > 0,
                 crate::expression::values::StateFilter::Undamaged => game_object.damage == 0,
+                crate::expression::values::StateFilter::ChallengedThisTurn => {
+                    self.challenged_this_turn.contains(&object_id)
+                }
             };
             if !holds {
                 return Ok(false);
