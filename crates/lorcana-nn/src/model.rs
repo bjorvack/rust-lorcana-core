@@ -267,7 +267,9 @@ impl PlayPolicy {
         // [B, 1, E] x [B, E, A] -> [B, A]. The 1/sqrt(E) scale keeps the
         // logits O(1) (robustness to backend reduction-order noise in
         // PPO's ratio) and the pre-clamp at +-15 bounds the softmax.
-        // Padding rows score -INF so they carry no mass.
+        // Padding rows score -1e9 (not -INF): the softmax underflows to
+        // exact zeros either way, but a finite mask keeps the backward
+        // pass free of 0 * inf NaNs.
         #[expect(
             clippy::cast_precision_loss,
             reason = "the embedding width is a small constant; f32 width loss is intended"
@@ -278,7 +280,7 @@ impl PlayPolicy {
         let scores =
             projected.matmul(action_embed.transpose()).squeeze_dim::<2>(1).clamp(-15.0f32, 15.0);
         let invalid = actions.valid.clone().equal(Tensor::zeros_like(&actions.valid));
-        let masked = scores.mask_fill(invalid, f32::NEG_INFINITY);
+        let masked = scores.mask_fill(invalid, -1.0e9);
         let log_probs = log_softmax(masked.clone(), 1);
         let probs = softmax(masked, 1);
         PolicyOutput {
