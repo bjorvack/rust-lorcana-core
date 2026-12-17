@@ -29,11 +29,36 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "WISHES COME TRUE",
-                kind: Triggered,
-                text: "Whenever this character quests, you may return a character card from your discard to your hand.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("WISHES COME TRUE"),
+                text: Some("Whenever this character quests, you may return a character card from your discard to your hand."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Discard,
+                                owner: You,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -23,11 +23,12 @@ CardFile(
             "Seven Dwarfs",
         ],
         abilities: [
-            Unencoded(
-                name: "YAWN!",
-                kind: Static,
-                text: "This character enters play exerted.",
-            ),
+            Static(StaticAbility(
+                name: Some("YAWN!"),
+                text: Some("This character enters play exerted."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: EntersPlayExerted,
+            )),
         ],
     ),
 )

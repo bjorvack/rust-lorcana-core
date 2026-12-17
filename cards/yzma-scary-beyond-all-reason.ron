@@ -29,11 +29,52 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "CRUEL IRONY",
-                kind: Triggered,
-                text: "When you play this character, shuffle another chosen character card into their player\'s deck. That player draws 2 cards.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CRUEL IRONY"),
+                text: Some("When you play this character, shuffle another chosen character card into their player\'s deck. That player draws 2 cards."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: If(
+                    condition: Predicate(CardExists(CardQuery(
+                        zone: Discard,
+                        owner: Any,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    ))),
+                    then_effect: Sequence([
+                        Search(
+                            from: Zone(
+                                zone: Discard,
+                                owner: Any,
+                            ),
+                            query: CardQuery(
+                                zone: Discard,
+                                owner: Any,
+                                card_type: Character,
+                                exclude: Some(Source),
+                            ),
+                            quantity: Exactly(1),
+                            reveal: false,
+                            destination: Deck,
+                            placement: Top,
+                            destination_owner: CardOwner,
+                            enter_exerted: false,
+                            bind: Some("shuffled"),
+                        ),
+                        Shuffle(
+                            zone: Deck,
+                            owner: BoundCardOwners("shuffled"),
+                        ),
+                        Draw(
+                            player: OwnerOf("shuffled"),
+                            count: Fixed(2),
+                            bind: None,
+                        ),
+                    ]),
+                    else_effect: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

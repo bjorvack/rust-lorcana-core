@@ -17,9 +17,30 @@ CardFile(
         classifications: [],
         text: "Chosen damaged character gets +3 {S} this turn.",
         effects: [
-            Unencoded(
-                text: "Chosen damaged character gets +3 {S} this turn.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(3)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
 )

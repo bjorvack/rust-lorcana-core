@@ -29,11 +29,27 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "CHAMPION OF KUMANDRA",
-                kind: Triggered,
-                text: "Whenever this character challenges a damaged character, she takes no damage from the challenge.",
-            ),
+            Replacement(ReplacementAbility(
+                name: Some("CHAMPION OF KUMANDRA"),
+                text: Some("Whenever this character challenges a damaged character, she takes no damage from the challenge."),
+                applies_to: All([
+                    Predicate(ProposedEvent(
+                        kind: DamageDealt,
+                        victim: Some(YourCharacter),
+                    )),
+                    Predicate(ProposedEventChallenge(
+                        role: Challenger,
+                        other: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                    )),
+                ]),
+                effect: Sequence([]),
+                duration: IndefiniteWhileSourceInPlay,
+            )),
         ],
     ),
 )

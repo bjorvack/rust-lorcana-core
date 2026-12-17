@@ -22,11 +22,23 @@ CardFile(
             "Tigger",
         ],
         abilities: [
-            Unencoded(
-                name: "ENERGETIC",
-                kind: Triggered,
-                text: "Whenever you play an action, this character gets +2 {S} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("ENERGETIC"),
+                text: Some("Whenever you play an action, this character gets +2 {S} this turn."),
+                trigger: CardPlayed(
+                    kind: Action,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: ThisCard,
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

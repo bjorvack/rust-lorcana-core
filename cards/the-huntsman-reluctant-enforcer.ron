@@ -22,11 +22,35 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "CHANGE OF HEART",
-                kind: Triggered,
-                text: "Whenever this character quests, you may draw a card, then choose and discard a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CHANGE OF HEART"),
+                text: Some("Whenever this character quests, you may draw a card, then choose and discard a card."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        Discard(
+                            selection: CardSelection(
+                                query: YourHand,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

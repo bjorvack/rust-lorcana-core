@@ -22,11 +22,32 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "HUNNY POT",
-                kind: Triggered,
-                text: "Whenever this character quests, you may put a card from your hand into your inkwell facedown.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("HUNNY POT"),
+                text: Some("Whenever this character quests, you may put a card from your hand into your inkwell facedown."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: MoveCards(
+                        selection: CardSelection(
+                            query: YourHand,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Inkwell,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

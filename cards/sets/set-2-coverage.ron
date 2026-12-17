@@ -16,7 +16,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 137, 213",
             interpretation: None,
-            tests: ["alice_growinggirl_grants_support_to_others_and_conditional_lore_at_ten_strength"],
+            tests: ["set_two_behavior::alice_growinggirl_grants_support_to_others_and_conditional_lore_at_ten_strength"],
         ),
         CoverageEntry(
             id: "arthur-trained-swordsman",
@@ -37,10 +37,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 035, 207",
             interpretation: None,
-            tests: [
-                "arthur_wizards_apprentice_returns_another_character_to_gain_lore",
-                "arthur_wizards_apprentice_decline_gains_only_the_quest_lore",
-            ],
+            tests: ["set_two_behavior::arthur_wizards_apprentice_returns_another_character_to_gain_lore", "set_two_behavior::arthur_wizards_apprentice_decline_gains_only_the_quest_lore"],
         ),
         CoverageEntry(
             id: "baloo-fun-loving-bear",
@@ -60,7 +57,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 001",
             interpretation: None,
-            tests: ["bashful_hopeless_romantic_quests_only_with_another_seven_dwarfs_in_play"],
+            tests: ["set_two_behavior::bashful_hopeless_romantic_quests_only_with_another_seven_dwarfs_in_play"],
         ),
         CoverageEntry(
             id: "basil-great-mouse-detective",
@@ -70,7 +67,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 138",
             interpretation: None,
-            tests: ["basil_great_mouse_detective_draws_two_on_a_shift_play_and_not_on_a_base_play"],
+            tests: ["set_two_behavior::basil_great_mouse_detective_draws_two_on_a_shift_play_and_not_on_a_base_play"],
         ),
         CoverageEntry(
             id: "basil-of-baker-street",
@@ -110,9 +107,7 @@ CoverageMatrix(
             reference: "ROTF 070, 210",
             status: Verified,
             interpretation: None,
-            tests: [
-                "beast_relentless_readies_on_opposing_damage_and_may_be_declined",
-            ],
+            tests: ["set_two_behavior::beast_relentless_readies_on_opposing_damage_and_may_be_declined"],
         ),
         CoverageEntry(
             id: "beast-selfless-protector",
@@ -122,9 +117,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 172",
             interpretation: None,
-            tests: [
-                "beast_selfless_protector_redirects_effect_and_challenge_damage_to_itself",
-            ],
+            tests: ["set_two_behavior::beast_selfless_protector_redirects_effect_and_challenge_damage_to_itself"],
         ),
         CoverageEntry(
             id: "beast-tragic-hero",
@@ -135,7 +128,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 173",
             interpretation: None,
-            tests: ["beast_tragic_hero_start_of_turn_draws_when_undamaged_and_boosts_when_damaged"],
+            tests: ["set_two_behavior::beast_tragic_hero_start_of_turn_draws_when_undamaged_and_boosts_when_damaged"],
         ),
         CoverageEntry(
             id: "belle-bookworm",
@@ -155,7 +148,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 072",
             interpretation: None,
-            tests: ["belle_hidden_archer_makes_the_challenger_discard_their_hand"],
+            tests: ["set_two_behavior::belle_hidden_archer_makes_the_challenger_discard_their_hand"],
         ),
         CoverageEntry(
             id: "benja-guardian-of-the-dragon-gem",
@@ -175,9 +168,7 @@ CoverageMatrix(
             reference: "ROTF 096",
             status: Verified,
             interpretation: None,
-            tests: [
-                "bibbidi_bobbidi_boo_returns_a_character_and_plays_a_same_cost_character_free",
-            ],
+            tests: ["set_two_behavior::bibbidi_bobbidi_boo_returns_a_character_and_plays_a_same_cost_character_free"],
         ),
         CoverageEntry(
             id: "binding-contract",
@@ -218,7 +209,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 097",
             interpretation: None,
-            tests: ["bounce_returns_one_of_yours_to_hand_and_another_to_its_owners_hand"],
+            tests: ["set_two_behavior::bounce_returns_one_of_yours_to_hand_and_another_to_its_owners_hand"],
         ),
         CoverageEntry(
             id: "bucky-squirrel-squeak-tutor",
@@ -228,7 +219,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 073",
             interpretation: None,
-            tests: ["bucky_squirrel_squeak_tutor_shift_floodborn_play_discards_and_base_play_does_not"],
+            tests: ["set_two_behavior::bucky_squirrel_squeak_tutor_shift_floodborn_play_discards_and_base_play_does_not"],
         ),
         CoverageEntry(
             id: "card-soldiers-full-deck",
@@ -259,7 +250,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 198",
             interpretation: None,
-            tests: ["charge_grants_challenger_and_resist_until_the_turn_ends"],
+            tests: ["set_two_behavior::charge_grants_challenger_and_resist_until_the_turn_ends"],
         ),
         CoverageEntry(
             id: "cheshire-cat-always-grinning",
@@ -290,7 +281,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 175",
             interpretation: None,
-            tests: ["chief_bogo_respected_officer_damages_each_opposing_character_on_a_floodborn_play"],
+            tests: ["set_two_behavior::chief_bogo_respected_officer_damages_each_opposing_character_on_a_floodborn_play"],
         ),
         CoverageEntry(
             id: "chip-the-teacup-gentle-soul",
@@ -310,7 +301,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 002",
             interpretation: None,
-            tests: ["christopher_robin_adventurer_ready_step_gains_lore_only_with_two_other_characters"],
+            tests: ["set_two_behavior::christopher_robin_adventurer_ready_step_gains_lore_only_with_two_other_characters"],
         ),
         CoverageEntry(
             id: "cinderella-ballroom-sensation",
@@ -341,9 +332,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 177",
             interpretation: Some("THE SINGING SWORD's challenge permission has no dedicated family; it is encoded as a ChallengeReadyCharacters permission grant lasting the turn."),
-            tests: [
-                "cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_end",
-            ],
+            tests: ["set_two_behavior::cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_end"],
         ),
         CoverageEntry(
             id: "cobra-bubbles-just-a-social-worker",
@@ -374,9 +363,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 143",
             interpretation: None,
-            tests: [
-                "cogsworth_talking_clock_grants_exert_gain_lore_to_reckless_bearers_only",
-            ],
+            tests: ["set_two_behavior::cogsworth_talking_clock_grants_exert_gain_lore_to_reckless_bearers_only"],
         ),
         CoverageEntry(
             id: "croquet-mallet",
@@ -386,7 +373,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 066",
             interpretation: None,
-            tests: ["croquet_mallet_banishes_itself_to_grant_rush_for_the_turn"],
+            tests: ["set_two_behavior::croquet_mallet_banishes_itself_to_grant_rush_for_the_turn"],
         ),
         CoverageEntry(
             id: "cruella-de-vil-fashionable-cruiser",
@@ -396,7 +383,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 144",
             interpretation: None,
-            tests: ["cruella_de_vil_fashionable_cruiser_gains_evasive_only_during_her_turn"],
+            tests: ["set_two_behavior::cruella_de_vil_fashionable_cruiser_gains_evasive_only_during_her_turn"],
         ),
         CoverageEntry(
             id: "cruella-de-vil-perfectly-wretched",
@@ -416,7 +403,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 076",
             interpretation: None,
-            tests: ["daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest"],
+            tests: ["set_two_behavior::daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest"],
         ),
         CoverageEntry(
             id: "dinner-bell",
@@ -427,9 +414,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 134",
             interpretation: None,
-            tests: [
-                "dinner_bell_draws_for_damage_and_banishes_the_chosen_character",
-            ],
+            tests: ["set_two_behavior::dinner_bell_draws_for_damage_and_banishes_the_chosen_character"],
         ),
         CoverageEntry(
             id: "doc-leader-of-the-seven-dwarfs",
@@ -460,9 +445,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 106",
             interpretation: None,
-            tests: [
-                "donald_duck_not_again_gets_plus_one_lore_per_damage_on_him",
-            ],
+            tests: ["set_two_behavior::donald_duck_not_again_gets_plus_one_lore_per_damage_on_him"],
         ),
         CoverageEntry(
             id: "donald-duck-perfect-gentleman",
@@ -472,9 +455,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 077",
             interpretation: None,
-            tests: [
-                "donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw",
-            ],
+            tests: ["set_two_behavior::donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw"],
         ),
         CoverageEntry(
             id: "donald-duck-sleepwalker",
@@ -484,7 +465,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 078",
             interpretation: None,
-            tests: ["donald_duck_sleepwalker_gains_strength_when_an_action_is_played"],
+            tests: ["set_two_behavior::donald_duck_sleepwalker_gains_strength_when_an_action_is_played"],
         ),
         CoverageEntry(
             id: "dopey-always-playful",
@@ -494,9 +475,7 @@ CoverageMatrix(
             reference: "ROTF 006",
             status: Verified,
             interpretation: None,
-            tests: [
-                "dopey_always_playful_boosts_other_seven_dwarfs_until_his_controllers_next_turn",
-            ],
+            tests: ["set_two_behavior::dopey_always_playful_boosts_other_seven_dwarfs_until_his_controllers_next_turn"],
         ),
         CoverageEntry(
             id: "dr-facilier-fortune-teller",
@@ -507,7 +486,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 079",
             interpretation: None,
-            tests: ["dr_facilier_fortune_teller_denies_questing_during_the_targets_next_turn"],
+            tests: ["set_two_behavior::dr_facilier_fortune_teller_denies_questing_during_the_targets_next_turn"],
         ),
         CoverageEntry(
             id: "dr-facilier-savvy-opportunist",
@@ -527,7 +506,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 033",
             interpretation: None,
-            tests: ["dragon_gem_returns_a_support_character_from_discard_to_hand"],
+            tests: ["set_two_behavior::dragon_gem_returns_a_support_character_from_discard_to_hand"],
         ),
         CoverageEntry(
             id: "duke-weaselton-small-time-crook",
@@ -567,9 +546,7 @@ CoverageMatrix(
             reference: "ROTF 080",
             status: Verified,
             interpretation: None,
-            tests: [
-                "enchantress_gets_plus_two_strength_only_while_her_challenge_is_in_progress",
-            ],
+            tests: ["set_two_behavior::enchantress_gets_plus_two_strength_only_while_her_challenge_is_in_progress"],
         ),
         CoverageEntry(
             id: "eudora-accomplished-seamstress",
@@ -600,10 +577,7 @@ CoverageMatrix(
             reference: "ROTF 041",
             status: Verified,
             interpretation: Some("The granted banish-return is defined on the granting card so the grant can resolve its payload; the banished-victim scan reads definition abilities without an expiry check (CR 1.8.2), so the granter herself always returns when banished in a challenge, grant or not. Other bearers' grants expire with their ThisTurn duration as printed."),
-            tests: [
-                "fairy_godmother_mystic_armorer_grants_challenger_and_banish_return_for_the_turn",
-                "fairy_godmother_mystic_armorer_grant_expires_before_the_opponents_challenge",
-            ],
+            tests: ["set_two_behavior::fairy_godmother_mystic_armorer_grants_challenger_and_banish_return_for_the_turn", "set_two_behavior::fairy_godmother_mystic_armorer_grant_expires_before_the_opponents_challenge"],
         ),
         CoverageEntry(
             id: "fairy-godmother-pure-heart",
@@ -613,7 +587,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 042",
             interpretation: None,
-            tests: ["fairy_godmother_pure_heart_exerts_a_chosen_character_on_cinderella"],
+            tests: ["set_two_behavior::fairy_godmother_pure_heart_exerts_a_chosen_character_on_cinderella"],
         ),
         CoverageEntry(
             id: "falling-down-the-rabbit-hole",
@@ -623,7 +597,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 162",
             interpretation: None,
-            tests: ["falling_down_the_rabbit_hole_puts_each_players_chosen_character_into_their_inkwell"],
+            tests: ["set_two_behavior::falling_down_the_rabbit_hole_puts_each_players_chosen_character_into_their_inkwell"],
         ),
         CoverageEntry(
             id: "fang-crossbow",
@@ -634,7 +608,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 166",
             interpretation: Some("STAY BACK! prints {E}, Banish this item; the engine rejects ExertSource and BanishSource as two obligations on one object, so the cost is BanishSource alone. No observable difference: the item leaves play either way."),
-            tests: ["fang_crossbow_weakens_a_character_and_banishes_dragons"],
+            tests: ["set_two_behavior::fang_crossbow_weakens_a_character_and_banishes_dragons"],
         ),
         CoverageEntry(
             id: "felicia-always-hungry",
@@ -675,7 +649,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 082",
             interpretation: None,
-            tests: ["flynn_rider_his_own_biggest_fan_loses_lore_for_cards_in_opponents_hands"],
+            tests: ["set_two_behavior::flynn_rider_his_own_biggest_fan_loses_lore_for_cards_in_opponents_hands"],
         ),
         CoverageEntry(
             id: "four-dozen-eggs",
@@ -686,7 +660,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 163",
             interpretation: None,
-            tests: ["four_dozen_eggs_grants_resist_until_the_start_of_your_next_turn"],
+            tests: ["set_two_behavior::four_dozen_eggs_grants_resist_until_the_start_of_your_next_turn"],
         ),
         CoverageEntry(
             id: "gaston-baritone-bully",
@@ -706,7 +680,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 147",
             interpretation: None,
-            tests: ["gaston_intellectual_powerhouse_looks_at_top_three_and_may_take_one_into_hand"],
+            tests: ["set_two_behavior::gaston_intellectual_powerhouse_looks_at_top_three_and_may_take_one_into_hand"],
         ),
         CoverageEntry(
             id: "gaston-scheming-suitor",
@@ -716,7 +690,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 083",
             interpretation: None,
-            tests: ["gaston_scheming_suitor_gets_plus_three_strength_while_an_opponent_hand_is_empty"],
+            tests: ["set_two_behavior::gaston_scheming_suitor_gets_plus_three_strength_while_an_opponent_hand_is_empty"],
         ),
         CoverageEntry(
             id: "go-the-distance",
@@ -727,7 +701,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 129",
             interpretation: None,
-            tests: ["go_the_distance_readies_a_damaged_character_and_denies_questing"],
+            tests: ["set_two_behavior::go_the_distance_readies_a_damaged_character_and_denies_questing"],
         ),
         CoverageEntry(
             id: "goofy-knight-for-a-day",
@@ -747,9 +721,7 @@ CoverageMatrix(
             reference: "ROTF 009",
             status: Verified,
             interpretation: None,
-            tests: [
-                "grand_duke_boosts_only_prince_princess_king_and_queen_characters",
-            ],
+            tests: ["set_two_behavior::grand_duke_boosts_only_prince_princess_king_and_queen_characters"],
         ),
         CoverageEntry(
             id: "grand-pabbie-oldest-and-wisest",
@@ -759,9 +731,7 @@ CoverageMatrix(
             reference: "ROTF 148",
             status: Verified,
             interpretation: Some("The trigger scopes the remover (player: You); the healed-card owner half of 'from one of your characters' has no occurrence (DamageRemoved card filter supports only the source), so healing an opposing character would also queue. Documented over-coverage; tests exercise the matching branch."),
-            tests: [
-                "grand_pabbie_gains_two_lore_when_you_remove_damage",
-            ],
+            tests: ["set_two_behavior::grand_pabbie_gains_two_lore_when_you_remove_damage"],
         ),
         CoverageEntry(
             id: "gruesome-and-grim",
@@ -772,9 +742,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 062",
             interpretation: None,
-            tests: [
-                "gruesome_and_grim_plays_a_free_rush_character_and_banishes_it_at_end_of_turn",
-            ],
+            tests: ["set_two_behavior::gruesome_and_grim_plays_a_free_rush_character_and_banishes_it_at_end_of_turn"],
         ),
         CoverageEntry(
             id: "grumpy-bad-tempered",
@@ -794,9 +762,7 @@ CoverageMatrix(
             reference: "ROTF 167",
             status: Verified,
             interpretation: None,
-            tests: [
-                "gumbo_pot_exerts_itself_to_remove_one_damage_from_up_to_two_characters",
-            ],
+            tests: ["set_two_behavior::gumbo_pot_exerts_itself_to_remove_one_damage_from_up_to_two_characters"],
         ),
         CoverageEntry(
             id: "happy-good-natured",
@@ -816,7 +782,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 043",
             interpretation: None,
-            tests: ["heihei_persistent_presence_returns_to_hand_when_banished_in_a_challenge"],
+            tests: ["set_two_behavior::heihei_persistent_presence_returns_to_hand_when_banished_in_a_challenge"],
         ),
         CoverageEntry(
             id: "hercules-divine-hero",
@@ -847,9 +813,7 @@ CoverageMatrix(
             reference: "ROTF 149",
             status: Verified,
             interpretation: None,
-            tests: [
-                "hiram_flaversham_banishes_an_item_to_draw_two_on_play_and_on_quest",
-            ],
+            tests: ["set_two_behavior::hiram_flaversham_banishes_an_item_to_draw_two_on_play_and_on_quest"],
         ),
         CoverageEntry(
             id: "hold-still",
@@ -859,7 +823,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 028",
             interpretation: None,
-            tests: ["hold_still_removes_up_to_four_damage_from_a_chosen_character"],
+            tests: ["set_two_behavior::hold_still_removes_up_to_four_damage_from_a_chosen_character"],
         ),
         CoverageEntry(
             id: "honest-john-not-that-honest",
@@ -869,7 +833,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 109",
             interpretation: None,
-            tests: ["honest_john_not_that_honest_makes_each_opponent_lose_lore_on_a_floodborn_play"],
+            tests: ["set_two_behavior::honest_john_not_that_honest_makes_each_opponent_lose_lore_on_a_floodborn_play"],
         ),
         CoverageEntry(
             id: "hypnotize",
@@ -879,7 +843,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 098",
             interpretation: None,
-            tests: ["hypnotize_makes_each_opponent_discard_then_draws_a_card"],
+            tests: ["set_two_behavior::hypnotize_makes_each_opponent_discard_then_draws_a_card"],
         ),
         CoverageEntry(
             id: "im-stuck",
@@ -889,9 +853,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 063",
             interpretation: None,
-            tests: [
-                "im_stuck_exerted_target_cannot_ready_at_its_controllers_next_ready_step",
-            ],
+            tests: ["set_two_behavior::im_stuck_exerted_target_cannot_ready_at_its_controllers_next_ready_step"],
         ),
         CoverageEntry(
             id: "improvise",
@@ -909,7 +871,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 183",
             interpretation: None,
-            tests: ["jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn"],
+            tests: ["set_two_behavior::jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn"],
         ),
         CoverageEntry(
             id: "jafar-royal-vizier",
@@ -929,9 +891,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 150",
             interpretation: None,
-            tests: [
-                "james_role_model_enters_the_inkwell_exerted_when_banished",
-            ],
+            tests: ["set_two_behavior::james_role_model_enters_the_inkwell_exerted_when_banished"],
         ),
         CoverageEntry(
             id: "jasmine-heir-of-agrabah",
@@ -952,7 +912,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 044",
             interpretation: None,
-            tests: ["jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play"],
+            tests: ["set_two_behavior::jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play"],
         ),
         CoverageEntry(
             id: "judy-hopps-optimistic-officer",
@@ -963,9 +923,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 152",
             interpretation: None,
-            tests: [
-                "judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws",
-            ],
+            tests: ["set_two_behavior::judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws"],
         ),
         CoverageEntry(
             id: "king-louie-jungle-vip",
@@ -975,9 +933,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 012",
             interpretation: Some("Encoded as CharacterBanished(source: OtherThanSource); the banished-card filter has no kind field, so a banished item would also match the printed \"another character\"."),
-            tests: [
-                "king_louie_jungle_vip_removes_up_to_two_damage_when_another_character_is_banished",
-            ],
+            tests: ["set_two_behavior::king_louie_jungle_vip_removes_up_to_two_damage_when_another_character_is_banished"],
         ),
         CoverageEntry(
             id: "kronk-junior-chipmunk",
@@ -988,7 +944,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 185",
             interpretation: None,
-            tests: ["kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge"],
+            tests: ["set_two_behavior::kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge"],
         ),
         CoverageEntry(
             id: "kuzco-wanted-llama",
@@ -998,7 +954,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 045",
             interpretation: None,
-            tests: ["kuzco_wanted_llama_draws_when_banished"],
+            tests: ["set_two_behavior::kuzco_wanted_llama_draws_when_banished"],
         ),
         CoverageEntry(
             id: "lady-tremaine-imperious-queen",
@@ -1008,9 +964,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 110, 211",
             interpretation: None,
-            tests: [
-                "lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters",
-            ],
+            tests: ["set_two_behavior::lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters"],
         ),
         CoverageEntry(
             id: "lady-tremaine-overbearing-matriarch",
@@ -1020,7 +974,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 111",
             interpretation: None,
-            tests: ["lady_tremaine_overbearing_matriarch_only_richer_opponents_lose_lore"],
+            tests: ["set_two_behavior::lady_tremaine_overbearing_matriarch_only_richer_opponents_lose_lore"],
         ),
         CoverageEntry(
             id: "last-cannon",
@@ -1030,7 +984,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 202",
             interpretation: None,
-            tests: ["last_cannon_activates_to_grant_challenger_for_the_turn"],
+            tests: ["set_two_behavior::last_cannon_activates_to_grant_challenger_for_the_turn"],
         ),
         CoverageEntry(
             id: "last-stand",
@@ -1040,7 +994,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 029",
             interpretation: None,
-            tests: ["last_stand_banishes_only_a_character_challenged_this_turn"],
+            tests: ["set_two_behavior::last_stand_banishes_only_a_character_challenged_this_turn"],
         ),
         CoverageEntry(
             id: "launch",
@@ -1051,9 +1005,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 164",
             interpretation: None,
-            tests: [
-                "launch_banishes_a_chosen_item_of_yours_to_deal_five_damage",
-            ],
+            tests: ["set_two_behavior::launch_banishes_a_chosen_item_of_yours_to_deal_five_damage"],
         ),
         CoverageEntry(
             id: "lawrence-jealous-manservant",
@@ -1063,7 +1015,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 186",
             interpretation: None,
-            tests: ["lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged"],
+            tests: ["set_two_behavior::lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged"],
         ),
         CoverageEntry(
             id: "legend-of-the-sword-in-the-stone",
@@ -1073,7 +1025,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 064",
             interpretation: None,
-            tests: ["legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn"],
+            tests: ["set_two_behavior::legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn"],
         ),
         CoverageEntry(
             id: "let-the-storm-rage-on",
@@ -1084,7 +1036,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 199",
             interpretation: None,
-            tests: ["let_the_storm_rage_on_deals_two_damage_and_draws"],
+            tests: ["set_two_behavior::let_the_storm_rage_on_deals_two_damage_and_draws"],
         ),
         CoverageEntry(
             id: "li-shang-archery-instructor",
@@ -1094,7 +1046,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 187",
             interpretation: None,
-            tests: ["li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest"],
+            tests: ["set_two_behavior::li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest"],
         ),
         CoverageEntry(
             id: "little-john-loyal-friend",
@@ -1114,9 +1066,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 085",
             interpretation: None,
-            tests: [
-                "lucifer_cunning_cat_lets_each_opponent_discard_two_cards_or_one_action",
-            ],
+            tests: ["set_two_behavior::lucifer_cunning_cat_lets_each_opponent_discard_two_cards_or_one_action"],
         ),
         CoverageEntry(
             id: "lumiere-hotheaded-candelabra",
@@ -1137,9 +1087,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 046",
             interpretation: None,
-            tests: [
-                "madam_mim_fox_banishes_herself_or_returns_another_of_yours_to_hand",
-            ],
+            tests: ["set_two_behavior::madam_mim_fox_banishes_herself_or_returns_another_of_yours_to_hand"],
         ),
         CoverageEntry(
             id: "madam-mim-purple-dragon",
@@ -1150,9 +1098,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 047, 208",
             interpretation: None,
-            tests: [
-                "madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand",
-            ],
+            tests: ["set_two_behavior::madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand"],
         ),
         CoverageEntry(
             id: "madam-mim-rival-of-merlin",
@@ -1163,9 +1109,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 048",
             interpretation: None,
-            tests: [
-                "madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn",
-            ],
+            tests: ["set_two_behavior::madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn"],
         ),
         CoverageEntry(
             id: "madam-mim-snake",
@@ -1175,9 +1119,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 049",
             interpretation: None,
-            tests: [
-                "madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand",
-            ],
+            tests: ["set_two_behavior::madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand"],
         ),
         CoverageEntry(
             id: "magic-broom-industrial-model",
@@ -1197,7 +1139,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 168",
             interpretation: None,
-            tests: ["maurices_workshop_ignores_its_own_play_and_gates_the_draw_behind_the_pay"],
+            tests: ["set_two_behavior::maurices_workshop_ignores_its_own_play_and_gates_the_draw_behind_the_pay"],
         ),
         CoverageEntry(
             id: "merlin-crab",
@@ -1207,9 +1149,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 050",
             interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
-            tests: [
-                "merlin_crab_grants_challenger_on_play_and_on_leaving_play",
-            ],
+            tests: ["set_two_behavior::merlin_crab_grants_challenger_on_play_and_on_leaving_play"],
         ),
         CoverageEntry(
             id: "merlin-goat",
@@ -1219,9 +1159,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 051",
             interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
-            tests: [
-                "merlin_goat_gains_lore_on_play_and_on_leaving_play",
-            ],
+            tests: ["set_two_behavior::merlin_goat_gains_lore_on_play_and_on_leaving_play"],
         ),
         CoverageEntry(
             id: "merlin-rabbit",
@@ -1231,9 +1169,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 052",
             interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
-            tests: [
-                "merlin_rabbit_may_draw_on_play_and_on_leaving_play",
-            ],
+            tests: ["set_two_behavior::merlin_rabbit_may_draw_on_play_and_on_leaving_play"],
         ),
         CoverageEntry(
             id: "merlin-shapeshifter",
@@ -1243,9 +1179,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 053",
             interpretation: None,
-            tests: [
-                "merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand",
-            ],
+            tests: ["set_two_behavior::merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand"],
         ),
         CoverageEntry(
             id: "merlin-squirrel",
@@ -1255,9 +1189,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 054",
             interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
-            tests: [
-                "merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play",
-            ],
+            tests: ["set_two_behavior::merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play"],
         ),
         CoverageEntry(
             id: "mickey-mouse-friendly-face",
@@ -1267,9 +1199,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 013",
             interpretation: Some("The next-play payment reduction has no dedicated family; it is encoded as a quest-triggered CreatePaymentReduction of 3 {I} for characters, expiring this turn."),
-            tests: [
-                "mickey_mouse_friendly_face_reduces_the_next_character_play_by_three",
-            ],
+            tests: ["set_two_behavior::mickey_mouse_friendly_face_reduces_the_next_character_play_by_three"],
         ),
         CoverageEntry(
             id: "minnie-mouse-stylish-surfer",
@@ -1290,9 +1220,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 114",
             interpretation: None,
-            tests: [
-                "minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action",
-            ],
+            tests: ["set_two_behavior::minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action"],
         ),
         CoverageEntry(
             id: "minnie-mouse-zipping-around",
@@ -1312,9 +1240,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 116",
             interpretation: Some("No static primitive puts damage on entry, so the printed static is encoded as a ThisCardPlayed trigger that puts 3 damage on the source on every play path (normal, Shift, effect plays)."),
-            tests: [
-                "mother_gothel_withered_and_wicked_enters_play_with_three_damage",
-            ],
+            tests: ["set_two_behavior::mother_gothel_withered_and_wicked_enters_play_with_three_damage"],
         ),
         CoverageEntry(
             id: "mouse-armor",
@@ -1334,9 +1260,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 153",
             interpretation: None,
-            tests: [
-                "mrs_judson_housekeeper_inks_the_top_card_when_a_floodborn_character_is_played",
-            ],
+            tests: ["set_two_behavior::mrs_judson_housekeeper_inks_the_top_card_when_a_floodborn_character_is_played"],
         ),
         CoverageEntry(
             id: "mufasa-betrayed-leader",
@@ -1346,9 +1270,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 014",
             interpretation: Some("Both printed \"you may\" clauses are honored: the reveal is optional and the free play is a nested optional inside the character branch, so declining the play leaves the card revealed on top of the deck."),
-            tests: [
-                "mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it",
-            ],
+            tests: ["set_two_behavior::mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it"],
         ),
         CoverageEntry(
             id: "mulan-free-spirit",
@@ -1368,9 +1290,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 016",
             interpretation: Some("Both printed \"you may\" clauses are honored: the reveal is optional and the free play is a nested optional inside the song branch, so declining the play leaves the card revealed on top of the deck."),
-            tests: [
-                "mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it",
-            ],
+            tests: ["set_two_behavior::mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it"],
         ),
         CoverageEntry(
             id: "mulan-soldier-in-training",
@@ -1391,9 +1311,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 189, 216",
             interpretation: Some("BLADES' challenge permission has no static primitive; it is encoded as a play-triggered ChallengeReadyCharacters grant lasting while the source stays in play."),
-            tests: [
-                "namaari_morning_mist_challenges_ready_characters_while_she_stays_in_play",
-            ],
+            tests: ["set_two_behavior::namaari_morning_mist_challenges_ready_characters_while_she_stays_in_play"],
         ),
         CoverageEntry(
             id: "namaari-nemesis",
@@ -1403,7 +1321,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 118",
             interpretation: Some("THIS SHOULDN'T TAKE LONG prints {E}, Banish this character; the engine rejects ExertSource and BanishSource as two obligations on one object, so the cost is BanishSource alone. No observable difference: she leaves play either way."),
-            tests: ["namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character"],
+            tests: ["set_two_behavior::namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character"],
         ),
         CoverageEntry(
             id: "nana-darling-family-pet",
@@ -1413,9 +1331,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 017",
             interpretation: None,
-            tests: [
-                "nana_darling_family_pet_removes_all_damage_from_a_chosen_character_on_a_floodborn_play",
-            ],
+            tests: ["set_two_behavior::nana_darling_family_pet_removes_all_damage_from_a_chosen_character_on_a_floodborn_play"],
         ),
         CoverageEntry(
             id: "nick-wilde-wily-fox",
@@ -1425,7 +1341,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 154",
             interpretation: None,
-            tests: ["nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play"],
+            tests: ["set_two_behavior::nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play"],
         ),
         CoverageEntry(
             id: "noi-orphaned-thief",
@@ -1436,9 +1352,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 155",
             interpretation: None,
-            tests: [
-                "noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play",
-            ],
+            tests: ["set_two_behavior::noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play"],
         ),
         CoverageEntry(
             id: "nothing-to-hide",
@@ -1448,7 +1362,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 165",
             interpretation: None,
-            tests: ["nothing_to_hide_reveals_each_opponents_hand_and_draws"],
+            tests: ["set_two_behavior::nothing_to_hide_reveals_each_opponents_hand_and_draws"],
         ),
         CoverageEntry(
             id: "owl-logical-lecturer",
@@ -1478,7 +1392,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 100",
             interpretation: None,
-            tests: ["pack_tactics_gains_lore_for_each_damaged_opposing_character"],
+            tests: ["set_two_behavior::pack_tactics_gains_lore_for_each_damaged_opposing_character"],
         ),
         CoverageEntry(
             id: "pain-underworld-imp",
@@ -1488,7 +1402,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 086",
             interpretation: None,
-            tests: ["pain_underworld_imp_gets_plus_two_lore_only_at_five_strength"],
+            tests: ["set_two_behavior::pain_underworld_imp_gets_plus_two_lore_only_at_five_strength"],
         ),
         CoverageEntry(
             id: "painting-the-roses-red",
@@ -1499,7 +1413,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 030",
             interpretation: None,
-            tests: ["painting_the_roses_red_weakens_two_chosen_characters_and_draws"],
+            tests: ["set_two_behavior::painting_the_roses_red_weakens_two_chosen_characters_and_draws"],
         ),
         CoverageEntry(
             id: "panic-underworld-imp",
@@ -1509,7 +1423,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 087",
             interpretation: None,
-            tests: ["panic_underworld_imp_boosts_the_chosen_character_and_four_when_named_pain"],
+            tests: ["set_two_behavior::panic_underworld_imp_boosts_the_chosen_character_and_four_when_named_pain"],
         ),
         CoverageEntry(
             id: "pawpsicle",
@@ -1520,7 +1434,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 169",
             interpretation: None,
-            tests: ["pawpsicle_may_draw_on_play_and_redwood_removes_up_to_two_damage"],
+            tests: ["set_two_behavior::pawpsicle_may_draw_on_play_and_redwood_removes_up_to_two_damage"],
         ),
         CoverageEntry(
             id: "perplexing-signposts",
@@ -1530,7 +1444,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 067",
             interpretation: None,
-            tests: ["perplexing_signposts_banishes_itself_to_return_a_character_of_yours_to_hand"],
+            tests: ["set_two_behavior::perplexing_signposts_banishes_itself_to_return_a_character_of_yours_to_hand"],
         ),
         CoverageEntry(
             id: "pete-bad-guy",
@@ -1540,9 +1454,7 @@ CoverageMatrix(
             reference: "ROTF 088, 209",
             status: Verified,
             interpretation: None,
-            tests: [
-                "pete_bad_guy_stacks_action_strength_until_his_lore_threshold",
-            ],
+            tests: ["set_two_behavior::pete_bad_guy_stacks_action_strength_until_his_lore_threshold"],
         ),
         CoverageEntry(
             id: "peter-pans-dagger",
@@ -1552,9 +1464,7 @@ CoverageMatrix(
             reference: "ROTF 135",
             status: Verified,
             interpretation: None,
-            tests: [
-                "peter_pans_dagger_boosts_only_your_evasive_characters",
-            ],
+            tests: ["set_two_behavior::peter_pans_dagger_boosts_only_your_evasive_characters"],
         ),
         CoverageEntry(
             id: "peter-pans-shadow-not-sewn-on",
@@ -1565,9 +1475,7 @@ CoverageMatrix(
             reference: "ROTF 055",
             status: Verified,
             interpretation: None,
-            tests: [
-                "peter_pans_shadow_grants_evasive_to_your_other_rush_characters",
-            ],
+            tests: ["set_two_behavior::peter_pans_shadow_grants_evasive_to_your_other_rush_characters"],
         ),
         CoverageEntry(
             id: "pick-a-fight",
@@ -1577,9 +1485,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 200",
             interpretation: Some("The challenge permission has no dedicated family; it is encoded as a ChallengeReadyCharacters permission grant on the chosen character lasting the turn."),
-            tests: [
-                "pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn",
-            ],
+            tests: ["set_two_behavior::pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn"],
         ),
         CoverageEntry(
             id: "piglet-very-small-animal",
@@ -1599,9 +1505,7 @@ CoverageMatrix(
             reference: "ROTF 057",
             status: Verified,
             interpretation: None,
-            tests: [
-                "pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand",
-            ],
+            tests: ["set_two_behavior::pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand"],
         ),
         CoverageEntry(
             id: "pinocchio-star-attraction",
@@ -1621,9 +1525,7 @@ CoverageMatrix(
             reference: "ROTF 058",
             status: Verified,
             interpretation: None,
-            tests: [
-                "pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character",
-            ],
+            tests: ["set_two_behavior::pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character"],
         ),
         CoverageEntry(
             id: "prince-charming-heir-to-the-throne",
@@ -1644,7 +1546,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 089",
             interpretation: Some("Discards record one event per card, so the trigger is N optional single-draws (the right total for effect discards); cost-discards do not record CardDiscarded and batch-count semantics stay a documented engine gap (design D6)."),
-            tests: ["prince_john_greediest_of_all_draws_one_card_per_discarded_card"],
+            tests: ["set_two_behavior::prince_john_greediest_of_all_draws_one_card_per_discarded_card"],
         ),
         CoverageEntry(
             id: "prince-naveen-penniless-royal",
@@ -1664,7 +1566,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 192",
             interpretation: None,
-            tests: ["queen_of_hearts_capricious_monarch_readies_when_an_opposing_character_is_banished"],
+            tests: ["set_two_behavior::queen_of_hearts_capricious_monarch_readies_when_an_opposing_character_is_banished"],
         ),
         CoverageEntry(
             id: "queen-of-hearts-impulsive-ruler",
@@ -1684,9 +1586,7 @@ CoverageMatrix(
             reference: "ROTF 090",
             status: Verified,
             interpretation: None,
-            tests: [
-                "queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character",
-            ],
+            tests: ["set_two_behavior::queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character"],
         ),
         CoverageEntry(
             id: "queen-of-hearts-sensing-weakness",
@@ -1696,9 +1596,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 120",
             interpretation: None,
-            tests: [
-                "queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges",
-            ],
+            tests: ["set_two_behavior::queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges"],
         ),
         CoverageEntry(
             id: "rabbit-reluctant-host",
@@ -1718,9 +1616,7 @@ CoverageMatrix(
             reference: "ROTF 019",
             status: Verified,
             interpretation: Some("The trigger scopes the remover (player: You); the healed-card owner half of 'from one of your characters' has no occurrence (DamageRemoved card filter supports only the source), so healing an opposing character would also queue. Documented over-coverage; tests exercise the matching branch."),
-            tests: [
-                "rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters",
-            ],
+            tests: ["set_two_behavior::rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters"],
         ),
         CoverageEntry(
             id: "rapunzel-sunshine",
@@ -1750,7 +1646,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 121",
             interpretation: None,
-            tests: ["ratigan_very_large_mouse_exerts_a_low_strength_opponent_and_readies_without_questing"],
+            tests: ["set_two_behavior::ratigan_very_large_mouse_exerts_a_low_strength_opponent_and_readies_without_questing"],
         ),
         CoverageEntry(
             id: "ratigans-marvelous-trap",
@@ -1780,17 +1676,17 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 122",
             interpretation: None,
-            tests: ["raya_headstrong_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
+            tests: ["set_two_behavior::raya_headstrong_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
         ),
         CoverageEntry(
             id: "raya-leader-of-heart",
             family: [
-                Unclassified,
+                Damage,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 123",
-            interpretation: Some("Unsure: the replacement seam exists for challenge damage, but \"challenges a damaged character\" cannot gate it — no predicate or query reads the active challenge's defender (or its state at declaration), and ProposedEvent carries only kind/victims/amount, so the damaged-defender condition and challenge-only scoping cannot be expressed without silently widening to every challenge."),
-            tests: [],
+            interpretation: None,
+            tests: ["set_two_behavior::raya_leader_of_heart_takes_no_damage_only_when_challenging_a_damaged_character"],
         ),
         CoverageEntry(
             id: "raya-warrior-of-kumandra",
@@ -1831,7 +1727,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 170",
             interpretation: None,
-            tests: ["sardine_can_grants_ward_to_exerted_characters_only"],
+            tests: ["set_two_behavior::sardine_can_grants_ward_to_exerted_characters_only"],
         ),
         CoverageEntry(
             id: "scar-vicious-cheater",
@@ -1842,7 +1738,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 125",
             interpretation: None,
-            tests: ["scar_vicious_cheater_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
+            tests: ["set_two_behavior::scar_vicious_cheater_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
         ),
         CoverageEntry(
             id: "shere-khan-menacing-predator",
@@ -1852,7 +1748,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 126, 212",
             interpretation: None,
-            tests: ["shere_khan_menacing_predator_gains_lore_when_your_characters_challenge"],
+            tests: ["set_two_behavior::shere_khan_menacing_predator_gains_lore_when_your_characters_challenge"],
         ),
         CoverageEntry(
             id: "sisu-divine-water-dragon",
@@ -1862,17 +1758,17 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 159, 214",
             interpretation: None,
-            tests: ["sisu_divine_water_dragon_looks_at_two_and_may_take_one_to_hand"],
+            tests: ["set_two_behavior::sisu_divine_water_dragon_looks_at_two_and_may_take_one_to_hand"],
         ),
         CoverageEntry(
             id: "sleepy-nodding-off",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 021",
-            interpretation: Some("Unsure: no primitive marks a card's own play as entering play exerted — the enter-exerted flag exists only on effect-initiated plays (PlayCards), and Bodyguard's enter-exerted is keyword-internal — so the printed static cannot be expressed without a workaround through a play trigger."),
-            tests: [],
+            interpretation: None,
+            tests: ["set_two_behavior::sleepy_nodding_off_enters_play_exerted"],
         ),
         CoverageEntry(
             id: "sleepys-flute",
@@ -1882,7 +1778,7 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 034",
             interpretation: None,
-            tests: ["sleepys_flute_gains_lore_only_when_a_song_was_played_this_turn"],
+            tests: ["set_two_behavior::sleepys_flute_gains_lore_only_when_a_song_was_played_this_turn"],
         ),
         CoverageEntry(
             id: "sneezy-very-allergic",
@@ -1892,47 +1788,47 @@ CoverageMatrix(
             status: Verified,
             reference: "ROTF 022",
             interpretation: None,
-            tests: ["sneezy_very_allergic_gives_minus_one_strength_when_a_seven_dwarfs_is_played"],
+            tests: ["set_two_behavior::sneezy_very_allergic_gives_minus_one_strength_when_a_seven_dwarfs_is_played"],
         ),
         CoverageEntry(
             id: "snow-white-lost-in-the-forest",
             family: [
-                Unclassified,
+                Healing,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 023",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::snow_white_lost_in_the_forest_may_remove_up_to_two_damage_when_played"],
         ),
         CoverageEntry(
             id: "snow-white-unexpected-houseguest",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 024",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::snow_white_unexpected_houseguest_reduces_seven_dwarfs_play_costs_by_one"],
         ),
         CoverageEntry(
             id: "snow-white-well-wisher",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 025, 206",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::snow_white_well_wisher_may_return_a_character_from_discard_on_quest"],
         ),
         CoverageEntry(
             id: "strength-of-a-raging-fire",
             family: [
-                Unclassified,
+                Damage,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 201",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::strength_of_a_raging_fire_deals_damage_equal_to_characters_in_play"],
         ),
         CoverageEntry(
             id: "sword-in-the-stone",
@@ -1941,38 +1837,38 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 136",
-            interpretation: None,
+            interpretation: Some("Unsure: the printed ability has no name and the cost ({E}, 2 {I}) is expressible, but the engine's design D9 reserves empty-named activated abilities for grant payloads, so a card-authored self-activated ability without a printed name can never be activated directly; fabricating a name or a self-grant static would misrepresent the printed card."),
             tests: [],
         ),
         CoverageEntry(
             id: "teeth-and-ambitions",
             family: [
-                Unclassified,
+                Damage,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 130",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The 'to deal' cost clause follows the launch convention: the second damage is gated on an If over the bound card's presence, with no state filter because CR 1.9.5 counts a damage deal reduced to 0 as dealt."),
+            tests: ["set_two_behavior::teeth_and_ambitions_deals_two_to_yours_then_two_to_another"],
         ),
         CoverageEntry(
             id: "the-huntsman-reluctant-enforcer",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 194",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::the_huntsman_reluctant_enforcer_may_draw_then_discard_on_quest"],
         ),
         CoverageEntry(
             id: "the-most-diabolical-scheme",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 131",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::the_most_diabolical_scheme_banishes_your_villain_to_banish_a_character"],
         ),
         CoverageEntry(
             id: "the-nokk-water-spirit",
@@ -1998,12 +1894,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "the-queen-commanding-presence",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 026",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::the_queen_commanding_presence_swings_four_strength_on_quest"],
         ),
         CoverageEntry(
             id: "the-queen-disguised-peddler",
@@ -2012,7 +1908,7 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 093",
-            interpretation: None,
+            interpretation: Some("Unsure: the cost ({E}, choose and discard a character card) is expressible, but 'Gain lore equal to the discarded character's {L}' must read the cost-paid card; ReferenceExpr::PaidWith is declared but unimplemented in the state engine, CostExpr::Discard carries no binding, and the activation seam passes empty effect bindings, so the printed amount cannot resolve."),
             tests: [],
         ),
         CoverageEntry(
@@ -2028,21 +1924,21 @@ CoverageMatrix(
         CoverageEntry(
             id: "the-sorcerers-spellbook",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 068",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::the_sorcerers_spellbook_gains_one_lore_for_exert_and_one_ink"],
         ),
         CoverageEntry(
             id: "tiana-celebrating-princess",
             family: [
-                Resist,
+                Unclassified,
             ],
             status: Pending,
             reference: "ROTF 196",
-            interpretation: None,
+            interpretation: Some("Unsure: 'opponents can't play actions' needs a play prevention; StaticModifier::Prevent denies only Quest/Challenge/Ready/SingSongs (the Permission enum has no action-play denial), so the printed static cannot be expressed."),
             tests: [],
         ),
         CoverageEntry(
@@ -2068,12 +1964,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "tigger-one-of-a-kind",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 127",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::tigger_one_of_a_kind_gets_plus_two_strength_when_you_play_an_action"],
         ),
         CoverageEntry(
             id: "tuk-tuk-wrecking-ball",
@@ -2098,32 +1994,33 @@ CoverageMatrix(
         CoverageEntry(
             id: "weight-set",
             family: [
+                DrawDiscard,
                 Unclassified,
             ],
             status: Pending,
             reference: "ROTF 204",
-            interpretation: None,
+            interpretation: Some("Unsure: the 'character with 4 {S} or more' play trigger needs a played-card strength filter; PlayedCardFilter carries only source/classifications/name/cost/play, and trigger guards cannot read the triggering card's characteristics, so the printed condition cannot gate the trigger."),
             tests: [],
         ),
         CoverageEntry(
             id: "what-did-you-call-me",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 132",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::what_did_you_call_me_gives_plus_three_strength_to_a_damaged_character"],
         ),
         CoverageEntry(
             id: "winnie-the-pooh-having-a-think",
             family: [
-                Unclassified,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 161",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::winnie_the_pooh_having_a_think_may_ink_a_card_from_hand_on_quest"],
         ),
         CoverageEntry(
             id: "winnie-the-pooh-hunny-wizard",
@@ -2138,32 +2035,34 @@ CoverageMatrix(
         CoverageEntry(
             id: "worlds-greatest-criminal-mind",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 031",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::worlds_greatest_criminal_mind_banishes_only_characters_with_five_strength_or_more"],
         ),
         CoverageEntry(
             id: "you-can-fly",
             family: [
-                Unclassified,
+                KeywordGrant,
+                Evasive,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 133",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::you_can_fly_grants_evasive_until_the_start_of_your_next_turn"],
         ),
         CoverageEntry(
             id: "yzma-scary-beyond-all-reason",
             family: [
-                Unclassified,
+                DrawDiscard,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 060",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The card names no zone for 'another chosen character card'; encoded as any discard pile (the Magic Broom - Bucket Brigade convention for 'shuffle into their player's deck'), with exclude: Source for 'another'."),
+            tests: ["set_two_behavior::yzma_scary_beyond_all_reason_shuffles_a_discard_character_and_its_owner_draws_two"],
         ),
         CoverageEntry(
             id: "yzma-without-beauty-sleep",
@@ -2180,10 +2079,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 032",
             interpretation: None,
-            tests: [],
+            tests: ["set_two_behavior::zero_to_hero_reduces_the_next_characters_cost_by_characters_in_play"],
         ),
     ],
 )

@@ -17,9 +17,24 @@ CardFile(
         classifications: [],
         text: "Deal damage to chosen character equal to the number of characters you have in play.",
         effects: [
-            Unencoded(
-                text: "Deal damage to chosen character equal to the number of\ncharacters you have in play.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                DealDamage(
+                    target: Referenced(Binding("chosen")),
+                    amount: Exactly(Count(Query(YourCharacter))),
+                    source: None,
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

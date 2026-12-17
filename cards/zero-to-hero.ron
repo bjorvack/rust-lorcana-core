@@ -17,8 +17,10 @@ CardFile(
         classifications: [],
         text: "Count the number of characters you have in play. You pay that amount of {I} less for the next character you play this turn.",
         effects: [
-            Unencoded(
-                text: "Count the number of characters you have in play. You\npay that amount of {I} less for the next character you\nplay this turn.",
+            CreatePaymentReduction(
+                amount: Count(Query(YourCharacter)),
+                kind: Some(Character),
+                duration: ThisTurn,
             ),
         ],
     ),

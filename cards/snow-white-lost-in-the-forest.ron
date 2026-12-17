@@ -23,11 +23,33 @@ CardFile(
             "Princess",
         ],
         abilities: [
-            Unencoded(
-                name: "I WON\'T HURT YOU",
-                kind: Triggered,
-                text: "When you play this character, you may remove up to 2 damage from chosen character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I WON\'T HURT YOU"),
+                text: Some("When you play this character, you may remove up to 2 damage from chosen character."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        RemoveDamage(
+                            target: Referenced(Binding("chosen")),
+                            amount: UpTo(Fixed(2)),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

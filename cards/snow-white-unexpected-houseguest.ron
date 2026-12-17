@@ -23,11 +23,22 @@ CardFile(
             "Princess",
         ],
         abilities: [
-            Unencoded(
-                name: "HOW DO YOU DO?",
-                kind: Static,
-                text: "You pay 1 {I} less to play Seven Dwarfs characters.",
-            ),
+            Static(StaticAbility(
+                name: Some("HOW DO YOU DO?"),
+                text: Some("You pay 1 {I} less to play Seven Dwarfs characters."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: Cards(CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Seven Dwarfs",
+                        ]),
+                    )),
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

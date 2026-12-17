@@ -17,9 +17,54 @@ CardFile(
         classifications: [],
         text: "Banish chosen Villain of yours to banish chosen character.",
         effects: [
-            Unencoded(
-                text: "Banish chosen Villain of yours to banish chosen character.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Villain",
+                            ]),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "fuel",
+                ),
+                Banish(
+                    target: Referenced(Binding("fuel")),
+                    bind: None,
+                ),
+                If(
+                    condition: Predicate(CardExists(CardQuery(
+                        zone: Discard,
+                        owner: You,
+                        card_type: Character,
+                        filter_group: Some("fuel"),
+                    ))),
+                    then_effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "victim",
+                        ),
+                        Banish(
+                            target: Referenced(Binding("victim")),
+                            bind: None,
+                        ),
+                    ]),
+                    else_effect: None,
+                ),
+            ]),
         ],
     ),
 )

@@ -17,9 +17,56 @@ CardFile(
         classifications: [],
         text: "Deal 2 damage to chosen character of yours to deal 2 damage to another chosen character.",
         effects: [
-            Unencoded(
-                text: "Deal 2 damage to chosen character of yours to deal 2 damage\nto another chosen character.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "fuel",
+                ),
+                DealDamage(
+                    target: Referenced(Binding("fuel")),
+                    amount: Exactly(Fixed(2)),
+                    source: None,
+                    bind: None,
+                ),
+                If(
+                    condition: Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        filter_group: Some("fuel"),
+                    ))),
+                    then_effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: Any,
+                                    card_type: Character,
+                                    exclude: Some(Binding("fuel")),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "victim",
+                        ),
+                        DealDamage(
+                            target: Referenced(Binding("victim")),
+                            amount: Exactly(Fixed(2)),
+                            source: None,
+                            bind: None,
+                        ),
+                    ]),
+                    else_effect: None,
+                ),
+            ]),
         ],
     ),
 )

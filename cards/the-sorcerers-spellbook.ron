@@ -14,11 +14,21 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "KNOWLEDGE",
-                kind: Activated,
-                text: "Gain 1 lore.",
-            ),
+            Activated(ActivatedAbility(
+                id: "gain_1_lore",
+                name: Some("KNOWLEDGE"),
+                text: Some("Gain 1 lore."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(1)),
+                ]),
+                usage_policy: Unlimited,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

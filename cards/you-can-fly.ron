@@ -17,8 +17,16 @@ CardFile(
         classifications: [],
         text: "Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.)",
         effects: [
-            Unencoded(
-                text: "Chosen character gains Evasive until the start of your\nnext turn. (Only characters with Evasive can challenge\nthem.)",
+            GrantKeyword(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                keyword: Evasive,
+                duration: UntilStartOfNextTurn(You),
             ),
         ],
     ),

@@ -29,11 +29,51 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "WHO IS THE FAIREST?",
-                kind: Triggered,
-                text: "Whenever this character quests, chosen opposing character gets -4 {S} this turn and chosen character gets +4 {S} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("WHO IS THE FAIREST?"),
+                text: Some("Whenever this character quests, chosen opposing character gets -4 {S} this turn and chosen character gets +4 {S} this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: OpposingCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "humbled",
+                    ),
+                    ApplyModifier(
+                        target: Binding("humbled"),
+                        characteristic: Strength,
+                        amount: Resolved(Fixed(4)),
+                        operation: Subtract,
+                        duration: ThisTurn,
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "favored",
+                    ),
+                    ApplyModifier(
+                        target: Binding("favored"),
+                        characteristic: Strength,
+                        amount: Resolved(Fixed(4)),
+                        operation: Add,
+                        duration: ThisTurn,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
