@@ -119,3 +119,10 @@
 - 2026-12-17: Agent trait = decide(GameView, own_deck, &Knowledge, &[LegalAction]) -> usize; Knowledge is public card data (costs/inkable/characters/lore). Enumeration is probe-on-clone: guaranteed alignment with engine acceptance; ~4.6 games/s release on macOS aarch64 (330 decisions/s) — policy inference budget ~3ms/decision.
 - 2026-12-17: wasm gotchas: Homebrew cargo shadows rustup (no wasm32 std) — use `RUSTC=~/.cargo/bin/rustc ~/.cargo/bin/cargo`; arena's batch module is `#[cfg(not(target_arch = "wasm32"))]`.
 - 2026-12-17: crosscheck --set 1 still-open data findings for review: if-its-not-baroque capitalization, simba-returned-king Challenger reminder ("While" vs "When"), belle-strange-but-special ink-reminder wording.
+
+## RL training loop (add-rl-training-loop, phase 2)
+- 2026-12-17: Phase 2 implemented (17/19; overnight batch 6.2 + G2 assessment 6.3 open). burn-rl provides only Environment/Policy/TransitionBuffer seams; burn-train's rl feature is off-policy DQN-style only — PPO is hand-rolled on burn tensors.
+- 2026-12-17: Backend decision: Flex CPU for both roles. Metal loses 3.6× at batch-1 inference; `burn-cpu` (CubeCL) needs llvm-sys and does not build on this Mac — Flex is the CPU backend of record.
+- 2026-12-17: `GameView` gained per-player lore (Phase-1 view omitted the win condition); telemetry shard schema bumped to v2.
+- 2026-12-17: burn gotchas: masked softmax padding must be finite (−1e9; −INF NaNs backward); Flex reorders reductions — batch-composition tolerance ~1e-3, argmax-stable.
+- 2026-12-17: Smoke run (89s, 10 iters × 12 eps): vs-random 75%→100% (G1 pass), vs-heuristic 0%→37.5% climbing, 1.8 episodes/s model-in-loop; overnight batch awaits launch.
