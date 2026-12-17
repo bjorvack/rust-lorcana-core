@@ -27,6 +27,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
 | [`future-compatibility.md`](future-compatibility.md) | Later-set constraints without premature implementation |
 | [`testing.md`](testing.md) | Required tests, fixtures, linters, and CI |
+| [`ai-arena.md`](ai-arena.md) | The AI arena and training foundation: legality snapshots, episodes, telemetry, benchmark record |
 | [`rust-guidelines.md`](rust-guidelines.md) | Rust engineering guidelines: types, errors, determinism, lints, and the review checklist |
 | [`references.md`](references.md) | Official and research sources |
 
