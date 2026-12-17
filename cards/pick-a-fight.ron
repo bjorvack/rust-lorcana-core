@@ -17,8 +17,16 @@ CardFile(
         classifications: [],
         text: "Chosen character can challenge ready characters this turn.",
         effects: [
-            Unencoded(
-                text: "Chosen character can challenge ready characters this\nturn.",
+            GrantPermission(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                grant: ChallengeReadyCharacters,
+                duration: ThisTurn,
             ),
         ],
     ),

@@ -22,11 +22,18 @@ CardFile(
             "Villain",
         ],
         abilities: [
-            Unencoded(
-                name: "WHAT HAVE YOU DONE?!",
-                kind: Static,
-                text: "This character enters play with 3 damage.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("WHAT HAVE YOU DONE?!"),
+                text: Some("This character enters play with 3 damage."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: PutDamage(
+                    target: Referenced(Source),
+                    amount: Exactly(Fixed(3)),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

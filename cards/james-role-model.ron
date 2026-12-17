@@ -22,11 +22,30 @@ CardFile(
             "Mentor",
         ],
         abilities: [
-            Unencoded(
-                name: "NEVER, EVER LOSE SIGHT",
-                kind: Triggered,
-                text: "When this character is banished, you may put this card into your inkwell facedown and exerted.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("NEVER, EVER LOSE SIGHT"),
+                text: Some("When this character is banished, you may put this card into your inkwell facedown and exerted."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Inkwell,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: true,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

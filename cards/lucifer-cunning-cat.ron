@@ -22,11 +22,51 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "MOUSE CATCHER",
-                kind: Triggered,
-                text: "When you play this character, each opponent chooses and discards either 2 cards or 1 action card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("MOUSE CATCHER"),
+                text: Some("When you play this character, each opponent chooses and discards either 2 cards or 1 action card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: ChooseOne(
+                        modes: [
+                            Discard(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Hand,
+                                        owner: Iterated,
+                                        card_type: Any,
+                                    ),
+                                    quantity: Exactly(2),
+                                    chooser: Specific(Iterated),
+                                    visibility: PrivateToChooser,
+                                    distinct_by: CardInstance,
+                                ),
+                                bind: None,
+                            ),
+                            Discard(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Hand,
+                                        owner: Iterated,
+                                        card_type: Action,
+                                    ),
+                                    quantity: Exactly(1),
+                                    chooser: Specific(Iterated),
+                                    visibility: PrivateToChooser,
+                                    distinct_by: CardInstance,
+                                ),
+                                bind: None,
+                            ),
+                        ],
+                        bind_mode: None,
+                        chooser: Specific(Iterated),
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

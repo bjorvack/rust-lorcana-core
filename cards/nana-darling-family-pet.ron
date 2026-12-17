@@ -22,11 +22,43 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "NURSEMAID",
-                kind: Triggered,
-                text: "Whenever you play a Floodborn character, you may remove all damage from chosen character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("NURSEMAID"),
+                text: Some("Whenever you play a Floodborn character, you may remove all damage from chosen character."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Floodborn",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        RemoveDamage(
+                            target: Referenced(Binding("chosen")),
+                            amount: UpTo(DamageOn(
+                                of: Binding("chosen"),
+                            )),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

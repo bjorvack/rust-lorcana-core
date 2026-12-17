@@ -884,12 +884,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "im-stuck",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 063",
             interpretation: None,
-            tests: [],
+            tests: [
+                "im_stuck_exerted_target_cannot_ready_at_its_controllers_next_ready_step",
+            ],
         ),
         CoverageEntry(
             id: "improvise",
@@ -922,12 +924,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "james-role-model",
             family: [
-                Unclassified,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 150",
             interpretation: None,
-            tests: [],
+            tests: [
+                "james_role_model_enters_the_inkwell_exerted_when_banished",
+            ],
         ),
         CoverageEntry(
             id: "jasmine-heir-of-agrabah",
@@ -966,12 +970,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "king-louie-jungle-vip",
             family: [
-                Unclassified,
+                Healing,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 012",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Encoded as CharacterBanished(source: OtherThanSource); the banished-card filter has no kind field, so a banished item would also match the printed \"another character\"."),
+            tests: [
+                "king_louie_jungle_vip_removes_up_to_two_damage_when_another_character_is_banished",
+            ],
         ),
         CoverageEntry(
             id: "kronk-junior-chipmunk",
@@ -997,12 +1003,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "lady-tremaine-imperious-queen",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 110, 211",
             interpretation: None,
-            tests: [],
+            tests: [
+                "lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters",
+            ],
         ),
         CoverageEntry(
             id: "lady-tremaine-overbearing-matriarch",
@@ -1011,7 +1019,7 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 111",
-            interpretation: None,
+            interpretation: Some("Unsure: the \"with more lore than you\" clause needs a player-lore read; the value vocabulary (ValueExpr/Predicate) exposes only card characteristics, not a player's lore total, so the comparison cannot be expressed."),
             tests: [],
         ),
         CoverageEntry(
@@ -1031,18 +1039,21 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 029",
-            interpretation: None,
+            interpretation: Some("Unsure: \"who was challenged this turn\" needs a challenge-participation card filter (CardQuery state/event filter); StateFilter has only Ready/Exerted/Damaged/Undamaged and EventQuery::CountEvents cannot scope to the chosen card."),
             tests: [],
         ),
         CoverageEntry(
             id: "launch",
             family: [
-                Unclassified,
+                Banish,
+                Damage,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 164",
             interpretation: None,
-            tests: [],
+            tests: [
+                "launch_banishes_a_chosen_item_of_yours_to_deal_five_damage",
+            ],
         ),
         CoverageEntry(
             id: "lawrence-jealous-manservant",
@@ -1098,12 +1109,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "lucifer-cunning-cat",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 085",
             interpretation: None,
-            tests: [],
+            tests: [
+                "lucifer_cunning_cat_lets_each_opponent_discard_two_cards_or_one_action",
+            ],
         ),
         CoverageEntry(
             id: "lumiere-hotheaded-candelabra",
@@ -1118,22 +1131,28 @@ CoverageMatrix(
         CoverageEntry(
             id: "madam-mim-fox",
             family: [
+                Banish,
                 Rush,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 046",
             interpretation: None,
-            tests: [],
+            tests: [
+                "madam_mim_fox_banishes_herself_or_returns_another_of_yours_to_hand",
+            ],
         ),
         CoverageEntry(
             id: "madam-mim-purple-dragon",
             family: [
+                Banish,
                 Evasive,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 047, 208",
             interpretation: None,
-            tests: [],
+            tests: [
+                "madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand",
+            ],
         ),
         CoverageEntry(
             id: "madam-mim-rival-of-merlin",
@@ -1151,12 +1170,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "madam-mim-snake",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 049",
             interpretation: None,
-            tests: [],
+            tests: [
+                "madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand",
+            ],
         ),
         CoverageEntry(
             id: "magic-broom-industrial-model",
@@ -1175,7 +1196,7 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 168",
-            interpretation: None,
+            interpretation: Some("Unsure: \"another item\" needs a self-exclusion on CardPlayed triggers — the engine's CardPlayed trigger has no exclude-self filter and a behavior test confirmed the workshop's own play queues its own trigger, so the printed self-exclusion cannot be expressed."),
             tests: [],
         ),
         CoverageEntry(
@@ -1243,10 +1264,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 013",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The next-play payment reduction has no dedicated family; it is encoded as a quest-triggered CreatePaymentReduction of 3 {I} for characters, expiring this turn."),
+            tests: [
+                "mickey_mouse_friendly_face_reduces_the_next_character_play_by_three",
+            ],
         ),
         CoverageEntry(
             id: "minnie-mouse-stylish-surfer",
@@ -1284,12 +1307,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "mother-gothel-withered-and-wicked",
             family: [
-                Unclassified,
+                Damage,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 116",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("No static primitive puts damage on entry, so the printed static is encoded as a ThisCardPlayed trigger that puts 3 damage on the source on every play path (normal, Shift, effect plays)."),
+            tests: [
+                "mother_gothel_withered_and_wicked_enters_play_with_three_damage",
+            ],
         ),
         CoverageEntry(
             id: "mouse-armor",
@@ -1304,12 +1329,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "mrs-judson-housekeeper",
             family: [
-                Unclassified,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 153",
             interpretation: None,
-            tests: [],
+            tests: [
+                "mrs_judson_housekeeper_inks_the_top_card_when_a_floodborn_character_is_played",
+            ],
         ),
         CoverageEntry(
             id: "mufasa-betrayed-leader",
@@ -1359,11 +1386,14 @@ CoverageMatrix(
             id: "namaari-morning-mist",
             family: [
                 Bodyguard,
+                Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 189, 216",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("BLADES' challenge permission has no static primitive; it is encoded as a play-triggered ChallengeReadyCharacters grant lasting while the source stays in play."),
+            tests: [
+                "namaari_morning_mist_challenges_ready_characters_while_she_stays_in_play",
+            ],
         ),
         CoverageEntry(
             id: "namaari-nemesis",
@@ -1378,12 +1408,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "nana-darling-family-pet",
             family: [
-                Unclassified,
+                Healing,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 017",
             interpretation: None,
-            tests: [],
+            tests: [
+                "nana_darling_family_pet_removes_all_damage_from_a_chosen_character_on_a_floodborn_play",
+            ],
         ),
         CoverageEntry(
             id: "nick-wilde-wily-fox",
@@ -1542,10 +1574,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 200",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The challenge permission has no dedicated family; it is encoded as a ChallengeReadyCharacters permission grant on the chosen character lasting the turn."),
+            tests: [
+                "pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn",
+            ],
         ),
         CoverageEntry(
             id: "piglet-very-small-animal",
@@ -1605,10 +1639,11 @@ CoverageMatrix(
             id: "prince-john-greediest-of-all",
             family: [
                 Ward,
+                Unclassified,
             ],
             status: Pending,
             reference: "ROTF 089",
-            interpretation: None,
+            interpretation: Some("Unsure: no trigger primitive watches discards — EventKind::CardDiscarded has no TriggerExpr variant and TriggerExpr::CardMoved explicitly matches only CardMoved/CardLeftPlay events, so \"whenever your opponent discards 1 or more cards\" cannot fire; the per-discard event granularity would also need a count over the discarded batch."),
             tests: [],
         ),
         CoverageEntry(

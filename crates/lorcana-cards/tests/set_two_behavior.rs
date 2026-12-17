@@ -2685,3 +2685,536 @@ fn cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_e
         defender: scenario.object("defender2"),
     });
 }
+
+#[test]
+fn im_stuck_exerted_target_cannot_ready_at_its_controllers_next_ready_step() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-diligent-waitress")
+        .card_in_play("piglet", p1, "piglet-very-small-animal")
+        .arrange_object("tiana", ObjectArrangement::new().exerted())
+        .arrange_object("piglet", ObjectArrangement::new().exerted())
+        .card_in_hand("stuck", p1, "im-stuck")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["tiana"])])
+        .play_card("stuck");
+
+    // I'M STUCK!: the targeted exerted character cannot ready at the start
+    // of its controller's next turn (CR 3.2.1.1, CR 6.2), while the other
+    // exerted character readies normally.
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_object_state("tiana", false, false, 0);
+    scenario.expect_object_state("piglet", true, false, 0);
+}
+
+#[test]
+fn james_role_model_enters_the_inkwell_exerted_when_banished() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // Accepting puts the banished card into its owner's inkwell facedown
+    // and exerted (CR 6.2, CR 7.5.6).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("james", p1, "james-role-model")
+        .arrange_object("james", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.script([ChoiceScript::bag_from_source("james"), ChoiceScript::accept()]);
+    scenario.challenge("attacker", "james");
+    {
+        let card = scenario.card("james");
+        let state = scenario.machine().state();
+        let location =
+            state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
+        assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
+        assert!(state.resources.exerted_ink.contains(&card), "the returned ink entered exerted");
+    }
+
+    // Declining leaves the banished card in the discard.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("james", p1, "james-role-model")
+        .arrange_object("james", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.script([ChoiceScript::bag_from_source("james"), ChoiceScript::decline()]);
+    scenario.challenge("attacker", "james");
+    scenario.expect_in_zone("james", Zone::Discard, p1);
+}
+
+#[test]
+fn king_louie_jungle_vip_removes_up_to_two_damage_when_another_character_is_banished() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+
+    // Accepting removes up to 2 damage from King Louie (CR 6.2, CR 8.9.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("louie", p1, "king-louie-jungle-vip")
+        .arrange_object("louie", ObjectArrangement::new().damage(3))
+        .card_in_play("victim", p1, "piglet-very-small-animal")
+        .arrange_object("victim", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.script([ChoiceScript::bag_from_source("louie"), ChoiceScript::accept()]);
+    scenario.challenge("attacker", "victim");
+    scenario.expect_object_state("louie", true, false, 1);
+
+    // Declining leaves his damage untouched.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("louie", p1, "king-louie-jungle-vip")
+        .arrange_object("louie", ObjectArrangement::new().damage(3))
+        .card_in_play("victim", p1, "piglet-very-small-animal")
+        .arrange_object("victim", ObjectArrangement::new().exerted())
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.script([ChoiceScript::bag_from_source("louie"), ChoiceScript::decline()]);
+    scenario.challenge("attacker", "victim");
+    scenario.expect_object_state("louie", true, false, 3);
+}
+
+#[test]
+fn lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("tremaine", p1, "lady-tremaine-imperious-queen")
+        .card_in_play("victim", p2, "piglet-very-small-animal")
+        .card_in_play("keeper", p2, "cobra-bubbles-just-a-social-worker")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 6)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("tremaine"), ChoiceScript::cards(&["victim"])])
+        .play_card("tremaine");
+
+    // POWER TO RULE AT LAST: the opponent chooses which of their own
+    // characters is banished; only that one leaves play (CR 6.1, CR 6.2).
+    scenario.expect_in_zone("victim", Zone::Discard, p2).expect_in_play("keeper", p2);
+
+    // With no opposing characters in play the selection has no candidates
+    // and nothing is banished (CR 1.7.7).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("tremaine", p1, "lady-tremaine-imperious-queen")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 6)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("tremaine")])
+        .play_card("tremaine");
+    scenario.expect_in_play("tremaine", p1);
+}
+
+#[test]
+fn lucifer_cunning_cat_lets_each_opponent_discard_two_cards_or_one_action() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("lucifer", p1, "lucifer-cunning-cat")
+        .card_in_hand("char1", p2, "piglet-very-small-animal")
+        .card_in_hand("char2", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("action", p2, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 5)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("lucifer"),
+            ChoiceScript::Mode(0),
+            ChoiceScript::cards(&["char1", "char2"]),
+        ])
+        .play_card("lucifer");
+
+    // MOUSE CATCHER: the two-card mode discards exactly two (CR 6.1, CR 6.2).
+    scenario
+        .expect_in_zone("char1", Zone::Discard, p2)
+        .expect_in_zone("char2", Zone::Discard, p2)
+        .expect_in_zone("action", Zone::Hand, p2);
+
+    // The action mode discards exactly one action card.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("lucifer", p1, "lucifer-cunning-cat")
+        .card_in_hand("char1", p2, "piglet-very-small-animal")
+        .card_in_hand("char2", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("action", p2, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 5)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("lucifer"),
+            ChoiceScript::Mode(1),
+            ChoiceScript::cards(&["action"]),
+        ])
+        .play_card("lucifer");
+    scenario
+        .expect_in_zone("action", Zone::Discard, p2)
+        .expect_in_zone("char1", Zone::Hand, p2)
+        .expect_in_zone("char2", Zone::Hand, p2);
+}
+
+#[test]
+fn madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-snake")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mim"), ChoiceScript::Mode(0)])
+        .play_card("mim");
+
+    // JUST YOU WAIT: the banish mode banishes Mim herself (CR 6.1).
+    scenario.expect_in_zone("mim", Zone::Discard, p1).expect_in_play("ally", p1);
+
+    // The return mode keeps Mim in play and bounces another of hers.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-snake")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("mim"),
+            ChoiceScript::Mode(1),
+            ChoiceScript::cards(&["ally"]),
+        ])
+        .play_card("mim");
+    scenario.expect_in_play("mim", p1).expect_in_zone("ally", Zone::Hand, p1);
+}
+
+#[test]
+fn madam_mim_fox_banishes_herself_or_returns_another_of_yours_to_hand() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-fox")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mim"), ChoiceScript::Mode(0)])
+        .play_card("mim");
+
+    // CHASING THE RABBIT: the banish mode banishes Mim herself (CR 6.1).
+    scenario.expect_in_zone("mim", Zone::Discard, p1).expect_in_play("ally", p1);
+
+    // The return mode keeps Mim in play and bounces another of hers.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-fox")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("mim"),
+            ChoiceScript::Mode(1),
+            ChoiceScript::cards(&["ally"]),
+        ])
+        .play_card("mim");
+    scenario.expect_in_play("mim", p1).expect_in_zone("ally", Zone::Hand, p1);
+}
+
+#[test]
+fn madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-purple-dragon")
+        .card_in_play("ally1", p1, "tiana-diligent-waitress")
+        .card_in_play("ally2", p1, "piglet-very-small-animal")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 7)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("mim"),
+            ChoiceScript::Mode(1),
+            ChoiceScript::cards(&["ally1", "ally2"]),
+        ])
+        .play_card("mim");
+
+    // I WIN, I WIN!: the return mode bounces exactly two other characters
+    // and keeps Mim in play (CR 6.1).
+    scenario.expect_in_play("mim", p1).expect_in_zone("ally1", Zone::Hand, p1).expect_in_zone(
+        "ally2",
+        Zone::Hand,
+        p1,
+    );
+
+    // The banish mode banishes Mim herself.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("mim", p1, "madam-mim-purple-dragon")
+        .card_in_play("ally1", p1, "tiana-diligent-waitress")
+        .card_in_play("ally2", p1, "piglet-very-small-animal")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 7)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mim"), ChoiceScript::Mode(0)])
+        .play_card("mim");
+    scenario.expect_in_zone("mim", Zone::Discard, p1).expect_in_play("ally1", p1);
+}
+
+#[test]
+fn mickey_mouse_friendly_face_reduces_the_next_character_play_by_three() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mickey", p1, "mickey-mouse-friendly-face")
+        .card_in_hand("daisy", p1, "daisy-duck-secret-agent")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mickey")])
+        .quest("mickey")
+        .play_card("daisy");
+
+    // GLAD YOU'RE HERE!: the 4-cost character costs 4 - 3 = 1 ink after
+    // Mickey quests (CR 4.3.6, CR 6.2).
+    assert_eq!(
+        scenario.machine().state().resources.exerted_ink.len(),
+        1,
+        "only 1 {{I}} was paid for the reduced play"
+    );
+
+    // Without the quest the full printed cost is paid.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mickey", p1, "mickey-mouse-friendly-face")
+        .card_in_hand("daisy", p1, "daisy-duck-secret-agent")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("daisy");
+    assert_eq!(
+        scenario.machine().state().resources.exerted_ink.len(),
+        4,
+        "an unreduced play pays the printed cost"
+    );
+}
+
+#[test]
+fn mother_gothel_withered_and_wicked_enters_play_with_three_damage() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("gothel", p1, "mother-gothel-withered-and-wicked")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("gothel")])
+        .play_card("gothel");
+
+    // WHAT HAVE YOU DONE?!: she enters play with 3 damage already on her
+    // (CR 6.2); she is otherwise a fresh ready character drying this turn.
+    scenario.expect_object_state("gothel", true, true, 3);
+}
+
+#[test]
+fn mrs_judson_housekeeper_inks_the_top_card_when_a_floodborn_character_is_played() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("judson", p1, "mrs-judson-housekeeper")
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .card_in_deck("deck1", p1, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1);
+    let kept = [scenario.card("deck1")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+
+    // TIDY UP: accepting puts the top card of the deck into the inkwell
+    // facedown and exerted (CR 6.2, CR 7.5.6).
+    scenario
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("judson"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["deck1"]),
+        ])
+        .play_card("floodborn");
+    {
+        let card = scenario.card("deck1");
+        let state = scenario.machine().state();
+        let location =
+            state.instances.get(&card).and_then(|instance| instance.location).expect("moved");
+        assert_eq!((location.zone, location.owner), (Zone::Inkwell, p1));
+        assert!(state.resources.exerted_ink.contains(&card), "the inked card entered exerted");
+    }
+
+    // Declining leaves the deck untouched.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("judson", p1, "mrs-judson-housekeeper")
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .card_in_deck("deck1", p1, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1);
+    let kept = [scenario.card("deck1")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("judson"), ChoiceScript::decline()])
+        .play_card("floodborn");
+    scenario.expect_in_zone("deck1", Zone::Deck, p1);
+}
+
+#[test]
+fn namaari_morning_mist_challenges_ready_characters_while_she_stays_in_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-diligent-waitress")
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .card_in_hand("namaari", p1, "namaari-morning-mist")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior();
+
+    // Without the ability a ready character is not a legal defender
+    // (CR 4.6.4.2).
+    scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("tiana"),
+        defender: scenario.object("defender"),
+    });
+
+    // BLADES: after Namaari is played she may challenge the ready defender
+    // (CR 4.6.4.2, CR 6.2).
+    scenario.script([ChoiceScript::bag_from_source("namaari")]).play_card("namaari");
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.challenge("namaari", "defender");
+
+    // The grant belongs to Namaari alone; the other character still
+    // cannot challenge a ready defender.
+    scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("tiana"),
+        defender: scenario.object("defender"),
+    });
+}
+
+#[test]
+fn nana_darling_family_pet_removes_all_damage_from_a_chosen_character_on_a_floodborn_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("nana", p1, "nana-darling-family-pet")
+        .card_in_play("hurt", p2, "cobra-bubbles-just-a-social-worker")
+        .arrange_object("hurt", ObjectArrangement::new().damage(3))
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("nana"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["hurt"]),
+        ])
+        .play_card("floodborn");
+
+    // NURSEMAID: all three damage is removed from the chosen character
+    // (CR 6.2, CR 8.9.2).
+    scenario.expect_object_state("hurt", true, false, 0);
+
+    // Declining leaves the damage in place.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("nana", p1, "nana-darling-family-pet")
+        .card_in_play("hurt", p2, "cobra-bubbles-just-a-social-worker")
+        .arrange_object("hurt", ObjectArrangement::new().damage(3))
+        .card_in_hand("floodborn", p1, "mulan-reflecting")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("nana"), ChoiceScript::decline()])
+        .play_card("floodborn");
+    scenario.expect_object_state("hurt", true, false, 3);
+}
+
+#[test]
+fn pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("tiana", p1, "tiana-diligent-waitress")
+        .card_in_play("other", p1, "happy-good-natured")
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .card_in_hand("fight", p1, "pick-a-fight")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior();
+
+    // Before the action a ready character is not a legal defender
+    // (CR 4.6.4.2).
+    scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("tiana"),
+        defender: scenario.object("defender"),
+    });
+
+    // PICK A FIGHT: the chosen character may challenge the ready defender
+    // for the rest of the turn (CR 4.6.4.2, CR 6.2).
+    scenario
+        .script([ChoiceScript::cards(&["tiana"])])
+        .play_card("fight")
+        .challenge("tiana", "defender");
+
+    // The grant belongs to the chosen character alone.
+    scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("other"),
+        defender: scenario.object("defender"),
+    });
+}
+
+#[test]
+fn launch_banishes_a_chosen_item_of_yours_to_deal_five_damage() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mallet", p1, "croquet-mallet")
+        .card_in_play("victim", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("launch", p1, "launch")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["mallet"]), ChoiceScript::cards(&["victim"])])
+        .play_card("launch");
+
+    // LAUNCH: the chosen item is banished and the chosen character takes
+    // 5 damage (CR 6.2, CR 8.9.1).
+    scenario
+        .expect_in_zone("mallet", Zone::Discard, p1)
+        .expect_object_state("victim", true, false, 5);
+
+    // With no item of yours in play the banish cost is unpayable and the
+    // damage never happens (CR 6.2 PayThen).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("victim", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("launch", p1, "launch")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("launch");
+    scenario.expect_object_state("victim", true, false, 0);
+}

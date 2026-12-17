@@ -22,11 +22,20 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "GLAD YOU\'RE HERE!",
-                kind: Triggered,
-                text: "Whenever this character quests, you pay 3 {I} less for the next character you play this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("GLAD YOU\'RE HERE!"),
+                text: Some("Whenever this character quests, you pay 3 {I} less for the next character you play this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(3),
+                    kind: Some(Character),
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -23,11 +23,42 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "JUST YOU WAIT",
-                kind: Triggered,
-                text: "When you play this character, banish her or return another chosen character of yours to your hand.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("JUST YOU WAIT"),
+                text: Some("When you play this character, banish her or return another chosen character of yours to your hand."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ChooseOne(
+                    modes: [
+                        Banish(
+                            target: Referenced(Source),
+                            bind: None,
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Character,
+                                    exclude: Some(Source),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Hand,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                    ],
+                    bind_mode: None,
+                    chooser: Controller,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

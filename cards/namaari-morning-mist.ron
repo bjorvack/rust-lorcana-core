@@ -26,11 +26,18 @@ CardFile(
             Bodyguard,
         ],
         abilities: [
-            Unencoded(
-                name: "BLADES",
-                kind: Static,
-                text: "This character can challenge ready characters.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("BLADES"),
+                text: Some("This character can challenge ready characters."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: GrantPermission(
+                    target: Source,
+                    grant: ChallengeReadyCharacters,
+                    duration: IndefiniteWhileSourceInPlay,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

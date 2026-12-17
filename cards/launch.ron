@@ -17,9 +17,53 @@ CardFile(
         classifications: [],
         text: "Banish chosen item of yours to deal 5 damage to chosen character.",
         effects: [
-            Unencoded(
-                text: "Banish chosen item of yours to deal 5 damage to\nchosen character.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Item,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "fuel",
+                ),
+                Banish(
+                    target: Referenced(Binding("fuel")),
+                    bind: None,
+                ),
+                If(
+                    condition: Predicate(CardExists(CardQuery(
+                        zone: Discard,
+                        owner: You,
+                        card_type: Item,
+                        filter_group: Some("fuel"),
+                    ))),
+                    then_effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "victim",
+                        ),
+                        DealDamage(
+                            target: Referenced(Binding("victim")),
+                            amount: Exactly(Fixed(5)),
+                            source: None,
+                            bind: None,
+                        ),
+                    ]),
+                    else_effect: None,
+                ),
+            ]),
         ],
     ),
 )

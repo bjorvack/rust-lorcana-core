@@ -27,11 +27,42 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "I WIN, I WIN!",
-                kind: Triggered,
-                text: "When you play this character, banish her or return another 2 chosen characters of yours to your hand.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I WIN, I WIN!"),
+                text: Some("When you play this character, banish her or return another 2 chosen characters of yours to your hand."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ChooseOne(
+                    modes: [
+                        Banish(
+                            target: Referenced(Source),
+                            bind: None,
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: You,
+                                    card_type: Character,
+                                    exclude: Some(Source),
+                                ),
+                                quantity: Exactly(2),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Hand,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                    ],
+                    bind_mode: None,
+                    chooser: Controller,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -17,9 +17,30 @@ CardFile(
         classifications: [],
         text: "Chosen exerted character can\'t ready at the start of their next turn.",
         effects: [
-            Unencoded(
-                text: "Chosen exerted character can\'t ready at the start of\ntheir next turn.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            state: Some(Exerted),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                ApplyModifier(
+                    target: Binding("chosen"),
+                    characteristic: CanReady,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: DuringNextTurnOfTargetController,
+                ),
+            ]),
         ],
     ),
 )

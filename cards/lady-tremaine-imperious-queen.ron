@@ -29,11 +29,48 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "POWER TO RULE AT LAST",
-                kind: Triggered,
-                text: "When you play this character, each opponent chooses and banishes one of their characters.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("POWER TO RULE AT LAST"),
+                text: Some("When you play this character, each opponent chooses and banishes one of their characters."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: Iterated,
+                                    card_type: Character,
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Specific(Iterated),
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        Banish(
+                            target: Select(CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: Iterated,
+                                    card_type: Character,
+                                    filter_group: Some("chosen"),
+                                ),
+                                quantity: AllMatching,
+                                chooser: Specific(Iterated),
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            )),
+                            bind: None,
+                        ),
+                    ]),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
