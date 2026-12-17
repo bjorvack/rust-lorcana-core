@@ -14,9 +14,9 @@
 
 ## 3. `lorcana-nn`
 
-- [ ] 3.1 Implement the models: card encoder over vocabulary features, state encoder, action encoder, masked-softmax policy head, value head, auxiliary heads (lore delta, game-end reason).
-- [ ] 3.2 Implement the artifact contract: `burn-store` save/load with metadata binding vocab hash + feature-schema version; loud refusal on mismatch.
-- [ ] 3.3 Tests: forward passes shape-check under varying enumeration sizes; artifact round-trip; mismatched vocab hash refuses to load; masked softmax sums to one over any enumeration.
+- [x] 3.1 Implement the models: card encoder over vocabulary features, state encoder, action encoder, masked-softmax policy head, value head, auxiliary heads (lore delta, game-end reason).
+- [x] 3.2 Implement the artifact contract: `burn-store` save/load with metadata binding vocab hash + feature-schema version; loud refusal on mismatch.
+- [x] 3.3 Tests: forward passes shape-check under varying enumeration sizes; artifact round-trip; mismatched vocab hash refuses to load; masked softmax sums to one over any enumeration.
 
 ## 4. `Environment` adapter
 

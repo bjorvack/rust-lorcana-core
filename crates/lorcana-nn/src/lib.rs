@@ -1,0 +1,32 @@
+//! The play model: a burn stack whose policy head scores the enumerated
+//! candidate actions with a masked softmax (design D2 — never a fixed
+//! action-space softmax), a value head, and the lore / game-end auxiliary
+//! heads that read only the state representation (design D6).
+//!
+//! All modules are backend-free: burn 0.22 selects the execution backend
+//! at runtime through a `Device` (Flex CPU or Metal on this `MacBook`; see
+//! the training-stack decision in `docs/ai-arena.md`).
+//!
+//! The forward pass is table-driven: the [`crate::CardTable`] holds every
+//! vocabulary definition's input features as one tensor, the card encoder
+//! runs over the whole table each pass, and state slots and action
+//! references gather rows from the resulting embedding table. Every
+//! forward is therefore self-contained (no stale caches under PPO weight
+//! updates) and batch composition never changes a decision (the
+//! rl-models determinism requirement).
+//!
+//! Artifacts go through burn-store with metadata binding the vocabulary
+//! hash and the feature-schema version; a mismatched artifact refuses to
+//! load (the [`crate::artifact`] module).
+
+pub mod artifact;
+mod card_table;
+mod features;
+mod model;
+
+pub use card_table::CardTable;
+pub use features::{card_table_inputs, decision_batch, decisions_batch, ActionBatch, StateBatch};
+pub use model::{
+    PlayPolicy, PlayPolicyConfig, PolicyOutput, ACTION_KIND_INPUT_WIDTH, CARD_EMBED, DEF_EMBED_DIM,
+    HAND_DYN_WIDTH, MODIFIER_DYN_WIDTH, OBJECT_DYN_WIDTH, STATE_EMBED,
+};
