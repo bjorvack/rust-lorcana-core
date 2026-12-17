@@ -19,6 +19,9 @@ pub mod resolution;
 /// The turn machine: setup, turn phases, and core player actions.
 pub mod turn;
 
+/// Minimal SHA-256 (FIPS 180-4) for snapshot integrity checks.
+pub mod sha256;
+
 /// Semantic version exposed by the engine crate.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 

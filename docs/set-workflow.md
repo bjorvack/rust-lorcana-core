@@ -47,6 +47,19 @@ whose bytes no longer match, naming the offending file, before doing
 anything. An unknown keyword, classification, or card kind also fails the
 import with the card named: research data must never be silently dropped.
 
+After importing, crosscheck the committed catalog back against the snapshot:
+
+```sh
+lorcana-cli crosscheck --set N [--strict]
+```
+
+The diff is classified (`identity`, `inks`, `cost`, `inkwell`, `type-line`,
+`classifications`, `rarity`, `collector-number`, `reminder-text`) and
+validates the committed definitions against official data; reminder-text
+drift is a warning unless `--strict`. Run it after every encoding round on
+the imported set (see [ai-arena.md](ai-arena.md) for the legality snapshots
+the same data feeds).
+
 | Mode | Writes | Reports |
 | --- | --- | --- |
 | default (dry-run) | nothing | New definitions, printings, and matrix entries; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |

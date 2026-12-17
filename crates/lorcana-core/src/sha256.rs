@@ -1,4 +1,4 @@
-//! Minimal SHA-256 (FIPS 180-4) for snapshot integrity checks.
+//! Minimal SHA-256 (FIPS 180-4) for snapshot integrity checks. Shared by the CLI importer, the catalog legality snapshots, and the wasm client.
 //!
 //! Hand-rolled instead of adding a hash dependency: `import-set` needs one
 //! digest over whole files, the algorithm is fully specified, and the
@@ -19,7 +19,7 @@ use std::fmt::Write as _;
     clippy::many_single_char_names,
     reason = "SHA-256's spec names the eight working variables a..h"
 )]
-pub(crate) fn sha256_hex(data: &[u8]) -> Result<String, String> {
+pub fn sha256_hex(data: &[u8]) -> Result<String, String> {
     let bit_len = u64::try_from(data.len())
         .ok()
         .and_then(|len| len.checked_mul(8))
