@@ -117,12 +117,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "beast-selfless-protector",
             family: [
-                Unclassified,
+                Damage,
             ],
+            status: Verified,
             reference: "ROTF 172",
-            status: Pending,
-            interpretation: Some("SHIELD ANOTHER needs a replacement that rewrites ALL proposed damage. The landed proposed-event pipeline covers only PutDamage/RemoveDamage clauses (no printed effect deals damage that way; DealDamage nodes propose no facts), challenge damage bypasses the resolver pipeline entirely, and the ProposedEvent victim owner scope resolves against the proposing effect's controller, not the replacement's controller, so opponent-sourced damage never matches a character of the replacement controller's. No clean mapping; awaiting deal-damage proposal facts, challenge-damage proposal, and a replacement-controller-anchored victim scope."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "beast_selfless_protector_redirects_effect_and_challenge_damage_to_itself",
+            ],
         ),
         CoverageEntry(
             id: "beast-tragic-hero",
@@ -334,11 +336,14 @@ CoverageMatrix(
             id: "cinderella-stouthearted",
             family: [
                 Resist,
+                Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 177",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("THE SINGING SWORD's challenge permission has no dedicated family; it is encoded as a ChallengeReadyCharacters permission grant lasting the turn."),
+            tests: [
+                "cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_end",
+            ],
         ),
         CoverageEntry(
             id: "cobra-bubbles-just-a-social-worker",
@@ -363,12 +368,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "cogsworth-talking-clock",
             family: [
-                Unclassified,
+                KeywordGrant,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 143",
             interpretation: None,
-            tests: [],
+            tests: [
+                "cogsworth_talking_clock_grants_exert_gain_lore_to_reckless_bearers_only",
+            ],
         ),
         CoverageEntry(
             id: "croquet-mallet",
@@ -413,12 +421,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "dinner-bell",
             family: [
-                Unclassified,
+                DrawDiscard,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 134",
             interpretation: None,
-            tests: [],
+            tests: [
+                "dinner_bell_draws_for_damage_and_banishes_the_chosen_character",
+            ],
         ),
         CoverageEntry(
             id: "doc-leader-of-the-seven-dwarfs",
@@ -444,21 +455,26 @@ CoverageMatrix(
             id: "donald-duck-not-again",
             family: [
                 Evasive,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 106",
-            interpretation: Some("PHOOEY! needs a damage-count value: \"+1 {L} for each 1 damage on him\" reads the object's damage markers as a ValueExpr, and Characteristic has no Damage variant. No clean mapping; awaiting a damage-count value primitive."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "donald_duck_not_again_gets_plus_one_lore_per_damage_on_him",
+            ],
         ),
         CoverageEntry(
             id: "donald-duck-perfect-gentleman",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 077",
-            interpretation: Some("ALLOW ME needs each player to answer their own draw: ForEachPlayer(All, Optional(Draw(Iterated))) works structurally, but EffectExpr::Optional hardwires the chooser to the effect controller, so Donald's controller would decide whether the opponent draws. No clean mapping; awaiting an iterated-player optional chooser."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw",
+            ],
         ),
         CoverageEntry(
             id: "donald-duck-sleepwalker",
@@ -750,12 +766,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "gruesome-and-grim",
             family: [
-                Unclassified,
+                Rush,
+                Banish,
             ],
+            status: Verified,
             reference: "ROTF 062",
-            status: Pending,
-            interpretation: Some("Play a character (cost 4 or less) for free and grant Rush map to PlayCards with a printed-cost ceiling plus GrantKeyword, but the closing 'At the end of the turn, banish them' needs a floating EndOfTurn trigger that references the character bound earlier in the turn: generated triggers resolve with a fresh EffectContext (bindings do not carry), and CardQuery has no play-provenance filter to re-find the played character. No clean mapping."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "gruesome_and_grim_plays_a_free_rush_character_and_banishes_it_at_end_of_turn",
+            ],
         ),
         CoverageEntry(
             id: "grumpy-bad-tempered",
@@ -934,12 +953,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "judy-hopps-optimistic-officer",
             family: [
-                Unclassified,
+                Banish,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 152",
             interpretation: None,
-            tests: [],
+            tests: [
+                "judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws",
+            ],
         ),
         CoverageEntry(
             id: "king-louie-jungle-vip",
@@ -1116,12 +1138,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "madam-mim-rival-of-merlin",
             family: [
-                Unclassified,
+                Rush,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 048",
-            interpretation: Some("GRUESOME AND GRIM is {E} — Play a character (cost 4 or less) for free, they gain Rush, and \"At the end of the turn, banish them\" needs a floating EndOfTurn trigger that references the character bound earlier in the turn: generated triggers resolve with a fresh EffectContext (bindings do not carry), and CardQuery has no play-provenance filter to re-find the played character. GrantAbility-trigger scanning is also a known-missing primitive. No clean mapping."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn",
+            ],
         ),
         CoverageEntry(
             id: "madam-mim-snake",
@@ -1156,52 +1181,62 @@ CoverageMatrix(
         CoverageEntry(
             id: "merlin-crab",
             family: [
-                Unclassified,
+                Challenger,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 050",
-            interpretation: Some("READY OR NOT! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence (the matching arm only handles ThisCardPlayed, banishments, plays, quests, challenges, readyings, and turn boundaries), so the second occurrence cannot be encoded without silently dropping it."),
-            tests: [],
+            interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
+            tests: [
+                "merlin_crab_grants_challenger_on_play_and_on_leaving_play",
+            ],
         ),
         CoverageEntry(
             id: "merlin-goat",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 051",
-            interpretation: Some("HERE I COME! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it."),
-            tests: [],
+            interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
+            tests: [
+                "merlin_goat_gains_lore_on_play_and_on_leaving_play",
+            ],
         ),
         CoverageEntry(
             id: "merlin-rabbit",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 052",
-            interpretation: Some("HOPPITY HIP! triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it."),
-            tests: [],
+            interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
+            tests: [
+                "merlin_rabbit_may_draw_on_play_and_on_leaving_play",
+            ],
         ),
         CoverageEntry(
             id: "merlin-shapeshifter",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 053",
-            interpretation: Some("BATTLE OF WITS triggers whenever one of your other characters is returned to your hand from play; TriggerExpr has no card-moved/returned-to-hand occurrence (CardLeftPlay and CardMoved event kinds exist but no matching TriggerExpr variant), so the trigger cannot be encoded."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand",
+            ],
         ),
         CoverageEntry(
             id: "merlin-squirrel",
             family: [
-                Unclassified,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 054",
-            interpretation: Some("LOOK BEFORE YOU LEAP triggers on play AND on leaving play; TriggerExpr has no leaves-play occurrence, so the second occurrence cannot be encoded without silently dropping it (the look-and-reorder clause itself maps to LookAt plus an Ordering choice)."),
-            tests: [],
+            interpretation: Some("The printed \"when he leaves play\" spans two engine event kinds: banishments record Banished while other departures record CardLeftPlay, so the ability carries both as separate trigger occurrences of one ability (the sketch listed only CardLeftPlay)."),
+            tests: [
+                "merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play",
+            ],
         ),
         CoverageEntry(
             id: "mickey-mouse-friendly-face",
@@ -1227,11 +1262,14 @@ CoverageMatrix(
             id: "minnie-mouse-wide-eyed-diver",
             family: [
                 Evasive,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 114",
-            interpretation: Some("UNDERSEA ADVENTURE needs a per-kind play count: \"Whenever you play a second action in a turn\" must count only action plays, but EventQuery::CountEvents(kind: PlayedCard) counts every play regardless of kind, so a first action after character plays would wrongly satisfy a >= 2 comparison. DidControllerPlayKindThisTurn is boolean only. No clean mapping."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action",
+            ],
         ),
         CoverageEntry(
             id: "minnie-mouse-zipping-around",
@@ -1276,12 +1314,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "mufasa-betrayed-leader",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 014",
-            interpretation: Some("THE SUN WILL SET plays the revealed top card of the deck for free and has it enter play exerted: play_cards_for_effect only implements plays from the hand (other zones fail loudly) and effect-initiated plays carry no enter-play-exerted control. Reveal and the character-kind branch resolve fine, but the free deck-top play has no clean mapping."),
-            tests: [],
+            interpretation: Some("Both printed \"you may\" clauses are honored: the reveal is optional and the free play is a nested optional inside the character branch, so declining the play leaves the card revealed on top of the deck."),
+            tests: [
+                "mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it",
+            ],
         ),
         CoverageEntry(
             id: "mulan-free-spirit",
@@ -1296,12 +1336,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "mulan-reflecting",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 016",
-            interpretation: Some("HONOR TO THE ANCESTORS plays the revealed top card of the deck for free: effect-initiated plays are hand-only in play_cards_for_effect, so the free deck-top song play has no clean mapping. Awaiting a deck-top play primitive."),
-            tests: [],
+            interpretation: Some("Both printed \"you may\" clauses are honored: the reveal is optional and the free play is a nested optional inside the song branch, so declining the play leaves the card revealed on top of the deck."),
+            tests: [
+                "mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it",
+            ],
         ),
         CoverageEntry(
             id: "mulan-soldier-in-training",
@@ -1356,12 +1398,15 @@ CoverageMatrix(
         CoverageEntry(
             id: "noi-orphaned-thief",
             family: [
-                Unclassified,
+                Resist,
+                Ward,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 155",
-            interpretation: Some("HIDE AND SEEK grants Resist +1 and Ward from one static ability; a StaticAbility carries exactly one StaticModifier and StaticModifier::GrantKeyword holds a single keyword, while splitting it into two abilities trips DuplicateAbilityName/MissingAbilityName. No clean mapping; awaiting a multi-keyword static grant."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play",
+            ],
         ),
         CoverageEntry(
             id: "nothing-to-hide",
@@ -1611,12 +1656,14 @@ CoverageMatrix(
         CoverageEntry(
             id: "queen-of-hearts-sensing-weakness",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
+            status: Verified,
             reference: "ROTF 120",
-            status: Pending,
-            interpretation: Some("LET THE GAME BEGIN triggers whenever ANY of your characters challenges; ChallengeDeclared participation matches only when the source card itself is the challenger or defender, so a whole-board challenge trigger has no occurrence (a CharacterDamaged proxy would miss 0-damage challenges and fire on the wrong timing). No clean mapping; awaiting a controlled-challenger trigger scope."),
-            tests: [],
+            interpretation: None,
+            tests: [
+                "queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges",
+            ],
         ),
         CoverageEntry(
             id: "rabbit-reluctant-host",

@@ -22,11 +22,41 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "DON\'T CALL ME CUTE",
-                kind: Triggered,
-                text: "When you play this character, you may banish chosen item. Its player draws a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("DON\'T CALL ME CUTE"),
+                text: Some("When you play this character, you may banish chosen item. Its player draws a card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: Any,
+                                    card_type: Item,
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen_item",
+                        ),
+                        Banish(
+                            target: Referenced(Binding("chosen_item")),
+                            bind: None,
+                        ),
+                        Draw(
+                            player: OwnerOf("chosen_item"),
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

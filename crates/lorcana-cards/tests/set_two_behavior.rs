@@ -2013,3 +2013,675 @@ fn rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters() {
         .play_card("song");
     scenario.expect_zone_count(Zone::Hand, p1, 0);
 }
+
+#[test]
+fn merlin_crab_grants_challenger_on_play_and_on_leaving_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .card_in_play("ally2", p1, "piglet-very-small-animal")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("crab", p1, "merlin-crab")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("crab"), ChoiceScript::cards(&["ally"])])
+        .play_card("crab");
+
+    // READY OR NOT!, first occurrence: the play trigger boosts the chosen
+    // character (CR 6.2, CR 8.9.1).
+    scenario.expect_in_play("crab", p1).expect_keyword("ally", KeywordKind::Challenger, true);
+
+    // Second occurrence: leaving play queues the same ability again and the
+    // other character is boosted (CR 7.1, CR 1.8.2).
+    scenario
+        .end_turn(p1)
+        .arrange_object("crab", ObjectArrangement::new().exerted())
+        .script([ChoiceScript::FirstBag, ChoiceScript::cards(&["ally2"])])
+        .challenge("attacker", "crab");
+    scenario
+        .expect_in_zone("crab", Zone::Discard, p1)
+        .expect_keyword("ally2", KeywordKind::Challenger, true)
+        .expect_keyword("ally", KeywordKind::Challenger, false);
+}
+
+#[test]
+fn merlin_goat_gains_lore_on_play_and_on_leaving_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("goat", p1, "merlin-goat")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("goat")])
+        .play_card("goat");
+    scenario.expect_lore(p1, 1);
+
+    scenario
+        .end_turn(p1)
+        .arrange_object("goat", ObjectArrangement::new().exerted())
+        .script([ChoiceScript::FirstBag])
+        .challenge("attacker", "goat");
+    scenario.expect_in_zone("goat", Zone::Discard, p1).expect_lore(p1, 2);
+}
+
+#[test]
+fn merlin_rabbit_may_draw_on_play_and_on_leaving_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("rabbit", p1, "merlin-rabbit")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("rabbit"), ChoiceScript::accept()])
+        .play_card("rabbit");
+    // Accepting on play: the hand is back to one card after the play spent
+    // it and the draw replaced it (CR 6.2, CR 5.2.4).
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+
+    // Declining on the leave-play occurrence draws nothing (CR 6.2 "may").
+    scenario
+        .end_turn(p1)
+        .arrange_object("rabbit", ObjectArrangement::new().exerted())
+        .script([ChoiceScript::FirstBag, ChoiceScript::decline()])
+        .challenge("attacker", "rabbit");
+    scenario.expect_in_zone("rabbit", Zone::Discard, p1).expect_zone_count(Zone::Hand, p1, 1);
+}
+
+#[test]
+fn merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_deck("lowcard", p1, "charge")
+        .card_in_deck("topcard", p1, "hold-still")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("squirrel", p1, "merlin-squirrel")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1);
+    let kept = [scenario.card("lowcard"), scenario.card("topcard")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+
+    // First occurrence: keep the looked-at card on top (CR 6.2, CR 7.1).
+    scenario
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("squirrel"), ChoiceScript::Mode(0)])
+        .play_card("squirrel");
+    scenario.expect_zone_count(Zone::Deck, p1, 2).expect_in_play("squirrel", p1);
+
+    // Second occurrence: the chosen mode moves the looked-at card to the
+    // bottom this time (CR 7.1).
+    scenario
+        .end_turn(p1)
+        .arrange_object("squirrel", ObjectArrangement::new().exerted())
+        .script([ChoiceScript::FirstBag, ChoiceScript::Mode(1)])
+        .challenge("attacker", "squirrel");
+    scenario.expect_in_zone("squirrel", Zone::Discard, p1).expect_zone_count(Zone::Deck, p1, 2);
+}
+
+#[test]
+fn merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("shifter", p1, "merlin-shapeshifter")
+        .card_in_play("arthur", p1, "arthur-wizards-apprentice")
+        .card_in_play("other", p1, "tiana-diligent-waitress")
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("arthur"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["other"]),
+            ChoiceScript::bag_from_source("shifter"),
+        ])
+        .quest("arthur");
+
+    // BATTLE OF WITS: the returned character's departure boosts the
+    // Shapeshifter's lore for the turn (CR 6.2, CR 7.1).
+    scenario.expect_in_zone("other", Zone::Hand, p1).expect_characteristic(
+        "shifter",
+        Characteristic::Lore,
+        2,
+    );
+
+    // The Shapeshifter's own return is not "one of your other characters":
+    // no trigger queues (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("shifter", p1, "merlin-shapeshifter")
+        .card_in_play("arthur", p1, "arthur-wizards-apprentice")
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("arthur"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["shifter"]),
+        ])
+        .quest("arthur");
+    scenario.expect_in_zone("shifter", Zone::Hand, p1);
+}
+
+#[test]
+fn madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mim", p1, "madam-mim-rival-of-merlin")
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .card_in_hand("ally", p1, "tiana-diligent-waitress")
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["ally"])])
+        .activate_ability("mim", "gruesome_and_grim");
+
+    // GRUESOME AND GRIM: the played character is in play with Rush and may
+    // challenge the turn it is played despite drying (CR 6.1.11, CR 4.6.4).
+    scenario
+        .expect_in_play("ally", p1)
+        .expect_keyword("ally", KeywordKind::Rush, true)
+        .expect_object_state("mim", false, false, 0);
+    scenario.challenge("ally", "defender");
+    scenario.expect_in_play("ally", p1).expect_object_state("defender", false, false, 1);
+
+    // The floating end-of-turn trigger banishes exactly the bound character,
+    // not Mim herself (CR 3.4.1.1).
+    scenario.script([ChoiceScript::FirstBag]).end_turn(p1);
+    scenario.expect_in_zone("ally", Zone::Discard, p1).expect_in_play("mim", p1);
+
+    // Without activating the ability nothing is played or banished.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mim", p1, "madam-mim-rival-of-merlin")
+        .card_in_hand("ally", p1, "tiana-diligent-waitress")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1);
+    scenario.expect_in_zone("ally", Zone::Hand, p1).expect_in_play("mim", p1);
+}
+
+#[test]
+fn gruesome_and_grim_plays_a_free_rush_character_and_banishes_it_at_end_of_turn() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_hand("ally", p1, "tiana-diligent-waitress")
+        .card_in_hand("song", p1, "gruesome-and-grim")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["ally"])])
+        .play_card("song");
+
+    // The song played the hand character free with Rush and resolved to the
+    // discard (CR 4.3.3.2, CR 6.1.11).
+    scenario.expect_in_zone("song", Zone::Discard, p1).expect_in_play("ally", p1).expect_keyword(
+        "ally",
+        KeywordKind::Rush,
+        true,
+    );
+
+    // The end-of-turn trigger banishes the played character.
+    scenario.script([ChoiceScript::FirstBag]).end_turn(p1);
+    scenario.expect_in_zone("ally", Zone::Discard, p1);
+}
+
+#[test]
+fn mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    // Deck top is a character: banished Mufasa reveals and plays it for free,
+    // entering play exerted (CR 6.2, CR 4.3.5).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mufasa", p1, "mufasa-betrayed-leader")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_deck("top", p1, "tiana-diligent-waitress")
+        .active_player(p1);
+    let kept = [scenario.card("top")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .arrange_object("mufasa", ObjectArrangement::new().exerted())
+        .begin_behavior()
+        .end_turn(p1)
+        .script([
+            ChoiceScript::bag_from_source("mufasa"),
+            ChoiceScript::accept(),
+            ChoiceScript::accept(),
+        ])
+        .challenge("attacker", "mufasa");
+    scenario
+        .expect_in_zone("mufasa", Zone::Discard, p1)
+        .expect_in_play("top", p1)
+        .expect_object_state("top", false, true, 0)
+        .expect_zone_count(Zone::Deck, p1, 0);
+
+    // A non-character reveal is put back on the top of the deck.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mufasa", p1, "mufasa-betrayed-leader")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_deck("top", p1, "charge")
+        .active_player(p1);
+    let kept = [scenario.card("top")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .arrange_object("mufasa", ObjectArrangement::new().exerted())
+        .begin_behavior()
+        .end_turn(p1)
+        .script([ChoiceScript::bag_from_source("mufasa"), ChoiceScript::accept()])
+        .challenge("attacker", "mufasa");
+    scenario.expect_in_zone("top", Zone::Deck, p1).expect_zone_count(Zone::Deck, p1, 1);
+
+    // Declining the reveal leaves the deck untouched.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mufasa", p1, "mufasa-betrayed-leader")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_deck("top", p1, "charge")
+        .active_player(p1);
+    let kept = [scenario.card("top")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .arrange_object("mufasa", ObjectArrangement::new().exerted())
+        .begin_behavior()
+        .end_turn(p1)
+        .script([ChoiceScript::bag_from_source("mufasa"), ChoiceScript::decline()])
+        .challenge("attacker", "mufasa");
+    scenario.expect_in_zone("top", Zone::Deck, p1).expect_zone_count(Zone::Deck, p1, 1);
+}
+
+#[test]
+fn mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it() {
+    let p1 = PlayerId::new(1);
+    // Questing Mulan reveals a song and plays it for free; its effect
+    // resolves as nested action work (CR 4.3.5, CR 4.3.3.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mulan", p1, "mulan-reflecting")
+        .card_in_play("hurt", p1, "tiana-diligent-waitress")
+        .arrange_object("hurt", ObjectArrangement::new().damage(1))
+        .card_in_deck("filler", p1, "improvise")
+        .card_in_deck("top", p1, "go-the-distance")
+        .active_player(p1);
+    let kept = [scenario.card("filler"), scenario.card("top")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("mulan"),
+            ChoiceScript::accept(),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["hurt"]),
+        ])
+        .quest("mulan");
+    scenario
+        .expect_in_zone("top", Zone::Discard, p1)
+        .expect_zone_count(Zone::Hand, p1, 1)
+        .expect_object_state("hurt", true, false, 1);
+
+    // A revealed non-song is put back on the top of the deck.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("mulan", p1, "mulan-reflecting")
+        .card_in_deck("top", p1, "charge")
+        .active_player(p1);
+    let kept = [scenario.card("top")];
+    support::strip_deck_except(&mut scenario, p1, &kept);
+    scenario
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("mulan"), ChoiceScript::accept()])
+        .quest("mulan");
+    scenario.expect_in_zone("top", Zone::Deck, p1).expect_zone_count(Zone::Deck, p1, 1);
+}
+
+#[test]
+fn cogsworth_talking_clock_grants_exert_gain_lore_to_reckless_bearers_only() {
+    use lorcana_core::expression::ability::AbilityId;
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("cogsworth", p1, "cogsworth-talking-clock")
+        .card_in_play("bearer", p1, "felicia-always-hungry")
+        .card_in_play("plain", p1, "tiana-diligent-waitress")
+        .active_player(p1)
+        .begin_behavior()
+        .activate_ability("bearer", "exert_gain_1_lore");
+
+    // WAIT A MINUTE: the Reckless bearer activates the granted ability,
+    // exerting itself for the lore (CR 6.1.13, CR 6.2).
+    scenario.expect_lore(p1, 1).expect_object_state("bearer", false, false, 0);
+
+    // A character without Reckless is not covered by the grant (CR 6.1.13).
+    scenario.expect_command_rejected(TurnCommand::ActivateAbility {
+        object: scenario.object("plain"),
+        ability: AbilityId::new("exert_gain_1_lore").expect("ability id"),
+    });
+}
+
+#[test]
+fn beast_selfless_protector_redirects_effect_and_challenge_damage_to_itself() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    // Effect damage: the storm's 2 damage aimed at another character lands
+    // on Beast instead (CR 6.5, CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("beast", p1, "beast-selfless-protector")
+        .card_in_play("other", p1, "tiana-diligent-waitress")
+        .card_in_hand("storm", p1, "let-the-storm-rage-on")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["other"])])
+        .play_card("storm");
+    scenario
+        .expect_object_state("beast", true, false, 2)
+        .expect_object_state("other", true, false, 0);
+
+    // Challenge damage from an opponent's attacker is rewritten the same
+    // way: the victim takes nothing and Beast takes the counters (CR 6.5,
+    // CR 4.6.6).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("beast", p1, "beast-selfless-protector")
+        .card_in_play("victim", p1, "piglet-very-small-animal")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .arrange_object("victim", ObjectArrangement::new().exerted())
+        .challenge("attacker", "victim");
+    scenario
+        .expect_in_play("victim", p1)
+        .expect_object_state("victim", false, false, 0)
+        .expect_object_state("beast", true, false, 5);
+}
+
+#[test]
+fn queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("queen", p1, "queen-of-hearts-sensing-weakness")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("queen"), ChoiceScript::accept()])
+        .challenge("ally", "defender");
+
+    // LET THE GAME BEGIN: accepting draws a card (CR 6.2, CR 4.6.1).
+    scenario.expect_zone_count(Zone::Hand, p1, 1);
+
+    // Declining draws nothing.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("queen", p1, "queen-of-hearts-sensing-weakness")
+        .card_in_play("ally", p1, "tiana-diligent-waitress")
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .arrange_object("defender", ObjectArrangement::new().exerted())
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("queen"), ChoiceScript::decline()])
+        .challenge("ally", "defender");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+
+    // An opponent's character challenging never queues the trigger (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("queen", p1, "queen-of-hearts-sensing-weakness")
+        .card_in_play("victim", p1, "tiana-diligent-waitress")
+        .card_in_play("attacker", p2, "cobra-bubbles-just-a-social-worker")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .arrange_object("victim", ObjectArrangement::new().exerted())
+        .challenge("attacker", "victim");
+    scenario.expect_zone_count(Zone::Hand, p1, 0);
+}
+
+#[test]
+fn dinner_bell_draws_for_damage_and_banishes_the_chosen_character() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("bell", p1, "dinner-bell")
+        .card_in_play("hurt", p1, "cobra-bubbles-just-a-social-worker")
+        .arrange_object("hurt", ObjectArrangement::new().damage(2))
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["hurt"])])
+        .activate_ability("bell", "you_know_what_happens");
+
+    // YOU KNOW WHAT HAPPENS: two damage means two drawn cards, then the
+    // chosen character is banished (CR 6.2, CR 5.2.4, CR 1.8.1).
+    scenario
+        .expect_zone_count(Zone::Hand, p1, 2)
+        .expect_in_zone("hurt", Zone::Discard, p1)
+        .expect_object_state("bell", false, false, 0);
+
+    // Zero damage draws nothing and still banishes (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("bell", p1, "dinner-bell")
+        .card_in_play("healthy", p1, "tiana-diligent-waitress")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["healthy"])])
+        .activate_ability("bell", "you_know_what_happens");
+    scenario.expect_zone_count(Zone::Hand, p1, 0).expect_in_zone("healthy", Zone::Discard, p1);
+}
+
+#[test]
+fn donald_duck_not_again_gets_plus_one_lore_per_damage_on_him() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("donald", p1, "donald-duck-not-again")
+        .arrange_object("donald", ObjectArrangement::new().damage(2))
+        .active_player(p1)
+        .begin_behavior();
+
+    // PHOOEY!: two damage markers read as +2 {L} (CR 8.2.2).
+    scenario.expect_characteristic("donald", Characteristic::Lore, 3);
+
+    // Without damage the printed lore stands.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario.card_in_play("donald", p1, "donald-duck-not-again").active_player(p1).begin_behavior();
+    scenario.expect_characteristic("donald", Characteristic::Lore, 1);
+}
+
+#[test]
+fn noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("noi", p1, "noi-orphaned-thief")
+        .card_in_play("item", p1, "gumbo-pot")
+        .active_player(p1)
+        .begin_behavior();
+
+    // HIDE AND SEEK: with an item in play both keywords apply from the one
+    // static ability (CR 8.2.2, CR 8.1.2, CR 8.8.2).
+    scenario.expect_keyword("noi", KeywordKind::Resist, true).expect_keyword(
+        "noi",
+        KeywordKind::Ward,
+        true,
+    );
+
+    // Without an item neither keyword applies.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario.card_in_play("noi", p1, "noi-orphaned-thief").active_player(p1).begin_behavior();
+    scenario.expect_keyword("noi", KeywordKind::Resist, false).expect_keyword(
+        "noi",
+        KeywordKind::Ward,
+        false,
+    );
+}
+
+#[test]
+fn donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("donald", p1, "donald-duck-perfect-gentleman")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .script([
+            ChoiceScript::bag_from_source("donald"),
+            ChoiceScript::accept(),
+            ChoiceScript::decline(),
+        ])
+        .end_turn(p2);
+
+    // ALLOW ME: on p1's turn p1 accepts the draw and p2 declines theirs; the
+    // turn draw already happened for each player (CR 3.2.1, CR 6.2).
+    scenario.expect_zone_count(Zone::Hand, p1, 2).expect_zone_count(Zone::Hand, p2, 1);
+
+    // The answers are independent: p1 declines, p2 accepts.
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("donald", p1, "donald-duck-perfect-gentleman")
+        .active_player(p1)
+        .begin_behavior()
+        .end_turn(p1)
+        .script([
+            ChoiceScript::bag_from_source("donald"),
+            ChoiceScript::decline(),
+            ChoiceScript::accept(),
+        ])
+        .end_turn(p2);
+    scenario.expect_zone_count(Zone::Hand, p1, 1).expect_zone_count(Zone::Hand, p2, 2);
+}
+
+#[test]
+fn minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action() {
+    let p1 = PlayerId::new(1);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("minnie", p1, "minnie-mouse-wide-eyed-diver")
+        .card_in_hand("ally", p1, "tiana-diligent-waitress")
+        .card_in_hand("first", p1, "hold-still")
+        .card_in_hand("second", p1, "charge")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 5)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("ally")
+        .script([ChoiceScript::cards(&["minnie"])])
+        .play_card("first");
+
+    // The character play and the first action never satisfy the count of
+    // two (CR 6.2, CR 4.3.2.2).
+    scenario.expect_characteristic("minnie", Characteristic::Lore, 1);
+
+    // The second action play queues the boost (CR 6.2).
+    scenario
+        .script([ChoiceScript::cards(&["minnie"]), ChoiceScript::bag_from_source("minnie")])
+        .play_card("second");
+    scenario.expect_characteristic("minnie", Characteristic::Lore, 3);
+
+    // Two character plays never queue the trigger (CR 6.2).
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("minnie", p1, "minnie-mouse-wide-eyed-diver")
+        .card_in_hand("ally", p1, "tiana-diligent-waitress")
+        .card_in_hand("ally2", p1, "piglet-very-small-animal")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 4)
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("ally")
+        .play_card("ally2");
+    scenario.expect_characteristic("minnie", Characteristic::Lore, 1);
+}
+
+#[test]
+fn judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("item", p2, "gumbo-pot")
+        .card_in_hand("judy", p1, "judy-hopps-optimistic-officer")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::bag_from_source("judy"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["item"]),
+        ])
+        .play_card("judy");
+
+    // DON'T CALL ME CUTE: banishing the opponent's item draws for the item's
+    // player, not Judy's (CR 6.2, CR 7.1).
+    scenario
+        .expect_in_zone("item", Zone::Discard, p2)
+        .expect_zone_count(Zone::Hand, p2, 1)
+        .expect_zone_count(Zone::Hand, p1, 0);
+
+    // Declining leaves the item alone and nobody draws (CR 6.2 "may").
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("item", p2, "gumbo-pot")
+        .card_in_hand("judy", p1, "judy-hopps-optimistic-officer")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 3)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("judy"), ChoiceScript::decline()])
+        .play_card("judy");
+    scenario.expect_in_play("item", p2).expect_zone_count(Zone::Hand, p2, 0).expect_zone_count(
+        Zone::Hand,
+        p1,
+        0,
+    );
+}
+
+#[test]
+fn cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_end() {
+    let p1 = PlayerId::new(1);
+    let p2 = PlayerId::new(2);
+    let mut scenario = BehaviorScenario::for_set(2);
+    scenario
+        .card_in_play("cinderella", p1, "cinderella-stouthearted")
+        .card_in_play("hurt", p1, "tiana-diligent-waitress")
+        .arrange_object("hurt", ObjectArrangement::new().damage(1))
+        .card_in_play("defender", p2, "piglet-very-small-animal")
+        .card_in_play("defender2", p2, "cobra-bubbles-just-a-social-worker")
+        .card_in_hand("song", p1, "go-the-distance")
+        .cards_in_inkwell(p1, "eudora-accomplished-seamstress", 2)
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::cards(&["hurt"]), ChoiceScript::bag_from_source("cinderella")])
+        .play_card("song");
+
+    // THE SINGING SWORD: under the grant Cinderella may challenge the ready
+    // defender (CR 4.6.4.2, CR 6.2).
+    scenario.challenge("cinderella", "defender");
+    scenario.expect_in_zone("defender", Zone::Discard, p2);
+
+    // The grant lasts this turn only: next turn the ready defender is
+    // illegal again (CR 3.4).
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("cinderella"),
+        defender: scenario.object("defender2"),
+    });
+}

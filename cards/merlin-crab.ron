@@ -23,11 +23,40 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "READY OR NOT!",
-                kind: Triggered,
-                text: "When you play this character and when he leaves play, chosen character gains Challenger +3 this turn. (They get +3 {S} while challenging.)",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("READY OR NOT!"),
+                text: Some("When you play this character and when he leaves play, chosen character gains Challenger +3 this turn. (They get +3 {S} while challenging.)"),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterBanished(
+                        filter: BanishedCardFilter(
+                            source: Source,
+                        ),
+                    ),
+                    CardLeftPlay(
+                        card: Some(Source),
+                    ),
+                ],
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    GrantKeyword(
+                        target: Binding("chosen"),
+                        keyword: Challenger(3),
+                        duration: ThisTurn,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

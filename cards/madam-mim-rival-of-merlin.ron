@@ -29,11 +29,58 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "GRUESOME AND GRIM",
-                kind: Activated,
-                text: "Play a character with cost 4 or less for free. They gain Rush. At the end of the turn, banish them. (They can challenge the turn they\'re played.)",
-            ),
+            Activated(ActivatedAbility(
+                id: "gruesome_and_grim",
+                name: Some("GRUESOME AND GRIM"),
+                text: Some("Play a character with cost 4 or less for free. They gain Rush. At the end of the turn, banish them. (They can challenge the turn they\'re played.)"),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: You,
+                                card_type: Character,
+                                cost: Some(PrintedCostFilter(
+                                    op: LessOrEqual,
+                                    value: 4,
+                                )),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "mim_played",
+                    ),
+                    PlayCards(
+                        cards: Binding("mim_played"),
+                        player: You,
+                        cost: Free,
+                        restrictions: EffectPlayRestrictions(
+                            kind: Some(Character),
+                            source_zone: Some(Hand),
+                        ),
+                    ),
+                    GrantKeyword(
+                        target: Binding("mim_played"),
+                        keyword: Rush,
+                        duration: ThisTurn,
+                    ),
+                    CreateTrigger(
+                        trigger: EndOfTurn,
+                        effect: Banish(
+                            target: Referenced(Binding("mim_played")),
+                            bind: None,
+                        ),
+                        duration: ThisTurn,
+                        carry_bindings: [
+                            "mim_played",
+                        ],
+                    ),
+                ]),
+            )),
         ],
     ),
 )

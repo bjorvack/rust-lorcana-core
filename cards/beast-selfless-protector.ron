@@ -23,11 +23,25 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "SHIELD ANOTHER",
-                kind: Triggered,
-                text: "Whenever one of your other characters would be dealt damage, put that many damage counters on this character instead.",
-            ),
+            Replacement(ReplacementAbility(
+                name: Some("SHIELD ANOTHER"),
+                text: Some("Whenever one of your other characters would be dealt damage, put that many damage counters on this character instead."),
+                applies_to: Predicate(ProposedEvent(
+                    kind: DamageDealt,
+                    victim: Some(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                )),
+                effect: PutDamage(
+                    target: Referenced(Source),
+                    amount: Exactly(ProposedEventAmount),
+                    bind: None,
+                ),
+                duration: IndefiniteWhileSourceInPlay,
+            )),
         ],
     ),
 )

@@ -14,11 +14,39 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "YOU KNOW WHAT HAPPENS",
-                kind: Activated,
-                text: "Draw cards equal to the damage on chosen character of yours, then banish them.",
-            ),
+            Activated(ActivatedAbility(
+                id: "you_know_what_happens",
+                name: Some("YOU KNOW WHAT HAPPENS"),
+                text: Some("Draw cards equal to the damage on chosen character of yours, then banish them."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: YourCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Draw(
+                        player: You,
+                        count: DamageOn(
+                            of: Binding("chosen"),
+                        ),
+                        bind: None,
+                    ),
+                    Banish(
+                        target: Referenced(Binding("chosen")),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
 )

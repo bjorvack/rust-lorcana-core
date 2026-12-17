@@ -31,11 +31,21 @@ CardFile(
             Resist(2),
         ],
         abilities: [
-            Unencoded(
-                name: "THE SINGING SWORD",
-                kind: Triggered,
-                text: "Whenever you play a song, this character may challenge ready characters this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("THE SINGING SWORD"),
+                text: Some("Whenever you play a song, this character may challenge ready characters this turn."),
+                trigger: CardPlayed(
+                    kind: Song,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: GrantPermission(
+                    target: Source,
+                    grant: ChallengeReadyCharacters,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

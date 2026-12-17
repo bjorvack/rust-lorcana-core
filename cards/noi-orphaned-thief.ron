@@ -22,11 +22,23 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "HIDE AND SEEK",
-                kind: Static,
-                text: "While you have an item in play, this character gains Resist +1 and Ward. (Damage dealt to this character is reduced by 1. Opponents can\'t choose this character except to challenge.)",
-            ),
+            Static(StaticAbility(
+                name: Some("HIDE AND SEEK"),
+                text: Some("While you have an item in play, this character gains Resist +1 and Ward. (Damage dealt to this character is reduced by 1. Opponents can\'t choose this character except to challenge.)"),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Item,
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeywords(
+                    target: Source,
+                    keywords: [
+                        Resist(1),
+                        Ward,
+                    ],
+                ),
+            )),
         ],
     ),
 )

@@ -25,11 +25,19 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "PHOOEY!",
-                kind: Static,
-                text: "This character gets +1 {L} for each 1 damage on him.",
-            ),
+            Static(StaticAbility(
+                name: Some("PHOOEY!"),
+                text: Some("This character gets +1 {L} for each 1 damage on him."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: DamageOn(
+                        of: Source,
+                    ),
+                ),
+            )),
         ],
     ),
 )

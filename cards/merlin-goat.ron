@@ -23,11 +23,28 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "HERE I COME!",
-                kind: Triggered,
-                text: "When you play this character and when he leaves play, gain 1 lore.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("HERE I COME!"),
+                text: Some("When you play this character and when he leaves play, gain 1 lore."),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterBanished(
+                        filter: BanishedCardFilter(
+                            source: Source,
+                        ),
+                    ),
+                    CardLeftPlay(
+                        card: Some(Source),
+                    ),
+                ],
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

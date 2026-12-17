@@ -29,11 +29,23 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "LET THE GAME BEGIN",
-                kind: Triggered,
-                text: "Whenever one of your characters challenges another character, you may draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("LET THE GAME BEGIN"),
+                text: Some("Whenever one of your characters challenges another character, you may draw a card."),
+                trigger: ChallengeDeclared(
+                    participation: ControlledChallenger,
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

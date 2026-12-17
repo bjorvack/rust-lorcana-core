@@ -29,11 +29,30 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "UNDERSEA ADVENTURE",
-                kind: Triggered,
-                text: "Whenever you play a second action in a turn, this character gets +2 {L} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("UNDERSEA ADVENTURE"),
+                text: Some("Whenever you play a second action in a turn, this character gets +2 {L} this turn."),
+                trigger: CardPlayed(
+                    kind: Action,
+                    player: You,
+                ),
+                condition: Some(Predicate(ValueComparison(
+                    left: EventCount(CountKindPlayedThisTurn(
+                        kind: Action,
+                    )),
+                    op: GreaterOrEqual,
+                    right: Fixed(2),
+                ))),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Source,
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(2)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

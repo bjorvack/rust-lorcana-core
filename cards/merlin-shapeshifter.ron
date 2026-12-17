@@ -23,11 +23,28 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "BATTLE OF WITS",
-                kind: Triggered,
-                text: "Whenever one of your other characters is returned to your hand from play, this character gets +1 {L} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("BATTLE OF WITS"),
+                text: Some("Whenever one of your other characters is returned to your hand from play, this character gets +1 {L} this turn."),
+                trigger: CardMoved(
+                    from: Some(Play),
+                    to: Some(Hand),
+                    filter: Some(MovedCardFilter(
+                        source: OtherThanSource,
+                        owner: Some(You),
+                        kind: Some(Character),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Source,
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -23,11 +23,60 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "LOOK BEFORE YOU LEAP",
-                kind: Triggered,
-                text: "When you play this character and when he leaves play, look at the top card of your deck. Put it on either the top or the bottom of your deck.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("LOOK BEFORE YOU LEAP"),
+                text: Some("When you play this character and when he leaves play, look at the top card of your deck. Put it on either the top or the bottom of your deck."),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterBanished(
+                        filter: BanishedCardFilter(
+                            source: Source,
+                        ),
+                    ),
+                    CardLeftPlay(
+                        card: Some(Source),
+                    ),
+                ],
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 1,
+                            owner: You,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        bind: "seen",
+                    ),
+                    ChooseOne(
+                        modes: [
+                            MoveReferencedCards(
+                                reference: Binding("seen"),
+                                expected_zone: None,
+                                destination: Deck,
+                                placement: Top,
+                                destination_owner: EffectController,
+                                reveal: false,
+                                enter_exerted: false,
+                                bind: None,
+                            ),
+                            MoveReferencedCards(
+                                reference: Binding("seen"),
+                                expected_zone: None,
+                                destination: Deck,
+                                placement: Bottom,
+                                destination_owner: EffectController,
+                                reveal: false,
+                                enter_exerted: false,
+                                bind: None,
+                            ),
+                        ],
+                        bind_mode: None,
+                        chooser: Controller,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

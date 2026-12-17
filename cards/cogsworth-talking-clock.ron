@@ -22,11 +22,32 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "WAIT A MINUTE",
-                kind: Static,
-                text: "Your characters with Reckless gain “{E} — Gain 1 lore.”",
-            ),
+            Static(StaticAbility(
+                name: Some("WAIT A MINUTE"),
+                text: Some("Your characters with Reckless gain “{E} — Gain 1 lore.”"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantAbility(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        keyword: Some(Reckless),
+                    )),
+                    ability: "exert_gain_1_lore",
+                ),
+            )),
+            Activated(ActivatedAbility(
+                id: "exert_gain_1_lore",
+                name: Some(""),
+                text: Some("{E} — Gain 1 lore."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

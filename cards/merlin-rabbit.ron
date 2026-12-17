@@ -23,11 +23,31 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "HOPPITY HIP!",
-                kind: Triggered,
-                text: "When you play this character and when he leaves play, you may draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("HOPPITY HIP!"),
+                text: Some("When you play this character and when he leaves play, you may draw a card."),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterBanished(
+                        filter: BanishedCardFilter(
+                            source: Source,
+                        ),
+                    ),
+                    CardLeftPlay(
+                        card: Some(Source),
+                    ),
+                ],
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

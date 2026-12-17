@@ -28,11 +28,26 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "ALLOW ME",
-                kind: Triggered,
-                text: "At the start of your turn, each player may draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("ALLOW ME"),
+                text: Some("At the start of your turn, each player may draw a card."),
+                trigger: StartOfTurn,
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: All,
+                    effect: Optional(
+                        effect: Draw(
+                            player: Iterated,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        bind_outcome: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -29,11 +29,59 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "HONOR TO THE ANCESTORS",
-                kind: Triggered,
-                text: "Whenever this character quests, you may reveal the top card of your deck. If it\'s a song card, you may play it for free. Otherwise, put it on the top of your deck.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("HONOR TO THE ANCESTORS"),
+                text: Some("Whenever this character quests, you may reveal the top card of your deck. If it\'s a song card, you may play it for free. Otherwise, put it on the top of your deck."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Reveal(
+                            from: TopOfDeck(
+                                count: 1,
+                                owner: You,
+                            ),
+                            visibility: Public,
+                            bind: Some("revealed"),
+                            per_player_bind: None,
+                        ),
+                        If(
+                            condition: Predicate(CardExists(CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Song,
+                                filter_group: Some("revealed"),
+                            ))),
+                            then_effect: Optional(
+                                effect: PlayCards(
+                                    cards: Binding("revealed"),
+                                    player: You,
+                                    cost: Free,
+                                    restrictions: EffectPlayRestrictions(
+                                        kind: Some(Song),
+                                        source_zone: Some(Deck),
+                                    ),
+                                ),
+                                bind_outcome: None,
+                            ),
+                            else_effect: Some(MoveReferencedCards(
+                                reference: Binding("revealed"),
+                                expected_zone: None,
+                                destination: Deck,
+                                placement: Top,
+                                destination_owner: EffectController,
+                                reveal: false,
+                                enter_exerted: false,
+                                bind: None,
+                            )),
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
