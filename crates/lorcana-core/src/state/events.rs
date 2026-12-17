@@ -4,6 +4,8 @@
 //! records. Views redact hidden information so a UI cannot leak private-zone
 //! card faces.
 
+use serde::{Deserialize, Serialize};
+
 use std::collections::BTreeMap;
 
 use crate::expression::ability::AbilityId;
@@ -20,7 +22,7 @@ use super::player::PlayerOrder;
 use super::zone::Visibility;
 
 /// Why an event happened.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EventCause {
     /// A player command.
     Command,
@@ -42,7 +44,7 @@ pub use crate::expression::values::ChallengeRole;
 /// carry this as a mark while the damage window is open; the banishment
 /// event copies it so triggers can distinguish challenge banishment from
 /// effect banishment and identify both participants.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ChallengeDamageMark {
     /// The character whose challenge damage the victim took; when the
     /// victim is banished in the window, this is the character the victim
@@ -53,7 +55,7 @@ pub struct ChallengeDamageMark {
 }
 
 /// One committed game occurrence.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct EventRecord {
     /// The event identifier.
     pub id: EventId,
@@ -97,7 +99,7 @@ pub struct EventRecord {
 }
 
 /// A high-level command issued by a player or the engine.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum Command {
     /// Create a card instance from a loaded definition.
     CreateInstance {
@@ -161,7 +163,7 @@ pub enum Command {
 }
 
 /// A player-facing view of a card instance.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct CardInstanceView {
     /// The card's owner.
     pub owner: PlayerId,
@@ -176,7 +178,7 @@ pub struct CardInstanceView {
 }
 
 /// A player-facing view of an in-play object.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ObjectView {
     /// The object's controller.
     pub controller: PlayerId,
@@ -193,7 +195,7 @@ pub struct ObjectView {
 }
 
 /// A redacted view of an active modifier.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ModifierView {
     /// The target object.
     pub target: ObjectInstanceId,
@@ -206,7 +208,7 @@ pub struct ModifierView {
 }
 
 /// A redacted view of the game state for one player.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct GameView {
     /// Ordered players with the active-player cursor.
     pub players: PlayerOrder,

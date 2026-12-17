@@ -4,6 +4,8 @@
 //! zones (deck, hand, inkwell) are owned by a player; public zones (play,
 //! discard, bag) are shared but may still restrict which faces are visible.
 
+use serde::{Deserialize, Serialize};
+
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -14,7 +16,7 @@ use super::queue::BagEntry;
 use super::rng::DeterministicRng;
 
 /// How a card's face is visible.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Visibility {
     /// Face-up and visible to all players.
     FaceUp,

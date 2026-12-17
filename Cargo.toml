@@ -3,7 +3,9 @@ resolver = "2"
 members = [
     "crates/lorcana-core",
     "crates/lorcana-cards",
+    "crates/lorcana-arena",
     "crates/lorcana-cli",
+    "crates/lorcana-wasm",
 ]
 
 [workspace.package]

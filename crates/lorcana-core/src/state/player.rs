@@ -3,13 +3,15 @@
 //! The engine starts with two players but the model must not bake that in.
 //! [`PlayerOrder`] stores an ordered list and an active-player cursor.
 
+use serde::{Deserialize, Serialize};
+
 use std::collections::BTreeSet;
 use std::fmt;
 
 use super::id::PlayerId;
 
 /// A player in the game.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Player {
     id: PlayerId,
     lore: u32,
@@ -46,7 +48,7 @@ impl Player {
 }
 
 /// An error describing an invalid player order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayerOrderError {
     /// At least one player is required for a game.
     Empty,
@@ -69,7 +71,7 @@ impl fmt::Display for PlayerOrderError {
 impl std::error::Error for PlayerOrderError {}
 
 /// Ordered list of players with an active-player cursor.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct PlayerOrder {
     players: Vec<PlayerId>,
     active: usize,

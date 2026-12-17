@@ -4,12 +4,14 @@
 //! A rejected command changes nothing: validation completes before the
 //! machine commits any part of an action (CR 1.7.6, CR 4.1.4).
 
+use serde::{Deserialize, Serialize};
+
 use crate::expression::ability::AbilityId;
 use crate::resolution::{PendingChoice, PendingPayment};
 use crate::state::{CardInstanceId, GameResult, ObjectInstanceId, PlayerId};
 
 /// A player command to the turn machine.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum TurnCommand {
     /// Offer the player's mulligan: the selected cards go to the bottom of
     /// the deck unrevealed and the player redraws to seven (CR 2.2.2.1).
@@ -73,7 +75,7 @@ pub enum TurnCommand {
 }
 
 /// What the machine is waiting for after processing a command or answer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum TurnOutcome {
     /// The machine is idle in the Main Phase; the active player may act.
     AwaitingAction,
@@ -94,7 +96,7 @@ pub enum TurnOutcome {
 }
 
 /// An action whose runtime is not implemented in this milestone.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UnsupportedAction {
     /// Moving a character to a location (CR 4.7).
     CharacterMovement,
