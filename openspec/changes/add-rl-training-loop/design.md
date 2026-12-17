@@ -10,6 +10,15 @@ objective, entropy), use it; otherwise hand-roll the loop against
 `docs/ai-arena.md` before task 5 starts. The fallback is bounded: PPO on
 burn tensors is ~300 lines either way.
 
+> **2026-12-17 (task 1.1 outcome).** Decision: use burn-rl's `Environment`
+> and `Policy` traits; hand-roll the PPO loop; do **not** depend on
+> `burn-train`. Its only RL strategy is off-policy replay (no GAE, clipped
+> objective, or entropy), and its `Custom(RLStrategy)` point requires the
+> burn-train metric/checkpoint machinery for no algorithmic benefit. The
+> on-policy rollout buffer is also hand-rolled (D5 note). Pinned
+> `burn = 0.22.1`, `burn-rl = 0.22.1`; burn-rl is edition-2024, so
+> `lorcana-nn` needs a ≥1.85 toolchain while the engine MSRV stays 1.81.
+
 ## D2 — the policy scores candidates, never a fixed action list
 
 Action sets vary per decision point (enumeration sizes differ). The policy
@@ -47,6 +56,15 @@ the current policy. Telemetry shards continue to be recorded during
 training runs (unchanged arena behavior) for offline analysis and replay
 parity, but the optimizer never trains from stale shards in this change.
 Training from shard archives is a possible later addition, not here.
+
+> **2026-12-17 (task 1.1 outcome).** Deviation: burn-rl's
+> `TransitionBuffer` is a fixed-shape, random-sampling replay buffer — it
+> cannot represent variable-length candidate enumerations (D2) and its
+> random sampling is off-policy by construction. The PPO loop therefore
+> consumes a hand-rolled on-policy rollout buffer in `lorcana-nn`
+> (variable-shape, drained each iteration for GAE). The spec requirement
+> ("an on-policy transition buffer filled by self-play workers") is met by
+> that buffer; the shards-stay-archival rule is unchanged.
 
 ## D6 — reward is terminal; shaping is auxiliary, never in the reward
 

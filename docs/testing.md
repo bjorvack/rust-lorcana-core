@@ -431,6 +431,10 @@ RUSTC=~/.cargo/bin/rustc wasm-pack build crates/lorcana-wasm \
 
 # The node parity smoke test (native-vs-wasm transcript agreement):
 RUSTC=~/.cargo/bin/rustc wasm-pack test --node --release -p lorcana-wasm
+
+# The wasm-cleanliness gate (client-facing crates, including
+# lorcana-encoding):
+./scripts/check-wasm.sh
 ```
 
 `RUSTC` must point at the rustup-managed `rustc` — the Homebrew `cargo`

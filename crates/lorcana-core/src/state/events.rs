@@ -214,6 +214,9 @@ pub struct GameView {
     pub players: PlayerOrder,
     /// Current turn and phase.
     pub turn: TurnState,
+    /// Each player's lore total. Lore is public: both totals are tracked
+    /// openly, so the view carries them for every player.
+    pub lore: BTreeMap<PlayerId, u32>,
     /// Visible or redacted card instances.
     pub instances: BTreeMap<CardInstanceId, CardInstanceView>,
     /// In-play objects; face-down or private cards are redacted.

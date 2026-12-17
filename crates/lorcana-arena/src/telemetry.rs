@@ -27,8 +27,9 @@ use crate::action::LegalAction;
 use crate::agent::Agent;
 
 /// The current shard schema version. Bump on any record-shape change; old
-/// readers refuse newer shards and vice versa.
-pub const SHARD_SCHEMA_VERSION: u32 = 1;
+/// readers refuse newer shards and vice versa. Version 2 added the public
+/// per-player lore map to `GameView` (decision records embed views).
+pub const SHARD_SCHEMA_VERSION: u32 = 2;
 
 /// The shard file magic.
 const SHARD_MAGIC: [u8; 4] = *b"LCS1";

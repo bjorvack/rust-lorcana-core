@@ -1078,6 +1078,23 @@ mod tests {
     }
 
     #[test]
+    fn view_carries_public_lore_for_every_player() {
+        let a = Player::new(PlayerId::new(1));
+        let b = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[a, b]).expect("valid state");
+        state.gain_lore(PlayerId::new(1), 3).expect("lore");
+        state.gain_lore(PlayerId::new(2), 7).expect("lore");
+
+        let view_p1 = state.view_for(PlayerId::new(1)).expect("view");
+        assert_eq!(view_p1.lore.get(&PlayerId::new(1)), Some(&3));
+        assert_eq!(view_p1.lore.get(&PlayerId::new(2)), Some(&7));
+
+        let view_p2 = state.view_for(PlayerId::new(2)).expect("view");
+        assert_eq!(view_p2.lore.get(&PlayerId::new(1)), Some(&3));
+        assert_eq!(view_p2.lore.get(&PlayerId::new(2)), Some(&7));
+    }
+
+    #[test]
     fn public_zone_card_visible_to_both_players() {
         let a = Player::new(PlayerId::new(1));
         let b = Player::new(PlayerId::new(2));

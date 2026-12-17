@@ -140,6 +140,7 @@ impl GameState {
         Ok(GameView {
             players: self.players.clone(),
             turn: self.turn.clone(),
+            lore: self.resources.lore.clone(),
             instances,
             objects,
             modifiers,

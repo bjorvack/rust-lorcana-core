@@ -4,6 +4,7 @@ members = [
     "crates/lorcana-core",
     "crates/lorcana-cards",
     "crates/lorcana-arena",
+    "crates/lorcana-encoding",
     "crates/lorcana-cli",
     "crates/lorcana-wasm",
 ]
