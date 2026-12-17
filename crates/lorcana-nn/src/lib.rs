@@ -21,10 +21,12 @@
 
 pub mod artifact;
 mod card_table;
+pub mod environment;
 mod features;
 mod model;
 
 pub use card_table::CardTable;
+pub use environment::{EpisodeEnvironment, EpisodeObservation};
 pub use features::{card_table_inputs, decision_batch, decisions_batch, ActionBatch, StateBatch};
 pub use model::{
     PlayPolicy, PlayPolicyConfig, PolicyOutput, ACTION_KIND_INPUT_WIDTH, CARD_EMBED, DEF_EMBED_DIM,

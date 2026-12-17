@@ -8,6 +8,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[dev-dependencies]
+lorcana-cards = { path = "../lorcana-cards" }
+
 [dependencies]
 burn = { version = "=0.22.1", features = ["flex", "metal", "optim", "store", "rl"] }
 lorcana-arena = { path = "../lorcana-arena" }

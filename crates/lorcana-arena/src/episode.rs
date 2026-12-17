@@ -189,7 +189,7 @@ pub fn run_recorded(
             return Err(EpisodeError::StepBudgetExceeded { budget: config.step_budget });
         }
 
-        let actor = actor_of(&machine, steps)?;
+        let actor = decision_actor(&machine, steps)?;
         let legal = enumerate(&machine);
         if legal.is_empty() {
             return Err(EpisodeError::Stuck { step: steps });
@@ -227,7 +227,15 @@ pub fn run_recorded(
 
 /// The seat the machine currently waits on: the next mulligan decider, the
 /// pending choice's chooser, or the active player.
-fn actor_of(machine: &TurnMachine, step: usize) -> Result<PlayerId, EpisodeError> {
+///
+/// Shared by [`run_recorded`] and the training environment adapter so both
+/// walk identical decision points by construction.
+///
+/// # Errors
+///
+/// Returns [`EpisodeError::UnsupportedChoice`] when the machine waits on a
+/// pending decision the arena cannot answer.
+pub fn decision_actor(machine: &TurnMachine, step: usize) -> Result<PlayerId, EpisodeError> {
     if let Some(player) = machine.awaiting_mulligan() {
         return Ok(player);
     }

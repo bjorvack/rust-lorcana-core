@@ -20,8 +20,8 @@
 
 ## 4. `Environment` adapter
 
-- [ ] 4.1 Implement burn-rl's `Environment` over `lorcana-arena`: step = apply one enumerated action, observation = encoded view, action mask = enumeration, reward = terminal ±1, episode = setup to `GameResult`.
-- [ ] 4.2 Tests: adapter episodes agree with `lorcana_arena::run` on seed, result, and step count; the step budget aborts loudly; mulligan and choice decisions flow through the same interface.
+- [x] 4.1 Implement burn-rl's `Environment` over `lorcana-arena`: step = apply one enumerated action, observation = encoded view, action mask = enumeration, reward = terminal ±1, episode = setup to `GameResult`.
+- [x] 4.2 Tests: adapter episodes agree with `lorcana_arena::run` on seed, result, and step count; the step budget aborts loudly; mulligan and choice decisions flow through the same interface.
 
 ## 5. PPO training loop
 
