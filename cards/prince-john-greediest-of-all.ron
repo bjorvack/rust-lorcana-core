@@ -26,11 +26,23 @@ CardFile(
             Ward,
         ],
         abilities: [
-            Unencoded(
-                name: "I SENTENCE YOU",
-                kind: Triggered,
-                text: "Whenever your opponent discards 1 or more cards, you may draw a card for each card discarded.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I SENTENCE YOU"),
+                text: Some("Whenever your opponent discards 1 or more cards, you may draw a card for each card discarded."),
+                trigger: CardDiscarded(
+                    player: Some(Opponent),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

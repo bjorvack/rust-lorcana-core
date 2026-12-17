@@ -14,11 +14,22 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "SNAP! BOOM! TWANG!",
-                kind: Activated,
-                text: "Each opponent loses 2 lore.",
-            ),
+            Activated(ActivatedAbility(
+                id: "snap_boom_twang",
+                name: Some("SNAP! BOOM! TWANG!"),
+                text: Some("Banish this item — Each opponent loses 2 lore."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: LoseLore(
+                        player: Iterated,
+                        amount: Fixed(2),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+            )),
         ],
     ),
 )

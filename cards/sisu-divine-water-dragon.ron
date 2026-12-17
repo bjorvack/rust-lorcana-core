@@ -24,11 +24,84 @@ CardFile(
             "Dragon",
         ],
         abilities: [
-            Unencoded(
-                name: "I TRUST YOU",
-                kind: Triggered,
-                text: "Whenever this character quests, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I TRUST YOU"),
+                text: Some("Whenever this character quests, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 2,
+                            owner: You,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        bind: "looked",
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Bottom,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    Optional(
+                        effect: Sequence([
+                            Select(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Deck,
+                                        owner: You,
+                                        card_type: Any,
+                                        filter_group: Some("looked"),
+                                    ),
+                                    quantity: Exactly(1),
+                                    chooser: Controller,
+                                    visibility: PrivateToChooser,
+                                    distinct_by: CardInstance,
+                                ),
+                                bind: "taken",
+                            ),
+                            MoveCards(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Deck,
+                                        owner: You,
+                                        card_type: Any,
+                                        filter_group: Some("taken"),
+                                    ),
+                                    quantity: AllMatching,
+                                    chooser: Controller,
+                                    visibility: Public,
+                                    distinct_by: CardInstance,
+                                ),
+                                destination: Hand,
+                                placement: Top,
+                                destination_owner: EffectController,
+                                enter_exerted: false,
+                                bind: None,
+                            ),
+                        ]),
+                        bind_outcome: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -23,11 +23,30 @@ CardFile(
             "Princess",
         ],
         abilities: [
-            Unencoded(
-                name: "MAGIC HAIR",
-                kind: Activated,
-                text: "Remove up to 2 damage from chosen character.",
-            ),
+            Activated(ActivatedAbility(
+                id: "magic_hair",
+                name: Some("MAGIC HAIR"),
+                text: Some("{E} — Remove up to 2 damage from chosen character."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    RemoveDamage(
+                        target: Referenced(Binding("chosen")),
+                        amount: UpTo(Fixed(2)),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
 )

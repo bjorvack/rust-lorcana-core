@@ -22,11 +22,25 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "SKIRMISH",
-                kind: Activated,
-                text: "Deal 1 damage to chosen character.",
-            ),
+            Activated(ActivatedAbility(
+                id: "skirmish",
+                name: Some("SKIRMISH"),
+                text: Some("{E} — Deal 1 damage to chosen character."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: DealDamage(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: Exactly(Fixed(1)),
+                    source: None,
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

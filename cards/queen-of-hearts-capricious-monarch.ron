@@ -23,11 +23,24 @@ CardFile(
             "Queen",
         ],
         abilities: [
-            Unencoded(
-                name: "OFF WITH THEIR HEADS!",
-                kind: Triggered,
-                text: "Whenever an opposing character is banished, you may ready this character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("OFF WITH THEIR HEADS!"),
+                text: Some("Whenever an opposing character is banished, you may ready this character."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Any,
+                        owner: Some(Opponent),
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Ready(
+                        target: Source,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

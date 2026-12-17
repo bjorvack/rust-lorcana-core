@@ -25,11 +25,31 @@ CardFile(
             Rush,
         ],
         abilities: [
-            Unencoded(
-                name: "DADDY ISN\'T HERE TO SAVE YOU",
-                kind: Triggered,
-                text: "During your turn, whenever this character banishes another character in a challenge, you may ready this character. He can\'t quest for the rest of this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("DADDY ISN\'T HERE TO SAVE YOU"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you may ready this character. He can\'t quest for the rest of this turn."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Sequence([
+                        Ready(
+                            target: Source,
+                        ),
+                        ApplyModifier(
+                            target: Source,
+                            characteristic: CanQuest,
+                            amount: Resolved(Fixed(0)),
+                            operation: Set,
+                            duration: ThisTurn,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

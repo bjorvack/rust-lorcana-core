@@ -14,11 +14,28 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "A SILLY SONG",
-                kind: Activated,
-                text: "If you played a song this turn, gain 1 lore.",
-            ),
+            Activated(ActivatedAbility(
+                id: "a_silly_song",
+                name: Some("A SILLY SONG"),
+                text: Some("{E} — If you played a song this turn, gain 1 lore."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: If(
+                    condition: Predicate(ValueComparison(
+                        left: EventCount(CountKindPlayedThisTurn(
+                            kind: Song,
+                        )),
+                        op: Greater,
+                        right: Fixed(0),
+                    )),
+                    then_effect: GainLore(
+                        player: You,
+                        amount: Fixed(1),
+                        bind: None,
+                    ),
+                    else_effect: None,
+                ),
+            )),
         ],
     ),
 )

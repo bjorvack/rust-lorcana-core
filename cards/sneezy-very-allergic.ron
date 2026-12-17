@@ -23,11 +23,43 @@ CardFile(
             "Seven Dwarfs",
         ],
         abilities: [
-            Unencoded(
-                name: "AH-CHOO!",
-                kind: Triggered,
-                text: "Whenever you play this character or another Seven Dwarfs character, you may give chosen character -1 {S} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("AH-CHOO!"),
+                text: Some("Whenever you play this character or another Seven Dwarfs character, you may give chosen character -1 {S} this turn."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Seven Dwarfs",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        ApplyModifier(
+                            target: Binding("chosen"),
+                            characteristic: Strength,
+                            amount: Resolved(Fixed(1)),
+                            operation: Subtract,
+                            duration: ThisTurn,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

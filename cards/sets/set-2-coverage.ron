@@ -1015,12 +1015,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "lady-tremaine-overbearing-matriarch",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 111",
-            interpretation: Some("Unsure: the \"with more lore than you\" clause needs a player-lore read; the value vocabulary (ValueExpr/Predicate) exposes only card characteristics, not a player's lore total, so the comparison cannot be expressed."),
-            tests: [],
+            interpretation: None,
+            tests: ["lady_tremaine_overbearing_matriarch_only_richer_opponents_lose_lore"],
         ),
         CoverageEntry(
             id: "last-cannon",
@@ -1035,12 +1035,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "last-stand",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 029",
-            interpretation: Some("Unsure: \"who was challenged this turn\" needs a challenge-participation card filter (CardQuery state/event filter); StateFilter has only Ready/Exerted/Damaged/Undamaged and EventQuery::CountEvents cannot scope to the chosen card."),
-            tests: [],
+            interpretation: None,
+            tests: ["last_stand_banishes_only_a_character_challenged_this_turn"],
         ),
         CoverageEntry(
             id: "launch",
@@ -1192,12 +1192,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "maurices-workshop",
             family: [
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 168",
-            interpretation: Some("Unsure: \"another item\" needs a self-exclusion on CardPlayed triggers — the engine's CardPlayed trigger has no exclude-self filter and a behavior test confirmed the workshop's own play queues its own trigger, so the printed self-exclusion cannot be expressed."),
-            tests: [],
+            interpretation: None,
+            tests: ["maurices_workshop_ignores_its_own_play_and_gates_the_draw_behind_the_pay"],
         ),
         CoverageEntry(
             id: "merlin-crab",
@@ -1639,12 +1639,12 @@ CoverageMatrix(
             id: "prince-john-greediest-of-all",
             family: [
                 Ward,
-                Unclassified,
+                DrawDiscard,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 089",
-            interpretation: Some("Unsure: no trigger primitive watches discards — EventKind::CardDiscarded has no TriggerExpr variant and TriggerExpr::CardMoved explicitly matches only CardMoved/CardLeftPlay events, so \"whenever your opponent discards 1 or more cards\" cannot fire; the per-discard event granularity would also need a count over the discarded batch."),
-            tests: [],
+            interpretation: Some("Discards record one event per card, so the trigger is N optional single-draws (the right total for effect discards); cost-discards do not record CardDiscarded and batch-count semantics stay a documented engine gap (design D6)."),
+            tests: ["prince_john_greediest_of_all_draws_one_card_per_discarded_card"],
         ),
         CoverageEntry(
             id: "prince-naveen-penniless-royal",
@@ -1659,12 +1659,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "queen-of-hearts-capricious-monarch",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 192",
             interpretation: None,
-            tests: [],
+            tests: ["queen_of_hearts_capricious_monarch_readies_when_an_opposing_character_is_banished"],
         ),
         CoverageEntry(
             id: "queen-of-hearts-impulsive-ruler",
@@ -1725,9 +1725,9 @@ CoverageMatrix(
         CoverageEntry(
             id: "rapunzel-sunshine",
             family: [
-                Unclassified,
+                Healing,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "ROTF 020",
             interpretation: None,
             tests: [],
@@ -1745,19 +1745,19 @@ CoverageMatrix(
         CoverageEntry(
             id: "ratigan-very-large-mouse",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 121",
             interpretation: None,
-            tests: [],
+            tests: ["ratigan_very_large_mouse_exerts_a_low_strength_opponent_and_readies_without_questing"],
         ),
         CoverageEntry(
             id: "ratigans-marvelous-trap",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "ROTF 102",
             interpretation: None,
             tests: [],
@@ -1775,12 +1775,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "raya-headstrong",
             family: [
-                Unclassified,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 122",
             interpretation: None,
-            tests: [],
+            tests: ["raya_headstrong_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
         ),
         CoverageEntry(
             id: "raya-leader-of-heart",
@@ -1789,7 +1789,7 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 123",
-            interpretation: None,
+            interpretation: Some("Unsure: the replacement seam exists for challenge damage, but \"challenges a damaged character\" cannot gate it — no predicate or query reads the active challenge's defender (or its state at declaration), and ProposedEvent carries only kind/victims/amount, so the damaged-defender condition and challenge-only scoping cannot be expressed without silently widening to every challenge."),
             tests: [],
         ),
         CoverageEntry(
@@ -1805,9 +1805,9 @@ CoverageMatrix(
         CoverageEntry(
             id: "ring-the-bell",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "ROTF 101",
             interpretation: None,
             tests: [],
@@ -1815,9 +1815,9 @@ CoverageMatrix(
         CoverageEntry(
             id: "robin-hood-capable-fighter",
             family: [
-                Unclassified,
+                Damage,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "ROTF 193",
             interpretation: None,
             tests: [],
@@ -1825,42 +1825,44 @@ CoverageMatrix(
         CoverageEntry(
             id: "sardine-can",
             family: [
-                Unclassified,
+                KeywordGrant,
+                Ward,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 170",
             interpretation: None,
-            tests: [],
+            tests: ["sardine_can_grants_ward_to_exerted_characters_only"],
         ),
         CoverageEntry(
             id: "scar-vicious-cheater",
             family: [
                 Rush,
+                ReadyExert,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 125",
             interpretation: None,
-            tests: [],
+            tests: ["scar_vicious_cheater_readies_after_a_challenge_banish_and_cannot_quest_this_turn"],
         ),
         CoverageEntry(
             id: "shere-khan-menacing-predator",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 126, 212",
             interpretation: None,
-            tests: [],
+            tests: ["shere_khan_menacing_predator_gains_lore_when_your_characters_challenge"],
         ),
         CoverageEntry(
             id: "sisu-divine-water-dragon",
             family: [
-                Unclassified,
+                Movement,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 159, 214",
             interpretation: None,
-            tests: [],
+            tests: ["sisu_divine_water_dragon_looks_at_two_and_may_take_one_to_hand"],
         ),
         CoverageEntry(
             id: "sleepy-nodding-off",
@@ -1869,28 +1871,28 @@ CoverageMatrix(
             ],
             status: Pending,
             reference: "ROTF 021",
-            interpretation: None,
+            interpretation: Some("Unsure: no primitive marks a card's own play as entering play exerted — the enter-exerted flag exists only on effect-initiated plays (PlayCards), and Bodyguard's enter-exerted is keyword-internal — so the printed static cannot be expressed without a workaround through a play trigger."),
             tests: [],
         ),
         CoverageEntry(
             id: "sleepys-flute",
             family: [
-                Unclassified,
+                Lore,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 034",
             interpretation: None,
-            tests: [],
+            tests: ["sleepys_flute_gains_lore_only_when_a_song_was_played_this_turn"],
         ),
         CoverageEntry(
             id: "sneezy-very-allergic",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "ROTF 022",
             interpretation: None,
-            tests: [],
+            tests: ["sneezy_very_allergic_gives_minus_one_strength_when_a_seven_dwarfs_is_played"],
         ),
         CoverageEntry(
             id: "snow-white-lost-in-the-forest",

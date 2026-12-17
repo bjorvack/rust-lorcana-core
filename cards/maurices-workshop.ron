@@ -14,11 +14,31 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "LOOKING FOR THIS?",
-                kind: Triggered,
-                text: "Whenever you play another item, you may pay 1 {I} to draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("LOOKING FOR THIS?"),
+                text: Some("Whenever you play another item, you may pay 1 {I} to draw a card."),
+                trigger: CardPlayed(
+                    kind: Item,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        source: OtherThanSource,
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: PayThen(
+                        cost: Ink(Fixed(1)),
+                        effect: Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        bind_payment: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

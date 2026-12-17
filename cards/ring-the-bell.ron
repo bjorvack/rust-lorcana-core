@@ -17,9 +17,27 @@ CardFile(
         classifications: [],
         text: "Banish chosen damaged character.",
         effects: [
-            Unencoded(
-                text: "Banish chosen damaged character.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Banish(
+                    target: Referenced(Binding("chosen")),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

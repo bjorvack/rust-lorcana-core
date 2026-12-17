@@ -22,11 +22,58 @@ CardFile(
             "Villain",
         ],
         abilities: [
-            Unencoded(
-                name: "THIS IS MY KINGDOM",
-                kind: Triggered,
-                text: "When you play this character, exert chosen opposing character with 3 {S} or less. Choose one of your characters and ready them. They can\'t quest for the rest of this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("THIS IS MY KINGDOM"),
+                text: Some("When you play this character, exert chosen opposing character with 3 {S} or less. Choose one of your characters and ready them. They can\'t quest for the rest of this turn."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                                stat: Some(StatFilter(
+                                    characteristic: Strength,
+                                    op: LessOrEqual,
+                                    value: Fixed(3),
+                                )),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "exerted",
+                    ),
+                    Exert(
+                        target: Binding("exerted"),
+                        bind: None,
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: YourCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Ready(
+                        target: Binding("chosen"),
+                    ),
+                    ApplyModifier(
+                        target: Binding("chosen"),
+                        characteristic: CanQuest,
+                        amount: Resolved(Fixed(0)),
+                        operation: Set,
+                        duration: ThisTurn,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

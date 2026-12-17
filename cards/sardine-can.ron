@@ -14,11 +14,20 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "FLIGHT CABIN",
-                kind: Static,
-                text: "Your exerted characters gain Ward. (Opponents can\'t choose them except to challenge.)",
-            ),
+            Static(StaticAbility(
+                name: Some("FLIGHT CABIN"),
+                text: Some("Your exerted characters gain Ward. (Opponents can\'t choose them except to challenge.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        state: Some(Exerted),
+                    )),
+                    keyword: Ward,
+                ),
+            )),
         ],
     ),
 )

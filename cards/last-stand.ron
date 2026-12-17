@@ -17,9 +17,27 @@ CardFile(
         classifications: [],
         text: "Banish chosen character who was challenged this turn.",
         effects: [
-            Unencoded(
-                text: "Banish chosen character who was challenged this turn.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            state: Some(ChallengedThisTurn),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Banish(
+                    target: Referenced(Binding("chosen")),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

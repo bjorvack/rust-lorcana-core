@@ -22,11 +22,20 @@ CardFile(
             "Villain",
         ],
         abilities: [
-            Unencoded(
-                name: "DON\'T INSULT MY INTELLIGENCE",
-                kind: Triggered,
-                text: "Whenever one of your characters challenges another character, gain 1 lore.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("DON\'T INSULT MY INTELLIGENCE"),
+                text: Some("Whenever one of your characters challenges another character, gain 1 lore."),
+                trigger: ChallengeDeclared(
+                    participation: ControlledChallenger,
+                ),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
