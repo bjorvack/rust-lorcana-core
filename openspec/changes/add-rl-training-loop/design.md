@@ -114,3 +114,34 @@ integration is the next change after this one.
 - Hidden-state handling stays view-local in this change (no belief
   module); the opponent-hand auxiliary head is deferred unless G2 stalls
   on information poverty (T6.3 decides with data).
+
+## Implementation deviations (dated)
+
+> **2026-12-17 (tasks 2.x).** The redacted `GameView` carried no player
+> lore at all — the win condition was invisible to every agent, so no
+> policy could learn questing value. Lore is public information, so
+> `GameView` gained a per-player lore map (populated in `view_for`) and
+> the telemetry shard schema version bumped to 2 (decision records embed
+> views). The rl-encoding spec is unchanged: the encoder still consumes
+> the redacted view; the view itself became complete.
+
+> **2026-12-17 (task 4.1).** The proposal's impact note placed the
+> `Environment` adapter in `lorcana-arena`; it lives in `lorcana-nn`
+> instead, because the dependency direction (burn only inside
+> `lorcana-nn`) forbids arena from naming burn-rl traits. The adapter
+> consumes only arena's public API (`enumerate`, `apply`,
+> `decision_actor`, `DecisionRecord`).
+
+> **2026-12-17 (tasks 4.1/5.1).** Only burn-rl's `Environment` trait is
+> implemented. The `Policy` trait is not: its batched
+> Observation/Action/ActionContext machinery buys nothing for the
+> hand-rolled loop, and the policy driver needs one forward to yield
+> action, log-prob, and value together. The trainer drives the concrete
+> `PolicyDriver` directly; the recorded task-1.1 decision (Environment
+> used, loop hand-rolled) is otherwise unchanged.
+
+> **2026-12-17 (task 5.1).** The on-policy update masks padding
+> candidates with a finite −1e9 score instead of −INF: the softmax
+> underflows to exact zeros either way, but a finite mask keeps the
+> backward pass free of 0 × inf NaNs (observed as NaN losses in the
+> first smoke run attempt).

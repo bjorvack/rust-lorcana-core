@@ -4206,6 +4206,7 @@ dependencies = [
  "lorcana-encoding",
  "ron",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
