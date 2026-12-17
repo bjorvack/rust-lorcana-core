@@ -376,3 +376,308 @@ The system SHALL allow one triggered ability to list several trigger conditions 
 #### Scenario: Play and quest both trigger the same ability
 - **WHEN** Jasmine – Queen of Agrabah is played and later quests in the same game
 - **THEN** CARETAKER triggers once for the play and once for the quest, each resolved independently
+
+### Requirement: Play-option play conditions
+The system SHALL record on each played-card event which play option the play used (normal, Shift, Sing, or free) and SHALL expose that provenance to card data as a played-card trigger filter and as a source-scoped condition predicate, so card behavior can distinguish a Shift entry from a base play and from a sung play without card-specific logic.
+
+#### Scenario: Shift-filtered play trigger matches only a Shift entry
+- **WHEN** an ability triggers whenever its controller plays a character and requires the play to have used Shift
+- **THEN** a Shift play of a matching character creates a trigger opportunity while a base play of the same character does not
+
+#### Scenario: Self-play condition distinguishes the Shift entry
+- **WHEN** a played trigger on the character itself carries a condition that the source was played via Shift
+- **THEN** the condition holds when the character entered play by Shift and fails when it entered play by its normal play option
+
+#### Scenario: Sung plays match the Sing filter and not the Shift filter
+- **WHEN** a song is played by singing and a played-card trigger filter names Shift
+- **THEN** the filter does not match, while a filter naming Sing matches the same play
+
+#### Scenario: An unnamed alternate cost matches no named option
+- **WHEN** an effect plays a card paying a configured alternate cost that is not one of the card's named play options
+- **THEN** the play records no named option and no named-option filter matches it
+
+### Requirement: Ready trigger vocabulary
+The system SHALL represent a readying of an in-play object as a typed trigger predicate over the recorded readied events, with an optional source-card filter (the ability's own object only) and an optional player scope relative to the watching controller, so wordings such as "whenever you ready this character" are expressible without text parsing.
+
+#### Scenario: Readying the source creates a trigger opportunity
+- **WHEN** the source object is readied during the controller's Ready step or by a resolving effect
+- **THEN** a ready trigger scoped to the source and to the readying player creates a trigger opportunity, which resolves at the next bag drain
+
+#### Scenario: Another player's readying does not match a you-scoped trigger
+- **WHEN** an effect controlled by the opponent readies the source object and the trigger scope is the watching controller
+- **THEN** the trigger does not queue
+
+#### Scenario: Readying an already-ready object records no readying
+- **WHEN** a Ready effect resolves on an object that is already ready
+- **THEN** no readied event is recorded and no ready trigger occurs, matching the Ready step's read-only-what-is-exerted behavior (CR 3.2.1.1)
+
+#### Scenario: Malformed ready triggers are rejected
+- **WHEN** a ready trigger scopes to the iterated player or filters its card by a reference other than the ability's own source card
+- **THEN** validation fails with a stable diagnostic instead of configuring a trigger that can never match
+
+### Requirement: Damage taken trigger vocabulary
+The system SHALL represent damage dealt to a character as a typed trigger predicate over recorded damage events, with an optional source-card filter (the ability's own object only) and an optional victim-owner scope relative to the watching controller, so wordings such as "whenever an opposing character is damaged" are expressible without text parsing.
+
+#### Scenario: Damaging an opposing character creates a trigger opportunity
+- **WHEN** a character owned by the watcher's opponent takes damage from a challenge or an effect
+- **THEN** a trigger scoped to opposing victims queues one trigger opportunity for the event
+
+#### Scenario: Damaging the watcher's own character does not match an opposing scope
+- **WHEN** the damaged character is owned by the watching controller and the trigger scopes to opponents
+- **THEN** the trigger does not queue
+
+#### Scenario: A source-scoped damage trigger watches only its own object
+- **WHEN** the trigger filters its card to the ability's source
+- **THEN** only damage to that object creates a trigger opportunity
+
+#### Scenario: Malformed damage triggers are rejected
+- **WHEN** a damage trigger scopes to the iterated player or filters its card by a reference other than the ability's own source card
+- **THEN** validation fails with a stable diagnostic instead of configuring a trigger that can never match
+
+### Requirement: Damage removed trigger vocabulary
+The system SHALL represent damage removal as a typed trigger predicate over recorded damage-removed events, with an optional source-card filter and an optional remover scope relative to the watching controller, so wordings such as "whenever you remove 1 or more damage from a character" are expressible.
+
+#### Scenario: The remover's removal creates a trigger opportunity
+- **WHEN** an effect controlled by the watching controller removes one or more damage from a character
+- **THEN** a you-scoped removal trigger queues one trigger opportunity
+
+#### Scenario: Zero-amount removal records nothing
+- **WHEN** a removal resolves against a character with no damage
+- **THEN** no removal event is recorded and no trigger opportunity occurs
+
+#### Scenario: Malformed removal triggers are rejected
+- **WHEN** a removal trigger scopes to the iterated player or filters its card by a non-source reference
+- **THEN** validation fails with a stable diagnostic
+
+### Requirement: Proposed-event replacement conditions
+The system SHALL evaluate replacement applicability with the facts of the proposed event (event kind, victim objects, amount) in scope, and SHALL expose those facts to card data as a replacement-only predicate over the proposed event and a value reading the proposed amount, so wordings such as "if a character of yours would be dealt damage, remove that much damage from this character instead" are expressible without text parsing.
+
+#### Scenario: The proposed amount is readable in the rewrite
+- **WHEN** a replacement whose predicate matches a proposed damage event rewrites it
+- **THEN** the rewriting clause can read the proposed damage amount and uses it as its own amount
+
+#### Scenario: A non-matching proposed event leaves the node alone
+- **WHEN** a proposed event's kind or victims do not satisfy the replacement's predicate
+- **THEN** the proposed node resolves unchanged
+
+#### Scenario: Proposed-event conditions outside replacements are rejected
+- **WHEN** a triggered-ability condition, duration condition, or guard uses a proposed-event predicate
+- **THEN** validation fails with a stable diagnostic
+
+### Requirement: Challenge participation condition vocabulary
+The system SHALL expose challenge participation to conditions as a source-scoped predicate over the in-progress challenge record, so wordings such as "while this character is being challenged" work in static conditions.
+
+#### Scenario: The defender-side condition holds during the challenge
+- **WHEN** the scope's source object is the defender of the challenge currently in progress
+- **THEN** the defender-side participation condition holds for static-ability evaluation
+
+#### Scenario: The condition fails without an active challenge
+- **WHEN** no challenge is in progress or the source is not a participant in the recorded role
+- **THEN** the condition does not hold
+
+### Requirement: Any-of static target queries
+The system SHALL allow a static ability's target to be an any-of group of queries where the modifier applies when at least one sub-query matches, so a single named ability can cover wordings such as "Prince, Princess, King, or Queen characters" without printing duplicate ability names.
+
+#### Scenario: Each matching classification receives the modifier
+- **WHEN** a static ability targets an any-of group of four single-classification queries and characters of each classification are in play
+- **THEN** each matching character receives the modifier and non-matching characters do not
+
+#### Scenario: An empty any-of target is rejected
+- **WHEN** validation encounters an any-of target with no queries
+- **THEN** validation fails because the target could never match
+
+### Requirement: Bound printed-cost play restriction
+The system SHALL allow an effect-initiated play to cap a candidate's printed cost at the printed cost of a bound card's definition, alongside the existing fixed printed-cost comparison, so wordings such as "play a character with the same cost or less for free" are expressible.
+
+#### Scenario: A candidate at the bound cost is legal
+- **WHEN** the effect plays a character whose printed cost equals the bound card's printed cost
+- **THEN** the play passes the restriction check
+
+#### Scenario: A more expensive candidate is refused
+- **WHEN** the only candidate's printed cost exceeds the bound card's printed cost
+- **THEN** the play fails loudly with a restriction violation and no partial state
+
+#### Scenario: A missing or ambiguous binding fails loudly
+- **WHEN** the restriction names a binding that holds no cards or more than one card
+- **THEN** the play errors instead of silently widening the bound
+
+### Requirement: Discard trigger vocabulary
+The system SHALL represent a card being discarded from a hand as a typed trigger predicate over recorded discard events, with an optional printed-definition filter and an optional owner scope resolved against the discarded card's owner, so wordings such as "whenever your opponent discards a card" are expressible. One event is recorded per discarded card, so a batch discard is one trigger opportunity per card.
+
+#### Scenario: An opponent's discard fires an opponent-scoped trigger
+- **WHEN** an effect discards a card from the opponent's hand while the watcher is in play
+- **THEN** a trigger scoped to the opponent queues one trigger opportunity, even though the event's controller is the discarding effect
+
+#### Scenario: The controller's own discard does not match an opponent scope
+- **WHEN** the discarding effect discards a card from the watching controller's own hand
+- **THEN** an opponent-scoped discard trigger does not queue
+
+#### Scenario: The filter reads the discarded card's printed definition
+- **WHEN** the discarded card's definition does not satisfy the filter's kind, classification, or name requirements
+- **THEN** the trigger does not queue
+
+#### Scenario: Malformed discard triggers are rejected
+- **WHEN** a discard trigger scopes to the iterated player or a binding-derived owner, or its filter uses a reference-derived name
+- **THEN** validation fails with a stable diagnostic
+
+### Requirement: Player-lore value
+The system SHALL expose a player's current lore total as a value expression with single-player scopes only — the evaluating controller and, inside per-player iteration, the iterated player — so wordings such as "each opponent with more lore than you loses 1 lore" are expressible as a value comparison inside per-player iteration.
+
+#### Scenario: A per-opponent comparison reads both players' lore
+- **WHEN** a per-player effect over all opponents compares the iterated player's lore with the controller's lore
+- **THEN** the condition resolves both totals and the branch runs only for opponents with more lore than the controller
+
+#### Scenario: Multi-player scopes fail loudly
+- **WHEN** a player-lore value is evaluated with a multi-player or binding-derived scope, or for the iterated player outside per-player iteration
+- **THEN** evaluation fails loudly instead of returning a guessed total
+
+#### Scenario: Malformed player-lore values are rejected
+- **WHEN** a card file uses a player-lore value with a multi-player or binding-derived scope
+- **THEN** validation fails with a stable diagnostic
+
+### Requirement: Played-card source relation
+The system SHALL let a play-trigger filter require the played card to be, or not be, the trigger's own source object, so wordings such as "whenever you play another item" are expressible. A trigger with no source object can never establish the relation.
+
+#### Scenario: The watcher's own play is excluded
+- **WHEN** the item carrying the ability is itself played
+- **THEN** an other-than-source play trigger does not queue for that play
+
+#### Scenario: Another card's play fires
+- **WHEN** a different card of the filtered kind is played while the watcher is in play
+- **THEN** the other-than-source play trigger queues one trigger opportunity
+
+#### Scenario: A source-less floating other-than-source trigger matches nothing
+- **WHEN** a floating generated trigger with no source object uses the other-than-source relation
+- **THEN** the trigger matches no play event instead of matching every play
+
+#### Scenario: Malformed played-card filters are rejected
+- **WHEN** a played-card trigger filter uses a reference-derived name
+- **THEN** validation fails with a stable diagnostic
+
+### Requirement: Challenged-this-turn state filter
+The system SHALL provide a card-state filter matching in-play characters that were the defender of a challenge declared during the current turn, so wordings such as "banish chosen character who was challenged this turn" are expressible.
+
+#### Scenario: A challenged defender matches
+- **WHEN** a character is challenged and the challenge is declared
+- **THEN** a selection or query filtering on the challenged-this-turn state offers only that character among the characters in play
+
+#### Scenario: Characters not challenged do not match
+- **WHEN** another character in play was not challenged this turn
+- **THEN** the filter does not match it
+
+#### Scenario: The record clears at the turn boundary
+- **WHEN** the turn advances
+- **THEN** no character matches the challenged-this-turn filter until a new challenge is declared in the new turn
+
+### Requirement: Challenge-defender proposed-event predicate
+The system SHALL provide a replacement-`applies_to` predicate that requires the proposed event's challenge context to name the evaluating source in a given challenge role and the opposite role's object to match a card query, so wordings such as "whenever this character challenges a damaged character" gate a damage rewrite on the challenge's target.
+
+#### Scenario: The role gate pins the source
+- **WHEN** the predicate requires the challenger role and the proposed challenge names a different character as challenger
+- **THEN** the predicate does not hold, including when the source is the challenge's defender
+
+#### Scenario: The other-role query gates on the defender's state
+- **WHEN** the predicate's query requires a damaged character and the proposed challenge's defender has no damage on it
+- **THEN** the predicate does not hold
+
+#### Scenario: The other-role query evaluates like a proposed victim
+- **WHEN** the predicate's query carries an owner scope or filters
+- **THEN** the owner scope resolves against the replacement's controller, a non-play zone never matches, and the full card query runs on the object's top card
+
+#### Scenario: The predicate holds nothing without a source or context
+- **WHEN** a generated replacement with no source object uses the predicate, or the proposed event carries no challenge context
+- **THEN** the predicate does not hold instead of matching every challenge
+
+#### Scenario: The predicate is valid only in a replacement's applies_to
+- **WHEN** a challenge-defender predicate appears in a triggered-ability condition, a guard, or a static-ability condition
+- **THEN** validation fails with the proposed-event-outside-replacement diagnostic
+
+### Requirement: Enters-play-exerted static marker vocabulary
+The system SHALL provide a static modifier that marks a character to enter play exerted. It is an entry state consumed by the play paths, not a continuous modifier: it has no effect while the card is in play. Validation SHALL reject the marker on non-character cards, and SHALL reject conditional or time-limited marker statics, because the play paths honor only the unconditional while-source-in-play form.
+
+#### Scenario: The marker on a character is accepted
+- **WHEN** a character carries an unconditional, while-source-in-play static with the marker
+- **THEN** validation reports no diagnostic
+
+#### Scenario: The marker on an action or item is rejected
+- **WHEN** a non-character card carries the marker
+- **THEN** validation fails with the character-only-operation diagnostic
+
+#### Scenario: A conditional or time-limited marker is rejected
+- **WHEN** the marker's static ability carries a condition or a duration other than while-source-in-play
+- **THEN** validation fails with the invalid-entry-marker diagnostic
+
+### Requirement: Derived grant-payload status
+The system SHALL treat an empty-named activated ability as a grant payload only when a static `GrantAbility` on the same definition references its ability id; an empty-named activated ability no grant on its definition references SHALL be directly activatable as the card's own printed ability.
+
+#### Scenario: An unnamed printed ability activates directly
+- **WHEN** an object's definition carries an empty-named activated ability that no static grant on the definition references, and the ability's cost is payable
+- **THEN** the player activates it directly and the cost is paid in full
+
+#### Scenario: A referenced empty-named ability stays payload-only
+- **WHEN** an object's definition carries an empty-named activated ability that a static grant on the same definition references, and no active grant covers the object
+- **THEN** direct activation is rejected as an unknown ability
+
+#### Scenario: A payload elsewhere does not change a neighboring card
+- **WHEN** another card's grant payload is in play and a different card carries an unreferenced empty-named ability
+- **THEN** the unreferenced ability activates directly
+
+### Requirement: Prevent-play static modifier
+The system SHALL provide a continuous static modifier that prevents the scoped players from playing cards of a denied kind while the static's source is in play and its condition holds. Validation SHALL reject player scopes that can never resolve on a static.
+
+#### Scenario: The denied kind cannot be played
+- **WHEN** a prevented player declares playing a card of the denied kind while the source is in play and the condition holds
+- **THEN** the play is rejected before anything is planned or paid, and the card stays where it was
+
+#### Scenario: Other kinds and unscoped players still play
+- **WHEN** a card of another kind is played, or a player outside the static's player scope plays the denied kind
+- **THEN** the play proceeds normally
+
+#### Scenario: Effect-initiated plays honor the prevention
+- **WHEN** an effect plays a card of the denied kind for a prevented player
+- **THEN** the candidate is refused as a play-restriction violation without a partial play
+
+#### Scenario: The prevention ends with its source
+- **WHEN** the static's source leaves play
+- **THEN** the denied kind becomes playable again
+
+#### Scenario: Unresolvable player scopes are rejected
+- **WHEN** the modifier scopes the iterated player or a binding's owner
+- **THEN** validation fails with the invalid-trigger-scope diagnostic
+
+### Requirement: Payment-bound cost leaves
+The system SHALL provide a discard cost leaf that records the cards it paid under a declared binding name, so the paying ability's effect can read "the paid card" through a payment reference.
+
+#### Scenario: The payment binding reaches the effect
+- **WHEN** an activated ability's cost discards cards through the payment-bound leaf and its effect reads the payment reference
+- **THEN** the reference resolves to exactly the cards that payment discarded
+
+#### Scenario: An undeclared payment name fails validation
+- **WHEN** an effect reads a payment reference the ability's cost never declared
+- **THEN** validation fails with the unresolved-binding diagnostic
+
+### Requirement: Payment references read printed definitions
+The system SHALL resolve a characteristic read on a payment reference from the paid card's printed definition, because the paid card has left play. The read SHALL require the payment binding to hold exactly one card and SHALL fail loudly when the definition has no such printed characteristic.
+
+#### Scenario: The discarded character's lore is the amount
+- **WHEN** the effect gains lore equal to the paid character's printed lore value
+- **THEN** the gained amount equals that printed value, including zero
+
+#### Scenario: A paid card without the characteristic fails loudly
+- **WHEN** the payment bound a card whose definition has no printed value for the read characteristic
+- **THEN** the resolution fails with an unsupported-value error instead of reading zero
+
+### Requirement: Played-card characteristic filters
+The system SHALL let a play trigger's filter compare a characteristic of the played card's printed definition against a value expression, mirroring the query stat-filter shape. The comparison SHALL read printed data (instances keep their definition after leaving play) and the threshold SHALL evaluate at trigger time without effect bindings.
+
+#### Scenario: The strength floor gates the trigger
+- **WHEN** a played character's printed strength satisfies the comparison
+- **THEN** the trigger queues; a played character below the threshold does not queue
+
+#### Scenario: The filter composes with the other provenance filters
+- **WHEN** a trigger requires a kind (at the trigger), a classification, and a characteristic comparison
+- **THEN** the trigger queues only when every filter holds at once
+
+#### Scenario: The threshold reads no effect bindings
+- **WHEN** the threshold value expression references a binding
+- **THEN** validation fails with the unresolved-binding diagnostic

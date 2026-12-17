@@ -98,7 +98,7 @@ The system SHALL calculate current characteristics from printed values plus acti
 - **THEN** its amount is evaluated according to that declared timing rather than always rereading current state
 
 ### Requirement: Event provenance
-The system SHALL record game occurrences with event identity, kind, source, cause, controller, affected cards and players, origin and destination, action or ability reference, payment reference, and turn or sequence information.
+The system SHALL record game occurrences with event identity, kind, source, cause, controller, affected cards and players, origin and destination, action or ability reference, payment reference, the play option a play used, and turn or sequence information.
 
 #### Scenario: Banish causes are distinguishable
 - **WHEN** one card is banished in a challenge and another is banished by an ability
@@ -107,6 +107,10 @@ The system SHALL record game occurrences with event identity, kind, source, caus
 #### Scenario: Simultaneous departures preserve causation
 - **WHEN** several cards leave play as part of the same resolution batch
 - **THEN** their event records preserve the batch context and sequence needed to evaluate last-known information and causation
+
+#### Scenario: Plays record their play option
+- **WHEN** a card is played by a turn action or by a resolving effect
+- **THEN** the played-card event records which named play option was used, so trigger filters and conditions can read how the card entered play
 
 ### Requirement: Deterministic replay and views
 The system SHALL support a seeded random source, complete event log, replayable choices, deterministic snapshots, and public/private views that do not leak hidden information.
@@ -255,3 +259,85 @@ The system SHALL record which cards were revealed, by which effect, and to which
 #### Scenario: Hidden look does not become public
 - **WHEN** an effect privately inspects cards without revealing them
 - **THEN** public views do not expose those card identities, while authorized private views and event provenance preserve the inspection outcome
+
+### Requirement: Effect-controller duration anchoring
+The system SHALL anchor player-relative modifier and rule-modifier durations (`UntilStartOfNextTurn`, `DuringNextTurn`) to the controller of the effect that created them, captured at creation, so an effect resolving during any player's turn resolves "your next turn" against its own controller (CR 3.2.1.3, CR 6.1.13).
+
+#### Scenario: A boost granted during the opponent's turn expires at the controller's next turn
+- **WHEN** an effect controlled by player A grants "+1 {S} until the start of your next turn" while player B's turn is active
+- **THEN** the boost ends at the start of player A's next turn and does not persist through it
+
+#### Scenario: The same grant made during the controller's turn is unchanged
+- **WHEN** the same effect resolves during its controller's turn
+- **THEN** the boost ends at the start of the controller's next turn exactly as before
+
+### Requirement: In-progress challenge state
+The system SHALL record the challenger and defender of the challenge currently in progress, from its declaration to its end step, as game state visible to state-driven evaluation.
+
+#### Scenario: The window spans declaration through the end step
+- **WHEN** a challenge declaration commits and until its end step completes
+- **THEN** the recorded challenge names both participants
+
+#### Scenario: The record is cleared after the challenge
+- **WHEN** the challenge's end step completes
+- **THEN** no challenge is recorded
+
+### Requirement: Granted complete abilities carry their payload and trigger
+The system SHALL resolve a granted complete ability's definition from the granting card at grant time, store it on the granted ability instance, and scan granted triggered abilities for triggering events like printed ones, with the bearer character as the trigger's source and the grant's lifetime bounded by its duration anchor.
+
+#### Scenario: A granted banish trigger fires for the bearer
+- **WHEN** a character carries a granted "when this character is banished in a challenge, return this card to your hand" ability and is banished in a challenge
+- **THEN** the granted trigger queues from the banishment event and its effect returns the granted card to its owner's hand
+
+#### Scenario: The grant dies with its duration
+- **WHEN** the grant's duration ends
+- **THEN** the granted ability no longer triggers
+
+#### Scenario: Granting an undefined ability fails loudly
+- **WHEN** a grant names an ability the granting card does not define
+- **THEN** resolution errors instead of creating a dead instance
+
+### Requirement: Per-turn challenged-defender record
+The system SHALL record the defender of each declared challenge in a per-turn set on game state, cleared when the turn advances, observable by the challenged-this-turn state filter.
+
+#### Scenario: A challenge declaration records the defender
+- **WHEN** the turn machine commits a challenge declaration
+- **THEN** the challenged character's object is in the per-turn defender set
+
+#### Scenario: The turn advance clears the set
+- **WHEN** the active player and turn counter advance
+- **THEN** the defender set is empty before the new turn's actions
+
+### Requirement: Challenge context on proposed damage facts
+The system SHALL attach the challenge's participant instances to the facts of every challenge-damage proposal, and SHALL leave the context absent on effect-initiated damage proposals, so challenge-gated conditions distinguish the challenge's damage step from effect damage that merely happens during a challenge.
+
+#### Scenario: Challenge damage proposals carry the participants
+- **WHEN** the challenge process proposes each side's damage to the replacements
+- **THEN** both proposals carry the challenger and defender object instances
+
+#### Scenario: Effect damage during a challenge carries no context
+- **WHEN** an effect deals damage while a challenge is in progress
+- **THEN** the effect's proposal carries no challenge context, and a challenge-gated rewrite does not apply to it
+
+### Requirement: Play paths honor the printed entry marker
+The system SHALL apply a played character's printed enters-play-exerted marker as an enter-play state in both play paths — the turn machine's hand and Shift plays and the resolver's effect-initiated plays — after Shift inheritance and before the played-card event makes the entry observable, without firing an exert event and without changing drying or the ready step.
+
+#### Scenario: A hand play enters exerted
+- **WHEN** a character carrying the marker is played from the hand
+- **THEN** the character enters play exerted and drying, and no exert event is recorded for the entry
+
+#### Scenario: A shift entry exerts a ready stack
+- **WHEN** a character carrying the marker is played onto a ready stack with Shift
+- **THEN** the stack is exerted after the shift completes
+
+#### Scenario: The ready step still readies the character
+- **WHEN** the turn advances after a marker character entered play exerted
+- **THEN** the ready step readies it like any other exerted character
+
+#### Scenario: An effect play honors the printed marker
+- **WHEN** an effect plays a character carrying the marker
+- **THEN** the character enters play exerted unless the effect already exerts it
+
+#### Scenario: A plain play without the marker is unaffected
+- **WHEN** a character without the marker is played
+- **THEN** it enters play ready as before
