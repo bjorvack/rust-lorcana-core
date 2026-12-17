@@ -39,6 +39,8 @@ pub enum DiagnosticCode {
     EmptyName,
     /// A keyword carries a parameter outside its sensible range.
     InvalidKeywordParameter,
+    /// A multi-keyword grant lists no keywords.
+    EmptyKeywordGrant,
     /// The set code is not non-empty lowercase alphanumeric.
     InvalidSetCode,
     /// The set name is empty.
@@ -113,6 +115,12 @@ pub enum DiagnosticCode {
     /// A placeholder reached effect resolution; placeholders are rejected
     /// at game setup and can never resolve.
     UnencodedEffect,
+    /// A proposed-event predicate or value appears outside a replacement
+    /// evaluation, where no proposed event exists to read.
+    ProposedEventOutsideReplacement,
+    /// An any-of static target lists no alternative queries, so it can
+    /// never match and the modifier is a silent no-op.
+    EmptyAnyOfTarget,
 }
 
 impl DiagnosticCode {
@@ -133,6 +141,7 @@ impl DiagnosticCode {
             Self::NumericBound => "numeric-bound",
             Self::EmptyName => "empty-name",
             Self::InvalidKeywordParameter => "invalid-keyword-parameter",
+            Self::EmptyKeywordGrant => "empty-keyword-grant",
             Self::InvalidSetCode => "invalid-set-code",
             Self::EmptySetName => "empty-set-name",
             Self::InvalidReleaseDate => "invalid-release-date",
@@ -164,6 +173,8 @@ impl DiagnosticCode {
             Self::DuplicateAbilityName => "duplicate-ability-name",
             Self::UnencodedAbility => "unencoded-ability",
             Self::UnencodedEffect => "unencoded-effect",
+            Self::ProposedEventOutsideReplacement => "proposed-event-outside-replacement",
+            Self::EmptyAnyOfTarget => "empty-any-of-target",
         }
     }
 }

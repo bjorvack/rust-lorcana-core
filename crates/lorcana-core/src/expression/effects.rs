@@ -128,6 +128,13 @@ pub struct EffectPlayRestrictions {
     /// A printed-cost comparison, independent of payment modifiers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printed_cost: Option<PrintedCostFilter>,
+    /// The candidate's printed cost must not exceed the bound card's
+    /// printed cost, encoding "the same cost or less" wordings whose
+    /// ceiling is known only at resolution (CR 4.3.5.3's alternate-cost
+    /// plays keep printed-cost legality). The binding must hold exactly
+    /// one card; anything else fails loudly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_most_cost_of: Option<BindingId>,
     /// The zone the card must be played from. Set 1 plays only from the
     /// hand; other zones are a loud engine error, not a silent widening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -285,6 +292,28 @@ pub enum EffectExpr {
         /// When the grant ends.
         duration: Duration,
     },
+    /// Permit the referenced objects to take a normally-illegal action
+    /// while the grant is active. Prevention denies; a grant relaxes one
+    /// typed illegality and never overrides a prevention.
+    GrantPermission {
+        /// What receives the permission.
+        target: ObjectRef,
+        /// The permitted action.
+        grant: crate::expression::ability::PermissionGrant,
+        /// When the grant ends.
+        duration: Duration,
+    },
+    /// The owners of the referenced cards each draw the valued number of
+    /// cards, in ascending player order, for wordings such as "its player
+    /// draws a card".
+    DrawCardOwners {
+        /// The cards whose owners draw.
+        of: Box<ReferenceExpr>,
+        /// How many cards each owner draws.
+        count: Box<ValueExpr>,
+        /// Binds the total number drawn when set.
+        bind: Option<BindingId>,
+    },
     /// Create a floating or delayed trigger that exists outside the bag
     /// under its own duration and may outlive its source card.
     CreateTrigger {
@@ -294,6 +323,11 @@ pub enum EffectExpr {
         effect: Box<EffectExpr>,
         /// How long the trigger exists.
         duration: Duration,
+        /// Bindings the trigger snapshots at creation and resolves with.
+        /// The delayed wording's "them" outlives the creating resolution,
+        /// so the named bindings must be established by earlier clauses.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        carry_bindings: Vec<BindingId>,
     },
     /// Create a payment reduction for the controller's next matching card
     /// play. The reduction adjusts the amount paid only; it never rewrites
@@ -321,6 +355,10 @@ pub enum EffectExpr {
         /// permits any card the reference resolves to, from its hand.
         #[serde(default)]
         restrictions: EffectPlayRestrictions,
+        /// Whether characters entering play land exerted, for printed
+        /// wordings such as "they enter play exerted".
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        enter_exerted: bool,
     },
     /// Create a replacement that rewrites proposed events before they occur.
     CreateReplacement {

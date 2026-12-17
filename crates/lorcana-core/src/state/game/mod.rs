@@ -71,6 +71,17 @@ pub struct ZoneLocation {
     pub owner: PlayerId,
 }
 
+/// The challenge currently in progress, recorded from its declaration to
+/// its end step (CR 4.6.4-4.6.7) so state-driven evaluation can see the
+/// window the machine's stage alone cannot expose.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActiveChallenge {
+    /// The object that declared the challenge.
+    pub challenger: ObjectInstanceId,
+    /// The object being challenged.
+    pub defender: ObjectInstanceId,
+}
+
 /// An instance of an ability on an in-play object.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AbilityInstance {
@@ -82,6 +93,15 @@ pub struct AbilityInstance {
     pub ability_id: AbilityId,
     /// The controller of the ability.
     pub controller: PlayerId,
+    /// The granted ability's full definition, when the instance was created
+    /// by a grant rather than read from a printed card. The granting card's
+    /// definition supplies it at grant time, so the granted ability keeps
+    /// resolving after its granter leaves play.
+    pub granted: Option<crate::expression::ability::AbilityExpr>,
+    /// The generated effect anchoring the grant's duration, when the
+    /// instance came from a grant. The instance dies with it; printed
+    /// triggers carry no anchor and die with their object.
+    pub grant_effect: Option<EffectInstanceId>,
 }
 
 /// A generated modifier, floating trigger, or delayed trigger.
@@ -109,6 +129,10 @@ pub struct GeneratedEffect {
     /// triggers. The payload travels with the effect so it stays resolvable
     /// after the source card has left play.
     pub trigger: Option<TriggeredAbility>,
+    /// The bindings the created trigger snapshots at creation, for delayed
+    /// wordings whose "them" must outlive the creating resolution. Queued
+    /// trigger contexts carry this map; resolution seeds it.
+    pub bindings: BTreeMap<crate::expression::values::BindingId, crate::state::context::Binding>,
 }
 
 #[derive(Clone, Copy)]
@@ -350,6 +374,8 @@ pub struct ModifierRegistry {
     pub characteristic: BTreeMap<ModifierId, Modifier>,
     /// Active generated preventions of rules-governed actions.
     pub rule: BTreeMap<ModifierId, RuleModifier>,
+    /// Active generated permissions on normally-illegal actions.
+    pub permission_grants: BTreeMap<ModifierId, crate::state::modifier::PermissionModifier>,
     /// Keywords granted to in-play objects by effects.
     pub keyword_grants: BTreeMap<KeywordGrantId, KeywordGrant>,
 }
@@ -397,6 +423,9 @@ pub struct GameState {
     /// The end of the game, once a state-based result has occurred. Terminal:
     /// the turn machine rejects every command afterwards.
     pub result: Option<GameResult>,
+    /// The challenge currently in progress, from its declaration to its end
+    /// step (CR 4.6.4-4.6.7); `None` outside that window.
+    pub challenge: Option<ActiveChallenge>,
     /// Committed events and the event sequence within the turn.
     pub events: EventLog,
     /// Seeded random source.
@@ -427,6 +456,7 @@ impl GameState {
             objects: BTreeMap::new(),
             zones,
             ability_instances: BTreeMap::new(),
+            challenge: None,
             durations: DurationRegistry {
                 generated: BTreeMap::new(),
                 replacements: BTreeMap::new(),
@@ -434,6 +464,7 @@ impl GameState {
             modifier_registry: ModifierRegistry {
                 characteristic: BTreeMap::new(),
                 rule: BTreeMap::new(),
+                permission_grants: BTreeMap::new(),
                 keyword_grants: BTreeMap::new(),
             },
             resources: PlayerResources {

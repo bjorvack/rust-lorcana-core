@@ -3,21 +3,37 @@
 
 use crate::expression::effects::ObjectRef;
 use crate::expression::values::{
-    ChallengeDeclarationParticipation, EventKind, PlayerRef, ReferenceExpr,
+    CardQuery, ChallengeDeclarationParticipation, EventKind, KindFilter, PlayedCardFilter,
+    PlayerRef, ReferenceExpr,
 };
 use crate::resolution::error::ResolutionError;
-use crate::state::{CardInstanceId, GameState, ObjectInstanceId, PlayerId};
+use crate::state::{CardInstanceId, EvalScope, GameState, ObjectInstanceId, PlayerId};
 
 fn challenge_declaration_role_matches(
     state: &GameState,
     event: &crate::state::events::EventRecord,
     participation: ChallengeDeclarationParticipation,
     source: Option<ObjectInstanceId>,
+    controller: PlayerId,
 ) -> bool {
     let defender = event.affected_cards.get(1).and_then(|card| state.object_for_instance(*card));
+    let challenger_controller = event
+        .source
+        .and_then(|challenger| state.objects.get(&challenger))
+        .map(|object| object.controller);
+    let defender_controller =
+        defender.and_then(|defender| state.objects.get(&defender)).map(|object| object.controller);
     match participation {
         ChallengeDeclarationParticipation::Challenger => source.is_some() && event.source == source,
         ChallengeDeclarationParticipation::Defender => source.is_some() && defender == source,
+        // Board-wide scopes resolve against the declared participants'
+        // controllers, both in play at the declaration (CR 4.6.4).
+        ChallengeDeclarationParticipation::ControlledChallenger => {
+            challenger_controller == Some(controller)
+        }
+        ChallengeDeclarationParticipation::ControlledDefender => {
+            defender_controller == Some(controller)
+        }
     }
 }
 
@@ -40,7 +56,7 @@ fn trigger_player_matches(
     state: &GameState,
     actor: PlayerId,
     controller: PlayerId,
-    player: PlayerRef,
+    player: &PlayerRef,
 ) -> Result<bool, ResolutionError> {
     match player {
         PlayerRef::You => Ok(actor == controller),
@@ -53,6 +69,9 @@ fn trigger_player_matches(
         PlayerRef::Iterated => Err(ResolutionError::Unsupported(
             "iterated player references are not valid in trigger scopes",
         )),
+        PlayerRef::OwnerOf(_) => Err(ResolutionError::Unsupported(
+            "owner-of-binding references are not valid in trigger scopes",
+        )),
     }
 }
 
@@ -60,7 +79,7 @@ fn trigger_player_matches(
 fn quest_trigger_matches(
     event: &crate::state::events::EventRecord,
     card: Option<&ReferenceExpr>,
-    player: Option<PlayerRef>,
+    player: Option<&PlayerRef>,
     source: Option<ObjectInstanceId>,
     controller: PlayerId,
     state: &GameState,
@@ -84,11 +103,213 @@ fn quest_trigger_matches(
     }
 }
 
+/// Whether a readied event satisfies card and player filters. The readied
+/// object is derived from the event's affected card, not from
+/// `event.source`: the direct `Ready` clause records the ability's own
+/// source as the event source, so the affected card is the only uniform
+/// link to the readied object across the Ready step and effect readies.
+fn ready_trigger_matches(
+    event: &crate::state::events::EventRecord,
+    card: Option<&ReferenceExpr>,
+    player: Option<&PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+    state: &GameState,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::ObjectReadied {
+        return Ok(false);
+    }
+    if let Some(player) = player {
+        if !trigger_player_matches(state, event.controller, controller, player)? {
+            return Ok(false);
+        }
+    }
+    let Some(reference) = card else {
+        return Ok(true);
+    };
+    if !matches!(reference, ReferenceExpr::ThisCard | ReferenceExpr::Source) {
+        // Validation rejects other references; a misconfigured definition
+        // must never match another card's readying either.
+        return Ok(false);
+    }
+    let readied = event.affected_cards.first().and_then(|card| state.object_for_instance(*card));
+    Ok(source.is_some() && readied == source)
+}
+
+/// Whether a damage-taken event satisfies the victim-owner scope and the
+/// source-card filter. The victim's owner decides "opposing" and "your":
+/// the event's controller names the damage source's controller (the
+/// challenger for challenge damage, the resolving effect for effect
+/// damage), so scoping on it would invert the relationship (CR 4.6.6).
+fn character_damaged_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    card: Option<&ReferenceExpr>,
+    victim: Option<&PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::DamageDealt {
+        return Ok(false);
+    }
+    let Some(damaged) = event.affected_cards.first() else { return Ok(false) };
+    let Some(instance) = state.instances.get(damaged) else { return Ok(false) };
+    if let Some(victim) = victim {
+        if !trigger_player_matches(state, instance.owner, controller, victim)? {
+            return Ok(false);
+        }
+    }
+    Ok(damage_card_matches(state, event, card, source))
+}
+
+/// Whether a damage-removal event satisfies the remover scope and the
+/// healed-card query. The event's controller is the remover: the effect
+/// that removed the damage (CR 5.2.4). The healed card is in play, so the
+/// query reads live state ("from one of your characters").
+fn damage_removed_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    card: Option<&CardQuery>,
+    player: Option<&PlayerRef>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::DamageRemoved {
+        return Ok(false);
+    }
+    if let Some(player) = player {
+        if !trigger_player_matches(state, event.controller, controller, player)? {
+            return Ok(false);
+        }
+    }
+    let Some(reference) = card else { return Ok(true) };
+    let Some(healed) = event.affected_cards.first() else { return Ok(false) };
+    let Some(instance) = state.instances.get(healed) else { return Ok(false) };
+    // The query's owner scope resolves against the healed card's owner
+    // (CR 1.4.3); the kind filter and the remaining filters read the
+    // healed card's definition and live state.
+    if !trigger_player_matches(state, instance.owner, controller, &reference.owner)? {
+        return Ok(false);
+    }
+    if !state.kind_matches(&instance.definition_id, reference.card_type) {
+        return Ok(false);
+    }
+    let object = state.object_for_instance(*healed);
+    let scope = EvalScope::state_only(None, None, controller);
+    Ok(state.card_matches_query(*healed, object, reference, &scope)?)
+}
+
+/// The shared damage-trigger card filter: only the ability's own source
+/// card can be named, and only damage to that object matches; validation
+/// rejects other references, so a misconfigured definition never matches
+/// another card's damage either.
+fn damage_card_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    card: Option<&ReferenceExpr>,
+    source: Option<ObjectInstanceId>,
+) -> bool {
+    let Some(reference) = card else {
+        return true;
+    };
+    if !matches!(reference, ReferenceExpr::ThisCard | ReferenceExpr::Source) {
+        return false;
+    }
+    let damaged = event.affected_cards.first().and_then(|card| state.object_for_instance(*card));
+    source.is_some() && damaged == source
+}
+
+/// Whether a departing event satisfies the source-card filter and owner
+/// scope. The departing card's owner decides "your": the owner survives
+/// the zone change on the card instance, so a source-scoped trigger
+/// matches the ability's own object through the event's source.
+fn card_left_play_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    card: Option<&ReferenceExpr>,
+    player: Option<&PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::CardLeftPlay {
+        return Ok(false);
+    }
+    let Some(departing) = event.affected_cards.first() else { return Ok(false) };
+    if let Some(player) = player {
+        let owner =
+            state.instances.get(departing).map(|instance| instance.owner).ok_or(
+                ResolutionError::State(crate::state::GameStateError::UnknownCard(*departing)),
+            )?;
+        if !trigger_player_matches(state, owner, controller, player)? {
+            return Ok(false);
+        }
+    }
+    let Some(reference) = card else {
+        return Ok(true);
+    };
+    if !matches!(reference, ReferenceExpr::ThisCard | ReferenceExpr::Source) {
+        // Validation rejects other references; a misconfigured definition
+        // must never match another card's departure either.
+        return Ok(false);
+    }
+    Ok(source.is_some() && event.source == source)
+}
+
+/// Whether a zone-move event satisfies the origin/destination scopes and
+/// the moved-card filter. Both departure kinds carry origin and
+/// destination provenance, so a play-to-hand return matches here.
+fn card_moved_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    from: Option<crate::expression::values::Zone>,
+    to: Option<crate::expression::values::Zone>,
+    filter: Option<&crate::expression::values::MovedCardFilter>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    use crate::expression::values::MovedCardSource;
+    if !matches!(event.kind, EventKind::CardMoved | EventKind::CardLeftPlay) {
+        return Ok(false);
+    }
+    if from.is_some_and(|zone| event.origin.map(|location| location.zone) != Some(zone)) {
+        return Ok(false);
+    }
+    if to.is_some_and(|zone| event.destination.map(|location| location.zone) != Some(zone)) {
+        return Ok(false);
+    }
+    let Some(moved) = event.affected_cards.first() else { return Ok(false) };
+    let Some(instance) = state.instances.get(moved) else { return Ok(false) };
+    let Some(filter) = filter else { return Ok(true) };
+    let moved_by_source = source.is_some() && event.source == source;
+    let source_matches = match filter.source {
+        MovedCardSource::Any => true,
+        MovedCardSource::Source => moved_by_source,
+        MovedCardSource::OtherThanSource => !moved_by_source,
+    };
+    if !source_matches {
+        return Ok(false);
+    }
+    if let Some(owner) = &filter.owner {
+        if !trigger_player_matches(state, instance.owner, controller, owner)? {
+            return Ok(false);
+        }
+    }
+    if let Some(kind) = filter.kind {
+        if !state.kind_matches(&instance.definition_id, kind) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Whether an event satisfies a trigger expression. `CharacterQuested` and
 /// `ChallengeDeclared` match the events the turn actions record; turn
 /// boundaries match the phase-start events the turn machine records.
 /// `controller` is the watching ability's controller: player-relative
 /// scopes such as "whenever you play" resolve against it.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match arm per trigger kind keeps the dispatch readable"
+)]
 pub(super) fn event_matches_trigger(
     state: &GameState,
     event: &crate::state::events::EventRecord,
@@ -109,42 +330,65 @@ pub(super) fn event_matches_trigger(
             }
         }
         TriggerExpr::CardPlayed { kind, player, filter } => {
-            if event.kind != EventKind::PlayedCard {
-                return Ok(false);
-            }
-            let actor_matches = match player {
-                PlayerRef::You => event.controller == controller,
-                PlayerRef::Opponent => state
-                    .players
-                    .opponents_of(controller)
-                    .map_err(ResolutionError::from)?
-                    .contains(&event.controller),
-                PlayerRef::Any => true,
-                PlayerRef::Iterated => {
-                    return Err(ResolutionError::Unsupported(
-                        "iterated player references are not valid in play trigger scopes",
-                    ));
-                }
-            };
-            if !actor_matches {
-                return Ok(false);
-            }
-            // The filters read event provenance: instances keep their
-            // definition after leaving play, so an action still matches
-            // once it has moved to the discard.
-            event.affected_cards.iter().try_fold(false, |matched, card| {
-                if matched {
-                    return Ok(true);
-                }
-                played_card_matches(state, *card, *kind, filter.as_ref())
-            })
+            card_played_trigger_matches(state, event, *kind, player, filter.as_ref(), controller)
         }
-        TriggerExpr::CharacterQuested { card, player } => {
-            quest_trigger_matches(event, card.as_deref(), *player, source, controller, state)
-        }
+        TriggerExpr::CharacterQuested { card, player } => quest_trigger_matches(
+            event,
+            card.as_deref(),
+            player.as_ref(),
+            source,
+            controller,
+            state,
+        ),
+        TriggerExpr::ObjectReadied { card, player } => ready_trigger_matches(
+            event,
+            card.as_deref(),
+            player.as_ref(),
+            source,
+            controller,
+            state,
+        ),
+        TriggerExpr::CharacterDamaged { card, victim } => character_damaged_trigger_matches(
+            state,
+            event,
+            card.as_deref(),
+            victim.as_ref(),
+            source,
+            controller,
+        ),
+        TriggerExpr::DamageRemoved { card, player } => damage_removed_trigger_matches(
+            state,
+            event,
+            card.as_deref(),
+            player.as_ref(),
+            controller,
+        ),
+        TriggerExpr::CardLeftPlay { card, player } => card_left_play_trigger_matches(
+            state,
+            event,
+            card.as_deref(),
+            player.as_ref(),
+            source,
+            controller,
+        ),
+        TriggerExpr::CardMoved { from, to, filter } => card_moved_trigger_matches(
+            state,
+            event,
+            *from,
+            *to,
+            filter.as_ref(),
+            source,
+            controller,
+        ),
         TriggerExpr::ChallengeDeclared { participation } => Ok(event.kind
             == EventKind::ChallengeDeclared
-            && challenge_declaration_role_matches(state, event, *participation, source)),
+            && challenge_declaration_role_matches(
+                state,
+                event,
+                *participation,
+                source,
+                controller,
+            )),
         TriggerExpr::CharacterBanishedInChallenge { participation, filter } => {
             use crate::expression::values::ChallengeParticipation;
             use crate::state::events::ChallengeRole;
@@ -191,6 +435,42 @@ pub(super) fn event_matches_trigger(
     }
 }
 
+/// Whether a play event satisfies a `CardPlayed` trigger's player scope and
+/// kind/play-option/classification filters.
+fn card_played_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    kind: KindFilter,
+    player: &PlayerRef,
+    filter: Option<&PlayedCardFilter>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::PlayedCard {
+        return Ok(false);
+    }
+    if !trigger_player_matches(state, event.controller, controller, player)? {
+        return Ok(false);
+    }
+    // The play-option filter reads event provenance, not the
+    // definition: it asks how this play happened (CR 4.3.2.2).
+    if let Some(play) = filter.and_then(|filter| filter.play) {
+        let option_matches =
+            event.play_option.as_ref().is_some_and(|option| option.family() == play);
+        if !option_matches {
+            return Ok(false);
+        }
+    }
+    // The filters read event provenance: instances keep their
+    // definition after leaving play, so an action still matches
+    // once it has moved to the discard.
+    event.affected_cards.iter().try_fold(false, |matched, card| {
+        if matched {
+            return Ok(true);
+        }
+        played_card_matches(state, *card, kind, filter)
+    })
+}
+
 /// Whether a banishment event satisfies victim relationship, controller,
 /// classification, printed-name, and effective-keyword filters.
 fn banished_filter_matches(
@@ -210,7 +490,7 @@ fn banished_filter_matches(
     if !source_matches {
         return Ok(false);
     }
-    if let Some(owner) = filter.owner {
+    if let Some(owner) = filter.owner.clone() {
         let owner_matches = match owner {
             PlayerRef::You => event.controller == controller,
             PlayerRef::Opponent => state
@@ -222,6 +502,11 @@ fn banished_filter_matches(
             PlayerRef::Iterated => {
                 return Err(ResolutionError::Unsupported(
                     "iterated player references are not valid in banishment trigger filters",
+                ));
+            }
+            PlayerRef::OwnerOf(_) => {
+                return Err(ResolutionError::Unsupported(
+                    "owner-of-binding references are not valid in banishment trigger filters",
                 ));
             }
         };
@@ -236,9 +521,7 @@ fn banished_filter_matches(
     }
     let Some(card) = event.affected_cards.first() else { return Ok(false) };
     let Some(instance) = state.instances.get(card) else { return Ok(false) };
-    if !state
-        .kind_matches(&instance.definition_id, crate::expression::values::KindFilter::Character)
-    {
+    if !state.kind_matches(&instance.definition_id, KindFilter::Character) {
         return Ok(false);
     }
     let Some(definition) = state.definitions.get(&instance.definition_id) else {
@@ -274,8 +557,8 @@ fn banished_filter_matches(
 fn played_card_matches(
     state: &GameState,
     card: CardInstanceId,
-    kind: crate::expression::values::KindFilter,
-    filter: Option<&crate::expression::values::PlayedCardFilter>,
+    kind: KindFilter,
+    filter: Option<&PlayedCardFilter>,
 ) -> Result<bool, ResolutionError> {
     let Some(instance) = state.instances.get(&card) else { return Ok(false) };
     if !state.kind_matches(&instance.definition_id, kind) {

@@ -47,7 +47,10 @@ impl Zone {
 }
 
 /// A relative player reference used by queries and event scopes.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+///
+/// Not `Copy`: [`PlayerRef::OwnerOf`] carries a binding identifier, so
+/// reference-bound reads clone explicitly.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum PlayerRef {
     /// The controller of the resolving effect.
     You,
@@ -58,6 +61,10 @@ pub enum PlayerRef {
     /// The player a per-player effect is currently iterating; valid only
     /// inside per-player effect iteration.
     Iterated,
+    /// The owner of the single card bound to the named binding; valid only
+    /// in effect player scopes that can read resolution bindings, never in
+    /// trigger scopes.
+    OwnerOf(BindingId),
 }
 
 /// Whose zone a shuffle acts on. Card-owner scopes resolve from bound
@@ -461,6 +468,13 @@ pub enum EventQuery {
         /// The card-kind filter.
         kind: KindFilter,
     },
+    /// Counts the controller's plays of the filtered card kind this turn,
+    /// one count per play event. Unlike [`EventQuery::CountEvents`] with
+    /// [`EventKind::PlayedCard`], plays of other kinds never advance it.
+    CountKindPlayedThisTurn {
+        /// The card-kind filter.
+        kind: KindFilter,
+    },
     /// Counts matching events, optionally scoped to this turn and an owner.
     CountEvents {
         /// The event kind to count.
@@ -513,6 +527,13 @@ pub enum ValueExpr {
         /// Whose characteristic.
         of: Box<ReferenceExpr>,
     },
+    /// The damage currently on the referenced objects, summed. Every
+    /// referenced card must be in play; damage is not a modifiable
+    /// characteristic, so it stays outside [`Characteristic`].
+    DamageOn {
+        /// Whose damage.
+        of: Box<ReferenceExpr>,
+    },
     /// A previously bound value.
     BoundValue(BindingId),
     /// What an earlier effect step actually achieved, read through a metric.
@@ -544,6 +565,10 @@ pub enum ValueExpr {
         /// Value otherwise.
         else_value: Box<ValueExpr>,
     },
+    /// The amount the event a replacement is about to rewrite would apply.
+    /// Only replacement evaluation carries a proposed event; anywhere else
+    /// this fails loudly instead of reading a stale amount.
+    ProposedEventAmount,
 }
 
 /// A predicate over current state, event history, or bound values.
@@ -571,6 +596,31 @@ pub enum Predicate {
     /// source identity comes from the evaluation scope, so duplicate copies
     /// of the same card each read their own state and never each other's.
     SourceState(StateFilter),
+    /// The source object's own play used the given play-option family,
+    /// encoding "if you used Shift to play this character" on play
+    /// triggers. The source identity comes from the evaluation scope; the
+    /// predicate reads the source's played-card event, so it holds at queue
+    /// time (the just-committed play) and again at resolution. False when
+    /// the source has no recorded play.
+    PlayedVia(PlayOptionFilter),
+    /// The event a replacement is about to rewrite matches this kind and,
+    /// when set, has at least one victim matching the query. Only
+    /// replacement `applies_to` conditions are evaluated with a proposed
+    /// event in scope; elsewhere the predicate does not hold.
+    ProposedEvent {
+        /// The kind the proposed event must have.
+        kind: EventKind,
+        /// The proposed victims, or any event of the kind when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        victim: Option<Box<CardQuery>>,
+    },
+    /// The source object participates in the challenge currently in
+    /// progress, in the given role — "while this character is being
+    /// challenged" is the defender role, "while challenging" the challenger
+    /// role (CR 4.6.4-4.6.7). The source identity comes from the evaluation
+    /// scope; without an in-progress challenge or a source it does not
+    /// hold.
+    InChallenge(ChallengeRole),
 }
 
 /// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
@@ -1019,8 +1069,24 @@ pub struct PrintedCostFilter {
     pub value: u8,
 }
 
+/// The play-option family a played-card filter can require: which named
+/// way of playing the card the play used (CR 4.3.2.2). A filter names only
+/// the family; any Shift target requirement or cost matches `Shift`.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PlayOptionFilter {
+    /// The normal play process.
+    Normal,
+    /// A Shift play, whatever its target requirement or cost.
+    Shift,
+    /// A Sing play.
+    Sing,
+    /// A free play.
+    Free,
+}
+
 /// Filters on a played card beyond its kind and actor. All configured
-/// filters must match the played card's definition.
+/// filters must match the played card's definition, except `play`, which
+/// reads the play's recorded option provenance.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayedCardFilter {
@@ -1033,6 +1099,11 @@ pub struct PlayedCardFilter {
     /// A printed-cost comparison.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<PrintedCostFilter>,
+    /// The named play option the play must have used. A play without a
+    /// named option — an effect paying a configured unnamed alternate
+    /// cost — matches no filter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub play: Option<PlayOptionFilter>,
 }
 
 /// A bound-group membership filter for queries.
@@ -1046,7 +1117,7 @@ pub struct GroupFilter {
 }
 
 /// Who makes a selection.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum Chooser {
     /// The controller of the resolving effect.
     #[default]
@@ -1189,6 +1260,16 @@ pub enum UsagePolicy {
 
 /// How the source object must participate in a challenge-caused
 /// banishment for [`TriggerExpr::CharacterBanishedInChallenge`] to match.
+/// A participant's role in a challenge: the challenging character or the
+/// character being challenged (CR 4.6.1).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum ChallengeRole {
+    /// The character declared as challenging.
+    Challenger,
+    /// The character being challenged.
+    Defender,
+}
+
 /// Official rule [CR 1.8.1.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-8-1-4)
 /// attributes a damage banishment to a character whose damage the victim
 /// took in a challenge since the last game state check.
@@ -1255,6 +1336,41 @@ pub enum ChallengeDeclarationParticipation {
     Challenger,
     /// The source is the character being challenged.
     Defender,
+    /// A character controlled by the trigger's controller is the
+    /// challenging character, encoding board-wide wordings such as
+    /// "whenever one of your characters challenges".
+    ControlledChallenger,
+    /// A character controlled by the trigger's controller is the character
+    /// being challenged.
+    ControlledDefender,
+}
+
+/// How a moved card must relate to the trigger's source object.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum MovedCardSource {
+    /// Any card may match.
+    #[default]
+    Any,
+    /// The card carrying the ability itself was moved.
+    Source,
+    /// A card other than the source was moved.
+    OtherThanSource,
+}
+
+/// Filters identifying the card whose zone move matters: its relation to
+/// the trigger's source, its owner, and its kind. Owner scopes read the
+/// moved card's instance owner, which survives the move.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct MovedCardFilter {
+    /// How the moved card relates to the trigger's source.
+    #[serde(default)]
+    pub source: MovedCardSource,
+    /// Whose moved card counts, relative to the trigger controller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<PlayerRef>,
+    /// The moved card's definition kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<KindFilter>,
 }
 
 /// When an ability triggers. Independent trigger conditions are separate
@@ -1315,10 +1431,82 @@ pub enum TriggerExpr {
         /// Which participant the source object must be.
         participation: ChallengeDeclarationParticipation,
     },
+    /// An in-play object was readied (CR 3.2.1.1 for the Ready step; the
+    /// `Ready` effect readies too). Only objects that actually transition
+    /// from exerted to ready record the event, so the trigger fires on
+    /// readyings, not on unrelated events.
+    ObjectReadied {
+        /// The readied card, or any readied object when omitted. Only the
+        /// ability's own source card is supported; other references are a
+        /// validation error because they could never match.
+        card: Option<Box<ReferenceExpr>>,
+        /// Whose readying counts, relative to the trigger controller: the
+        /// active player in the Ready step, the effect controller for an
+        /// effect ready. `None` preserves the any-player meaning.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+    },
+    /// A character took damage; challenge damage (CR 4.6.6) and effect
+    /// damage both record the event, and a deal fully reduced by Resist is
+    /// still a deal (CR 8.8.2).
+    CharacterDamaged {
+        /// The damaged card, or any damaged character when omitted. Only
+        /// the ability's own source card is supported; other references
+        /// are a validation error because they could never match.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<Box<ReferenceExpr>>,
+        /// Whose character must be damaged, resolved against the damaged
+        /// card's owner — not the event's controller, which names the
+        /// damage source's controller. `None` matches any victim.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        victim: Option<PlayerRef>,
+    },
+    /// Damage was removed from a character by a resolving effect; the
+    /// event's controller is the remover.
+    DamageRemoved {
+        /// Which healed card counts, as a query over the healed card (in
+        /// play at the removal). `None` matches any healed character; a
+        /// `owner: You` query encodes "from one of your characters".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<Box<CardQuery>>,
+        /// Who must have removed the damage, relative to the trigger
+        /// controller. `None` preserves the any-remover meaning.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+    },
     /// The Start-of-Turn Phase began (CR 3.2.1.4).
     StartOfTurn,
     /// The End-of-Turn Phase began (CR 3.4.1.1).
     EndOfTurn,
+    /// A card left play (CR 7.1 zone-change departures). The card filter
+    /// only ever matches the ability's own source object, so a character's
+    /// own "when he leaves play" ability fires even though the card is no
+    /// longer in play when the scan runs.
+    CardLeftPlay {
+        /// The leaving card, or any departing card when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<Box<ReferenceExpr>>,
+        /// Whose leaving card counts, resolved against the departing
+        /// card's owner. `None` matches any owner.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+    },
+    /// A card moved between zones, watched over the recorded zone-change
+    /// events: [`EventKind::CardMoved`] and play-origin
+    /// [`EventKind::CardLeftPlay`] (a play-to-hand return is a departure
+    /// in the event vocabulary). The scopes read the event's origin and
+    /// destination provenance; `None` means any zone.
+    CardMoved {
+        /// The zone the moved card must have come from.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Zone>,
+        /// The zone the moved card must enter.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<Zone>,
+        /// Additional source-relation, owner, and kind filters.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter: Option<MovedCardFilter>,
+    },
 }
 
 #[cfg(test)]

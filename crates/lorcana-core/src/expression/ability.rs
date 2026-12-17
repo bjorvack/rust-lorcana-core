@@ -226,6 +226,12 @@ pub enum StaticTarget {
     /// The source object itself, encoding "this character". Two copies of
     /// the same card in play never affect each other through this target.
     Source,
+    /// Matches when at least one listed query matches, encoding
+    /// disjunctions such as "Prince, Princess, King, or Queen characters"
+    /// in a single named static instead of several same-named ones. Each
+    /// sub-query stays AND-composed internally — ink, name, and other
+    /// filters never OR across the list. An empty list can never match.
+    AnyOf(Vec<CardQuery>),
 }
 
 /// A game action a prevention static denies. Prevention supersedes rules
@@ -246,6 +252,17 @@ pub enum Permission {
     /// distinct from questing because the Singer keyword frames it as the
     /// character's own capability (CR 8.11.1).
     SingSongs,
+}
+
+/// A normally-illegal action a generated permission effect makes legal.
+/// Prevention denies actions and supersedes other effects (CR 1.2.2);
+/// grants relax a specific illegality while they are active, and never
+/// flow through the prevention checks.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PermissionGrant {
+    /// The bearer may challenge ready characters, waiving the
+    /// exerted-defender requirement (CR 4.6.4.2) for its challenges.
+    ChallengeReadyCharacters,
 }
 
 /// Which cards a continuous payment reduction applies to.
@@ -283,6 +300,29 @@ pub enum StaticModifier {
         target: StaticTarget,
         /// The granted keyword instance.
         keyword: crate::expression::keyword::Keyword,
+    },
+    /// A continuous grant of several keywords from one printed ability,
+    /// for wordings such as "gains Resist +1 and Ward" that are one
+    /// ability, not two. Each listed keyword applies exactly like a
+    /// separate [`StaticModifier::GrantKeyword`].
+    GrantKeywords {
+        /// Which cards receive the keywords.
+        target: StaticTarget,
+        /// The granted keyword instances, in printed order.
+        keywords: Vec<crate::expression::keyword::Keyword>,
+    },
+    /// A continuous grant of a complete activated ability: bearers may
+    /// activate the named ability while the source is in play, its
+    /// condition holds, and they match the target. The payload resolves
+    /// from the granting card's definition at activation time, so the
+    /// bearer set re-evaluates as the board changes without instances.
+    /// The referenced ability is a grant payload: an activated ability
+    /// with an explicit id and an empty printed name.
+    GrantAbility {
+        /// Which cards receive the ability.
+        target: StaticTarget,
+        /// The stable local ability ID of the granted activated ability.
+        ability: AbilityId,
     },
     /// A continuous prevention: while the ability applies, matching cards
     /// cannot take the denied action. Like a keyword grant this carries no

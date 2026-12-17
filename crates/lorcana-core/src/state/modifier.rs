@@ -104,6 +104,32 @@ pub struct RuleModifier {
     pub generation_sequence: u32,
 }
 
+/// One generated permission on an in-play object: a normally-illegal
+/// action the bearer may take while the grant is active. Grants are the
+/// counterpart of [`RuleModifier`] and never flow through the prevention
+/// checks (CR 1.2.2 keeps prevention supreme).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PermissionModifier {
+    /// The modifier's stable identifier.
+    pub id: ModifierId,
+    /// The object receiving the permission.
+    pub target: ObjectInstanceId,
+    /// The permitted action.
+    pub grant: crate::expression::ability::PermissionGrant,
+    /// The generated effect that created this modifier, if any.
+    pub source: Option<EffectInstanceId>,
+    /// How long the permission lasts.
+    pub duration: Duration,
+    /// The event that created this modifier, if any.
+    pub generation_event: Option<EventId>,
+    /// The controller of the effect that created the modifier.
+    pub controller: PlayerId,
+    /// The turn number when the modifier was created.
+    pub generation_turn: u32,
+    /// The event sequence position when the modifier was created.
+    pub generation_sequence: u32,
+}
+
 impl Modifier {
     /// Creates a modifier. Callers should supply `resolved_amount` when the
     /// timing is [`AmountTiming::ResolvedOnce`].

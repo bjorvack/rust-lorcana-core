@@ -745,6 +745,7 @@ pub(crate) fn free_character_play_action(id: &str) -> CardDefinition {
                 player: PlayerRef::You,
                 cost: EffectPlayCost::Free,
                 restrictions: EffectPlayRestrictions::default(),
+                enter_exerted: false,
             },
         ],
     )
@@ -775,6 +776,38 @@ pub(crate) fn normal_character_play_action(id: &str) -> CardDefinition {
                 player: PlayerRef::You,
                 cost: EffectPlayCost::Normal,
                 restrictions: EffectPlayRestrictions::default(),
+                enter_exerted: false,
+            },
+        ],
+    )
+}
+
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+pub(crate) fn alternate_cost_character_play_action(id: &str) -> CardDefinition {
+    let mut query = play_query(PlayerRef::You);
+    query.zone = Zone::Hand;
+    action(
+        id,
+        "Alternate Cost Character Play",
+        1,
+        false,
+        vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query,
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("chosenplay").expect("binding"),
+            },
+            EffectExpr::PlayCards {
+                cards: ReferenceExpr::Binding(BindingId::new("chosenplay").expect("binding")),
+                player: PlayerRef::You,
+                cost: EffectPlayCost::AlternateCost(Box::new(CostExpr::Ink(ValueExpr::Fixed(0)))),
+                restrictions: EffectPlayRestrictions::default(),
+                enter_exerted: false,
             },
         ],
     )
@@ -806,6 +839,7 @@ pub(crate) fn optional_free_play_action(id: &str) -> CardDefinition {
                     player: PlayerRef::You,
                     cost: EffectPlayCost::Free,
                     restrictions: EffectPlayRestrictions::default(),
+                    enter_exerted: false,
                 },
             ])),
             bind_outcome: Some(BindingId::new("outcome").expect("binding")),
@@ -845,6 +879,7 @@ pub(crate) fn restricted_free_play_action(
                 player: PlayerRef::You,
                 cost: EffectPlayCost::Free,
                 restrictions,
+                enter_exerted: false,
             },
         ],
     )

@@ -340,6 +340,7 @@ mod tests {
         let mut zones = ZoneState::new(&[p]);
         let context =
             EffectContext { source: None, controller: p, ..EffectContext::for_controller(p) };
+        let expected = context.clone();
         let entry = BagEntry::new(EffectInstanceId::new(4), bag_payload(), context);
 
         zones.add_to_bag(entry, p).expect("add");
@@ -348,7 +349,7 @@ mod tests {
 
         let taken = zones.take_from_bag(p, EffectInstanceId::new(4)).expect("take");
         assert_eq!(taken.payload, bag_payload());
-        assert_eq!(taken.context, context);
+        assert_eq!(taken.context, expected);
         assert!(zones.bag_is_empty(p).expect("bag state"));
     }
 

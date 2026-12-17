@@ -16,7 +16,10 @@ use crate::state::{
 };
 use crate::turn::command::{ActionRejection, RejectionKind, UnsupportedAction};
 
-use super::{ChallengeStep, PlayDeclaration, Stage, TurnError, TurnFlow, TurnMachine, TurnResult};
+use super::{
+    ChallengeStep, PendingChallengeRewrite, PlayDeclaration, Stage, TurnError, TurnFlow,
+    TurnMachine, TurnResult,
+};
 
 /// Maps a payment-planning failure to its player-facing rejection: a cost
 /// that cannot be paid is a rejection, not an engine failure (CR 4.1.4).
@@ -366,18 +369,15 @@ impl TurnMachine {
             ))?;
             candidate.set_object_ready_in_place(object, false)?;
         }
-        candidate.record_event(
-            EventKind::PlayedCard,
+        candidate.record_played_event(
             source,
             EventCause::Command,
             player,
             vec![card],
-            Vec::new(),
             Some(played_from),
             Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
             None,
-            None,
-            None,
+            Some(resolved.kind.clone()),
         )?;
 
         if is_action {
@@ -396,6 +396,8 @@ impl TurnMachine {
                 generation_event: None,
                 iterated_player: None,
                 usage_key: None,
+                proposed_event: None,
+                bindings: std::collections::BTreeMap::new(),
             };
             let effect = crate::expression::effects::EffectExpr::Sequence(effects);
             let mut action_resolver =
@@ -426,7 +428,7 @@ impl TurnMachine {
         self.object_top_of(object, Some(player), "not an object you control in play")?;
 
         let definition = self.definition_of_object(object)?;
-        let activated = definition.abilities.iter().find_map(|expression| match expression {
+        let found = definition.abilities.iter().find_map(|expression| match expression {
             crate::expression::ability::AbilityExpr::Activated(activated)
                 if activated.id == ability
                     || activated
@@ -439,8 +441,21 @@ impl TurnMachine {
             }
             _ => None,
         });
-        let Some(activated) = activated else {
-            return Err(RejectionKind::AbilityUnknown { ability }.into());
+        // An empty printed name marks a grant payload: the ability is
+        // defined only so a grant can carry it, and it is legal exactly
+        // when an active static grant covers this object (design D9).
+        let activated = match found {
+            Some(activated) if activated.name.as_deref().is_some_and(str::is_empty) => {
+                match self.state.statically_granted_activated_ability(object, &ability)? {
+                    Some(granted) => granted,
+                    None => return Err(RejectionKind::AbilityUnknown { ability }.into()),
+                }
+            }
+            Some(activated) => *activated,
+            None => match self.state.statically_granted_activated_ability(object, &ability)? {
+                Some(granted) => granted,
+                None => return Err(RejectionKind::AbilityUnknown { ability }.into()),
+            },
         };
 
         // CR 4.4.2.1: only dry characters exert for activated abilities.
@@ -480,6 +495,8 @@ impl TurnMachine {
             generation_event: None,
             iterated_player: None,
             usage_key: Some(usage_key),
+            proposed_event: None,
+            bindings: std::collections::BTreeMap::new(),
         };
         let mut resolver =
             Resolver::for_effect_with_watermark(activated.effect.clone(), context, watermark);
@@ -629,6 +646,7 @@ impl TurnMachine {
     fn validate_defender(
         &self,
         player: PlayerId,
+        challenger: ObjectInstanceId,
         defender: ObjectInstanceId,
     ) -> Result<(CardInstanceId, PlayerId), ActionRejection> {
         let defender_top = self.object_top_of(defender, None, "not an opposing object in play")?;
@@ -656,7 +674,25 @@ impl TurnMachine {
             }
             .into());
         }
-        if object.ready {
+        // CR 4.6.4.2 with the challenger's permission grants: a
+        // challenge-ready-characters grant waives the exerted-defender
+        // requirement for this challenger while it is active.
+        let may_challenge_ready = self
+            .state
+            .permission_grant_active(
+                challenger,
+                crate::expression::ability::PermissionGrant::ChallengeReadyCharacters,
+            )
+            .map_err(|error| {
+                ActionRejection::new(RejectionKind::InvalidObject {
+                    object: challenger,
+                    reason: match error {
+                        GameStateError::UnsupportedValue(reason) => reason,
+                        _ => "permission grant could not be evaluated",
+                    },
+                })
+            })?;
+        if object.ready && !may_challenge_ready {
             return Err(RejectionKind::IllegalTarget {
                 reason: "the challenged character must be exerted",
             }
@@ -674,6 +710,15 @@ impl TurnMachine {
         challenger: ObjectInstanceId,
         defender: ObjectInstanceId,
     ) -> Result<bool, TurnError> {
+        // A challenge-ready grant makes ready characters legal targets, so
+        // a ready Bodyguard satisfies the limiter under the same waiver.
+        let may_challenge_ready = self
+            .state
+            .permission_grant_active(
+                challenger,
+                crate::expression::ability::PermissionGrant::ChallengeReadyCharacters,
+            )
+            .map_err(TurnError::from)?;
         let Some(defender_object) = self.state.objects.get(&defender) else {
             return Ok(false);
         };
@@ -683,7 +728,7 @@ impl TurnMachine {
                 || object.controller != challenged_player
                 || object.controller == player
                 || !object.is_in_play()
-                || object.ready
+                || (object.ready && !may_challenge_ready)
             {
                 continue;
             }
@@ -863,7 +908,8 @@ impl TurnMachine {
             .into());
         }
         let challenger_top = self.validate_challenger(player, challenger)?;
-        let (defender_top, defender_controller) = self.validate_defender(player, defender)?;
+        let (defender_top, defender_controller) =
+            self.validate_defender(player, challenger, defender)?;
         if self.state.relational_challenge_prevention_applies(challenger, defender)? {
             return Err(RejectionKind::IllegalTarget {
                 reason: "a prevention effect keeps this character from challenging that target",
@@ -893,6 +939,10 @@ impl TurnMachine {
         }
 
         let mut candidate = self.state.clone();
+        // CR 4.6.4-4.6.7: the challenge window opens at the declaration, so
+        // "while being challenged" conditions hold for the declaration
+        // triggers, the damage step, and everything between.
+        candidate.challenge = Some(crate::state::game::ActiveChallenge { challenger, defender });
         // CR 4.6.4.4: the challenging player exerts the challenging
         // character.
         candidate.set_object_ready_in_place(challenger, false)?;
@@ -932,6 +982,8 @@ impl TurnMachine {
             challenger,
             defender,
             step: ChallengeStep::DeclarationBag,
+            pending_rewrites: Vec::new(),
+            damage_watermark: 0,
         });
         self.seed_checkpoints(watermark);
         self.drive()
@@ -973,11 +1025,14 @@ impl TurnMachine {
 
     /// Runs one challenge step after its checkpoint completed
     /// (CR 4.6.6, CR 4.6.7, CR 4.6.9).
+    #[allow(clippy::too_many_lines)]
     pub(super) fn challenge_step(
         &mut self,
         challenger: ObjectInstanceId,
         defender: ObjectInstanceId,
         step: ChallengeStep,
+        pending_rewrites: &mut Vec<PendingChallengeRewrite>,
+        damage_watermark: &mut usize,
     ) -> Result<Option<ChallengeStep>, TurnError> {
         match step {
             ChallengeStep::DeclarationBag => Ok(Some(ChallengeStep::Damage)),
@@ -993,95 +1048,190 @@ impl TurnMachine {
                     self.seed_checkpoints(watermark);
                     return Ok(Some(ChallengeStep::End));
                 }
-                // CR 4.6.6.1: calculate each character's damage; negative
-                // strength counts as zero. CR 8.5.1: the challenging
-                // character gains its Challenger bonus while challenging;
-                // the challenged character never does (CR 8.5.2). The bonus
-                // is computed only here, so it ends with the challenge
-                // (CR 4.6.7).
-                let challenger_damage = {
-                    let strength = self
-                        .state
-                        .effective_characteristic(
-                            challenger,
-                            crate::expression::values::Characteristic::Strength,
-                        )?
-                        .saturating_add(self.state.challenger_bonus(challenger)?);
-                    u32::try_from(strength.max(0)).unwrap_or(u32::MAX)
-                };
-                let strength_of = |state: &GameState, object| {
-                    state
-                        .effective_characteristic(
-                            object,
-                            crate::expression::values::Characteristic::Strength,
-                        )
-                        .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
-                };
-                let defender_damage = strength_of(&self.state, defender)?;
-                // CR 8.8.1: the victim's total effective Resist reduces the
-                // damage dealt to it before the counters are placed
-                // (CR 1.9.4.2, CR 4.6.6.1), floored at zero; reduced to zero
-                // means no damage (CR 8.8.2). The pre-Resist amounts stay
-                // the dealt amounts: a deal fully reduced by Resist still
-                // counts as dealing damage (CR 8.8.2's example), so its
-                // event fires even though no counters are placed.
-                let resist_of = |state: &GameState, object: ObjectInstanceId| {
-                    state
-                        .resist_total(object)
-                        .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
-                };
-                let challenger_dealt = challenger_damage;
-                let defender_dealt = defender_damage;
-                let challenger_damage =
-                    challenger_dealt.saturating_sub(resist_of(&self.state, defender)?);
-                let defender_damage =
-                    defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
-                // CR 4.6.6.2: all damage is dealt simultaneously. The
-                // victim carries a mark of the challenge damage so the
-                // following game state check can attribute a banishment
-                // to the challenge (CR 1.8.1.4).
-                let mut candidate = self.state.clone();
-                for (attacker, victim, amount, victim_role) in [
-                    (
-                        challenger,
-                        defender,
-                        challenger_damage,
-                        crate::state::events::ChallengeRole::Defender,
-                    ),
-                    (
-                        defender,
-                        challenger,
-                        defender_damage,
-                        crate::state::events::ChallengeRole::Challenger,
-                    ),
-                ] {
-                    if amount == 0 {
-                        continue;
-                    }
-                    if let Some(victim_object) = candidate.objects.get_mut(&victim) {
-                        victim_object.damage = victim_object.damage.saturating_add(amount);
-                        victim_object.challenge_damage =
-                            Some(crate::state::events::ChallengeDamageMark {
-                                banisher: attacker,
-                                victim_role,
-                            });
-                    }
+                // CR 4.6.6.3: the post-damage check scans from before the
+                // damage events so the check sees them exactly once.
+                *damage_watermark = self.watermark();
+                self.propose_challenge_damage(challenger, defender, pending_rewrites)?;
+                if pending_rewrites.is_empty() {
+                    self.seed_checkpoints(*damage_watermark);
+                    Ok(Some(ChallengeStep::End))
+                } else {
+                    Ok(Some(ChallengeStep::DamageRewrites))
                 }
-                for (attacker, victim, amount) in [
-                    (challenger, defender, challenger_dealt),
-                    (defender, challenger, defender_dealt),
-                ] {
-                    Self::record_challenge_deal_event(&mut candidate, attacker, victim, amount)?;
-                }
-                // CR 4.6.6.3: a game-state check occurs, then the bag
-                // drains before the challenge ends. The scan watermark
-                // precedes the damage events so the check sees them.
-                let watermark = self.watermark();
-                self.state = candidate;
-                self.seed_checkpoints(watermark);
-                Ok(Some(ChallengeStep::End))
             }
-            ChallengeStep::End => Ok(None),
+            ChallengeStep::DamageRewrites => {
+                // Drain one scheduled rewrite per pass: the rewrite runs as
+                // the machine's resolution with the proposed event's facts
+                // in scope, and this step re-enters when it completes.
+                if let Some(rewrite) = pending_rewrites.first().cloned() {
+                    pending_rewrites.remove(0);
+                    let context = EffectContext {
+                        source: rewrite.source,
+                        controller: rewrite.controller,
+                        triggering_card: None,
+                        triggering_player: None,
+                        generation_event: None,
+                        iterated_player: None,
+                        usage_key: None,
+                        proposed_event: Some(rewrite.facts),
+                        bindings: std::collections::BTreeMap::new(),
+                    };
+                    let mut resolver = Resolver::for_effect_with_watermark(
+                        rewrite.effect,
+                        context,
+                        self.watermark(),
+                    );
+                    // The post-damage checkpoint scans from before the
+                    // damage step, so the rewrite must not schedule its own
+                    // scan: its committed events would queue twice.
+                    resolver.set_schedules_check(false);
+                    self.resolution = Some(resolver);
+                    Ok(Some(ChallengeStep::DamageRewrites))
+                } else {
+                    // CR 4.6.6.3: the check and bag drain after all damage
+                    // (direct and rewritten) has been applied, scanning
+                    // every event of the damage step exactly once.
+                    self.seed_checkpoints(*damage_watermark);
+                    Ok(Some(ChallengeStep::End))
+                }
+            }
+            ChallengeStep::End => {
+                // CR 4.6.7: the challenge ends; "while challenging" and
+                // "while being challenged" conditions stop applying.
+                self.state.challenge = None;
+                Ok(None)
+            }
         }
+    }
+
+    /// Computes both sides' challenge damage and proposes each deal as an
+    /// event (CR 6.5): an applicable replacement's rewrite is scheduled
+    /// instead of the damage; a side with no replacement applies directly
+    /// with its challenge-damage mark (CR 1.8.1.4). The proposed amount is
+    /// the pre-Resist dealt amount — the same reading as the clause-shaped
+    /// proposal path, where the proposed amount is the clause's amount and
+    /// Resist reduces at application.
+    fn propose_challenge_damage(
+        &mut self,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+        pending_rewrites: &mut Vec<PendingChallengeRewrite>,
+    ) -> Result<(), TurnError> {
+        // CR 4.6.6.1: calculate each character's damage; negative strength
+        // counts as zero. CR 8.5.1: the challenging character gains its
+        // Challenger bonus while challenging; the challenged character
+        // never does (CR 8.5.2). The bonus is computed only here, so it
+        // ends with the challenge (CR 4.6.7).
+        let challenger_dealt = {
+            let strength = self
+                .state
+                .effective_characteristic(
+                    challenger,
+                    crate::expression::values::Characteristic::Strength,
+                )?
+                .saturating_add(self.state.challenger_bonus(challenger)?);
+            u32::try_from(strength.max(0)).unwrap_or(u32::MAX)
+        };
+        let strength_of = |state: &GameState, object| {
+            state
+                .effective_characteristic(
+                    object,
+                    crate::expression::values::Characteristic::Strength,
+                )
+                .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
+        };
+        let defender_dealt = strength_of(&self.state, defender)?;
+        // CR 8.8.1: the victim's total effective Resist reduces the damage
+        // dealt to it before the counters are placed (CR 1.9.4.2,
+        // CR 4.6.6.1), floored at zero; reduced to zero means no damage
+        // (CR 8.8.2). The pre-Resist amounts stay the dealt amounts: a
+        // deal fully reduced by Resist still counts as dealing damage
+        // (CR 8.8.2's example), so its event fires even though no counters
+        // are placed.
+        let resist_of = |state: &GameState, object: ObjectInstanceId| {
+            state
+                .resist_total(object)
+                .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
+        };
+        let challenger_damage = challenger_dealt.saturating_sub(resist_of(&self.state, defender)?);
+        let defender_damage = defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
+
+        let mut candidate = self.state.clone();
+        for (attacker, victim, dealt, placed, victim_role) in [
+            (
+                challenger,
+                defender,
+                challenger_dealt,
+                challenger_damage,
+                crate::state::events::ChallengeRole::Defender,
+            ),
+            (
+                defender,
+                challenger,
+                defender_dealt,
+                defender_damage,
+                crate::state::events::ChallengeRole::Challenger,
+            ),
+        ] {
+            if dealt == 0 {
+                continue;
+            }
+            let facts = crate::state::ProposedEventFacts {
+                kind: EventKind::DamageDealt,
+                victims: vec![victim],
+                amount: Some(i64::from(dealt)),
+            };
+            if let Some(replacement) =
+                Self::first_applicable_challenge_replacement(&candidate, victim, &facts)?
+            {
+                pending_rewrites.push(PendingChallengeRewrite {
+                    effect: replacement.effect.clone(),
+                    source: replacement.source,
+                    controller: replacement.controller,
+                    facts,
+                });
+                continue;
+            }
+            if placed > 0 {
+                if let Some(victim_object) = candidate.objects.get_mut(&victim) {
+                    // CR 4.6.6.2: all damage is dealt simultaneously. The
+                    // victim carries a mark of the challenge damage so the
+                    // following game state check can attribute a
+                    // banishment to the challenge (CR 1.8.1.4).
+                    victim_object.damage = victim_object.damage.saturating_add(placed);
+                    victim_object.challenge_damage =
+                        Some(crate::state::events::ChallengeDamageMark {
+                            banisher: attacker,
+                            victim_role,
+                        });
+                }
+            }
+            Self::record_challenge_deal_event(&mut candidate, attacker, victim, dealt)?;
+        }
+        self.state = candidate;
+        Ok(())
+    }
+
+    /// The first replacement whose `applies_to` holds for the proposed
+    /// challenge damage: the victim's own replacement first (a self-shield
+    /// outranks a bystander's redirect), then definition order
+    /// (CR 6.5.2). The affected player choosing among several applicable
+    /// replacements (CR 6.5.3) is a tracked limitation: the engine applies
+    /// the first in this order.
+    fn first_applicable_challenge_replacement<'a>(
+        state: &'a GameState,
+        victim: ObjectInstanceId,
+        facts: &crate::state::ProposedEventFacts,
+    ) -> Result<Option<&'a crate::state::game::ReplacementEffect>, TurnError> {
+        let mut applicable: Vec<&crate::state::game::ReplacementEffect> = Vec::new();
+        for replacement in state.durations.replacements.values() {
+            if Resolver::replacement_applies_to_facts(state, replacement, facts)? {
+                applicable.push(replacement);
+            }
+        }
+        applicable.sort_by_key(|replacement| {
+            (usize::from(replacement.source != Some(victim)), replacement.id)
+        });
+        Ok(applicable.first().copied())
     }
 }

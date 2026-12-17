@@ -94,13 +94,13 @@ impl GameState {
             // is actually paid.
             Duration::UntilConsumed => Ok(true),
             Duration::UntilStartOfNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 let next = self.next_turn_of(target, modifier.created_turn)?;
                 Ok(self.turn.number < next
                     || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
             }
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, modifier.created_turn)?)
             }
             Duration::UntilEvent(query) => {
@@ -160,7 +160,7 @@ impl GameState {
         match &modifier.duration {
             Duration::ThisTurn => Ok(modifier.created_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, modifier.created_turn)?)
             }
             Duration::UntilConsumed => Ok(false),

@@ -186,6 +186,13 @@ impl ResolutionContext {
         self.bindings.get(name)
     }
 
+    /// Seeds one snapshot binding under `name`, replacing any previous
+    /// binding. Used when a queued trigger resolves with the bindings its
+    /// creation snapshot carried.
+    pub fn seed_binding(&mut self, name: BindingId, binding: Binding) {
+        self.bindings.insert(name, binding);
+    }
+
     /// Records what an effect step achieved, keyed by its written position.
     pub fn record_outcome(&mut self, step: EffectStepId, outcome: EffectOutcome) {
         self.outcomes.insert(step, outcome);

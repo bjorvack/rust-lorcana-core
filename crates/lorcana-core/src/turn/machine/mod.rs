@@ -124,6 +124,14 @@ enum TurnFlow {
         defender: ObjectInstanceId,
         /// The step currently running.
         step: ChallengeStep,
+        /// Challenge-damage rewrites (CR 6.5) still to resolve before the
+        /// damage step's checkpoint. Empty everywhere else in the
+        /// challenge.
+        pending_rewrites: Vec<PendingChallengeRewrite>,
+        /// The event-log length from before the damage step, so the
+        /// post-damage checkpoint scans the direct damage events and the
+        /// rewrites' committed events exactly once (CR 4.6.6.3).
+        damage_watermark: usize,
     },
     /// An action card's resolution: the card stays in the Play zone while
     /// resolving and moves to the discard after (CR 4.3.3.2). `watermark`
@@ -135,6 +143,22 @@ enum TurnFlow {
         /// The event-log length before the play command committed.
         watermark: usize,
     },
+}
+
+/// One challenge-damage rewrite (CR 6.5) scheduled by the damage step: the
+/// applicable replacement's clause, resolved against the replacement's own
+/// source and controller with the proposed event's facts in scope, before
+/// the damage step's checkpoint runs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct PendingChallengeRewrite {
+    /// The rewriting clause.
+    effect: crate::expression::effects::EffectExpr,
+    /// The replacement's source object ("this character" in the rewrite).
+    source: Option<ObjectInstanceId>,
+    /// The replacement's controller.
+    controller: PlayerId,
+    /// The proposed damage event the rewrite replaces.
+    facts: crate::state::ProposedEventFacts,
 }
 
 /// The Start-of-Turn steps (CR 3.2).
@@ -170,6 +194,9 @@ enum ChallengeStep {
     /// Damage calculation, simultaneous damage, and the post-damage
     /// checkpoint (CR 4.6.6).
     Damage,
+    /// Scheduled challenge-damage rewrites (CR 6.5) resolve, one per pass,
+    /// before the damage checkpoint.
+    DamageRewrites,
     /// The challenge ends; "while challenging" effects end and
     /// after-challenge abilities resolve (CR 4.6.7).
     End,
@@ -544,6 +571,34 @@ impl TurnMachine {
         self.resolution = Some(Resolver::for_turn_checkpoints(watermark));
     }
 
+    /// Runs one challenge step and re-arms the stage machine (CR 4.6).
+    /// The challenge is over when `challenge_step` reports no next step
+    /// (CR 4.6.7); the active player then chooses their next turn action.
+    fn continue_challenge(
+        &mut self,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+        step: ChallengeStep,
+        pending_rewrites: &mut Vec<PendingChallengeRewrite>,
+        damage_watermark: &mut usize,
+    ) -> Result<(), TurnError> {
+        match self.challenge_step(challenger, defender, step, pending_rewrites, damage_watermark)? {
+            Some(next) => {
+                self.stage = Stage::TurnFlow(TurnFlow::Challenge {
+                    challenger,
+                    defender,
+                    step: next,
+                    pending_rewrites: std::mem::take(pending_rewrites),
+                    damage_watermark: *damage_watermark,
+                });
+            }
+            // CR 4.6.7: the challenge is over; the active player can
+            // choose their next turn action.
+            None => self.stage = Stage::Main,
+        }
+        Ok(())
+    }
+
     /// The event-log length to use as a resolver scan watermark: events
     /// committed after this point are scanned exactly once.
     fn watermark(&self) -> usize {
@@ -607,19 +662,20 @@ impl TurnMachine {
                                 Stage::TurnFlow(TurnFlow::StartOfTurn { step: StartStep::Ready });
                         }
                     }
-                    TurnFlow::Challenge { challenger, defender, step } => {
-                        match self.challenge_step(challenger, defender, step)? {
-                            Some(next) => {
-                                self.stage = Stage::TurnFlow(TurnFlow::Challenge {
-                                    challenger,
-                                    defender,
-                                    step: next,
-                                });
-                            }
-                            // CR 4.6.7: the challenge is over; the active
-                            // player can choose their next turn action.
-                            None => self.stage = Stage::Main,
-                        }
+                    TurnFlow::Challenge {
+                        challenger,
+                        defender,
+                        step,
+                        mut pending_rewrites,
+                        mut damage_watermark,
+                    } => {
+                        self.continue_challenge(
+                            challenger,
+                            defender,
+                            step,
+                            &mut pending_rewrites,
+                            &mut damage_watermark,
+                        )?;
                     }
                     TurnFlow::ActionResolution { card, watermark } => {
                         // CR 4.3.3.2: after the effect resolves, the action

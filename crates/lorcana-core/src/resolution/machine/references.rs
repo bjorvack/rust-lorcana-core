@@ -156,7 +156,8 @@ impl Resolver {
         state: &GameState,
     ) -> Result<i64, ResolutionError> {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
-            .with_resolution(&self.context);
+            .with_resolution(&self.context)
+            .with_proposed_event(context.proposed_event.as_ref());
         Ok(state.evaluate_value_with(expr, &scope)?)
     }
 
@@ -167,7 +168,8 @@ impl Resolver {
         state: &GameState,
     ) -> Result<bool, ResolutionError> {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
-            .with_resolution(&self.context);
+            .with_resolution(&self.context)
+            .with_proposed_event(context.proposed_event.as_ref());
         Ok(state.evaluate_condition_with(condition, &scope)?)
     }
 
@@ -183,15 +185,19 @@ impl Resolver {
     }
 
     /// Records one provenance-bearing event whose affected cards are known
-    /// directly, such as a card move.
+    /// directly, such as a card move. Zone moves pass their origin and
+    /// destination so triggers can scope the move; other callers pass
+    /// `None`.
     pub(super) fn record_card_event(
         state: &mut GameState,
         kind: EventKind,
         context: &EffectContext,
         source: Option<ObjectInstanceId>,
         cards: &[CardInstanceId],
+        zones: Option<(Option<crate::state::ZoneLocation>, Option<crate::state::ZoneLocation>)>,
     ) -> Result<(), ResolutionError> {
         let controller = context.iterated_player.unwrap_or(context.controller);
+        let (origin, destination) = zones.unwrap_or((None, None));
         state.record_event(
             kind,
             source,
@@ -199,8 +205,8 @@ impl Resolver {
             controller,
             cards.to_vec(),
             Vec::new(),
-            None,
-            None,
+            origin,
+            destination,
             None,
             None,
             None,

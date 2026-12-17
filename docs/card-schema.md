@@ -264,6 +264,43 @@ The legacy `guard` and `resolution_condition` fields are version-1 input only. A
 
 `trigger` is the primary trigger and `triggers` lists additional ones. Each occurrence is an independent trigger opportunity of the same named ability, so "when you play this character and whenever she quests" is one ability. Listing the same trigger twice fails with `duplicate-ability-trigger`.
 
+Triggers are typed event predicates (see [expression semantics](expression-semantics.md#trigger-semantics)). A `CardPlayed` trigger's filter can also require the named play option the play used (`play: Some(Shift)` encodes "if you used Shift to play them"), and `ObjectReadied` triggers fire when the source card is readied, scoped to who readied it. Damage is watchable the same way: `CharacterDamaged { card, victim }` fires on `DamageDealt` events (the `victim` scope reads the damaged card's **owner**, because the event's controller is the damage source's controller), and `DamageRemoved { card, player }` fires on `DamageRemoved` events, whose controller is the remover. On both, `card` accepts only `Source`/`ThisCard` — anything else is rejected with `invalid-trigger-scope` because it could never match.
+
+### Static targets and play restrictions
+
+A static ability's `target` is typed: `Source` ("this character"), `Query(..)` (a zone query, with `exclude: Source` for "your other characters"), or `AnyOf([query, ..])` — the modifier applies when at least one sub-query matches, so "Prince, Princess, King, or Queen characters get +1 {S}" is one named static with four single-classification sub-queries instead of four same-named statics (which would fail `duplicate-ability-name`). Each sub-query stays AND-composed internally; an empty `AnyOf` is rejected with `empty-any-of-target`.
+
+An effect-initiated play's `restrictions` (see [costs and payments](costs-and-payments.md#effect-initiated-plays)) compose a fixed printed-cost comparison (`printed_cost`) with a relative ceiling: `at_most_cost_of: "binding"` caps the candidate's printed cost at the bound card's printed cost, encoding "play a character with the same cost or less for free" after an earlier clause binds the reference card. `source_zone` names the zone the play comes from (default: the hand; `Deck` for deck-top plays), and the play expression's `enter_exerted: true` marks printed "they enter play exerted" wordings.
+
+A triggered effect may **create a delayed trigger**:
+`CreateTrigger { trigger, effect, duration, carry_bindings }`. The
+`carry_bindings` list names bindings established earlier in the effect that
+the delayed wording's pronouns refer to ("at the end of the turn, banish
+**them**"); they are snapshotted at creation and the trigger resolves
+against the snapshot. Naming a binding no earlier clause established fails
+validation with `unresolved-binding`.
+
+### Granting complete abilities
+
+`GrantAbility { target, ability, duration }` grants a named complete ability the granting card itself defines; the granted body resolves from the granting card's definition at grant time, so the grant keeps resolving after the granter leaves play, and naming an ability the card does not define is a loud resolution error. A granted **triggered** ability on a character triggers like a printed one with the bearer as its source; a "your characters gain … this turn" wording grants with `duration: ThisTurn`.
+
+A **static** `GrantAbility { target, ability }` (inside `StaticAbility`) is
+the continuous form: bearers may activate the named **activated** ability
+while the static's source is in play and its condition holds, with the
+bearer set re-evaluated from current state at every activation. The
+referenced ability is a **grant payload**: written with an explicit `id`
+and an empty printed `name` (`name: Some("")`), marking that the card
+defines it only so grants can carry it — the empty name keeps it out of
+the printed-ability surface, and activating it on an object is legal
+exactly when an active static grant covers that object. The payload must
+be an activated ability on the same definition, or validation fails with
+`unresolved-ability-reference`.
+
+A **multi-keyword** static grant, `GrantKeywords { target, keywords }`,
+expresses one printed static that grants several keywords — "gains
+Resist +1 and Ward" — without splitting it into same-named abilities; the
+list must be non-empty (`empty-keyword-grant`).
+
 ### Named selectors and inline selections
 
 Wherever a `CardQuery` appears, RON accepts either an explicit `CardQuery(..)` or a named selector: `AnyCharacter`, `YourCharacter`, `OpposingCharacter`, `YourHand`, `YourDeck`, `YourDiscardItems` (`NamedSelector`). The loader expands the name to the explicit query, so the engine only sees explicit queries. When a query equals a selector's expansion, serialization writes the selector name back, which keeps ownership words visible in canonical card files.
@@ -332,6 +369,8 @@ Validation should produce file paths, line or column information where available
 | `unencoded-ability` | A card carries an `Unencoded` placeholder |
 | `dangling-definition-reference` | A printing references a definition ID that has no card file |
 | `missing-printing` | A definition has no printing in any set printings file |
+| `empty-any-of-target` | A static `AnyOf` target lists no alternative queries |
+| `proposed-event-outside-replacement` | A proposed-event predicate appears outside a replacement |
 
 ### Strictness and the CLI
 

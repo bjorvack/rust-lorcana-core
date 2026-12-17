@@ -434,6 +434,23 @@ impl Resolver {
                         )?;
                         Ok(ChoiceFlow::Ran)
                     }
+                    Some(SelectionAction::GrantPermission { grant, duration }) => {
+                        let context = continuation.top_context();
+                        for object in Self::objects_of_cards(&cards, state) {
+                            if !state.objects.contains_key(&object) {
+                                continue;
+                            }
+                            state.add_permission_modifier(
+                                object,
+                                *grant,
+                                None,
+                                duration.clone(),
+                                context.generation_event,
+                                context.controller,
+                            )?;
+                        }
+                        Ok(ChoiceFlow::Ran)
+                    }
                 }
             }
             ChoiceAnswer::Ordering(order) => {
@@ -611,6 +628,22 @@ impl Resolver {
                 let objects = Self::objects_of_cards(&cards, state);
                 Self::grant_ability_to_objects(objects, &ability, &duration, &context, state)?;
             }
+            SelectionAction::GrantPermission { grant, duration } => {
+                let context = cursor.top_context();
+                for object in Self::objects_of_cards(&cards, state) {
+                    if !state.objects.contains_key(&object) {
+                        continue;
+                    }
+                    state.add_permission_modifier(
+                        object,
+                        grant,
+                        None,
+                        duration.clone(),
+                        context.generation_event,
+                        context.controller,
+                    )?;
+                }
+            }
             SelectionAction::Move {
                 destination,
                 placement,
@@ -673,7 +706,7 @@ impl Resolver {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context)
             .with_iterated(context.iterated_player);
-        let chooser = Self::resolve_chooser(selection.chooser, &context, state)?;
+        let chooser = self.resolve_chooser(selection.chooser.clone(), &context, state)?;
         // CR 8.15.1: an opponent can't choose a Ward character when
         // resolving an effect. The Ward character's controller choosing it
         // is not blocked, and effects that do not choose still affect it
@@ -765,6 +798,7 @@ impl Resolver {
     /// RNG wired into resolution, which does not exist yet, so it fails
     /// loudly rather than silently falling back to the controller.
     pub(super) fn resolve_chooser(
+        &self,
         chooser: Chooser,
         context: &EffectContext,
         state: &GameState,
@@ -776,7 +810,7 @@ impl Resolver {
                     "a triggering-player choice requires a triggering player",
                 ))
             }
-            Chooser::Specific(player) => Self::resolve_player(player, context, state),
+            Chooser::Specific(player) => self.resolve_player(player, context, state),
             Chooser::Random => Err(ResolutionError::Unsupported(
                 "random choices are not wired into the resolution machine yet",
             )),
@@ -797,8 +831,10 @@ impl Resolver {
         }
     }
 
-    /// Resolves a player reference for single-player operations.
+    /// Resolves a player reference for single-player operations. Binding
+    /// references read the resolver's typed context.
     pub(super) fn resolve_player(
+        &self,
         player: PlayerRef,
         context: &EffectContext,
         state: &GameState,
@@ -815,6 +851,30 @@ impl Resolver {
             PlayerRef::Iterated => context.iterated_player.ok_or(ResolutionError::Unsupported(
                 "the iterated player reference is only valid inside per-player iteration",
             )),
+            PlayerRef::OwnerOf(binding) => {
+                // The owner of exactly one bound card: an ambiguous binding
+                // would guess a player, so it fails loudly instead (CR 7.1
+                // owner semantics).
+                let Some(Binding::Cards(cards)) = self.context.binding(&binding) else {
+                    return Err(ResolutionError::Unsupported(
+                        "an owner-of-binding reference requires a bound card group",
+                    ));
+                };
+                if cards.len() != 1 {
+                    return Err(ResolutionError::Unsupported(
+                        "an owner-of-binding reference requires the binding to hold exactly one card",
+                    ));
+                }
+                let card = cards
+                    .iter()
+                    .next()
+                    .copied()
+                    .ok_or(ResolutionError::Unsupported("the binding lost its only card"))?;
+                let instance = state.instances.get(&card).ok_or(ResolutionError::State(
+                    crate::state::GameStateError::UnknownCard(card),
+                ))?;
+                Ok(instance.owner)
+            }
             PlayerRef::Any => Err(ResolutionError::Unsupported(
                 "player sets are not valid for single-player operations",
             )),
@@ -831,7 +891,7 @@ impl Resolver {
     ) -> Result<BTreeSet<PlayerId>, ResolutionError> {
         match scope {
             ShuffleScope::Player(player) => {
-                Ok(BTreeSet::from([Self::resolve_player(*player, context, state)?]))
+                Ok(BTreeSet::from([self.resolve_player(player.clone(), context, state)?]))
             }
             ShuffleScope::BoundCardOwners(binding) => {
                 let Binding::Cards(cards) = self

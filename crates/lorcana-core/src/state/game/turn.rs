@@ -32,6 +32,7 @@ impl GameState {
         self.turn.phase = TurnPhase::StartOfTurn;
         self.expire_modifiers()?;
         self.expire_rule_modifiers()?;
+        self.expire_permission_modifiers()?;
         self.expire_keyword_grants()?;
         self.expire_payment_modifiers()?;
         self.expire_generated_effects()?;
@@ -102,7 +103,7 @@ impl GameState {
     /// that cannot name exactly one player for a duration.
     pub(crate) fn resolve_duration_player(
         &self,
-        player_ref: crate::expression::values::PlayerRef,
+        player_ref: &crate::expression::values::PlayerRef,
         controller: PlayerId,
     ) -> Result<PlayerId, GameStateError> {
         use crate::expression::values::PlayerRef;
@@ -115,9 +116,11 @@ impl GameState {
                     .copied()
                     .ok_or(GameStateError::UnsupportedValue("duration opponent has no player"))
             }
-            PlayerRef::Any | PlayerRef::Iterated => Err(GameStateError::UnsupportedValue(
-                "player reference not supported in turn-relative durations",
-            )),
+            PlayerRef::Any | PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
+                Err(GameStateError::UnsupportedValue(
+                    "player reference not supported in turn-relative durations",
+                ))
+            }
         }
     }
 

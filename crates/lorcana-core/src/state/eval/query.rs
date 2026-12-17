@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use crate::expression::values::{
-    CardQuery, Characteristic, ConditionExpr, CountSource, KindFilter, PlayerRef, Predicate,
-    Projection, ReferenceExpr, ValueExpr, Zone,
+    CardQuery, Characteristic, ConditionExpr, CountSource, EventKind, KindFilter, PlayerRef,
+    Predicate, Projection, ReferenceExpr, ValueExpr, Zone,
 };
 use crate::schema::{CardDefinitionId, CardKind};
 
@@ -69,6 +69,17 @@ impl GameState {
                     scope.depth + 1,
                 )
             }
+            ValueExpr::DamageOn { of } => {
+                let objects = self.resolve_value_reference(of, scope)?;
+                objects.into_iter().try_fold(0i64, |total, object| {
+                    let damage = self
+                        .objects
+                        .get(&object)
+                        .ok_or(GameStateError::UnknownObject(object))?
+                        .damage;
+                    total.checked_add(i64::from(damage)).ok_or(GameStateError::IntegerOverflow)
+                })
+            }
             ValueExpr::Add(left, right) => {
                 let l = self.evaluate_value_with(left, scope)?;
                 let r = self.evaluate_value_with(right, scope)?;
@@ -128,6 +139,14 @@ impl GameState {
                 let contributions = self.group_contributions(*projection, group, scope)?;
                 let distinct: BTreeSet<i64> = contributions.into_iter().collect();
                 Ok(i64::try_from(distinct.len()).map_err(|_| GameStateError::IntegerOverflow)?)
+            }
+            ValueExpr::ProposedEventAmount => {
+                let proposed = scope.proposed_event.ok_or(GameStateError::UnsupportedValue(
+                    "the proposed event amount is readable only while a replacement is proposed",
+                ))?;
+                proposed.amount.ok_or(GameStateError::UnsupportedValue(
+                    "the proposed event has no determined amount to read",
+                ))
             }
         }
     }
@@ -273,6 +292,22 @@ impl GameState {
             Predicate::CardExists(query) => Ok(self.count_query(query, scope)? > 0),
             Predicate::EventMatches(query) => self.event_matches(query, scope.controller),
             Predicate::ControllerIsActive => Ok(self.players.active() == scope.controller),
+            Predicate::PlayedVia(filter) => {
+                // The source's own play: a card is played once per object
+                // lifetime, so the played-card event naming this source is
+                // the play that put it into play, and re-reading the log at
+                // resolution time answers the same question as at queue
+                // time.
+                let Some(source) = scope.source else { return Ok(false) };
+                Ok(self.events.log.iter().any(|event| {
+                    event.kind == EventKind::PlayedCard
+                        && event.source == Some(source)
+                        && event
+                            .play_option
+                            .as_ref()
+                            .is_some_and(|option| option.family() == *filter)
+                }))
+            }
             Predicate::SourceState(filter) => {
                 // The source identity comes from the scope, never from a
                 // name match, so two copies of one card in play each read
@@ -287,6 +322,74 @@ impl GameState {
                     crate::expression::values::StateFilter::Exerted => !object.ready,
                     crate::expression::values::StateFilter::Damaged => object.damage > 0,
                     crate::expression::values::StateFilter::Undamaged => object.damage == 0,
+                })
+            }
+            Predicate::ProposedEvent { kind, victim } => {
+                // Outside the replacement pipeline no event is proposed, so
+                // the predicate cannot hold; validation steers encoders to
+                // replacement conditions where the facts exist.
+                let Some(proposed) = scope.proposed_event else { return Ok(false) };
+                if proposed.kind != *kind {
+                    return Ok(false);
+                }
+                let Some(query) = victim else { return Ok(true) };
+                // Proposed victims are in-play objects, so a non-play zone
+                // can never match; that is vacuity, not a dropped clause.
+                if query.zone != Zone::Play {
+                    return Ok(false);
+                }
+                // Any-victim semantics: a proposed node is rewritten whole,
+                // so one matching victim is enough. The owner scope resolves
+                // against the evaluation controller, deciding wordings such
+                // as "a character of yours".
+                for object in &proposed.victims {
+                    let Some(game_object) = self.objects.get(object) else { continue };
+                    let owner_matches = match &query.owner {
+                        PlayerRef::You => game_object.controller == scope.controller,
+                        PlayerRef::Opponent => self
+                            .players
+                            .opponents_of(scope.controller)?
+                            .contains(&game_object.controller),
+                        PlayerRef::Any => true,
+                        PlayerRef::Iterated => match scope.iterated {
+                            Some(player) => player == game_object.controller,
+                            None => {
+                                return Err(GameStateError::UnsupportedValue(
+                                    "iterated player reference in a proposed-event scope",
+                                ))
+                            }
+                        },
+                        PlayerRef::OwnerOf(_) => {
+                            return Err(GameStateError::UnsupportedValue(
+                                "owner-of-binding reference in a proposed-event scope",
+                            ))
+                        }
+                    };
+                    if !owner_matches {
+                        continue;
+                    }
+                    let Some(top) = game_object.stack.top() else {
+                        continue;
+                    };
+                    if self.card_matches_query(top.instance_id, Some(*object), query, scope)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+            Predicate::InChallenge(role) => {
+                // The turn machine records the window from the challenge's
+                // declaration to its end step (CR 4.6.4-4.6.7); the source
+                // identity comes from the scope.
+                let Some(source) = scope.source else { return Ok(false) };
+                let Some(challenge) = &self.challenge else { return Ok(false) };
+                Ok(match role {
+                    crate::expression::values::ChallengeRole::Challenger => {
+                        challenge.challenger == source
+                    }
+                    crate::expression::values::ChallengeRole::Defender => {
+                        challenge.defender == source
+                    }
                 })
             }
         }
@@ -368,7 +471,7 @@ impl GameState {
             return Ok(matched);
         }
         let controller = scope.controller;
-        let owners: Vec<PlayerId> = match query.owner {
+        let owners: Vec<PlayerId> = match &query.owner {
             PlayerRef::You => vec![controller],
             PlayerRef::Opponent => self.players.opponents_of(controller)?,
             PlayerRef::Any => self.players.all().to_vec(),
@@ -380,6 +483,11 @@ impl GameState {
                     ))
                 }
             },
+            PlayerRef::OwnerOf(_) => {
+                return Err(GameStateError::UnsupportedValue(
+                    "owner-of-binding reference not supported in card queries",
+                ))
+            }
         };
         let mut matched = Vec::new();
         match query.zone {
@@ -606,6 +714,13 @@ impl GameState {
 
     /// The card instances a reference resolves to, for exclusions and
     /// reference-derived name matching.
+    ///
+    /// A source reference whose object has left play degrades to an empty
+    /// set rather than erroring: trigger guards evaluate for dissolved
+    /// sources by design (the provenance scan), and "another X" with the
+    /// reference gone vacuously excludes nothing. Characteristic reads
+    /// (`Stat`) still fail loudly — a number for a gone object is not
+    /// answerable.
     fn reference_cards(
         &self,
         reference: &ReferenceExpr,
@@ -613,10 +728,15 @@ impl GameState {
     ) -> Result<BTreeSet<CardInstanceId>, GameStateError> {
         match reference {
             ReferenceExpr::Source | ReferenceExpr::ThisCard => {
-                let object = Self::resolve_reference(reference, scope)?;
-                let game_object =
-                    self.objects.get(&object).ok_or(GameStateError::UnknownObject(object))?;
-                Ok(game_object.top_instance().into_iter().collect())
+                let Ok(object) = Self::resolve_reference(reference, scope) else {
+                    return Ok(BTreeSet::new());
+                };
+                match self.objects.get(&object) {
+                    Some(game_object) => Ok(game_object.top_instance().into_iter().collect()),
+                    // The object dissolved (left play); its query
+                    // membership is empty.
+                    None => Ok(BTreeSet::new()),
+                }
             }
             ReferenceExpr::Binding(name) => {
                 let context = scope.resolution_ctx()?;
@@ -661,6 +781,40 @@ impl GameState {
             ReferenceExpr::ThisCard => scope.target.ok_or(GameStateError::UnsupportedValue(
                 "this-card reference without an in-play target",
             )),
+            _ => {
+                Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
+            }
+        }
+    }
+
+    /// Resolves a value reference to in-play objects: source identities
+    /// resolve through the scope, and card bindings resolve through the
+    /// resolution context, requiring every bound card to be in play.
+    fn resolve_value_reference(
+        &self,
+        reference: &ReferenceExpr,
+        scope: &EvalScope<'_>,
+    ) -> Result<Vec<ObjectInstanceId>, GameStateError> {
+        match reference {
+            ReferenceExpr::Source | ReferenceExpr::ThisCard => {
+                Ok(vec![Self::resolve_reference(reference, scope)?])
+            }
+            ReferenceExpr::Binding(name) => {
+                let context = scope.resolution_ctx()?;
+                let Some(Binding::Cards(cards)) = context.binding(name) else {
+                    return Err(GameStateError::UnsupportedValue(
+                        "reference must resolve to a bound card group",
+                    ));
+                };
+                cards
+                    .iter()
+                    .map(|&card| {
+                        self.object_for_instance(card).ok_or(GameStateError::UnsupportedValue(
+                            "a bound-card reference requires every card to be in play",
+                        ))
+                    })
+                    .collect()
+            }
             _ => {
                 Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
             }
@@ -919,6 +1073,7 @@ mod tests {
                 Duration::ThisTurn,
                 crate::state::modifier::ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add modifier");
 

@@ -361,6 +361,7 @@ fn support_adds_resolved_strength_to_another_character_until_the_turn_ends() {
             Duration::ThisTurn,
             ApplicationMode::AppliedAtResolution,
             None,
+            p1,
         )
         .expect("buff supporter");
     assert_eq!(
@@ -561,7 +562,7 @@ fn the_reckless_probe_applies_the_full_challenge_legality() {
         machine.state_mut().exert_object(defender).expect("exert defender");
         machine
             .state_mut()
-            .add_rule_modifier(reckless, Permission::Challenge, None, Duration::ThisTurn, None)
+            .add_rule_modifier(reckless, Permission::Challenge, None, Duration::ThisTurn, None, p1)
             .expect("prevent challenge");
         machine
             .submit(TurnCommand::EndTurn { player: p1 })

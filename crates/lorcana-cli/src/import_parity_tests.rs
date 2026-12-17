@@ -182,8 +182,17 @@ fn assert_text_parity(
     );
 }
 
-/// The committed definitions from the top-level `cards/*.ron` files.
+/// The committed definitions of set 1: card files whose definition has a
+/// printing in set 1, so later sets' imported placeholder files stay out
+/// of the parity comparison.
 fn load_committed_definitions(cards_dir: &Path) -> BTreeMap<String, CardDefinition> {
+    let set_one_ids: BTreeSet<String> =
+        loader::load_printings_file(&cards_dir.join("sets").join("set-1-printings.ron"))
+            .expect("set 1 printings parse")
+            .printings
+            .into_iter()
+            .map(|entry| entry.definition.to_string())
+            .collect();
     let entries = std::fs::read_dir(cards_dir).expect("cards directory reads");
     let mut paths: Vec<PathBuf> = entries
         .flatten()
@@ -194,7 +203,9 @@ fn load_committed_definitions(cards_dir: &Path) -> BTreeMap<String, CardDefiniti
     let mut definitions = BTreeMap::new();
     for path in paths {
         let file = loader::load_card_file(&path).expect("card file parses");
-        definitions.insert(file.definition.id.to_string(), file.definition);
+        if set_one_ids.contains(file.definition.id.as_str()) {
+            definitions.insert(file.definition.id.to_string(), file.definition);
+        }
     }
     definitions
 }

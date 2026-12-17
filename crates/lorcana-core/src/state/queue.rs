@@ -8,15 +8,18 @@
 
 use crate::expression::ability::TriggeredAbility;
 use crate::expression::effects::EffectExpr;
+use std::collections::BTreeMap;
 
+use super::context::Binding;
 use super::id::{CardInstanceId, EffectInstanceId, EventId, ObjectInstanceId, PlayerId};
+use crate::expression::values::BindingId;
 
 /// The creation context captured when queued work is created.
 ///
 /// Resolution evaluates references such as `Source` and `TriggeringCard`
 /// against this context, so the work stays resolvable after its source card
 /// has left play.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EffectContext {
     /// The in-play object that created this work, if any.
     pub source: Option<ObjectInstanceId>,
@@ -34,6 +37,13 @@ pub struct EffectContext {
     /// The usage receipt key of a queued triggered ability, consumed by its
     /// successful full resolution.
     pub usage_key: Option<super::context::UsageKey>,
+    /// The facts of the event node a replacement rewrite is resolving, so
+    /// the rewrite can read the proposed event's kind, victims, and amount
+    /// (CR 6.5). Set only on a rewrite's context.
+    pub proposed_event: Option<crate::state::eval::ProposedEventFacts>,
+    /// Bindings a created trigger snapshots at creation, seeded into the
+    /// resolving context when the queued work resolves. Empty elsewhere.
+    pub bindings: BTreeMap<BindingId, Binding>,
 }
 
 impl EffectContext {
@@ -49,6 +59,8 @@ impl EffectContext {
             generation_event: None,
             iterated_player: None,
             usage_key: None,
+            proposed_event: None,
+            bindings: BTreeMap::new(),
         }
     }
 
@@ -63,6 +75,13 @@ impl EffectContext {
     #[must_use]
     pub const fn for_iterated(mut self, player: PlayerId) -> Self {
         self.iterated_player = Some(player);
+        self
+    }
+
+    /// The same context carrying a binding snapshot for a created trigger.
+    #[must_use]
+    pub fn with_bindings(mut self, bindings: BTreeMap<BindingId, Binding>) -> Self {
+        self.bindings = bindings;
         self
     }
 }
@@ -137,7 +156,7 @@ mod tests {
 
     #[test]
     fn bag_entry_carries_its_payload_and_context() {
-        let context = EffectContext {
+        let expected = EffectContext {
             source: Some(ObjectInstanceId::new(3)),
             controller: PlayerId::new(1),
             triggering_card: Some(CardInstanceId::new(7)),
@@ -145,10 +164,13 @@ mod tests {
             generation_event: None,
             iterated_player: None,
             usage_key: None,
+            proposed_event: None,
+            bindings: BTreeMap::new(),
         };
+        let context = expected.clone();
         let entry = BagEntry::new(EffectInstanceId::new(11), payload(), context);
 
-        assert_eq!(entry.context, context);
+        assert_eq!(entry.context, expected);
         assert_eq!(
             entry.effect(),
             &EffectExpr::GainLore {

@@ -578,7 +578,9 @@ fn descriptor_query(words: ObjectWords, owner: PlayerRef) -> Option<CardQuery> {
 fn parse_chosen(text: &str) -> Option<(ChosenDescriptor, &str)> {
     let after_chosen = strip_word(text, "chosen")?.trim_start();
     let (words, rest) = object_words(after_chosen);
-    let owner = words.owner.unwrap_or(PlayerRef::Any);
+    // PlayerRef is no longer Copy (OwnerOf carries a binding), so the
+    // owner word is cloned out of the parsed words.
+    let owner = words.owner.clone().unwrap_or(PlayerRef::Any);
     let query = descriptor_query(words, owner)?;
     Some((ChosenDescriptor { query, quantity: Quantity::Exactly(1) }, rest))
 }

@@ -1,7 +1,7 @@
 //! Generated effects, replacement effects, and modifier/keyword-grant
 //! lifecycles, including their duration-driven expiry.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::ability::{AbilityExpr, TriggeredAbility};
 use crate::expression::effects::EffectExpr;
@@ -78,6 +78,33 @@ impl GameState {
         trigger: Option<TriggeredAbility>,
         generation_event: Option<EventId>,
     ) -> Result<EffectInstanceId, GameStateError> {
+        self.create_generated_effect_with_bindings(
+            source,
+            controller,
+            duration,
+            trigger,
+            generation_event,
+            BTreeMap::new(),
+        )
+    }
+
+    /// Creates a generated effect carrying a binding snapshot, for created
+    /// triggers whose delayed effect resolves against creation-time
+    /// bindings.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Self::create_generated_effect`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_generated_effect_with_bindings(
+        &mut self,
+        source: Option<ObjectInstanceId>,
+        controller: PlayerId,
+        duration: Duration,
+        trigger: Option<TriggeredAbility>,
+        generation_event: Option<EventId>,
+        bindings: BTreeMap<crate::expression::values::BindingId, crate::state::context::Binding>,
+    ) -> Result<EffectInstanceId, GameStateError> {
         if matches!(duration, Duration::While(_) | Duration::UntilConsumed) {
             // Neither expiry driver exists: condition evaluation and
             // consumption tracking are not modeled for generated effects,
@@ -106,6 +133,7 @@ impl GameState {
             created_sequence: self.events.sequence,
             generation_event,
             trigger,
+            bindings,
         };
         self.durations.generated.insert(id, effect);
         Ok(id)
@@ -189,6 +217,7 @@ impl GameState {
         duration: Duration,
         application_mode: ApplicationMode,
         generation_event: Option<EventId>,
+        controller: PlayerId,
     ) -> Result<ModifierId, GameStateError> {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
@@ -208,9 +237,9 @@ impl GameState {
         let id = self.id_gens.modifier.next_id()?;
         let source_object =
             source.and_then(|s| self.durations.generated.get(&s)).and_then(|e| e.source);
-        let controller = source
-            .and_then(|s| self.durations.generated.get(&s))
-            .map_or(self.players.active(), |e| e.controller);
+        // Player-relative durations anchor to the creating effect's
+        // controller (CR 3.2.1.3, CR 6.1.13), whatever turn the effect
+        // resolved during — never to the active player.
         let resolved = if timing == AmountTiming::ResolvedOnce {
             Some(
                 i32::try_from(
@@ -268,6 +297,7 @@ impl GameState {
         source: Option<EffectInstanceId>,
         duration: Duration,
         generation_event: Option<EventId>,
+        controller: PlayerId,
     ) -> Result<ModifierId, GameStateError> {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
@@ -283,9 +313,6 @@ impl GameState {
             }
         }
         let id = self.id_gens.modifier.next_id()?;
-        let controller = source
-            .and_then(|source| self.durations.generated.get(&source))
-            .map_or(self.players.active(), |effect| effect.controller);
         self.modifier_registry.rule.insert(
             id,
             RuleModifier {
@@ -428,11 +455,11 @@ impl GameState {
             // phase; removal happens at the turn boundary per CR 3.4.
             Duration::ThisTurn => Ok(effect.created_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, effect.controller)?;
+                let target = self.resolve_duration_player(player_ref, effect.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, effect.created_turn)?)
             }
             Duration::UntilStartOfNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, effect.controller)?;
+                let target = self.resolve_duration_player(player_ref, effect.controller)?;
                 let next = self.next_turn_of(target, effect.created_turn)?;
                 Ok(self.turn.number > next
                     || (self.turn.number == next && self.turn.phase != TurnPhase::StartOfTurn))
@@ -480,6 +507,13 @@ impl GameState {
             }
         }
         self.durations.generated.retain(|id, _| alive.contains(id));
+        // Granted ability instances die with the grant effect that anchors
+        // them; instances created for printed triggers carry no anchor and
+        // die with their object. The sweep runs at turn boundaries, so a
+        // bearer banished mid-turn keeps its granted trigger until then.
+        self.ability_instances.retain(|_, instance| {
+            instance.grant_effect.map_or(true, |effect| alive.contains(&effect))
+        });
         // A removed effect can never resolve again, so its usage receipt is
         // dead weight. Receipts for live effects stay: they are the
         // historical record `usage_turn` queries.
@@ -503,12 +537,12 @@ impl GameState {
                 Duration::ThisTurn => replacement.created_turn != self.turn.number,
                 Duration::DuringNextTurn(player_ref) => {
                     let target =
-                        self.resolve_duration_player(*player_ref, replacement.controller)?;
+                        self.resolve_duration_player(player_ref, replacement.controller)?;
                     self.turn.number > self.next_turn_of(target, replacement.created_turn)?
                 }
                 Duration::UntilStartOfNextTurn(player_ref) => {
                     let target =
-                        self.resolve_duration_player(*player_ref, replacement.controller)?;
+                        self.resolve_duration_player(player_ref, replacement.controller)?;
                     let next = self.next_turn_of(target, replacement.created_turn)?;
                     self.turn.number > next
                         || (self.turn.number == next && self.turn.phase != TurnPhase::StartOfTurn)
@@ -575,6 +609,77 @@ impl GameState {
         Ok(())
     }
 
+    /// Adds a generated permission to `target`: a normally-illegal action
+    /// the bearer may take while the grant is active. Grants live in their
+    /// own registry; prevention checks never read them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when `target` is not in
+    /// play, [`GameStateError::UnsupportedValue`] for consumption-tracked
+    /// durations, [`GameStateError::UnknownEvent`] when `generation_event`
+    /// is absent, or [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn add_permission_modifier(
+        &mut self,
+        target: ObjectInstanceId,
+        grant: crate::expression::ability::PermissionGrant,
+        source: Option<EffectInstanceId>,
+        duration: Duration,
+        generation_event: Option<EventId>,
+        controller: PlayerId,
+    ) -> Result<ModifierId, GameStateError> {
+        if !self.objects.contains_key(&target) {
+            return Err(GameStateError::UnknownObject(target));
+        }
+        if duration == Duration::UntilConsumed {
+            return Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for permission modifiers",
+            ));
+        }
+        if let Some(event_id) = generation_event {
+            if !self.events.log.iter().any(|event| event.id == event_id) {
+                return Err(GameStateError::UnknownEvent(event_id));
+            }
+        }
+        let id = self.id_gens.modifier.next_id()?;
+        self.modifier_registry.permission_grants.insert(
+            id,
+            crate::state::modifier::PermissionModifier {
+                id,
+                target,
+                grant,
+                source,
+                duration,
+                generation_event,
+                controller,
+                generation_turn: self.turn.number,
+                generation_sequence: self.events.sequence,
+            },
+        );
+        Ok(id)
+    }
+
+    /// Whether any active permission grant permits `grant` on `object`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated.
+    pub fn permission_grant_active(
+        &self,
+        object: ObjectInstanceId,
+        grant: crate::expression::ability::PermissionGrant,
+    ) -> Result<bool, GameStateError> {
+        for modifier in self.modifier_registry.permission_grants.values() {
+            if modifier.target == object
+                && modifier.grant == grant
+                && self.is_permission_modifier_active(modifier)?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Removes keyword grants whose durations have ended at the turn
     /// boundary.
     ///
@@ -590,6 +695,24 @@ impl GameState {
             }
         }
         self.modifier_registry.keyword_grants.retain(|id, _| alive.contains(id));
+        Ok(())
+    }
+
+    /// Removes permission modifiers whose durations have ended at the turn
+    /// boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a duration cannot be evaluated; the
+    /// grant set is left unchanged.
+    pub fn expire_permission_modifiers(&mut self) -> Result<(), GameStateError> {
+        let mut alive = BTreeSet::new();
+        for modifier in self.modifier_registry.permission_grants.values() {
+            if !self.is_permission_modifier_expired(modifier)? {
+                alive.insert(modifier.id);
+            }
+        }
+        self.modifier_registry.permission_grants.retain(|id, _| alive.contains(id));
         Ok(())
     }
 }

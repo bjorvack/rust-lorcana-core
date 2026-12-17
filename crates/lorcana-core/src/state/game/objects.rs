@@ -5,7 +5,9 @@ use crate::expression::ability::AbilityId;
 use crate::expression::values::{Duration, Zone};
 use crate::schema::CardDefinitionId;
 
-use crate::state::id::{AbilityInstanceId, CardInstanceId, ObjectInstanceId, PlayerId};
+use crate::state::id::{
+    AbilityInstanceId, CardInstanceId, EffectInstanceId, ObjectInstanceId, PlayerId,
+};
 use crate::state::stack::{Object, StackEntry};
 use crate::state::zone::Visibility;
 
@@ -155,9 +157,19 @@ impl GameState {
         Ok(object)
     }
 
-    /// Removes all ability instances tied to an object.
+    /// Removes all ability instances tied to an object, except granted
+    /// instances: a granted ability's trigger must still see its bearer's
+    /// banishment after the object left play, so granted instances are
+    /// swept with their expired grant effect instead.
     pub(super) fn cleanup_object_abilities(&mut self, object: &Object) {
         for ability_id in &object.abilities {
+            if self
+                .ability_instances
+                .get(ability_id)
+                .is_some_and(|instance| instance.granted.is_some())
+            {
+                continue;
+            }
             self.ability_instances.remove(ability_id);
             // Receipts die with their ability instance so storage stays
             // bounded by live abilities.
@@ -225,8 +237,49 @@ impl GameState {
             return Ok(existing);
         }
         let id = self.id_gens.ability.next_id()?;
-        let instance = AbilityInstance { id, source, ability_id, controller };
+        let instance = AbilityInstance {
+            id,
+            source,
+            ability_id,
+            controller,
+            granted: None,
+            grant_effect: None,
+        };
         self.ability_instances.insert(id, instance);
+        Ok(id)
+    }
+
+    /// Creates an ability instance carrying a granted complete ability,
+    /// anchored to the generated effect that tracks the grant's duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnknownObject`] when `source` is not in play,
+    /// or [`GameStateError::Id`] when identifiers are exhausted.
+    pub fn create_granted_ability_instance(
+        &mut self,
+        source: ObjectInstanceId,
+        ability_id: AbilityId,
+        payload: crate::expression::ability::AbilityExpr,
+        controller: PlayerId,
+        grant_effect: EffectInstanceId,
+    ) -> Result<AbilityInstanceId, GameStateError> {
+        if !self.objects.contains_key(&source) {
+            return Err(GameStateError::UnknownObject(source));
+        }
+        let id = self.id_gens.ability.next_id()?;
+        let instance = AbilityInstance {
+            id,
+            source,
+            ability_id,
+            controller,
+            granted: Some(payload),
+            grant_effect: Some(grant_effect),
+        };
+        self.ability_instances.insert(id, instance);
+        if let Some(object) = self.objects.get_mut(&source) {
+            object.abilities.push(id);
+        }
         Ok(id)
     }
 
@@ -246,7 +299,14 @@ impl GameState {
             return Err(GameStateError::UnknownObject(source));
         }
         let id = self.id_gens.ability.next_id()?;
-        let instance = AbilityInstance { id, source, ability_id, controller };
+        let instance = AbilityInstance {
+            id,
+            source,
+            ability_id,
+            controller,
+            granted: None,
+            grant_effect: None,
+        };
         self.ability_instances.insert(id, instance);
         if let Some(object) = self.objects.get_mut(&source) {
             object.abilities.push(id);

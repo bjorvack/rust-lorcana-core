@@ -42,6 +42,7 @@ GameState
 ├── stacks
 ├── active modifiers
 ├── generated effects
+├── in-progress challenge
 ├── bag
 ├── resolution continuations
 ├── event log
@@ -170,6 +171,27 @@ Continuous
 
 An applied static effect affects cards present when it resolves. A continuous static effect can also affect cards entering play later. See [CR 6.4.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-4-2).
 
+Every generated modifier records the **controller of the effect that created it** at creation (`add_modifier`/`add_rule_modifier` take it explicitly; the machine threads `context.controller`). Player-relative durations — `UntilStartOfNextTurn`, `DuringNextTurn` — resolve their player reference against that recorded controller, so an effect that resolves during the opponent's turn still anchors "the start of your next turn" to its own controller's turn (CR 3.2.1.3, CR 6.1.13). There is no active-player fallback: falling back would silently re-anchor durations created mid-opponent-turn.
+
+Rule modifiers prevent actions; **permission modifiers** are their grant-side
+counterpart and live in their own registry (`ModifierRegistry.permission_grants`).
+A permission modifier records the target object, the typed
+`PermissionGrant` (e.g. `ChallengeReadyCharacters`), and the same duration
+fields as a rule modifier, with identical duration semantics. Grant checks
+(`permission_grant_active`) never consult the prevention checks: prevention
+supersedes everything (CR 1.2.2), and a grant only relaxes one typed
+illegality while it is active. The challenge legality seam consults the
+challenger's grants when the defender is ready; the Bodyguard limiter uses
+the same answer to decide which Bodyguards count as challengeable.
+
+Generated effects that carry a **delayed trigger** may also carry a
+**binding snapshot** (`GeneratedEffect.bindings`): the bindings a
+`CreateTrigger` clause names at creation, copied into the queued trigger's
+`EffectContext` and seeded into the resolving context when the bag resolves
+that trigger. The snapshot survives past the creating resolution — across
+turns if the trigger is delayed to end of turn — because it lives on game
+state, not on the long-gone resolver.
+
 ## Events
 
 Every game occurrence should become an event record:
@@ -197,10 +219,15 @@ Event provenance is required for:
 - discarded versus moved to discard,
 - damage dealt versus damage taken,
 - ink paid versus counters removed for another purpose,
-- cards played from hand, discard, or another zone,
+- cards played from hand, discard, or another zone, including which named
+  play option the play used (CR 4.3.2.2),
 - simultaneous leave-play events,
 - deck shuffles (the deck's owner) and explicit card reveals (the revealed
-  cards; private looks record no reveal event).
+  cards; private looks record no reveal event),
+- departures from play by single-card effect moves and command moves: the
+  event names the **departed object** as its source and carries origin and
+  destination zones, so a leaving card's own "when he leaves play" ability
+  is findable by the provenance scan after the object is gone.
 
 Historical queries use these records. See [`expression-semantics.md`](expression-semantics.md#event-queries).
 
@@ -274,8 +301,22 @@ The implementation is a suspension-based queue in `resolution/`:
   payment algebra and the normal entered-play event shape; a nested action
   also schedules its effect plus a follow-up discard move. Every candidate
   is checked against the play's typed restrictions — kind, required
-  classifications, printed-cost bound, source zone — before any candidate
+  classifications, printed-cost bound, bound printed-cost ceiling, source
+  zone — before any candidate
   pays or moves, so a refused candidate never leaves a partial play behind.
+- The event scan reads triggered abilities from two sources: the watcher's
+  card definition, and the granted complete abilities its ability
+  instances carry. A granted instance stores its full payload, resolved
+  from the granting card's definition at grant time (an undefined grant is
+  a loud error, never a dead instance), and the bearer object is the
+  granted trigger's source. Grants expire with their duration anchor:
+  boundary sweeps remove both the anchor effect and the instances it
+  carries, while the banished-watcher snapshot still reads a bearer's
+  granted trigger from the banishment batch (CR 1.8.2) so "when this
+  character is banished in a challenge" fires even though the grant is
+  anchored to the bearer that just left play. A granted copy of an
+  ability the bearer already has printed never fires twice — printed IDs
+  shadow granted ones.
 - Resolution is bounded: a step limit and a frame-depth limit turn loops
   and runaway nesting into typed errors, so every resolution terminates
   deterministically.
@@ -322,8 +363,12 @@ End-of-Turn
 Official rules are in [CR 3](https://lorcana.gg/rules/comprehensive-rules/#r-3-1).
 
 The turn machine drives the phases. During the Ready step the active
-player's cards and inkwell ready, "at the start of your turn" triggers
-queue through a game-state check but do not resolve (CR 3.2.1.4). The Set
+player's cards and inkwell ready — the step records an `ObjectReadied`
+event only for objects that actually transition from exerted to ready
+(CR 3.2.1.1), the same rule the `Ready` effect follows — and "at the
+start of your turn" triggers, ready triggers included, queue through a
+game-state check but do not resolve until the Set step's bag drain
+(CR 3.2.1.4, CR 3.2.2.3). The Set
 step ends drying for the active player's characters and gains location
 lore (an extension point until locations exist), after which the bag
 drains (CR 3.2.2.3). The Draw step draws one card — skipped on the first
@@ -481,6 +526,13 @@ Important consequences:
 - Damage is simultaneous.
 - “While challenging” effects end after the challenge completes.
 
+The challenge window is recorded state, not just a machine stage:
+`GameState.challenge` names the challenger and defender from declaration
+to the challenge end step, then clears. Static conditions cannot read
+machine stages, so `Predicate::InChallenge(ChallengeRole)` evaluates
+against this record — `Defender` for "while this character is being
+challenged", `Challenger` for "while challenging".
+
 ## Enter-play pipeline
 
 “Enters play” modifiers are static effects applied as the card is being played but before it is put into play. They are not ordinary on-play triggers or generic replacement effects.
@@ -537,6 +589,36 @@ instance rewrites exactly one node — the rewriting clause executes in place
 of the proposed one and sibling clauses continue as originally defined —
 and event-shape predicates that let one instance rewrite every matching
 event extend with richer event descriptions.
+
+Applicability evaluates with the proposed event's facts in scope: before a
+clause executes, the pipeline derives damage-shaped facts from it (kind,
+victim objects, amount) and attaches them to the evaluation scope, so
+`Predicate::ProposedEvent { kind, victim }` matches the node and the
+rewrite reads "that much" through `ValueExpr::ProposedEventAmount`. The
+facts travel on the rewrite frame's effect context; clauses with no damage
+shape propose nothing, which is not an error.
+
+Challenge damage reaches the same pipeline even though the challenge
+process deals it outside the resolver. The Challenge step proposes each
+side's damage event to the typed replacements first (amount = the dealt
+amount before Resist, so a rewrite still sees "that many" when Resist
+reduces the actual placement); if a replacement applies, the pass moves to
+a `DamageRewrites` step that drains one rewrite per pass as ordinary
+machine effect work, with a context carrying the replacement's source,
+its controller, and the proposed event facts. The rewrite's resolution can
+queue triggers like any other clause; remaining damage passes continue
+afterward. If no replacement applies, the damage is placed directly.
+
+Applicability scopes per replacement: each candidate is evaluated with its
+own source and controller, so "yours" in a victim filter resolves against
+the replacement's controller, not the proposing effect's.
+
+Tracked limitation ([CR 6.5.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-3)
+requires the affected player to choose among applicable replacements):
+when several replacements apply to the same challenge-damage event, the
+machine applies the first in a fixed order — the victim's own replacement
+before others, then by ability/source identifier — rather than asking the
+affected player. Player choice among rewrites is not yet implemented.
 
 ## Multiplayer
 

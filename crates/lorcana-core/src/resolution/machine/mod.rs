@@ -27,8 +27,8 @@ use crate::expression::values::{
 use crate::state::events::EventCause;
 use crate::state::planner::PaymentRecord;
 use crate::state::queue::EffectContext;
-use crate::state::{CardInstanceId, GameState, ResolutionContext, Visibility};
-use std::collections::{BTreeSet, VecDeque};
+use crate::state::{Binding, CardInstanceId, GameState, ResolutionContext, Visibility};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 mod choices;
 mod effects;
@@ -103,6 +103,10 @@ pub struct Resolver {
     /// Replacement instances already applied to the node currently being
     /// proposed: one application per event, and duplicates do not stack.
     applied_replacements: BTreeSet<crate::state::EffectInstanceId>,
+    /// The facts of the event node currently being proposed, derived from
+    /// the clause about to execute; the chosen replacement's rewrite reads
+    /// them from its frame context (CR 6.5).
+    proposed_event: Option<crate::state::ProposedEventFacts>,
     context: ResolutionContext,
     limits: ResolutionLimits,
     steps_consumed: usize,
@@ -115,16 +119,34 @@ impl Resolver {
     pub fn for_effect(effect: EffectExpr, context: EffectContext) -> Self {
         let mut cursor = EffectCursor::new(effect, context);
         cursor.schedules_check = true;
-        Self {
+        let mut resolver = Self {
             pending: VecDeque::from([ResolutionStep::Effect { cursor }]),
             nested: VecDeque::new(),
             scanned_events: 0,
             applied_replacements: BTreeSet::new(),
+            proposed_event: None,
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
             failures: Vec::new(),
+        };
+        // A context carrying a binding snapshot seeds the typed context, so
+        // created-trigger work and other snapshot carriers resolve with the
+        // bindings they were created with.
+        let seeded: Vec<(crate::expression::values::BindingId, Binding)> = resolver
+            .pending
+            .front()
+            .and_then(|step| match step {
+                ResolutionStep::Effect { cursor } => {
+                    Some(cursor.context.bindings.clone().into_iter().collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .unwrap_or_default();
+        for (name, binding) in seeded {
+            resolver.context.seed_binding(name, binding);
         }
+        resolver
     }
 
     /// Builds a resolver for `effect` whose trigger scan starts at
@@ -154,6 +176,7 @@ impl Resolver {
             nested: VecDeque::new(),
             scanned_events: watermark,
             applied_replacements: BTreeSet::new(),
+            proposed_event: None,
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -173,6 +196,7 @@ impl Resolver {
             nested: VecDeque::new(),
             scanned_events: watermark,
             applied_replacements: BTreeSet::new(),
+            proposed_event: None,
             context: ResolutionContext::new(),
             limits: ResolutionLimits::default(),
             steps_consumed: 0,
@@ -488,6 +512,15 @@ impl Resolver {
             if !cursor.top_frame_from_replacement() {
                 let context = cursor.top_context();
                 self.applied_replacements.clear();
+                // Derive the proposed event's facts from the clause about to
+                // run so replacement predicates can match the node and the
+                // rewrite can read its amount (CR 6.5).
+                let clause = match cursor.frames.last() {
+                    Some(EffectFrame::Sequence { clauses, next, .. }) => clauses.get(*next),
+                    _ => None,
+                };
+                let derived = self.proposed_event_facts(clause, &context, state)?;
+                self.proposed_event = derived;
                 let candidates = self.applicable_replacements(&context, state)?;
                 match candidates.len() {
                     0 => {}
@@ -523,7 +556,7 @@ impl Resolver {
             let step_id = EffectStepId::new(cursor.executed);
             cursor.executed = cursor.executed.saturating_add(1);
             let context = cursor.top_context();
-            match self.execute_clause(clause, step_id, cursor, context, state)? {
+            match self.execute_clause(clause, step_id, cursor, &context, state)? {
                 ClauseFlow::Continue | ClauseFlow::Pushed => {}
                 ClauseFlow::Yield(step) => return Ok(CursorFlow::Yielded(step)),
             }
@@ -591,7 +624,7 @@ impl Resolver {
         let player = players[*player_index];
         let clauses = phases[*phase].clone();
         *events_before = Some(state.events.log.len());
-        let child_context = context.for_iterated(player);
+        let child_context = context.clone().for_iterated(player);
         cursor.frames.push(EffectFrame::Sequence {
             clauses,
             next: 0,
@@ -609,7 +642,7 @@ impl Resolver {
         clause: EffectExpr,
         step_id: EffectStepId,
         cursor: &mut EffectCursor,
-        context: EffectContext,
+        context: &EffectContext,
         state: &mut GameState,
     ) -> Result<ClauseFlow, ResolutionError> {
         match clause {
@@ -624,7 +657,7 @@ impl Resolver {
                 Ok(ClauseFlow::Pushed)
             }
             EffectExpr::If { condition, then_effect, else_effect } => {
-                if self.evaluate_condition(&condition, &context, state)? {
+                if self.evaluate_condition(&condition, context, state)? {
                     cursor.push_frame(vec![*then_effect]);
                 } else if let Some(otherwise) = else_effect {
                     cursor.push_frame(vec![*otherwise]);
@@ -632,7 +665,7 @@ impl Resolver {
                 Ok(ClauseFlow::Pushed)
             }
             EffectExpr::Bind { name, value } => {
-                let evaluated = self.evaluate_value(&value, &context, state)?;
+                let evaluated = self.evaluate_value(&value, context, state)?;
                 self.context.bind_value(name, evaluated);
                 Ok(ClauseFlow::Continue)
             }
@@ -646,7 +679,10 @@ impl Resolver {
                         events_before: state.events.log.len(),
                     });
                 }
-                let chooser = context.controller;
+                // Inside per-player iteration the iterated player chooses:
+                // "each player may draw" gives every player their own
+                // decision (CR 1.1 "you" reads the deciding player).
+                let chooser = context.iterated_player.unwrap_or(context.controller);
                 Ok(ClauseFlow::Yield(Box::new(ResolutionStep::Choice {
                     request: ChoiceRequest::Optional,
                     answer: None,
@@ -657,7 +693,7 @@ impl Resolver {
                 })))
             }
             EffectExpr::ChooseOne { modes, bind_mode, chooser } => {
-                let chooser = Self::resolve_chooser(chooser, &context, state)?;
+                let chooser = self.resolve_chooser(chooser, context, state)?;
                 if modes.is_empty() {
                     // A mandatory choice with no legal candidates resolves
                     // that portion with no effect (CR 6.1.5.2).
@@ -680,7 +716,7 @@ impl Resolver {
                 })))
             }
             EffectExpr::ChooseModes { modes, quantity, chooser } => {
-                let chooser = Self::resolve_chooser(chooser, &context, state)?;
+                let chooser = self.resolve_chooser(chooser, context, state)?;
                 // The quantity constrains the selection, not the option
                 // count: a choice is satisfiable when enough options exist
                 // to reach the minimum.
@@ -715,12 +751,12 @@ impl Resolver {
                 })))
             }
             EffectExpr::ForEachPlayer { players, effect, per_player_bind } => {
-                let scope = Self::resolve_scope(players, &context, state)?;
+                let scope = Self::resolve_scope(players, context, state)?;
                 cursor.push_per_player_frame(scope, vec![vec![*effect]], per_player_bind);
                 Ok(ClauseFlow::Pushed)
             }
             EffectExpr::PhasedForEachPlayer { players, phases, per_player_bind } => {
-                let scope = Self::resolve_scope(players, &context, state)?;
+                let scope = Self::resolve_scope(players, context, state)?;
                 let phased = phases.into_iter().map(|clause| vec![clause]).collect();
                 cursor.push_per_player_frame(scope, phased, per_player_bind);
                 Ok(ClauseFlow::Pushed)
@@ -740,14 +776,14 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_objects(&target, &context, state)?;
+                let objects = self.resolve_objects(&target, context, state)?;
                 self.apply_modifier_to_objects(
                     objects,
                     characteristic,
                     &amount,
                     operation,
                     &duration,
-                    &context,
+                    context,
                     state,
                 )?;
                 Ok(ClauseFlow::Continue)
@@ -762,8 +798,8 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_objects(&target, &context, state)?;
-                Self::grant_ability_to_objects(objects, &ability, &duration, &context, state)?;
+                let objects = self.resolve_objects(&target, context, state)?;
+                Self::grant_ability_to_objects(objects, &ability, &duration, context, state)?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::GrantKeyword { target, keyword, duration } => {
@@ -776,11 +812,86 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_objects(&target, &context, state)?;
-                Self::grant_keyword_to_objects(objects, &keyword, &duration, &context, state)?;
+                let objects = self.resolve_objects(&target, context, state)?;
+                Self::grant_keyword_to_objects(objects, &keyword, &duration, context, state)?;
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::CreateTrigger { trigger, effect, duration } => {
+            EffectExpr::GrantPermission { target, grant, duration } => {
+                if let ObjectRef::Select(selection) = target {
+                    return self.inline_selection_step(
+                        &selection,
+                        None,
+                        SelectionAction::GrantPermission { grant, duration },
+                        cursor,
+                        state,
+                    );
+                }
+                let objects = self.resolve_objects(&target, context, state)?;
+                for object in objects {
+                    if !state.objects.contains_key(&object) {
+                        continue;
+                    }
+                    state.add_permission_modifier(
+                        object,
+                        grant,
+                        None,
+                        duration.clone(),
+                        context.generation_event,
+                        context.controller,
+                    )?;
+                }
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::DrawCardOwners { of, count, bind } => {
+                let cards = self.resolve_reference_cards(&of, context, state)?;
+                let evaluated = self.evaluate_value(&count, context, state)?;
+                let wanted = usize::try_from(evaluated.max(0)).unwrap_or(usize::MAX);
+                // Ascending card-instance order keeps the per-card draws
+                // deterministic: each referenced card's owner draws the
+                // count, so "its player" applies per referenced card.
+                let mut drawn_total: u32 = 0;
+                for card in &cards {
+                    let Some(instance) = state.instances.get(card) else { continue };
+                    let target_player = instance.owner;
+                    let mut drawn: u32 = 0;
+                    for _ in 0..wanted {
+                        match state.draw_from_deck(target_player)? {
+                            Some(drawn_card) => {
+                                Self::record_event_parts(
+                                    state,
+                                    EventKind::CardDrawn,
+                                    context.source,
+                                    context,
+                                    vec![drawn_card],
+                                    &[],
+                                )?;
+                                drawn = drawn.saturating_add(1);
+                            }
+                            None => break,
+                        }
+                    }
+                    drawn_total = drawn_total.saturating_add(drawn);
+                }
+                self.record_outcome(step_id, |outcome| {
+                    outcome.amount_gained = i64::from(drawn_total);
+                });
+                self.bind_value(bind, i64::from(drawn_total));
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::CreateTrigger { trigger, effect, duration, carry_bindings } => {
+                // Snapshot the named bindings now: the delayed wording's
+                // "them" must survive past this resolution, and queue-time
+                // guards evaluate without bindings, so resolution reads the
+                // snapshot (design D10).
+                let mut bindings = BTreeMap::new();
+                for name in &carry_bindings {
+                    let binding = self
+                        .context
+                        .binding(name)
+                        .cloned()
+                        .ok_or_else(|| ResolutionError::UnknownBinding(name.clone()))?;
+                    bindings.insert(name.clone(), binding);
+                }
                 let ability = TriggeredAbility {
                     id: None,
                     trigger,
@@ -795,21 +906,30 @@ impl Resolver {
                     effect: *effect,
                     usage_policy: UsagePolicy::Unlimited,
                 };
-                state.create_generated_effect(
+                state.create_generated_effect_with_bindings(
                     context.source,
                     context.controller,
                     duration,
                     Some(ability),
                     context.generation_event,
+                    bindings,
                 )?;
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::PlayCards { cards, player, cost, restrictions } => {
-                self.play_cards_for_effect(&cards, player, &cost, &restrictions, &context, state)?;
+            EffectExpr::PlayCards { cards, player, cost, restrictions, enter_exerted } => {
+                self.play_cards_for_effect(
+                    &cards,
+                    player,
+                    &cost,
+                    &restrictions,
+                    enter_exerted,
+                    context,
+                    state,
+                )?;
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::CreatePaymentReduction { amount, kind, duration } => {
-                let amount = self.evaluate_value(&amount, &context, state)?;
+                let amount = self.evaluate_value(&amount, context, state)?;
                 if amount < 0 || amount > i64::from(i32::MAX) {
                     return Err(ResolutionError::Unsupported(
                         "payment reductions require a nonnegative representable amount",
@@ -931,14 +1051,14 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_objects(&target, &context, state)?;
+                let objects = self.resolve_objects(&target, context, state)?;
                 let mut affected = Vec::new();
                 for object in objects {
                     if state.objects.contains_key(&object) && state.exert_object(object).is_ok() {
                         Self::record_event(
                             state,
                             EventKind::ObjectExerted,
-                            &context,
+                            context,
                             &[object],
                             &[],
                         )?;
@@ -962,13 +1082,17 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_objects(&target, &context, state)?;
+                let objects = self.resolve_objects(&target, context, state)?;
                 for object in objects {
-                    if state.objects.contains_key(&object) && state.ready_object(object).is_ok() {
+                    // Readying an already-ready object is no readying, so
+                    // no event is recorded (CR 3.2.1.1 parity with the
+                    // Ready step).
+                    let exerted = state.objects.get(&object).is_some_and(|object| !object.ready);
+                    if exerted && state.ready_object(object).is_ok() {
                         Self::record_event(
                             state,
                             EventKind::ObjectReadied,
-                            &context,
+                            context,
                             &[object],
                             &[],
                         )?;
@@ -980,7 +1104,7 @@ impl Resolver {
                 let source_object = match source.as_deref() {
                     Some(reference) => {
                         let object_ref = object_ref_from(reference)?;
-                        self.resolve_objects(&object_ref, &context, state)?.into_iter().next()
+                        self.resolve_objects(&object_ref, context, state)?.into_iter().next()
                     }
                     None => None,
                 };
@@ -992,7 +1116,7 @@ impl Resolver {
                     bind,
                     step_id,
                     cursor,
-                    &context,
+                    context,
                     state,
                 )? {
                     return Ok(ClauseFlow::Yield(Box::new(step)));
@@ -1008,7 +1132,7 @@ impl Resolver {
                     bind,
                     step_id,
                     cursor,
-                    &context,
+                    context,
                     state,
                 )? {
                     return Ok(ClauseFlow::Yield(Box::new(step)));
@@ -1016,8 +1140,8 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::RemoveDamage { target, amount, bind } => {
-                let objects = self.resolve_object_target(&target, &context, state)?;
-                let removed = self.remove_damage(&objects, &amount, &context, state)?;
+                let objects = self.resolve_object_target(&target, context, state)?;
+                let removed = self.remove_damage(&objects, &amount, context, state)?;
                 let affected_cards = Self::top_cards_of(&objects, state);
                 self.record_outcome(step_id, |outcome| {
                     outcome.amount_removed = i64::from(removed);
@@ -1027,11 +1151,11 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::MoveDamage { from, to, amount, bind } => {
-                let from_objects = self.resolve_object_target(&from, &context, state)?;
-                let removed = self.remove_damage(&from_objects, &amount, &context, state)?;
+                let from_objects = self.resolve_object_target(&from, context, state)?;
+                let removed = self.remove_damage(&from_objects, &amount, context, state)?;
                 let mut moved = 0;
                 if removed > 0 {
-                    let to_objects = self.resolve_object_target(&to, &context, state)?;
+                    let to_objects = self.resolve_object_target(&to, context, state)?;
                     for object in to_objects {
                         let Some(game_object) = state.objects.get_mut(&object) else { continue };
                         let before = game_object.damage;
@@ -1049,15 +1173,15 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::GainLore { player, amount, bind } => {
-                let target_player = Self::resolve_player(player, &context, state)?;
-                let evaluated = self.evaluate_value(&amount, &context, state)?;
+                let target_player = self.resolve_player(player, context, state)?;
+                let evaluated = self.evaluate_value(&amount, context, state)?;
                 let gained = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
                 if gained > 0 {
                     state.gain_lore(target_player, gained)?;
                     Self::record_event(
                         state,
                         EventKind::LoreGained,
-                        &context,
+                        context,
                         &[],
                         &[target_player],
                     )?;
@@ -1069,19 +1193,13 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::LoseLore { player, amount, bind } => {
-                let target_player = Self::resolve_player(player, &context, state)?;
-                let evaluated = self.evaluate_value(&amount, &context, state)?;
+                let target_player = self.resolve_player(player, context, state)?;
+                let evaluated = self.evaluate_value(&amount, context, state)?;
                 let proposed = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
                 // The actual loss respects the zero floor (CR 1.11.1).
                 let lost = state.remove_lore_in_place(target_player, proposed)?;
                 if lost > 0 {
-                    Self::record_event(
-                        state,
-                        EventKind::LoreLost,
-                        &context,
-                        &[],
-                        &[target_player],
-                    )?;
+                    Self::record_event(state, EventKind::LoreLost, context, &[], &[target_player])?;
                 }
                 self.record_outcome(step_id, |outcome| {
                     outcome.amount_removed = i64::from(lost);
@@ -1090,8 +1208,8 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::Draw { player, count, bind } => {
-                let target_player = Self::resolve_player(player, &context, state)?;
-                let evaluated = self.evaluate_value(&count, &context, state)?;
+                let target_player = self.resolve_player(player, context, state)?;
+                let evaluated = self.evaluate_value(&count, context, state)?;
                 let wanted = usize::try_from(evaluated.max(0)).unwrap_or(usize::MAX);
                 let mut drawn: u32 = 0;
                 for _ in 0..wanted {
@@ -1101,7 +1219,7 @@ impl Resolver {
                                 state,
                                 EventKind::CardDrawn,
                                 context.source,
-                                &context,
+                                context,
                                 vec![card],
                                 &[],
                             )?;
@@ -1126,7 +1244,7 @@ impl Resolver {
                         state,
                     );
                 }
-                let objects = self.resolve_object_target(&target, &context, state)?;
+                let objects = self.resolve_object_target(&target, context, state)?;
                 let mut affected = Vec::new();
                 let mut banished_cards = Vec::new();
                 for object in objects {
@@ -1170,12 +1288,12 @@ impl Resolver {
             }
             EffectExpr::Reveal { from, visibility, bind, per_player_bind } => {
                 let _ = per_player_bind;
-                let revealed = self.reveal_cards(&from, visibility, &context, state)?;
+                let revealed = self.reveal_cards(&from, visibility, context, state)?;
                 self.bind_cards(bind, revealed.iter().copied());
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::LookAt { from, quantity, chooser: _, bind } => {
-                let looked = Self::look_at_cards(&from, quantity, &self.context, &context, state)?;
+                let looked = self.look_at_cards(&from, quantity, context, state)?;
                 self.bind_cards(Some(bind), looked.iter().copied());
                 Ok(ClauseFlow::Continue)
             }
@@ -1222,13 +1340,13 @@ impl Resolver {
                         "only a player's deck can be shuffled",
                     ));
                 }
-                for player in self.resolve_shuffle_scope(&owner, &context, state)? {
+                for player in self.resolve_shuffle_scope(&owner, context, state)? {
                     state.shuffle_deck(player)?;
                     Self::record_event_parts(
                         state,
                         EventKind::DeckShuffled,
                         context.source,
-                        &context,
+                        context,
                         Vec::new(),
                         &[player],
                     )?;
@@ -1256,7 +1374,7 @@ impl Resolver {
                     clauses: remaining[*next..].to_vec(),
                     next: 0,
                     completed_binding: None,
-                    context: *context,
+                    context: context.clone(),
                     from_replacement: false,
                 });
             }
@@ -1270,7 +1388,7 @@ impl Resolver {
         });
         EffectCursor::with_frames(
             frames,
-            cursor.context,
+            cursor.context.clone(),
             cursor.executed,
             cursor.schedules_check,
             cursor.usage_completion,
@@ -1315,8 +1433,10 @@ struct ZoneSource {
 /// searchable.
 fn search_source(from: &RevealSource) -> Result<ZoneSource, ResolutionError> {
     match from {
-        RevealSource::Zone { zone, owner } => Ok(ZoneSource { zone: *zone, owner: *owner }),
-        RevealSource::TopOfDeck { owner, .. } => Ok(ZoneSource { zone: Zone::Deck, owner: *owner }),
+        RevealSource::Zone { zone, owner } => Ok(ZoneSource { zone: *zone, owner: owner.clone() }),
+        RevealSource::TopOfDeck { owner, .. } => {
+            Ok(ZoneSource { zone: Zone::Deck, owner: owner.clone() })
+        }
         RevealSource::Group(_) => Err(ResolutionError::Unsupported(
             "searching a bound group is not supported; search a zone instead",
         )),

@@ -61,8 +61,9 @@ const USAGE: &str = "usage: lorcana-cli [--cards PATH] <command>
 
 commands:
   show <id>                          print one definition and its canonical RON
-  triage [--status S] [--family F]   list the coverage matrix by family
-  gaps [--strict]                    report unencoded and untested cards
+  triage [--set N] [--status S] [--family F]
+                                     list the coverage matrix by family
+  gaps [--set N] [--strict]          report unencoded and untested cards
   validate [--strict]                list unencoded placeholders; --strict exits nonzero
   fmt [--check]                      rewrite cards/*.ron in the canonical layout
   migrate                            split embedded printings into per-set printings files
@@ -111,7 +112,7 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         "gaps" => {
             let strict = rest.iter().any(|arg| arg == "--strict");
-            let gaps_remain = gaps(&cards_dir)?;
+            let gaps_remain = gaps(&cards_dir, &rest[1..])?;
             Ok(i32::from(strict && gaps_remain))
         }
         "fmt" => {
@@ -165,7 +166,7 @@ fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), St
 }
 
 /// The loaded catalog corpus: definition files from the top level, and the
-/// set manifest plus per-set printings files from `cards/sets/`.
+/// set manifests plus per-set printings files from `cards/sets/`.
 type Corpus = (
     Vec<(PathBuf, lorcana_core::schema::CardFile)>,
     Vec<(PathBuf, lorcana_core::schema::SetDef)>,
@@ -187,9 +188,28 @@ fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
         files.push((path, card));
     }
     let sets_dir = cards_dir.join("sets");
-    let manifest_path = sets_dir.join("set-1.ron");
-    let manifest =
-        loader::load_set_manifest(&manifest_path).map_err(|diagnostic| diagnostic.to_string())?;
+    let mut manifest_paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)
+        .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path.file_name().is_some_and(|name| {
+                    let name = name.to_string_lossy();
+                    name.starts_with("set-")
+                        && name.ends_with(".ron")
+                        && !name.ends_with("-printings.ron")
+                        && !name.ends_with("-coverage.ron")
+                })
+        })
+        .collect();
+    manifest_paths.sort();
+    let mut manifests = Vec::new();
+    for path in manifest_paths {
+        let manifest =
+            loader::load_set_manifest(&path).map_err(|diagnostic| diagnostic.to_string())?;
+        manifests.push((path, manifest));
+    }
     let mut printings_files = Vec::new();
     let entries = std::fs::read_dir(&sets_dir)
         .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?;
@@ -209,7 +229,7 @@ fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
             loader::load_printings_file(&path).map_err(|diagnostic| diagnostic.to_string())?;
         printings_files.push((path, file));
     }
-    Ok((files, vec![(manifest_path, manifest)], printings_files))
+    Ok((files, manifests, printings_files))
 }
 
 /// Renders one definition: its summary, canonical RON, and the printings
@@ -285,9 +305,17 @@ fn print_keywords(definition: &CardDefinition) -> String {
 fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
     let mut status_filter = None;
     let mut family_filter = None;
+    let mut set = 1;
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
+            "--set" => {
+                index += 1;
+                let value = args.get(index).ok_or("--set requires a number")?;
+                set = value
+                    .parse()
+                    .map_err(|_| format!("--set expects a number, found {value:?}"))?;
+            }
             "--status" => {
                 index += 1;
                 let value = args.get(index).ok_or("--status requires a value")?;
@@ -312,7 +340,7 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
     }
 
     let (registry, _) = load_catalog(cards_dir)?;
-    let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
+    let matrix = load_matrix(&cards_dir.join("sets").join(format!("set-{set}-coverage.ron")))?;
     let groups = group_by_family(&matrix.entries, status_filter, family_filter.as_deref());
     for (family, entries) in &groups {
         println!("{family} ({})", entries.len());
@@ -369,9 +397,26 @@ fn unique_entry_count(groups: &[(Family, Vec<&CoverageEntry>)]) -> usize {
         .len()
 }
 
-fn gaps(cards_dir: &Path) -> Result<bool, String> {
+fn gaps(cards_dir: &Path, args: &[String]) -> Result<bool, String> {
+    let mut set = 1;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            // The caller reads --strict for its exit code; here it is inert.
+            "--strict" => {}
+            "--set" => {
+                index += 1;
+                let value = args.get(index).ok_or("--set requires a number")?;
+                set = value
+                    .parse()
+                    .map_err(|_| format!("--set expects a number, found {value:?}"))?;
+            }
+            other => return Err(format!("unknown gaps option {other:?}")),
+        }
+        index += 1;
+    }
     let (registry, unencoded) = load_catalog(cards_dir)?;
-    let matrix = load_matrix(&cards_dir.join("sets").join("set-1-coverage.ron"))?;
+    let matrix = load_matrix(&cards_dir.join("sets").join(format!("set-{set}-coverage.ron")))?;
     let workspace = cards_dir.parent().ok_or("cards dir has no parent")?;
     let bodies = test_function_bodies(workspace)?;
     let full_name_of = |id: &str| {
@@ -382,7 +427,7 @@ fn gaps(cards_dir: &Path) -> Result<bool, String> {
     };
     let (pending, untested) = compute_gaps(&matrix.entries, &unencoded, &bodies);
     println!(
-        "Set 1 gaps: {} Pending cards with unencoded mechanics, {} Encoded cards whose referenced tests do not exercise them",
+        "Set {set} gaps: {} Pending cards with unencoded mechanics, {} Encoded cards whose referenced tests do not exercise them",
         pending.len(),
         untested.len()
     );
@@ -418,6 +463,7 @@ fn test_function_bodies(
         ("behavior_deck_manipulation", "crates/lorcana-cards/tests/behavior_deck_manipulation.rs"),
         ("behavior_control_flow", "crates/lorcana-cards/tests/behavior_control_flow.rs"),
         ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
+        ("set_two_behavior", "crates/lorcana-cards/tests/set_two_behavior.rs"),
         ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
     ];
     let mut bodies = std::collections::BTreeMap::new();
@@ -848,6 +894,7 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 trigger: TriggerExpr::ThisCardPlayed,
                 effect: Box::new(draw_one()),
                 duration: Duration::ThisTurn,
+                carry_bindings: Vec::new(),
             },
         ),
         (

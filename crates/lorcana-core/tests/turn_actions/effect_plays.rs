@@ -1,11 +1,12 @@
 //! Plays initiated by effects: free and normal effect plays, provenance, and typed restrictions.
 
 use crate::support::{
-    arrange_in_play, character, character_reduction_action, deal_to_hand,
-    free_character_play_action, inkwell, machine, normal_character_play_action,
+    alternate_cost_character_play_action, arrange_in_play, character, character_reduction_action,
+    deal_to_hand, free_character_play_action, inkwell, machine, normal_character_play_action,
     optional_free_play_action, pending_bag_entry, play_kind_watcher, player_ids,
     restricted_free_play_action,
 };
+use lorcana_core::expression::cost::PlayOptionKind;
 use lorcana_core::expression::effects::EffectPlayRestrictions;
 use lorcana_core::expression::values::{
     ComparisonOp, EventKind, KindFilter, PaymentPurpose, PlayerRef, PrintedCostFilter, Zone,
@@ -57,6 +58,10 @@ fn an_effect_can_play_a_selected_character_for_free_without_rewriting_its_cost()
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
         .expect("play event");
     assert_eq!(play_event.cause, EventCause::Ability, "the play is effect-initiated");
+    assert!(
+        matches!(play_event.play_option, Some(PlayOptionKind::Free)),
+        "the free effect play records the free option"
+    );
 }
 
 #[test]
@@ -102,6 +107,47 @@ fn an_effect_initiated_play_pays_its_normal_cost_with_play_provenance() {
         .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
         .expect("play event");
     assert_eq!(play_event.cause, EventCause::Ability, "the play is effect-initiated");
+    assert!(
+        matches!(play_event.play_option, Some(PlayOptionKind::Normal)),
+        "the normal effect play records its named option"
+    );
+}
+
+#[test]
+fn an_unnamed_alternate_cost_effect_play_records_no_named_option() {
+    let (p1, _p2) = player_ids();
+    let source = alternate_cost_character_play_action("alternate-cost-character-play");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 3);
+    let source_card = deal_to_hand(&mut machine, p1, &source.id, 1).remove(0);
+    let target = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: source_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the effect");
+    machine.submit_cards(&[target]).expect("choose the character");
+    let object = machine.state().object_for_instance(target).expect("character entered play");
+    assert!(machine.state().objects.get(&object).expect("object").is_in_play());
+
+    // A configured alternate cost is not one of the card's named play
+    // options, so no named-option filter may match the play.
+    let play_event = machine
+        .state()
+        .events
+        .log
+        .iter()
+        .rev()
+        .find(|event| event.kind == EventKind::PlayedCard && event.affected_cards == vec![target])
+        .expect("play event");
+    assert_eq!(
+        play_event.play_option, None,
+        "an unnamed alternate cost records no named play option"
+    );
 }
 
 #[test]

@@ -138,6 +138,20 @@ pub enum PlayOptionKind {
     Free,
 }
 
+impl PlayOptionKind {
+    /// The option's filter family, used by play-provenance matching: any
+    /// Shift target requirement or cost matches `PlayOptionFilter::Shift`.
+    #[must_use]
+    pub const fn family(&self) -> crate::expression::values::PlayOptionFilter {
+        match self {
+            Self::Normal => crate::expression::values::PlayOptionFilter::Normal,
+            Self::Shift { .. } => crate::expression::values::PlayOptionFilter::Shift,
+            Self::Sing => crate::expression::values::PlayOptionFilter::Sing,
+            Self::Free => crate::expression::values::PlayOptionFilter::Free,
+        }
+    }
+}
+
 /// One alternate way to play a card: a kind, its cost, and any requirements.
 ///
 /// A player chooses one option and ignores the others. "Free" is a play

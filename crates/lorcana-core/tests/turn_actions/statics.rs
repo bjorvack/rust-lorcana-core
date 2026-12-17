@@ -55,6 +55,7 @@ fn an_applied_modifier_keeps_its_resolution_target_set_while_continuous_statics_
             Duration::ThisTurn,
             ApplicationMode::AppliedAtResolution,
             None,
+            p1,
         )
         .expect("applied modifier");
     arrange_in_play(&mut machine, p1, &continuous_source);
@@ -355,5 +356,95 @@ fn a_cyclic_static_amount_fails_loudly_instead_of_recursing() {
     assert!(
         result.is_err(),
         "a cyclic static must fail loudly rather than recurse forever: {result:?}"
+    );
+}
+
+// ----------------------------------------------------------------------
+// Any-of static targets
+// ----------------------------------------------------------------------
+
+/// "Prince, Princess, King, or Queen characters get +1 {S}." (Grand Duke –
+/// Advisor to the King's shape.) One named static, four classification
+/// alternatives instead of four same-named statics.
+#[test]
+fn an_any_of_static_boosts_every_matching_classification_and_none_of_the_others() {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+    use lorcana_core::expression::effects::ModifierCharacteristic;
+    use lorcana_core::expression::effects::ModifierOperation;
+    use lorcana_core::expression::values::CardQuery;
+    use lorcana_core::expression::values::KindFilter;
+    use lorcana_core::schema::Classification;
+    let (p1, _p2) = player_ids();
+    let royal_query = |class: &str| CardQuery {
+        keyword: None,
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Character,
+        classifications: Some(vec![Classification::from_unchecked(class.to_owned())]),
+        name: None,
+        inks: None,
+        cost: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+    };
+    let duke = character(
+        "grand-duke-advisor",
+        "Grand Duke",
+        "Advisor to the King",
+        3,
+        [2, 3, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("ROYAL COUNSEL".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::AnyOf(vec![
+                    royal_query("Prince"),
+                    royal_query("Princess"),
+                    royal_query("King"),
+                    royal_query("Queen"),
+                ]),
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))],
+    );
+    let (mut machine, _f) = machine();
+    machine.state_mut().add_definition(duke.clone());
+    let (_, _duke) = arrange_in_play(&mut machine, p1, &duke);
+    let prince = classified_character("royal-prince", "Royal Prince", [2, 2, 1], "Prince");
+    machine.state_mut().add_definition(prince.clone());
+    let (_, prince_object) = arrange_in_play(&mut machine, p1, &prince);
+    let queen = classified_character("royal-queen", "Royal Queen", [2, 2, 1], "Queen");
+    machine.state_mut().add_definition(queen.clone());
+    let (_, queen_object) = arrange_in_play(&mut machine, p1, &queen);
+    let commoner = classified_character("royal-commoner", "Royal Commoner", [2, 2, 1], "Peasant");
+    machine.state_mut().add_definition(commoner.clone());
+    let (_, commoner_object) = arrange_in_play(&mut machine, p1, &commoner);
+
+    for royal in [prince_object, queen_object] {
+        assert_eq!(
+            machine
+                .state()
+                .effective_characteristic(royal, Characteristic::Strength)
+                .expect("strength"),
+            3,
+            "each matching classification gets exactly one boost"
+        );
+    }
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(commoner_object, Characteristic::Strength)
+            .expect("strength"),
+        2,
+        "a character outside every alternative is unaffected"
     );
 }

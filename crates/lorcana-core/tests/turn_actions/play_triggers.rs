@@ -4,13 +4,19 @@ use crate::support::{
     action, arrange_in_play, character, deal_to_hand, filtered_play_triggered, gain_lore_trigger,
     inkwell, item, machine, pending_bag_entry, play_kind_watcher, player_ids, quested_trigger,
 };
-use lorcana_core::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
-use lorcana_core::expression::cost::{CostExpr, PlayOption, PlayOptionKind};
+use lorcana_core::expression::ability::{
+    AbilityExpr, AbilityId, ConditionTiming, TriggeredAbility,
+};
+use lorcana_core::expression::cost::{
+    CostExpr, PlayOption, PlayOptionKind, ShiftTargetRequirement,
+};
 use lorcana_core::expression::effects::{EffectExpr, ObjectRef};
 use lorcana_core::expression::values::{
-    ComparisonOp, EventKind, KindFilter, NameFilter, NameMatchMode, PlayedCardFilter, PlayerRef,
-    PrintedCostFilter, TriggerExpr, UsagePolicy, Zone,
+    ComparisonOp, ConditionExpr, EventKind, KindFilter, NameFilter, NameMatchMode,
+    PlayOptionFilter, PlayedCardFilter, PlayerRef, Predicate, PrintedCostFilter, TriggerExpr,
+    UsagePolicy, ValueExpr, Zone,
 };
+use lorcana_core::expression::Keyword;
 use lorcana_core::schema::CardDefinition;
 use lorcana_core::schema::Classification;
 use lorcana_core::turn::TurnCommand;
@@ -189,7 +195,7 @@ fn play_kind_trigger_scopes_matching_to_the_configured_player() {
 
 #[test]
 fn play_trigger_filters_match_printed_name_classification_and_cost() {
-    let empty = PlayedCardFilter { classifications: None, name: None, cost: None };
+    let empty = PlayedCardFilter { classifications: None, name: None, cost: None, play: None };
     let anna = character("anna-test", "Anna", "Test", 1, [1, 2, 1], vec![]);
     let elsa = character("elsa-test", "Elsa", "Test", 1, [1, 2, 1], vec![]);
     let name_filter = PlayedCardFilter {
@@ -241,6 +247,7 @@ fn play_trigger_cost_filter_ignores_free_payment() {
         classifications: None,
         name: None,
         cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 2 }),
+        play: None,
     };
     assert!(
         !filtered_play_triggered(&costly, filter, Some(1)),
@@ -269,7 +276,7 @@ fn triggering_card_reference_targets_the_played_character() {
             name: None,
             text: None,
             condition: None,
-            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+            condition_timing: ConditionTiming::AtTrigger,
             guard: None,
             resolution_condition: None,
             effect: EffectExpr::Exert { target: ObjectRef::TriggeringCard, bind: None },
@@ -347,4 +354,327 @@ fn independent_trigger_clauses_share_one_effect_and_fire_separately() {
         2,
         "quest lore plus the shared effect proves the quest clause fired"
     );
+}
+
+// ----------------------------------------------------------------------
+// Play-option provenance: "if you used Shift to play them"
+// ----------------------------------------------------------------------
+
+/// A Shift pair like Basil's: both cards share the printed name, the grown
+/// one shifts onto the young one, and both carry the Floodborn
+/// classification.
+fn squeak_pair(grown_abilities: Vec<AbilityExpr>) -> (CardDefinition, CardDefinition) {
+    let mut young = character("squeak-young", "Squeak", "Young", 1, [1, 2, 1], vec![]);
+    let mut grown = character("squeak-grown", "Squeak", "Grown", 2, [2, 3, 1], grown_abilities);
+    let floodborn = Classification::from_unchecked("Floodborn".to_owned());
+    young.classifications = vec![floodborn.clone()];
+    grown.classifications = vec![floodborn];
+    grown.play_options = vec![PlayOption {
+        kind: PlayOptionKind::Shift { target_requirement: ShiftTargetRequirement::SameName },
+        cost: CostExpr::Ink(ValueExpr::Fixed(1)),
+    }];
+    grown.keywords = vec![Keyword::Shift {
+        cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(1))),
+        target_requirement: ShiftTargetRequirement::SameName,
+    }];
+    (young, grown)
+}
+
+/// A Bucky-style watcher: "Whenever you play a Floodborn character, if you
+/// used Shift to play them, ..." — the classification and the Shift play
+/// option both gate the trigger.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn shift_floodborn_watcher() -> CardDefinition {
+    character(
+        "watcher-shift",
+        "Watcher",
+        "Shift",
+        2,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("squeak_lore").expect("ability id")),
+            trigger: TriggerExpr::CardPlayed {
+                kind: KindFilter::Character,
+                player: PlayerRef::You,
+                filter: Some(PlayedCardFilter {
+                    classifications: Some(vec![Classification::from_unchecked(
+                        "Floodborn".to_owned(),
+                    )]),
+                    name: None,
+                    cost: None,
+                    play: Some(PlayOptionFilter::Shift),
+                }),
+            },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    )
+}
+
+#[test]
+fn a_shift_play_filter_matches_a_shift_entry_and_not_a_base_play() {
+    let (p1, _p2) = player_ids();
+    let (young, grown) = squeak_pair(vec![]);
+    let watcher = shift_floodborn_watcher();
+
+    // The Shift entry fires: the young character is played normally first,
+    // then the grown one shifts onto it.
+    let (mut shift_machine, shift_f) = machine();
+    shift_machine.state_mut().add_definition(watcher.clone());
+    shift_machine.state_mut().add_definition(young.clone());
+    shift_machine.state_mut().add_definition(grown.clone());
+    arrange_in_play(&mut shift_machine, p1, &watcher);
+    inkwell(&mut shift_machine, p1, &shift_f.filler.id, 4);
+    let young_card = deal_to_hand(&mut shift_machine, p1, &young.id, 1).remove(0);
+    shift_machine
+        .submit(TurnCommand::PlayCard {
+            card: young_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the young character");
+    let stack = shift_machine.state().object_for_instance(young_card).expect("young object");
+    let grown_card = deal_to_hand(&mut shift_machine, p1, &grown.id, 1).remove(0);
+    shift_machine
+        .submit(TurnCommand::PlayCard {
+            card: grown_card,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
+        .expect("shift the grown character");
+    let shift_event = shift_machine
+        .state()
+        .events
+        .log
+        .iter()
+        .rev()
+        .find(|event| {
+            event.kind == EventKind::PlayedCard && event.affected_cards.contains(&grown_card)
+        })
+        .expect("shift play event");
+    assert!(
+        matches!(shift_event.play_option, Some(PlayOptionKind::Shift { .. })),
+        "the shift play records its play option"
+    );
+    shift_machine
+        .submit_bag_ability(pending_bag_entry(&shift_machine))
+        .expect("resolve shift trigger");
+    assert_eq!(
+        shift_machine.state().lore_of(p1).expect("lore"),
+        1,
+        "the Shift entry matched the watcher"
+    );
+    assert!(
+        shift_machine.state().zones.bag_is_empty(p1).expect("bag"),
+        "exactly one trigger queued for the shift play"
+    );
+
+    // The base play of the same Floodborn character does not fire: the
+    // young play above already proved the Normal option records too.
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(watcher.clone());
+    machine.state_mut().add_definition(grown.clone());
+    arrange_in_play(&mut machine, p1, &watcher);
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let grown_card = deal_to_hand(&mut machine, p1, &grown.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: grown_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the grown character normally");
+    let normal_event = machine
+        .state()
+        .events
+        .log
+        .iter()
+        .rev()
+        .find(|event| {
+            event.kind == EventKind::PlayedCard && event.affected_cards.contains(&grown_card)
+        })
+        .expect("base play event");
+    assert!(matches!(normal_event.play_option, Some(PlayOptionKind::Normal)));
+    assert!(machine.pending_choice().is_none(), "the base play does not satisfy the Shift filter");
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "no trigger resolved");
+}
+
+#[test]
+fn a_this_card_played_condition_holds_only_for_the_shift_entry() {
+    let (p1, _p2) = player_ids();
+    // Basil – Great Mouse Detective: "If you used Shift to play this
+    // character, you may draw 2 cards when he enters play."
+    let basil_trigger = AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("shift_draw").expect("ability id")),
+        trigger: TriggerExpr::ThisCardPlayed,
+        triggers: Vec::new(),
+        origin: None,
+        name: None,
+        text: None,
+        condition: Some(ConditionExpr::Predicate(Predicate::PlayedVia(PlayOptionFilter::Shift))),
+        condition_timing: ConditionTiming::AtTrigger,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(2)),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }));
+    let (young, grown) = squeak_pair(vec![basil_trigger]);
+
+    // The Shift entry satisfies the condition.
+    let (mut shift_machine, shift_f) = machine();
+    shift_machine.state_mut().add_definition(young.clone());
+    shift_machine.state_mut().add_definition(grown.clone());
+    inkwell(&mut shift_machine, p1, &shift_f.filler.id, 4);
+    let young_card = deal_to_hand(&mut shift_machine, p1, &young.id, 1).remove(0);
+    shift_machine
+        .submit(TurnCommand::PlayCard {
+            card: young_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the young character");
+    let stack = shift_machine.state().object_for_instance(young_card).expect("young object");
+    let grown_card = deal_to_hand(&mut shift_machine, p1, &grown.id, 1).remove(0);
+    shift_machine
+        .submit(TurnCommand::PlayCard {
+            card: grown_card,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
+        .expect("shift the grown character");
+    shift_machine
+        .submit_bag_ability(pending_bag_entry(&shift_machine))
+        .expect("resolve shift trigger");
+    assert_eq!(
+        shift_machine.state().lore_of(p1).expect("lore"),
+        2,
+        "the character's own Shift entry satisfied PlayedVia(Shift)"
+    );
+
+    // The base play of the same character does not: the trigger matched
+    // but the condition failed at trigger time.
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(grown.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let grown_card = deal_to_hand(&mut machine, p1, &grown.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: grown_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the grown character normally");
+    assert!(
+        machine.pending_choice().is_none(),
+        "a base play does not satisfy the PlayedVia(Shift) condition"
+    );
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "no trigger resolved");
+}
+
+#[test]
+fn a_played_via_filter_distinguishes_sung_plays() {
+    let (p1, _p2) = player_ids();
+    let mut melody = action("melody-sung", "Melody", 1, true, vec![]);
+    melody.play_options = vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }];
+
+    // (filter, whether the sung play fires the watcher)
+    for (play, should_fire) in [(PlayOptionFilter::Sing, true), (PlayOptionFilter::Shift, false)] {
+        let watcher = character(
+            "watcher-song",
+            "Watcher",
+            "Song",
+            2,
+            [2, 3, 1],
+            vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: Some(AbilityId::new("song_play_lore").expect("ability id")),
+                trigger: TriggerExpr::CardPlayed {
+                    kind: KindFilter::Song,
+                    player: PlayerRef::You,
+                    filter: Some(PlayedCardFilter {
+                        classifications: None,
+                        name: None,
+                        cost: None,
+                        play: Some(play),
+                    }),
+                },
+                triggers: Vec::new(),
+                origin: None,
+                name: None,
+                text: None,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::Unlimited,
+            }))],
+        );
+        let (mut machine, f) = machine();
+        machine.state_mut().add_definition(watcher.clone());
+        machine.state_mut().add_definition(melody.clone());
+        arrange_in_play(&mut machine, p1, &watcher);
+        // A ready, dry character with sufficient cost sings the song
+        // (CR 5.4.4.2).
+        arrange_in_play(&mut machine, p1, &f.singer);
+        let song_card = deal_to_hand(&mut machine, p1, &melody.id, 1).remove(0);
+        machine
+            .submit(TurnCommand::PlayCard {
+                card: song_card,
+                option: Some(1),
+                shift_target: None,
+                enter_exerted: false,
+            })
+            .expect("sing the song");
+        let sung_event = machine
+            .state()
+            .events
+            .log
+            .iter()
+            .rev()
+            .find(|event| {
+                event.kind == EventKind::PlayedCard && event.affected_cards.contains(&song_card)
+            })
+            .expect("sung play event");
+        assert!(matches!(sung_event.play_option, Some(PlayOptionKind::Sing)));
+        if should_fire {
+            machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve trigger");
+            assert_eq!(
+                machine.state().lore_of(p1).expect("lore"),
+                1,
+                "the sung play matched the Sing filter"
+            );
+        } else {
+            assert!(
+                machine.pending_choice().is_none(),
+                "the sung play does not satisfy the Shift filter"
+            );
+            assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "no trigger resolved");
+        }
+    }
 }

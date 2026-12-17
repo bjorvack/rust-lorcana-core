@@ -176,6 +176,7 @@ fn end_of_turn_resolves_triggers_while_this_turn_effects_still_apply() {
             Duration::ThisTurn,
             ApplicationMode::AppliedAtResolution,
             None,
+            p1,
         )
         .expect("add modifier");
     let modified =

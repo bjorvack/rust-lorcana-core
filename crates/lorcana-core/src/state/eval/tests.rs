@@ -832,6 +832,7 @@ mod duration_tests {
                 duration,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add modifier");
         (state, object)
@@ -928,6 +929,7 @@ mod duration_tests {
                 Duration::UntilEvent(Box::new(query)),
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add modifier");
         assert_eq!(strength(&state, object), 5, "earlier events do not end the duration");
@@ -993,6 +995,7 @@ mod duration_tests {
                 duration(),
                 ApplicationMode::AppliedAtResolution,
                 Some(generation_event),
+                PlayerId::new(1),
             )
             .expect("add modifier");
         let effect = state
@@ -1376,5 +1379,303 @@ mod state_primitive_tests {
         state.set_visibility(card, Visibility::FaceUp).expect("turn face up");
         assert!(state.objects.get(&object).expect("object").is_in_play());
         assert_eq!(state.instances.get(&card).expect("card").visibility, Visibility::FaceUp);
+    }
+
+    // ------------------------------------------------------------------
+    // Round-3 primitives
+    // ------------------------------------------------------------------
+
+    use crate::expression::keyword::Keyword;
+    use crate::state::EvalScope;
+
+    fn character_definition(id: &str, cost: u8, strength: i32) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: crate::schema::CardName { name: id.to_string(), also_named: vec![] },
+            inks: crate::schema::InkSet::from_vec(vec![crate::schema::Ink::Amber])
+                .expect("valid inks"),
+            cost,
+            inkable: true,
+            kind: CardKind::Character { version: "1".to_string(), strength, willpower: 3, lore: 1 },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    /// Places a definition in play for `controller`, returning the object.
+    fn round3_object_in_play(
+        state: &mut GameState,
+        def: &CardDefinition,
+        controller: PlayerId,
+    ) -> ObjectInstanceId {
+        state.add_definition(def.clone());
+        let card: CardInstanceId =
+            state.create_instance(def.id.clone(), controller).expect("create card");
+        state
+            .place_card(card, Zone::Play, controller, Visibility::FaceUp, Some(controller))
+            .expect("place card");
+        state.object_for_instance(card).expect("in-play object")
+    }
+
+    #[test]
+    fn damage_on_value_sums_the_referenced_objects_damage() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-damaged", 3, 2);
+        let object = round3_object_in_play(&mut state, &def, PlayerId::new(1));
+        state.objects.get_mut(&object).expect("object").damage = 4;
+
+        let scope = EvalScope::state_only(Some(object), Some(object), PlayerId::new(1));
+        let read =
+            |of| state.evaluate_value_with(&ValueExpr::DamageOn { of: Box::new(of) }, &scope);
+        assert_eq!(read(ReferenceExpr::Source).expect("source damage"), 4);
+        assert_eq!(read(ReferenceExpr::ThisCard).expect("target damage"), 4);
+
+        // A reference off play fails loudly instead of reading zero.
+        let scope_without_source = EvalScope::state_only(None, None, PlayerId::new(1));
+        assert!(matches!(
+            state.evaluate_value_with(
+                &ValueExpr::DamageOn { of: Box::new(ReferenceExpr::Source) },
+                &scope_without_source,
+            ),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn a_static_lore_boost_reads_damage_per_point() {
+        // Donald Duck – Not Again's shape: "This character gets +1 {L} for
+        // each 1 damage on him." The static amount re-evaluates as damage
+        // changes.
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        use crate::expression::effects::{ModifierCharacteristic, ModifierOperation};
+
+        let mut def = character_definition("test-not-again", 3, 2);
+        def.abilities.push(crate::expression::ability::AbilityExpr::Static(Box::new(
+            StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Source,
+                    characteristic: ModifierCharacteristic::Lore,
+                    operation: ModifierOperation::Add,
+                    amount: Box::new(ValueExpr::DamageOn { of: Box::new(ReferenceExpr::Source) }),
+                },
+            },
+        )));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let object = round3_object_in_play(&mut state, &def, PlayerId::new(1));
+
+        assert_eq!(
+            state.raw_characteristic(object, Characteristic::Lore).expect("lore"),
+            1,
+            "zero damage reads the printed lore"
+        );
+        state.objects.get_mut(&object).expect("object").damage = 3;
+        assert_eq!(
+            state.raw_characteristic(object, Characteristic::Lore).expect("lore"),
+            4,
+            "each damage counter adds one lore"
+        );
+    }
+
+    #[test]
+    fn multi_keyword_statics_grant_each_keyword_while_the_source_is_in_play() {
+        // Noi – Orphaned Thief's shape: one printed static grants
+        // "Resist +1 and Ward". Query-time derivation: the grant exists
+        // exactly while the source is in play.
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+
+        let mut granter = character_definition("test-noi", 2, 1);
+        granter.abilities.push(crate::expression::ability::AbilityExpr::Static(Box::new(
+            StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::GrantKeywords {
+                    target: StaticTarget::Query(Box::new(CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    })),
+                    keywords: vec![Keyword::Resist(1), Keyword::Ward],
+                },
+            },
+        )));
+        let mut bearer = character_definition("test-bearer", 2, 2);
+        bearer.abilities.clear();
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let _granter = round3_object_in_play(&mut state, &granter, PlayerId::new(1));
+        let bearer_object = round3_object_in_play(&mut state, &bearer, PlayerId::new(1));
+
+        assert!(
+            state
+                .has_keyword(bearer_object, crate::expression::keyword::KeywordKind::Ward)
+                .expect("ward"),
+            "the multi-keyword grant includes Ward"
+        );
+        assert_eq!(
+            state.resist_total(bearer_object).expect("resist"),
+            1,
+            "the multi-keyword grant includes Resist +1"
+        );
+
+        // The grant is continuous: it disappears with its source.
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: state.objects.keys().copied().next().expect("an object to remove"),
+                destination: Zone::Discard,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish the granter");
+        // Whichever object was removed, the surviving scan answers from
+        // current state; re-place a bearer if it was the one removed.
+        if state.objects.contains_key(&bearer_object) {
+            assert!(
+                !state
+                    .has_keyword(bearer_object, crate::expression::keyword::KeywordKind::Ward)
+                    .expect("ward gone"),
+                "the grant ends when its source leaves play"
+            );
+        }
+    }
+
+    #[test]
+    fn count_kind_played_this_turn_counts_only_matching_plays() {
+        let player_one = Player::new(PlayerId::new(1));
+        let player_two = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player_one, player_two]).expect("valid state");
+        let def = character_definition("test-played", 2, 2);
+        let action_def = {
+            let mut action = character_definition("test-played-action", 2, 2);
+            action.kind = CardKind::Action { song: false };
+            action
+        };
+        state.add_definition(def.clone());
+        state.add_definition(action_def.clone());
+
+        let record_play = |state: &mut GameState, def: &CardDefinition, controller: PlayerId| {
+            let card: CardInstanceId =
+                state.create_instance(def.id.clone(), controller).expect("create");
+            state
+                .place_card(card, Zone::Hand, controller, Visibility::FaceDown, None)
+                .expect("deal");
+            // The command seam records the PlayedCard event with the
+            // play's provenance; direct placement records nothing.
+            state
+                .apply_command(&crate::state::events::Command::MoveCard {
+                    instance_id: card,
+                    destination: Zone::Play,
+                    destination_owner: controller,
+                    visibility: Visibility::FaceUp,
+                    controller: Some(controller),
+                })
+                .expect("play");
+        };
+        let count_for = |state: &GameState, controller: PlayerId, kind: KindFilter| {
+            state
+                .evaluate_value_with(
+                    &ValueExpr::EventCount(EventQuery::CountKindPlayedThisTurn { kind }),
+                    &EvalScope::state_only(None, None, controller),
+                )
+                .expect("count")
+        };
+
+        record_play(&mut state, &def, PlayerId::new(1));
+        assert_eq!(
+            count_for(&state, PlayerId::new(1), KindFilter::Action),
+            0,
+            "a character play does not advance the action count"
+        );
+        record_play(&mut state, &action_def, PlayerId::new(1));
+        assert_eq!(count_for(&state, PlayerId::new(1), KindFilter::Action), 1, "one action play");
+        record_play(&mut state, &action_def, PlayerId::new(1));
+        assert_eq!(
+            count_for(&state, PlayerId::new(1), KindFilter::Action),
+            2,
+            "a second action play satisfies the count of two"
+        );
+        record_play(&mut state, &action_def, PlayerId::new(2));
+        assert_eq!(
+            count_for(&state, PlayerId::new(1), KindFilter::Action),
+            2,
+            "another player's play does not advance the controller's count"
+        );
+    }
+
+    #[test]
+    fn a_query_reference_to_a_dissolved_source_degrades_to_no_match() {
+        // Dopey's shape: a post-banishment trigger evaluates a query with
+        // `exclude: Source` while the source object has dissolved. The
+        // reference degrades to an empty set (vacuous exclusion) instead
+        // of erroring.
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = character_definition("test-gone", 2, 2);
+        let gone = round3_object_in_play(&mut state, &def, PlayerId::new(1));
+        let other = round3_object_in_play(
+            &mut state,
+            &character_definition("test-kept", 2, 2),
+            PlayerId::new(1),
+        );
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: gone,
+                destination: Zone::Discard,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish the source");
+
+        let query = CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: Some(Box::new(ReferenceExpr::Source)),
+        };
+        let scope = EvalScope::state_only(Some(gone), None, PlayerId::new(1));
+        let matched = state.matching_cards(&query, &scope).expect("no error");
+        assert_eq!(
+            matched,
+            vec![state
+                .objects
+                .get(&other)
+                .and_then(crate::state::stack::Object::top_instance)
+                .expect("kept card")],
+            "the dissolved source degrades to an empty exclusion set"
+        );
     }
 }

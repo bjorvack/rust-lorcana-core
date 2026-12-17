@@ -34,6 +34,130 @@ mod tests {
     use crate::state::eval::EvalScope;
 
     #[test]
+    fn until_start_of_next_turn_resolves_against_controller_not_active_player() {
+        let p1 = Player::new(PlayerId::new(1));
+        let p2 = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[p1, p2]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        // Scenario: It is currently P2's turn.
+        // P2 triggers an effect that gives P1's character +1 Strength until the start of P2's next turn.
+        state.turn.active_player = PlayerId::new(2);
+        state.turn.number = 1;
+
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::UntilStartOfNextTurn(PlayerRef::You),
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(2), // Controller is P2
+            )
+            .expect("add");
+
+        // Strength should be 4 (3 + 1)
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("eff"),
+            4
+        );
+
+        // Advance to P1's turn (Turn 2).
+        state.advance_turn().expect("advance");
+        // It is now P1's turn. The effect should still be active because P2's next turn hasn't started.
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("eff p1 turn"),
+            4
+        );
+
+        // Advance to P2's turn (Turn 3).
+        state.advance_turn().expect("advance");
+        // Now it is the start of P2's next turn. The effect should expire.
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("eff p2 turn"),
+            3
+        );
+    }
+
+    #[test]
+    fn until_start_of_next_turn_opponent_ref_resolves_against_controller_opponent() {
+        let p1 = Player::new(PlayerId::new(1));
+        let p2 = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[p1, p2]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        // Turn 2 is P2's turn by turn order. The modifier's controller is
+        // P2, so "until the start of the opponent's next turn" anchors to
+        // P1's next turn (turn 3) — never to whoever is active when the
+        // duration is evaluated.
+        state.turn.active_player = PlayerId::new(2);
+        state.turn.number = 2;
+
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(2), // Controller is P2
+            )
+            .expect("add");
+
+        // Advance to P1's turn (turn 3). At the state layer's phase
+        // granularity the effect stays active through the whole
+        // Start-of-Turn Phase (CR 3.2.1.3; engine-model duration note).
+        state.advance_turn().expect("advance");
+        assert_eq!(
+            state
+                .effective_characteristic(object, Characteristic::Strength)
+                .expect("eff p1 start-of-turn"),
+            4
+        );
+
+        // Past that phase the effect has ended.
+        state.turn.phase = TurnPhase::Main;
+        assert_eq!(
+            state.effective_characteristic(object, Characteristic::Strength).expect("eff p1 main"),
+            3
+        );
+    }
+
+    #[test]
     fn returning_card_gets_fresh_object_lifetime() {
         let player = Player::new(PlayerId::new(1));
         let mut state = GameState::new(0, &[player]).expect("valid state");
@@ -491,6 +615,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -567,6 +692,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add resolved");
 
@@ -586,6 +712,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("buff source");
 
@@ -640,6 +767,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add historical modifier");
 
@@ -696,6 +824,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -771,6 +900,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -792,6 +922,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("buff");
 
@@ -1165,6 +1296,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -1364,6 +1496,7 @@ mod tests {
             Duration::UntilConsumed,
             ApplicationMode::AppliedAtResolution,
             None,
+            PlayerId::new(1),
         );
         assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
         assert!(state.modifier_registry.characteristic.is_empty());
@@ -1388,6 +1521,7 @@ mod tests {
                     duration,
                     ApplicationMode::AppliedAtResolution,
                     None,
+                    PlayerId::new(1),
                 )
                 .expect("turn-sequenced duration is accepted");
         }
@@ -1413,6 +1547,7 @@ mod tests {
                 Duration::While(Box::new(condition)),
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("while durations are creatable");
 
@@ -1436,6 +1571,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -1830,6 +1966,7 @@ mod tests {
                 Duration::IndefiniteWhileSourceInPlay,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
         assert_eq!(state.modifier_registry.characteristic.len(), 1);
@@ -1874,6 +2011,7 @@ mod tests {
             Duration::ThisTurn,
             ApplicationMode::AppliedAtResolution,
             Some(EventId::new(999)),
+            PlayerId::new(1),
         );
         assert!(matches!(bogus, Err(GameStateError::UnknownEvent(_))));
 
@@ -1888,6 +2026,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 Some(recorded),
+                PlayerId::new(1),
             )
             .expect("recorded event is valid provenance");
 
@@ -1929,6 +2068,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
 
@@ -1987,6 +2127,7 @@ mod tests {
                 Duration::While(Box::new(condition)),
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add");
         let before = state.clone();
@@ -2360,6 +2501,7 @@ mod tests {
                 used_ink_cards: true,
                 used_ink_drop_counters: false,
             }),
+            play_option: None,
             challenge: None,
             subject_keywords: Vec::new(),
             turn_number: 1,
@@ -2384,6 +2526,7 @@ mod tests {
                 used_ink_cards: false,
                 used_ink_drop_counters: true,
             }),
+            play_option: None,
             challenge: None,
             subject_keywords: Vec::new(),
             turn_number: 1,
@@ -2686,6 +2829,7 @@ mod tests {
                 Duration::ThisTurn,
                 ApplicationMode::AppliedAtResolution,
                 Some(EventId::new(999)),
+                PlayerId::new(1),
             ),
             Err(GameStateError::UnknownEvent(_))
         ));
@@ -2696,6 +2840,7 @@ mod tests {
                 None,
                 Duration::ThisTurn,
                 Some(EventId::new(999)),
+                PlayerId::new(1),
             ),
             Err(GameStateError::UnknownEvent(_))
         ));

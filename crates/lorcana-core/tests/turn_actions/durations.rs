@@ -1,16 +1,21 @@
 //! Generated rule modifiers, floating triggers, and controller-aware durations.
 
 use crate::support::{
-    arrange_in_play, deal_to_hand, inkwell, machine, pending_bag_entry, player_ids,
+    arrange_in_play, character, deal_to_hand, inkwell, machine, pending_bag_entry, player_ids,
     quest_prevention_action, rejection,
 };
-use lorcana_core::expression::ability::Permission;
-use lorcana_core::expression::ability::TriggeredAbility;
-use lorcana_core::expression::effects::EffectExpr;
+use lorcana_core::expression::ability::{
+    AbilityExpr, AbilityId, ConditionTiming, Permission, TriggeredAbility,
+};
+use lorcana_core::expression::effects::{
+    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ValueTiming,
+};
 use lorcana_core::expression::keyword::{Keyword, KeywordKind};
 use lorcana_core::expression::values::{
-    Duration, EventKind, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+    Characteristic, ConditionExpr, Duration, EventKind, PlayerRef, Predicate, TriggerExpr,
+    UsagePolicy, ValueExpr, Zone,
 };
+use lorcana_core::schema::CardDefinition;
 use lorcana_core::state::Visibility;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
 
@@ -63,7 +68,7 @@ fn a_generated_challenge_prevention_is_checked_at_challenge_declaration() {
     machine.state_mut().exert_object(defender).expect("exert defender");
     machine
         .state_mut()
-        .add_rule_modifier(prevented, Permission::Challenge, None, Duration::ThisTurn, None)
+        .add_rule_modifier(prevented, Permission::Challenge, None, Duration::ThisTurn, None, p1)
         .expect("add challenge prevention");
 
     let rejected =
@@ -94,6 +99,7 @@ fn a_generated_ready_prevention_skips_only_the_configured_ready_step() {
             None,
             Duration::DuringNextTurnOfTargetController,
             None,
+            p1,
         )
         .expect("add ready prevention");
 
@@ -130,7 +136,7 @@ fn a_scoped_floating_quest_trigger_queues_each_matching_quest_and_ignores_oppone
         name: None,
         text: None,
         condition: None,
-        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+        condition_timing: ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::GainLore {
@@ -184,7 +190,7 @@ fn an_end_of_turn_generated_trigger_resolves_after_its_source_leaves_play() {
         name: None,
         text: None,
         condition: None,
-        condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+        condition_timing: ConditionTiming::AtTrigger,
         guard: None,
         resolution_condition: None,
         effect: EffectExpr::GainLore {
@@ -268,4 +274,65 @@ fn a_reckless_grant_during_the_targets_next_turn_is_inactive_now_active_next_tur
         !machine.state().has_keyword(target, KeywordKind::Reckless).expect("keyword after"),
         "the grant expires after the target controller's next turn"
     );
+}
+
+// ----------------------------------------------------------------------
+// Effect-controller duration anchoring (CR 3.2.1.3, CR 6.1.13)
+// ----------------------------------------------------------------------
+
+/// Dopey – Always Playful's shape: "Whenever an opponent's turn starts,
+/// this character gets +1 {S} until the start of your next turn."
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn dopey_always_playful() -> CardDefinition {
+    character(
+        "dopey-always-playful",
+        "Dopey",
+        "Always Playful",
+        3,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("always_playful").expect("ability id")),
+            trigger: TriggerExpr::StartOfTurn,
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: Some(ConditionExpr::Not(Box::new(ConditionExpr::Predicate(
+                Predicate::ControllerIsActive,
+            )))),
+            resolution_condition: None,
+            effect: EffectExpr::ApplyModifier {
+                target: ObjectRef::Source,
+                characteristic: ModifierCharacteristic::Strength,
+                amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+                operation: ModifierOperation::Add,
+                duration: Duration::UntilStartOfNextTurn(PlayerRef::You),
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    )
+}
+
+#[test]
+fn a_boost_granted_during_the_opponents_turn_expires_at_the_controllers_next_turn() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    let dopey = dopey_always_playful();
+    machine.state_mut().add_definition(dopey.clone());
+    let (_, dopey_object) = arrange_in_play(&mut machine, p1, &dopey);
+
+    // Turn 2 begins with the opponent active: the start-of-turn trigger
+    // queues for Dopey's controller and resolves from the bag.
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end first turn");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve boost");
+    let boosted = machine.state().effective_characteristic(dopey_object, Characteristic::Strength);
+    assert_eq!(boosted, Ok(3), "the boost applies during the opponent's turn");
+
+    // The controller's next turn begins at turn 3: the boost ends there
+    // (CR 3.2.1.3) instead of persisting through it.
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end second turn");
+    let after = machine.state().effective_characteristic(dopey_object, Characteristic::Strength);
+    assert_eq!(after, Ok(2), "the boost ended at the start of its controller's next turn");
 }

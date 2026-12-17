@@ -102,7 +102,7 @@ impl EffectCursor {
                 clauses,
                 next: 0,
                 completed_binding: None,
-                context,
+                context: context.clone(),
                 from_replacement: false,
             }],
             context,
@@ -131,8 +131,8 @@ impl EffectCursor {
         match self.frames.last() {
             Some(
                 EffectFrame::Sequence { context, .. } | EffectFrame::PerPlayer { context, .. },
-            ) => *context,
-            None => self.context,
+            ) => context.clone(),
+            None => self.context.clone(),
         }
     }
 
@@ -371,6 +371,13 @@ pub enum SelectionAction {
     GrantAbility {
         /// The ability to grant.
         ability: crate::expression::ability::AbilityId,
+        /// How long the grant lasts.
+        duration: crate::expression::values::Duration,
+    },
+    /// Permit the answered objects to take a normally-illegal action.
+    GrantPermission {
+        /// The permitted action.
+        grant: crate::expression::ability::PermissionGrant,
         /// How long the grant lasts.
         duration: crate::expression::values::Duration,
     },

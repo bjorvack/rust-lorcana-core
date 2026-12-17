@@ -116,11 +116,11 @@ fn candidates_for_query(
             "card query filter not supported by the payment planner",
         ));
     }
-    let owners: Vec<PlayerId> = match query.owner {
+    let owners: Vec<PlayerId> = match &query.owner {
         PlayerRef::You => vec![controller],
         PlayerRef::Opponent => state.players.opponents_of(controller)?,
         PlayerRef::Any => state.players.all().to_vec(),
-        PlayerRef::Iterated => {
+        PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
             return Err(GameStateError::UnsupportedValue(
                 "player reference not supported in card query",
             ))
@@ -220,7 +220,7 @@ fn object_exert_eligible(
 
 /// Resolves a player chooser that has no selection request of its own.
 fn resolve_chooser(
-    chooser: Chooser,
+    chooser: &Chooser,
     state: &GameState,
     ctx: &PaymentContext,
 ) -> Result<PlayerId, GameStateError> {
@@ -232,7 +232,7 @@ fn resolve_chooser(
             .first()
             .copied()
             .ok_or(GameStateError::InvalidMove("no opponent to resolve the chooser against")),
-        Chooser::Specific(PlayerRef::Any | PlayerRef::Iterated) => {
+        Chooser::Specific(PlayerRef::Any | PlayerRef::Iterated | PlayerRef::OwnerOf(_)) => {
             Err(GameStateError::UnsupportedValue(
                 "player chooser needs a selection request the cost does not carry",
             ))
@@ -475,7 +475,7 @@ fn plan_node(
             plan_counter_removal(state, counters, ctx, reservations)?
         }
         QuotedCost::LoseLore { player, amount } => {
-            let payer = resolve_chooser(*player, state, ctx)?;
+            let payer = resolve_chooser(player, state, ctx)?;
             let operations = vec![PaymentOperation::LoseLore { player: payer, amount: *amount }];
             NodePlan { operations, declared_ink: 0, quoted_ink: 0 }
         }

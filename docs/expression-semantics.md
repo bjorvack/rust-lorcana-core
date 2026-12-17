@@ -126,6 +126,17 @@ Therefore effect outcomes must expose both:
 - selected objects,
 - successfully affected objects.
 
+### References to a dissolved source
+
+Card queries can name `Source` (for example `exclude: Source`) while the
+source object no longer exists — a post-banishment trigger is the common
+case. When the referenced object has dissolved, the reference resolves to
+an empty card set, so an exclusion is vacuously satisfied and a positive
+filter matches nothing. The evaluation degrades to no-match rather than
+erroring because the printed ability still resolves; it just cannot see
+its former source. Scalar reads that have no sensible empty answer
+(`Stat`, `DamageOn`) keep failing loudly instead.
+
 ## Values
 
 A shared `ValueExpr` should be usable for costs, target quantities, damage, healing, draw counts, lore changes, and stat modifiers.
@@ -142,11 +153,17 @@ BoundValue(binding)
 ActualOutcome(effect, metric)
 EventCount(EventQuery)
 EventExists(EventQuery)
+ProposedEventAmount
 Add(a, b)
 Subtract(a, b)
 Max(a, b)
 Min(a, b)
 ```
+
+`ProposedEventAmount` reads the amount of the event a replacement is
+rewriting ("remove **that much** damage"). It exists only inside a
+replacement's rewrite while the proposed event is in scope; evaluation
+outside that scope fails loudly instead of reading a stale amount.
 
 ### Current, resolved-once, continuous, and historical values
 
@@ -200,6 +217,21 @@ enum ConditionExpr {
 The same idea supports card queries, static-ability conditions, target restrictions, duration conditions, and deck-building exceptions.
 
 However, not every “and” is a Boolean conjunction. Multiple trigger conditions can mean independent triggers rather than one compound event. See [`Trigger semantics`](#trigger-semantics).
+
+Two predicates read resolution-time context rather than persistent state:
+
+- `Predicate::ProposedEvent { kind, victim }` matches the event a
+  replacement is about to rewrite: the proposed kind plus, optionally, a
+  card query over the victim objects' top cards. It is replacement-only —
+  validation rejects it in triggered-ability conditions, duration
+  conditions, and guards, where no proposed event exists and a false
+  match would silently disable the clause.
+- `Predicate::InChallenge(ChallengeRole)` holds while the recorded
+  in-progress challenge names the evaluating source object in that role
+  (`Defender` for "while being challenged", `Challenger` for "while
+  challenging"). Without an active challenge, or when the source is not
+  the recorded participant, it is false; this is what lets a static
+  ability's condition follow the challenge window.
 
 ## Effects
 
@@ -396,12 +428,40 @@ Ward, Reckless, Rush, Bodyguard) reacts to it without a parallel system.
 Non-valued keyword duplicates deduplicate at query time; valued instances
 such as Challenger stack across copies (CR 8.1.2).
 
+`StaticModifier::GrantKeywords` grants several keywords from one printed
+ability — "gains Resist +1 and Ward" is one ability, not two — with each
+listed keyword applying exactly like a separate single-keyword grant. The
+list must be non-empty; splitting one printed static into several
+same-named abilities would trip the duplicate-name check.
+
+`StaticModifier::GrantAbility` is the continuous counterpart of the
+`GrantAbility` effect: while its source is in play and its condition
+holds, matching bearers may activate the named **activated** ability,
+resolved from the granting card's definition at activation time. The
+bearer set re-evaluates from current state at every query — no instances
+are created — so the grant tracks the board exactly like a keyword grant:
+a character that stops matching the target loses the ability the moment
+the static stops applying, and the grant ends with its source. The
+referenced ability is a **grant payload**: an activated ability with an
+explicit `id` and an empty printed `name`, marking it as something the
+card defines only so grants can carry it. A grant payload is never
+directly activatable: activating it on an object is legal exactly when an
+active static grant covers that object, so a card cannot exercise its own
+payload unless its own grant targets it.
+
 The modifier target is typed rather than name-shaped:
 `StaticTarget::Source` encodes “this character” as the source object
 itself, so two copies of the same card in play never buff each other
 through it; `StaticTarget::Query` is a zone query re-evaluated
 continuously, and combined with `exclude: Source` it encodes “your other
-characters”. Printed statics evaluate at query time: each copy applies
+characters”; `StaticTarget::AnyOf(Vec<CardQuery>)` matches when at least
+one sub-query matches, encoding disjunctions such as “Prince, Princess,
+King, or Queen characters” in one named static instead of several
+same-named ones (which would trip the duplicate-name check). Each
+sub-query stays AND-composed internally — ink, name, and other filters
+never OR across the list — and an empty any-of is a validation error
+because it could never match. Printed statics evaluate at query time:
+each copy applies
 exactly once, an opponent's objects are outside a `You` owner scope, and
 the modifier ceases the moment its source leaves play because only
 in-play sources are scanned.
@@ -453,12 +513,82 @@ kind reads event provenance rather than the card's current zone, so an
 action still matches after it leaves the Play zone for the discard.
 Songs are actions, so the `Action` filter includes them while the `Song`
 filter narrows to songs only. `filter` may additionally require printed
-classifications, a printed-name match, or a printed-cost comparison. Cost
+classifications, a printed-name match, a printed-cost comparison, or the
+named play option the play used (`PlayedCardFilter.play`, a
+`PlayOptionFilter` family: normal, Shift, Sing, free). The play option is
+recorded on the `PlayedCard` event as provenance (CR 4.3.2.2), so "if you
+used Shift to play them" is an event filter, not a payment query —
+`WasPaymentUsed(AlternateCost)` cannot distinguish Shift from Sing. Cost
 always means the definition's printed cost, never the amount paid after a
 payment modifier or free play ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4),
 [CR 4.3.5-4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)).
 `ObjectRef::TriggeringCard` lets the resolving effect use the played card
 identified by the event rather than the watching card.
+
+The same provenance backs a source-scoped condition:
+`Predicate::PlayedVia(PlayOptionFilter)` holds when the evaluating source
+object's own played-card event used an option of the filter family, and
+is false when the source has no recorded play. A card is played once per
+object lifetime, so the predicate reads the same answer at queue time and
+at resolution time; this encodes "if you used Shift to play **this**
+character" on a `ThisCardPlayed` trigger, where the triggering card and
+the source are the same object.
+
+Readying is a trigger too: `TriggerExpr::ObjectReadied { card, player }`
+matches an `ObjectReadied` event, which the Ready step records only for
+objects that actually transition from exerted to ready (CR 3.2.1.1) and
+which the `Ready` effect records under the same rule. The `player` scope
+compares the event's controller — the active player in the Ready step,
+the effect controller for an effect ready — relative to the watching
+controller, and the `card` filter accepts only `Source`/`ThisCard`; any
+other reference is a validation error because it could never match. The
+trigger queues at the Ready step's game-state check and resolves at the
+Set-step bag drain (CR 3.2.1.4, CR 3.2.2.3).
+
+Damage events are watchable: `TriggerExpr::CharacterDamaged { card,
+victim }` matches a `DamageDealt` event — challenge damage (CR 4.6.6) and
+effect damage both record it, and a deal fully reduced by Resist is still
+a deal (CR 8.8.2). The `victim` scope resolves against the damaged card's
+owner, not the event's controller, which names the damage source's
+controller; `None` matches any victim. `TriggerExpr::DamageRemoved {
+card, player }` matches a `DamageRemoved` event, whose controller is the
+removing effect's controller, so `PlayerRef::You` encodes "whenever you
+remove … damage".
+
+The two take different card filters. `CharacterDamaged` keeps the
+`Source`/`ThisCard`-only discipline of ready triggers: another reference
+could never match and is rejected at validation. `DamageRemoved` heals a
+card that is still in play, so it carries a full `CardQuery` — Grand
+Pabbie's "whenever you remove 1 or more damage from one of your
+characters" is `card: { zone: Play, owner: You, card_type: Character }`.
+The query's `owner` scope resolves against the healed card's owner and the
+remaining filters read the healed card's live state; validation requires
+the query to target the Play zone and scopes `player` like other trigger
+players. Removal against a character with no damage records no event and
+queues no trigger.
+
+Departure and zone-move events are watchable as well.
+`TriggerExpr::CardLeftPlay { card, player }` matches a `CardLeftPlay`
+event with the same scoping discipline as the damage triggers — the
+`card` filter accepts only `Source`/`ThisCard` — and the engine runs the
+leaves-play provenance scan for departures exactly like banishments, so a
+card's own "when he leaves play" ability queues even though the card is
+no longer in play when the scan runs. Departure provenance names the
+departed object for both whole-object moves and single-card effect moves,
+so the scan can find the leaving card's abilities.
+
+`TriggerExpr::CardMoved { from, to, filter }` watches zone changes by
+their origin and destination zones over both recorded zone-change kinds
+(`CardMoved`, and play-origin `CardLeftPlay` — a play-to-hand return is a
+departure in the event vocabulary). `None` means any zone; the
+`MovedCardFilter` narrows by the moved card's relation to the trigger's
+source (`Source`/`OtherThanSource` against the event source), its owner
+(read against the trigger controller), and its definition kind, so
+"whenever one of your other characters is returned to your hand from
+play" is `from: Play, to: Hand`, other-than-source, owner `You`, kind
+`Character`. Trigger scopes never see resolution bindings or per-player
+iteration, so `OwnerOf` and `Iterated` player references are validation
+errors in every trigger scope.
 
 Independent trigger clauses are separate trigger occurrences of one
 `TriggeredAbility`: `trigger` plus the entries of `triggers`. A John
@@ -672,8 +802,11 @@ Implementation decisions that refine the semantics above:
 
 - `PlayCards` plays bound cards through the shared payment algebra with
   typed `EffectPlayCost` modes and typed `EffectPlayRestrictions` (kind,
-  classifications, printed-cost bound, source zone) checked at the play
-  seam before any candidate moves; see
+  classifications, printed-cost bound, bound printed-cost ceiling, source
+  zone) checked at the play
+  seam before any candidate moves; `at_most_cost_of` caps a candidate's
+  printed cost at a bound card's printed cost, encoding "the same cost or
+  less" wordings whose ceiling is known only at resolution; see
   [costs and payments](costs-and-payments.md#effect-initiated-plays).
 - `CreatePaymentReduction` and static `PaymentReduction` modifiers adjust
   the quoted amount paid only, never the printed cost.
@@ -696,6 +829,53 @@ Implementation decisions that refine the semantics above:
   when they affected none.
 - An optional clause's outcome binds as a value: declined is `0`, chosen
   with no effect is `1`, resolved is `2`, so later clauses can read the
-  outcome through a value comparison.
+  outcome through a value comparison. Inside per-player iteration the
+  optional clause is offered to the **iterated** player — "each player may
+  draw a card" gives every player their own decision, and one player's
+  decline never decides for another.
 - Reference-derived name matching covers `AnyNameOf` (a bound card's
   any-name set), evaluated against the any-name sets of loaded definitions.
+- `ValueExpr::DamageOn { of }` reads the damage currently on referenced
+  in-play objects (source identities or card bindings), summed; every
+  referenced card must be in play or evaluation fails loudly. It is a
+  value, not a `Characteristic` — damage is never modified through the
+  modifier algebra — and works in effect amounts ("draw cards equal to the
+  damage on chosen character") and static amounts ("+1 {L} for each 1
+  damage on him", recalculated continuously).
+- `EventQuery::CountKindPlayedThisTurn { kind }` counts the controller's
+  plays of one card kind this turn, one count per play event, reading the
+  played definition from event provenance. Combined with a
+  `ValueComparison >= n` condition at trigger time it gates wordings such
+  as "whenever you play a second action in a turn": a character play
+  never advances an action count.
+- `PlayerRef::OwnerOf(binding)` names the owner of the single card a
+  binding holds, for effect player scopes ("its player draws a card").
+  The binding must hold exactly one card — anything else would guess a
+  player and fails loudly instead. Trigger scopes reject it (they resolve
+  before bindings exist); card queries reject it because a zone query
+  spans zones.
+- `EffectExpr::GrantPermission { target, grant, duration }` permits a
+  normally-illegal action while active — the counterpart of prevention,
+  and like it a typed primitive rather than a flag on an amount.
+  `PermissionGrant::ChallengeReadyCharacters` waives the
+  exerted-defender requirement (CR 4.6.4.2) for the bearer's challenges,
+  including the Bodyguard limiter's view of what is challengeable.
+  Prevention stays supreme (CR 1.2.2): grants live in their own registry
+  and never flow through the prevention checks.
+- `EffectExpr::DrawCardOwners { of, count }` draws for the owners of
+  referenced cards, in ascending card order, for wordings that bind
+  several cards and send each one's player a draw.
+- `EffectExpr::PlayCards` names its source zone through
+  `EffectPlayRestrictions.source_zone` (default: the hand) and carries an
+  `enter_exerted` flag for printed "they enter play exerted" wordings; a
+  deck-top play validates the candidate against the declared zone before
+  paying, records the same play provenance as a hand play, and an action
+  played this way still resolves as nested work and moves to the discard.
+- `EffectExpr::CreateTrigger` carries `carry_bindings`: named bindings
+  snapshotted at creation, stored on the generated effect, copied into
+  the queued trigger's context, and seeded into the resolving context at
+  resolution — so a delayed "at the end of the turn, banish them" acts on
+  the cards bound earlier in the turn even though the creating resolution
+  finished long before. Every carried name must be established by an
+  earlier clause (validation enforces it), and queue-time guards evaluate
+  without the snapshot (only the carried effect resolves with it).

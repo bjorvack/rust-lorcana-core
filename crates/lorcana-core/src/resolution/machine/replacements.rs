@@ -2,6 +2,7 @@
 //! the scheduled passes that expire and rewrite work between effects.
 
 use super::Resolver;
+use crate::expression::effects::{AmountSpec, EffectExpr, ObjectTarget};
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{Characteristic, ConditionExpr, EventKind, Zone};
 use crate::resolution::error::ResolutionError;
@@ -65,8 +66,19 @@ impl Resolver {
             if self.applied_replacements.contains(&replacement.id) {
                 continue;
             }
-            let scope = EvalScope::state_only(context.source, context.source, context.controller)
-                .with_resolution(&self.context);
+            // CR 6.5: the replacement is the ability whose condition it is,
+            // so player- and source-relative reads ("a character of yours",
+            // "while this character is …") resolve against the
+            // replacement's own controller and source — never the
+            // proposing effect's, which for damage names the damage
+            // source's controller.
+            let scope = EvalScope::state_only(
+                replacement.source,
+                replacement.source,
+                replacement.controller,
+            )
+            .with_resolution(&self.context)
+            .with_proposed_event(self.proposed_event.as_ref());
             let applies = state.evaluate_condition_with(&replacement.applies_to, &scope)?;
             if !applies {
                 continue;
@@ -80,12 +92,67 @@ impl Resolver {
         Ok(applicable)
     }
 
+    /// Whether one replacement's `applies_to` holds for `facts`, evaluated
+    /// against the replacement's own controller and source. The turn
+    /// machine's challenge-damage checkpoint uses this outside any
+    /// resolver; the same evaluation rules as
+    /// [`Resolver::applicable_replacements`] apply, minus resolution
+    /// bindings (a proposed-event condition never reads them — a
+    /// binding-reading condition fails loudly here as it does at cost
+    /// quotation).
+    pub(crate) fn replacement_applies_to_facts(
+        state: &GameState,
+        replacement: &crate::state::game::ReplacementEffect,
+        facts: &crate::state::ProposedEventFacts,
+    ) -> Result<bool, ResolutionError> {
+        let scope =
+            EvalScope::state_only(replacement.source, replacement.source, replacement.controller)
+                .with_proposed_event(Some(facts));
+        Ok(state.evaluate_condition_with(&replacement.applies_to, &scope)?)
+    }
+
+    /// The facts of the event node `clause` would produce, for
+    /// proposed-event predicates and the rewrite's proposed amount (CR 6.5).
+    /// Only damage-shaped clauses over referenced targets propose facts: a
+    /// selection resolves interactively through its own choice work, so
+    /// there is nothing to predict, and other clauses record no
+    /// damage-shaped event.
+    pub(super) fn proposed_event_facts(
+        &self,
+        clause: Option<&EffectExpr>,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<Option<crate::state::ProposedEventFacts>, ResolutionError> {
+        let Some(clause) = clause else { return Ok(None) };
+        let (kind, target, amount) = match clause {
+            // Every printed damage effect deals damage; removal proposes
+            // its own event kind.
+            EffectExpr::DealDamage { target, amount, .. }
+            | EffectExpr::PutDamage { target, amount, .. } => {
+                (EventKind::DamageDealt, target, amount)
+            }
+            EffectExpr::RemoveDamage { target, amount, .. } => {
+                (EventKind::DamageRemoved, target, amount)
+            }
+            _ => return Ok(None),
+        };
+        let ObjectTarget::Referenced(_) = target else { return Ok(None) };
+        let victims = self.resolve_object_target(target, context, state)?;
+        let amount = match amount {
+            AmountSpec::Exactly(expr) => Some(self.evaluate_value(expr, context, state)?),
+            // An up-to amount is chosen interactively; no determined number
+            // exists for the rewrite to read.
+            AmountSpec::UpTo(_) => None,
+        };
+        Ok(Some(crate::state::ProposedEventFacts { kind, victims, amount }))
+    }
+
     /// Applies the chosen replacement to the node being proposed: the
     /// rewriting clause becomes the node, the replacement is consumed for
-    /// this node so duplicates cannot stack, and the instance is spent so
-    /// it rewrites exactly one node — sibling clauses continue as
-    /// originally defined. Event-shape predicates that let one instance
-    /// rewrite every matching event land with richer event descriptions.
+    /// this node so duplicates cannot stack, the instance is spent so it
+    /// rewrites exactly one node — sibling clauses continue as originally
+    /// defined — and the rewrite resolves against the proposed event's
+    /// facts so expressions such as the proposed amount resolve.
     pub(super) fn apply_node_replacement(
         &mut self,
         replacement_id: crate::state::EffectInstanceId,
@@ -97,7 +164,14 @@ impl Resolver {
         };
         let rewrite = replacement.effect.clone();
         self.applied_replacements.insert(replacement_id);
-        let context = cursor.top_context();
+        let mut context = cursor.top_context();
+        // The rewrite is the replacement ability's effect: source-relative
+        // references ("this character") read the replacement's own source,
+        // not the rewritten clause's.
+        if let Some(source) = replacement.source {
+            context.source = Some(source);
+        }
+        context.proposed_event = self.proposed_event.take();
         cursor.frames.push(EffectFrame::Sequence {
             clauses: vec![rewrite],
             next: 0,

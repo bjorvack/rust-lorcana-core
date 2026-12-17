@@ -11,6 +11,22 @@ mod query;
 use super::context::ResolutionContext;
 use super::game::GameStateError;
 use super::id::{ModifierId, ObjectInstanceId, PlayerId};
+use crate::expression::values::EventKind;
+
+/// The facts of the event node a replacement is about to rewrite, derived
+/// from the clause itself at the proposal checkpoint (CR 6.5). Only
+/// damage-shaped clauses carry facts today; other clauses propose no facts
+/// and proposed-event expressions do not apply to them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProposedEventFacts {
+    /// The kind of event the clause would record.
+    pub kind: EventKind,
+    /// The objects the event would affect, in clause order.
+    pub victims: Vec<ObjectInstanceId>,
+    /// The amount the clause would apply, when it is a determined number.
+    /// Up-to amounts are chosen interactively and propose none.
+    pub amount: Option<i64>,
+}
 
 /// The scope a value or condition is evaluated in: the referenced objects,
 /// the controller, the modifiers excluded from the calculation, and the
@@ -39,6 +55,9 @@ pub struct EvalScope<'a> {
     /// The player a per-player clause is currently resolving for, when the
     /// evaluation runs inside per-player iteration.
     pub iterated: Option<PlayerId>,
+    /// The event node a replacement is about to rewrite, when the
+    /// evaluation runs in the replacement pipeline or a rewrite clause.
+    pub proposed_event: Option<&'a ProposedEventFacts>,
 }
 
 impl<'a> EvalScope<'a> {
@@ -56,6 +75,7 @@ impl<'a> EvalScope<'a> {
             depth: 0,
             resolution: None,
             iterated: None,
+            proposed_event: None,
         }
     }
 
@@ -80,6 +100,15 @@ impl<'a> EvalScope<'a> {
     /// The same scope at a deeper characteristic-evaluation depth.
     pub(crate) fn with_depth(mut self, depth: usize) -> Self {
         self.depth = depth;
+        self
+    }
+
+    /// The same scope with the facts of the proposed event attached.
+    pub(crate) fn with_proposed_event(
+        mut self,
+        proposed_event: Option<&'a ProposedEventFacts>,
+    ) -> Self {
+        self.proposed_event = proposed_event;
         self
     }
 

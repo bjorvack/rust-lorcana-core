@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::expression::ability::AbilityId;
+use crate::expression::cost::PlayOptionKind;
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{Characteristic, EventKind, Zone};
 use crate::schema::CardDefinitionId;
@@ -32,14 +33,9 @@ pub enum EventCause {
 }
 
 /// A participant's role in a challenge: the challenging character or the
-/// character being challenged (CR 4.6.1).
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum ChallengeRole {
-    /// The character declared as challenging.
-    Challenger,
-    /// The character being challenged.
-    Defender,
-}
+/// character being challenged (CR 4.6.1). Re-exported from the expression
+/// layer, where conditions and triggers name it.
+pub use crate::expression::values::ChallengeRole;
 
 /// Provenance of challenge damage a victim took since the last game state
 /// check, and of a banishment that damage caused (CR 1.8.1.4). Objects
@@ -83,6 +79,11 @@ pub struct EventRecord {
     pub effect: Option<EffectInstanceId>,
     /// Payment provenance when the event was caused by a cost.
     pub payment: Option<PaymentProvenance>,
+    /// The named play option a play used, when the event is a card play
+    /// (CR 4.3.2.2): the announced option for a turn action, the cost mode
+    /// for an effect-initiated play, and `None` for an unnamed configured
+    /// alternate cost. `None` for every other event kind.
+    pub play_option: Option<PlayOptionKind>,
     /// Challenge provenance when the event is a banishment caused by
     /// challenge damage (CR 1.8.1.4); empty for every other event.
     pub challenge: Option<ChallengeDamageMark>,

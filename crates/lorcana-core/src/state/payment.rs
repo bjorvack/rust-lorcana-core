@@ -285,15 +285,16 @@ impl GameState {
         if location.zone != query.zone {
             return Ok(false);
         }
-        let owner_matches = match query.owner {
+        let owner_matches = match &query.owner {
             crate::expression::values::PlayerRef::You => location.owner == source_controller,
             crate::expression::values::PlayerRef::Opponent => {
                 self.players.opponents_of(source_controller)?.contains(&location.owner)
             }
             crate::expression::values::PlayerRef::Any => true,
-            crate::expression::values::PlayerRef::Iterated => {
+            crate::expression::values::PlayerRef::Iterated
+            | crate::expression::values::PlayerRef::OwnerOf(_) => {
                 return Err(GameStateError::UnsupportedValue(
-                    "iterated player in a payment reduction query",
+                    "binding and iterated players are not valid in a payment reduction query",
                 ));
             }
         };
@@ -363,7 +364,7 @@ impl GameState {
             }),
             CostExpr::RemoveCounters(counters) => Ok(QuotedCost::RemoveCounters(counters.clone())),
             CostExpr::LoseLore { player, amount } => {
-                Ok(QuotedCost::LoseLore { player: *player, amount: amount_of(amount)? })
+                Ok(QuotedCost::LoseLore { player: player.clone(), amount: amount_of(amount)? })
             }
         }
     }

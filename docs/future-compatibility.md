@@ -79,6 +79,8 @@ Later requirements include:
 - duo shift,
 - combo shift,
 - temporary shift,
+- potato shift,
+- combined Shift variants fulfilling all their conditions together (CR 8.10.9),
 - shift onto non-characters,
 - effects that override valid shift targets.
 
@@ -102,6 +104,17 @@ Requirements:
 - cards underneath become visible and gain destination state when the stack moves.
 
 See [`engine-model.md`](engine-model.md#stacks).
+
+## Boost
+
+Boost is an official keyword (CR 2.3.0 §8.4) that no implemented set uses yet. Its cards must slot into the existing model without new fundamentals:
+
+- Boost N {I} puts the top card of the deck facedown under the card, once per turn, at any time the player could use an activated ability (CR 8.4.1). The keyword represents a sequential effect with a specified duration — not an activated-ability instance and not a bag trigger.
+- No player may look at the facedown card, including its owner (CR 8.4.2).
+- A card under another card is not in play, and putting it there with Boost does not count as playing that card (CR 8.4.3) — so play triggers and play-option recording must not fire for it.
+- Prerequisites from the card-stacks model above: an evaluated cards-under reference (the parsed `CardsUnder` reference is rejected as unsupported today) and stack-position/visibility query constraints.
+
+The official Boost rules are in the [Comprehensive Rules 2.3.0](https://lorcana.gg/rules/comprehensive-rules/#r-8-4).
 
 ## Effects
 

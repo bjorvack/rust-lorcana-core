@@ -50,7 +50,7 @@ impl GameState {
                 self.evaluate_condition_with(condition, &scope)
             }
             Duration::UntilStartOfNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 let next = self.next_turn_of(target, modifier.generation_turn)?;
                 // The effect ends during the Start-of-Turn Phase of the
                 // referenced player's next turn (CR 3.2.1.3); at phase
@@ -59,7 +59,7 @@ impl GameState {
                     || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
             }
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -104,7 +104,7 @@ impl GameState {
         match &modifier.duration {
             Duration::ThisTurn => Ok(modifier.generation_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -155,13 +155,13 @@ impl GameState {
                 self.evaluate_condition_with(condition, &scope)
             }
             Duration::UntilStartOfNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 let next = self.next_turn_of(target, modifier.generation_turn)?;
                 Ok(self.turn.number < next
                     || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
             }
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -204,7 +204,7 @@ impl GameState {
         match &modifier.duration {
             Duration::ThisTurn => Ok(modifier.generation_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, modifier.controller)?;
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -221,6 +221,104 @@ impl GameState {
             | Duration::UntilEvent(_) => Ok(!self.is_rule_modifier_active(modifier)?),
             Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
                 "duration requires consumption tracking not modeled for rule modifiers",
+            )),
+        }
+    }
+
+    /// Whether a permission modifier currently applies. Duration semantics
+    /// match rule modifiers; a permission is the grant-side counterpart of
+    /// a prevention.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_permission_modifier_active(
+        &self,
+        modifier: &crate::state::modifier::PermissionModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            Duration::IndefiniteWhileSourceInPlay => Ok(match modifier.source {
+                Some(effect_id) => match self.durations.generated.get(&effect_id) {
+                    Some(effect) => match effect.source {
+                        Some(object_id) => self.objects.contains_key(&object_id),
+                        None => true,
+                    },
+                    None => false,
+                },
+                None => true,
+            }),
+            Duration::ThisTurn => Ok(modifier.generation_turn == self.turn.number),
+            Duration::While(condition) => {
+                let scope = EvalScope::state_only(None, Some(modifier.target), modifier.controller);
+                self.evaluate_condition_with(condition, &scope)
+            }
+            Duration::UntilStartOfNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
+                let next = self.next_turn_of(target, modifier.generation_turn)?;
+                Ok(self.turn.number < next
+                    || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
+            }
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number == self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::UntilEvent(query) => {
+                let watermark = match modifier.generation_event {
+                    Some(event_id) => {
+                        self.events.log.iter().find(|event| event.id == event_id).map_or(
+                            (modifier.generation_turn, modifier.generation_sequence),
+                            |event| (event.turn_number, event.sequence),
+                        )
+                    }
+                    None => (modifier.generation_turn, modifier.generation_sequence),
+                };
+                Ok(!self.event_occurs_after(query, modifier.controller, watermark)?)
+            }
+            Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for permission modifiers",
+            )),
+        }
+    }
+
+    /// Whether a permission modifier's duration has ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError::UnsupportedValue`] when the duration cannot
+    /// be evaluated in the current engine state.
+    pub(crate) fn is_permission_modifier_expired(
+        &self,
+        modifier: &crate::state::modifier::PermissionModifier,
+    ) -> Result<bool, GameStateError> {
+        match &modifier.duration {
+            Duration::ThisTurn => Ok(modifier.generation_turn != self.turn.number),
+            Duration::DuringNextTurn(player_ref) => {
+                let target = self.resolve_duration_player(player_ref, modifier.controller)?;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::DuringNextTurnOfTargetController => {
+                let target = self
+                    .objects
+                    .get(&modifier.target)
+                    .ok_or(GameStateError::UnknownObject(modifier.target))?
+                    .controller;
+                Ok(self.turn.number > self.next_turn_of(target, modifier.generation_turn)?)
+            }
+            Duration::IndefiniteWhileSourceInPlay
+            | Duration::While(_)
+            | Duration::UntilStartOfNextTurn(_)
+            | Duration::UntilEvent(_) => Ok(!self.is_permission_modifier_active(modifier)?),
+            Duration::UntilConsumed => Err(GameStateError::UnsupportedValue(
+                "duration requires consumption tracking not modeled for permission modifiers",
             )),
         }
     }
@@ -251,7 +349,7 @@ impl GameState {
                 self.evaluate_condition_with(condition, &scope)
             }
             Duration::UntilStartOfNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, grant.controller)?;
+                let target = self.resolve_duration_player(player_ref, grant.controller)?;
                 let next = self.next_turn_of(target, grant.created_turn)?;
                 // The grant ends during the Start-of-Turn Phase of the
                 // referenced player's next turn (CR 3.2.1.3); at phase
@@ -260,7 +358,7 @@ impl GameState {
                     || (self.turn.number == next && self.turn.phase == TurnPhase::StartOfTurn))
             }
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, grant.controller)?;
+                let target = self.resolve_duration_player(player_ref, grant.controller)?;
                 Ok(self.turn.number == self.next_turn_of(target, grant.created_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -311,7 +409,7 @@ impl GameState {
         match &grant.duration {
             Duration::ThisTurn => Ok(grant.created_turn != self.turn.number),
             Duration::DuringNextTurn(player_ref) => {
-                let target = self.resolve_duration_player(*player_ref, grant.controller)?;
+                let target = self.resolve_duration_player(player_ref, grant.controller)?;
                 Ok(self.turn.number > self.next_turn_of(target, grant.created_turn)?)
             }
             Duration::DuringNextTurnOfTargetController => {
@@ -500,12 +598,27 @@ impl GameState {
                         Ok(self.players.opponents_of(controller)?.contains(&event.controller))
                     }
                     PlayerRef::Any => Ok(true),
-                    PlayerRef::Iterated => Err(GameStateError::UnsupportedValue(
-                        "player reference not supported in event query",
-                    )),
+                    PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
+                        Err(GameStateError::UnsupportedValue(
+                            "player reference not supported in event query",
+                        ))
+                    }
                 }
             }
             EventQuery::DidControllerPlayKindThisTurn { kind } => {
+                if event.kind != EventKind::PlayedCard
+                    || event.turn_number != self.turn.number
+                    || event.controller != controller
+                {
+                    return Ok(false);
+                }
+                Ok(event.affected_cards.iter().any(|card_id| {
+                    self.instances
+                        .get(card_id)
+                        .is_some_and(|instance| self.kind_matches(&instance.definition_id, *kind))
+                }))
+            }
+            EventQuery::CountKindPlayedThisTurn { kind } => {
                 if event.kind != EventKind::PlayedCard
                     || event.turn_number != self.turn.number
                     || event.controller != controller
@@ -658,6 +771,7 @@ mod tests {
                 Duration::IndefiniteWhileSourceInPlay,
                 ApplicationMode::AppliedAtResolution,
                 None,
+                PlayerId::new(1),
             )
             .expect("add modifier");
         let modifier = state.modifier_registry.characteristic.get(&id).cloned().expect("stored");
@@ -727,6 +841,7 @@ mod tests {
                 Some(effect),
                 Duration::IndefiniteWhileSourceInPlay,
                 None,
+                PlayerId::new(1),
             )
             .expect("add rule modifier");
         let modifier = state.modifier_registry.rule.get(&id).cloned().expect("stored");
@@ -747,6 +862,7 @@ mod tests {
                 None,
                 Duration::IndefiniteWhileSourceInPlay,
                 None,
+                PlayerId::new(1),
             )
             .expect("add sourceless rule modifier");
         assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
@@ -814,6 +930,7 @@ mod tests {
                 None,
                 Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
                 None,
+                PlayerId::new(1),
             )
             .expect("add rule modifier");
         assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
@@ -889,6 +1006,7 @@ mod tests {
                 None,
                 Duration::DuringNextTurnOfTargetController,
                 None,
+                PlayerId::new(1),
             )
             .expect("add rule modifier");
         state

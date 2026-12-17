@@ -3,7 +3,7 @@
 
 use super::PaymentFlow;
 use super::Resolver;
-use crate::expression::cost::{CostExpr, Placement};
+use crate::expression::cost::{CostExpr, Placement, PlayOptionKind};
 use crate::expression::effects::{
     AmountSpec, DestinationOwner, EffectExpr, EffectPlayCost, ModifierCharacteristic, ObjectTarget,
     RevealSource, ValueTiming,
@@ -18,9 +18,49 @@ use crate::resolution::step::{DamageDelivery, EffectCursor, ResolutionStep, Sele
 use crate::state::events::EventCause;
 use crate::state::planner::{pay_cost, DeterministicChoices, PaymentChoices, PaymentContext};
 use crate::state::queue::EffectContext;
-use crate::state::{
-    Binding, CardInstanceId, GameState, ObjectInstanceId, PlayerId, ResolutionContext, Visibility,
-};
+use crate::state::{Binding, CardInstanceId, GameState, ObjectInstanceId, PlayerId, Visibility};
+
+/// Resolves a granted ability's full body from the granting card's
+/// definition. The payload travels on the ability instance so the grant
+/// keeps resolving after the granter leaves play. A named ability the
+/// granting card does not define is a data error: grants are data, and
+/// resolving one to a no-op would hide the gap.
+fn granted_ability_payload(
+    ability: &crate::expression::ability::AbilityId,
+    context: &EffectContext,
+    state: &GameState,
+) -> Result<crate::expression::ability::AbilityExpr, ResolutionError> {
+    use crate::expression::ability::{effective_ability_id, AbilityExpr};
+    let Some(source) = context.source else {
+        return Err(ResolutionError::Unsupported(
+            "grant ability has no source card to resolve the granted ability from",
+        ));
+    };
+    let Some(definition) = state.definition_of_object(source) else {
+        return Err(ResolutionError::Unsupported("grant ability source has no card definition"));
+    };
+    for expr in &definition.abilities {
+        let named = match expr {
+            AbilityExpr::Triggered(triggered) => {
+                effective_ability_id(triggered.id.as_ref(), triggered.name.as_deref())
+            }
+            AbilityExpr::Activated(activated) => {
+                effective_ability_id(Some(&activated.id), activated.name.as_deref())
+            }
+            AbilityExpr::Static(static_ability) => {
+                effective_ability_id(static_ability.id.as_ref(), static_ability.name.as_deref())
+            }
+            AbilityExpr::Replacement(replacement) => {
+                effective_ability_id(replacement.id.as_ref(), replacement.name.as_deref())
+            }
+            AbilityExpr::Unencoded { .. } => None,
+        };
+        if named.as_ref() == Some(ability) {
+            return Ok(expr.clone());
+        }
+    }
+    Err(ResolutionError::Unsupported("granted ability is not defined on the granting card"))
+}
 
 impl Resolver {
     /// Moves the answered cards to the destination zone, recording events.
@@ -106,6 +146,14 @@ impl Resolver {
             }
         };
         let controller = if destination == Zone::Play { Some(context.controller) } else { None };
+        // The departure provenance names the departed object, matching
+        // whole-object moves, so a leaving card's abilities are findable
+        // after the move removed the object (CR 1.8.2 scan).
+        let departed = if origin.map(|l| l.zone) == Some(Zone::Play) {
+            state.object_for_instance(card)
+        } else {
+            None
+        };
         state.move_card(card, destination, owner, visibility, controller)?;
         if destination == Zone::Inkwell && enter_exerted {
             state.set_ink_ready_in_place(card, false)?;
@@ -116,10 +164,20 @@ impl Resolver {
             _ => EventKind::CardMoved,
         };
         // A play's event provenance names the in-play object created for
-        // the card, matching command-driven plays.
+        // the card, matching command-driven plays; a departure names the
+        // departed object. Zone moves carry their origin and destination
+        // so moved-card triggers can scope the move.
         let event_source =
-            if destination == Zone::Play { state.object_for_instance(card) } else { None };
-        Self::record_card_event(state, kind, context, event_source, &[card])?;
+            if destination == Zone::Play { state.object_for_instance(card) } else { departed };
+        let destination_location = Some(crate::state::ZoneLocation { zone: destination, owner });
+        Self::record_card_event(
+            state,
+            kind,
+            context,
+            event_source,
+            &[card],
+            Some((origin, destination_location)),
+        )?;
         Ok(())
     }
 
@@ -133,7 +191,14 @@ impl Resolver {
             let Some(instance) = state.instances.get(card) else { continue };
             let owner = instance.owner;
             state.move_card(*card, Zone::Discard, owner, Visibility::FaceUp, None)?;
-            Self::record_card_event(state, EventKind::CardDiscarded, context, None, &[*card])?;
+            Self::record_card_event(
+                state,
+                EventKind::CardDiscarded,
+                context,
+                None,
+                &[*card],
+                None,
+            )?;
         }
         Ok(())
     }
@@ -217,6 +282,7 @@ impl Resolver {
                     None,
                     duration.clone(),
                     context.generation_event,
+                    context.controller,
                 )?;
             }
             return Ok(());
@@ -270,12 +336,16 @@ impl Resolver {
                 duration.clone(),
                 crate::state::ApplicationMode::AppliedAtResolution,
                 context.generation_event,
+                context.controller,
             )?;
         }
         Ok(())
     }
 
-    /// Grants a complete named ability to the resolved objects.
+    /// Grants a complete named ability to the resolved objects. The
+    /// granting card's definition supplies the granted ability's full
+    /// definition, which travels on the ability instance so the grant keeps
+    /// resolving after the granter leaves play.
     pub(super) fn grant_ability_to_objects(
         objects: Vec<ObjectInstanceId>,
         ability: &crate::expression::ability::AbilityId,
@@ -283,19 +353,26 @@ impl Resolver {
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
+        let payload = granted_ability_payload(ability, context, state)?;
         for object in objects {
             if !state.objects.contains_key(&object) {
                 continue;
             }
-            state.create_ability_instance(object, ability.clone(), context.controller)?;
             // The grant's duration is tracked as a generated effect so the
             // duration work (task 4.1) can expire it.
-            state.create_generated_effect(
+            let grant_effect = state.create_generated_effect(
                 Some(object),
                 context.controller,
                 duration.clone(),
                 None,
                 context.generation_event,
+            )?;
+            state.create_granted_ability_instance(
+                object,
+                ability.clone(),
+                payload.clone(),
+                context.controller,
+                grant_effect,
             )?;
         }
         Ok(())
@@ -464,14 +541,18 @@ impl Resolver {
         Ok(())
     }
 
-    /// Readies the selected objects, recording one event per readied object.
+    /// Readies the selected objects, recording one event per object that
+    /// actually transitions from exerted to ready — the Ready step readies
+    /// only not-ready objects (CR 3.2.1.1), and readying an already-ready
+    /// object is no readying.
     pub(super) fn ready_selected_objects(
         cards: &[CardInstanceId],
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
         for object in Self::objects_of_cards(cards, state) {
-            if state.objects.contains_key(&object) && state.ready_object(object).is_ok() {
+            let exerted = state.objects.get(&object).is_some_and(|object| !object.ready);
+            if exerted && state.ready_object(object).is_ok() {
                 Self::record_event(state, EventKind::ObjectReadied, context, &[object], &[])?;
             }
         }
@@ -556,9 +637,9 @@ impl Resolver {
     /// Looks at cards from a source, privately known to the chooser, and
     /// returns them for binding.
     pub(super) fn look_at_cards(
+        &self,
         from: &RevealSource,
         quantity: Quantity,
-        resolution: &ResolutionContext,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<Vec<CardInstanceId>, ResolutionError> {
@@ -569,17 +650,17 @@ impl Resolver {
         };
         let mut cards: Vec<CardInstanceId> = match from {
             RevealSource::TopOfDeck { count, owner } => {
-                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let owner_player = self.resolve_player(owner.clone(), context, state)?;
                 let deck = state.zones.cards_in_zone(Zone::Deck, owner_player)?;
                 let count = usize::try_from(*count).unwrap_or(usize::MAX).min(deck.len());
                 deck[deck.len() - count..].to_vec()
             }
-            RevealSource::Group(name) => match resolution.binding(name) {
+            RevealSource::Group(name) => match self.context.binding(name) {
                 Some(Binding::Cards(cards)) => cards.iter().copied().collect(),
                 _ => return Err(ResolutionError::UnknownBinding(name.clone())),
             },
             RevealSource::Zone { zone, owner } => {
-                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let owner_player = self.resolve_player(owner.clone(), context, state)?;
                 state
                     .zones
                     .cards_in_zone(*zone, owner_player)?
@@ -607,7 +688,7 @@ impl Resolver {
     ) -> Result<Vec<CardInstanceId>, ResolutionError> {
         let cards: Vec<CardInstanceId> = match from {
             RevealSource::Zone { zone, owner } => {
-                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let owner_player = self.resolve_player(owner.clone(), context, state)?;
                 state
                     .zones
                     .cards_in_zone(*zone, owner_player)
@@ -615,7 +696,7 @@ impl Resolver {
                     .to_vec()
             }
             RevealSource::TopOfDeck { count, owner } => {
-                let owner_player = Self::resolve_player(*owner, context, state)?;
+                let owner_player = self.resolve_player(owner.clone(), context, state)?;
                 let deck = state
                     .zones
                     .cards_in_zone(Zone::Deck, owner_player)
@@ -637,7 +718,7 @@ impl Resolver {
         }
         // Reveals are observable: the provenance event lists exactly the
         // cards that became known, while private looks record nothing.
-        Self::record_card_event(state, EventKind::CardRevealed, context, None, &cards)?;
+        Self::record_card_event(state, EventKind::CardRevealed, context, None, &cards, None)?;
         Ok(cards)
     }
 
@@ -647,23 +728,23 @@ impl Resolver {
     /// candidate is validated against the play's typed restrictions before
     /// any candidate pays or moves, so a refused candidate never leaves a
     /// partial play behind (CR 1.5.5.3).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parameters mirror the play expression's fields"
+    )]
     pub(super) fn play_cards_for_effect(
         &mut self,
         reference: &ReferenceExpr,
         player: PlayerRef,
         play_cost: &EffectPlayCost,
         restrictions: &crate::expression::effects::EffectPlayRestrictions,
+        enter_exerted: bool,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
-        let player = Self::resolve_player(player, context, state)?;
+        let player = self.resolve_player(player, context, state)?;
         let cards = self.resolve_reference_cards(reference, context, state)?;
         let source_zone = restrictions.source_zone.unwrap_or(Zone::Hand);
-        if source_zone != Zone::Hand {
-            return Err(ResolutionError::Unsupported(
-                "effect-initiated plays from zones other than the hand are not implemented",
-            ));
-        }
         let mut resolved = Vec::with_capacity(cards.len());
         for card in cards {
             let (definition_id, owner, location) = {
@@ -680,7 +761,7 @@ impl Resolver {
             };
             if location.zone != source_zone || location.owner != player {
                 return Err(ResolutionError::Unsupported(
-                    "effect-initiated plays currently require the referenced card in its player's hand",
+                    "effect-initiated plays require the referenced card in the playing player's source zone",
                 ));
             }
             let definition = state
@@ -692,7 +773,7 @@ impl Resolver {
                     ))
                 })?
                 .clone();
-            Self::check_play_restrictions(card, &definition, restrictions)?;
+            self.check_play_restrictions(card, &definition, restrictions, state)?;
             resolved.push((card, owner, location, definition));
         }
         for (card, owner, location, definition) in resolved {
@@ -702,6 +783,7 @@ impl Resolver {
                 location,
                 &definition,
                 play_cost,
+                enter_exerted,
                 player,
                 context,
                 state,
@@ -712,7 +794,10 @@ impl Resolver {
 
     /// Pays for, moves, and announces one already-validated candidate, and
     /// schedules an action's effect as nested work.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parameters mirror the played card's validation and provenance inputs"
+    )]
     fn play_one_card_for_effect(
         &mut self,
         card: CardInstanceId,
@@ -720,6 +805,7 @@ impl Resolver {
         location: crate::state::ZoneLocation,
         definition: &crate::schema::CardDefinition,
         play_cost: &EffectPlayCost,
+        enter_exerted: bool,
         player: PlayerId,
         context: &EffectContext,
         state: &mut GameState,
@@ -742,6 +828,9 @@ impl Resolver {
             if let Some(object_id) = object {
                 if let Some(object) = state.objects.get_mut(&object_id) {
                     object.drying = true;
+                    if enter_exerted {
+                        object.ready = false;
+                    }
                 }
             }
         }
@@ -749,18 +838,23 @@ impl Resolver {
             Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
             _ => None,
         };
-        state.record_event(
-            EventKind::PlayedCard,
+        // The cost mode maps onto the named play-option provenance: Normal
+        // and Free are named options; a configured alternate cost is an
+        // unnamed cost expression, not one of the card's options.
+        let play_option = match play_cost {
+            EffectPlayCost::Normal => Some(PlayOptionKind::Normal),
+            EffectPlayCost::Free => Some(PlayOptionKind::Free),
+            EffectPlayCost::AlternateCost(_) => None,
+        };
+        state.record_played_event(
             object,
             EventCause::Ability,
             player,
             vec![card],
-            Vec::new(),
             Some(location),
             Some(crate::state::ZoneLocation { zone: Zone::Play, owner: player }),
-            None,
             generated_effect,
-            None,
+            play_option,
         )?;
 
         if matches!(definition.kind, crate::schema::CardKind::Action { .. }) {
@@ -783,6 +877,8 @@ impl Resolver {
                 generation_event: None,
                 iterated_player: None,
                 usage_key: None,
+                proposed_event: None,
+                bindings: context.bindings.clone(),
             };
             self.schedule_nested_action(EffectExpr::Sequence(clauses), nested_context);
         }
@@ -793,9 +889,11 @@ impl Resolver {
     /// printed cost decides legality: payment modifiers and free plays
     /// adjust the amount paid only (CR 1.5.4, CR 4.3.5, CR 4.3.6).
     fn check_play_restrictions(
+        &self,
         card: CardInstanceId,
         definition: &crate::schema::CardDefinition,
         restrictions: &crate::expression::effects::EffectPlayRestrictions,
+        state: &GameState,
     ) -> Result<(), ResolutionError> {
         if let Some(kind) = restrictions.kind {
             let matches = match kind {
@@ -836,6 +934,40 @@ impl Resolver {
                 return Err(ResolutionError::PlayRestrictionViolation {
                     card,
                     reason: "printed-cost bound",
+                });
+            }
+        }
+        if let Some(bound) = &restrictions.at_most_cost_of {
+            let ceiling = match self.context.binding(bound) {
+                Some(Binding::Cards(cards)) if cards.len() == 1 => {
+                    let Some(bound_card) = cards.iter().next() else {
+                        return Err(ResolutionError::Unsupported(
+                            "an at-most-cost-of binding must hold exactly one card",
+                        ));
+                    };
+                    let instance =
+                        state.instances.get(bound_card).ok_or(ResolutionError::State(
+                            crate::state::GameStateError::UnknownCard(*bound_card),
+                        ))?;
+                    let bound_definition =
+                        state.definitions.get(&instance.definition_id).ok_or_else(|| {
+                            ResolutionError::State(crate::state::GameStateError::UnknownDefinition(
+                                instance.definition_id.clone(),
+                            ))
+                        })?;
+                    i64::from(bound_definition.cost)
+                }
+                Some(Binding::Cards(_)) => {
+                    return Err(ResolutionError::Unsupported(
+                        "an at-most-cost-of binding must hold exactly one card",
+                    ));
+                }
+                Some(_) | None => return Err(ResolutionError::UnknownBinding(bound.clone())),
+            };
+            if i64::from(definition.cost) > ceiling {
+                return Err(ResolutionError::PlayRestrictionViolation {
+                    card,
+                    reason: "bound printed-cost ceiling",
                 });
             }
         }

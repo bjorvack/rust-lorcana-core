@@ -217,6 +217,14 @@ impl GameState {
             StaticTarget::Query(query) => {
                 self.static_query_matches(object_id, query, source_object, scope)
             }
+            StaticTarget::AnyOf(queries) => {
+                for query in queries {
+                    if self.static_query_matches(object_id, query, source_object, scope)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
         }
     }
 
@@ -238,18 +246,33 @@ impl GameState {
         use crate::expression::ability::StaticModifier;
         let mut granted = Vec::new();
         for (source_object, static_ability) in self.in_play_static_abilities() {
-            let StaticModifier::GrantKeyword { target, keyword } = &static_ability.modifier else {
-                continue;
-            };
+            // Every listed keyword applies exactly like a separate
+            // single-keyword grant, so a multi-keyword static only
+            // evaluates its target when it grants the queried kind.
+            let (target, keywords): (&crate::expression::ability::StaticTarget, Vec<&Keyword>) =
+                match &static_ability.modifier {
+                    StaticModifier::GrantKeyword { target, keyword } => {
+                        if keyword.kind() != kind {
+                            continue;
+                        }
+                        (target, vec![keyword])
+                    }
+                    StaticModifier::GrantKeywords { target, keywords } => {
+                        let matching: Vec<&Keyword> =
+                            keywords.iter().filter(|keyword| keyword.kind() == kind).collect();
+                        if matching.is_empty() {
+                            continue;
+                        }
+                        (target, matching)
+                    }
+                    _ => continue,
+                };
             // Only a static granting the queried kind evaluates its target
             // at all. Besides being semantically identical for the boolean
             // and valued-sum callers, this is what makes acyclic
             // cross-static chains terminate: a Reckless granter's
             // Evasive-filtered target is never evaluated while answering an
             // Evasive question, so only genuine keyword cycles hit the cap.
-            if keyword.kind() != kind {
-                continue;
-            }
             let scope = EvalScope::state_only(
                 Some(source_object.id),
                 Some(object_id),
@@ -263,10 +286,67 @@ impl GameState {
                 object_id,
                 &scope,
             )? {
-                granted.push(keyword);
+                granted.extend(keywords);
             }
         }
         Ok(granted)
+    }
+
+    /// The activated ability a static `StaticModifier::GrantAbility`
+    /// grants to `object_id`, resolved from the granting card's definition
+    /// while the static's source is in play, its condition holds, and the
+    /// object matches the target. Continuous by construction: the bearer
+    /// set re-evaluates from current state at every query.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a target scope or condition cannot
+    /// be evaluated.
+    pub(crate) fn statically_granted_activated_ability(
+        &self,
+        object_id: ObjectInstanceId,
+        ability: &crate::expression::ability::AbilityId,
+    ) -> Result<Option<crate::expression::ability::ActivatedAbility>, GameStateError> {
+        use crate::expression::ability::{AbilityExpr, StaticModifier};
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::GrantAbility { target, ability: granted } =
+                &static_ability.modifier
+            else {
+                continue;
+            };
+            if granted != ability {
+                continue;
+            }
+            let scope = EvalScope::state_only(
+                Some(source_object.id),
+                Some(object_id),
+                source_object.controller,
+            );
+            if !self.static_target_matches(
+                static_ability,
+                target,
+                source_object,
+                object_id,
+                &scope,
+            )? {
+                continue;
+            }
+            let Some(top) = source_object.stack.top() else { continue };
+            let Some(instance) = self.instances.get(&top.instance_id) else { continue };
+            let Some(definition) = self.definitions.get(&instance.definition_id) else { continue };
+            for expr in &definition.abilities {
+                if let AbilityExpr::Activated(activated) = expr {
+                    let id = crate::expression::ability::effective_ability_id(
+                        Some(&activated.id),
+                        activated.name.as_deref(),
+                    );
+                    if id.as_ref() == Some(ability) {
+                        return Ok(Some((**activated).clone()));
+                    }
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// Whether any in-play static prevention denies `permission` to
@@ -352,9 +432,9 @@ impl GameState {
                     self.players.opponents_of(source_object.controller)?.contains(&player)
                 }
                 PlayerRef::Any => true,
-                PlayerRef::Iterated => {
+                PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
                     return Err(GameStateError::UnsupportedValue(
-                        "iterated player in an additional-ink static",
+                        "binding and iterated player references are not valid in an additional-ink static",
                     ));
                 }
             };
@@ -438,16 +518,16 @@ impl GameState {
         }
         let target_object =
             self.objects.get(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
-        let owner_matches = match query.owner {
+        let owner_matches = match &query.owner {
             PlayerRef::You => target_object.controller == source_object.controller,
             PlayerRef::Opponent => self
                 .players
                 .opponents_of(source_object.controller)?
                 .contains(&target_object.controller),
             PlayerRef::Any => true,
-            PlayerRef::Iterated => {
+            PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
                 return Err(GameStateError::UnsupportedValue(
-                    "iterated player in a static ability target query",
+                    "binding and iterated player references are not valid in a static ability target query",
                 ))
             }
         };

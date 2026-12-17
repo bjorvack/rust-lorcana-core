@@ -5,15 +5,51 @@ use crate::support::{
     self_protecting_character, team_protecting_character,
 };
 use lorcana_core::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
-use lorcana_core::expression::effects::{EffectExpr, ObjectRef, ObjectTarget};
+use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+use lorcana_core::expression::effects::{
+    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ObjectTarget,
+};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
-    CardQuery, CardSelection, ChallengeDeclarationParticipation, Chooser, Distinctness, EventKind,
-    KindFilter, PlayerRef, Quantity, SelectionVisibility, TriggerExpr, UsagePolicy, Zone,
+    CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeRole, Chooser,
+    ConditionExpr, Distinctness, Duration, EventKind, KindFilter, PlayerRef, Predicate, Quantity,
+    SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
-use lorcana_core::schema::{CardDefinitionId, CardName};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardName};
 use lorcana_core::state::Visibility;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
+
+/// A character with one static ability conditioned on challenge
+/// participation, for the in-progress-challenge window tests.
+fn challenge_conditional(
+    id: &str,
+    name: &str,
+    stats: [i32; 3],
+    role: ChallengeRole,
+    characteristic: ModifierCharacteristic,
+    amount: i32,
+) -> CardDefinition {
+    character(
+        id,
+        name,
+        "1",
+        2,
+        stats,
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("UNEXPECTED JUDGE".to_owned()),
+            text: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::InChallenge(role))),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(amount)),
+            },
+        }))],
+    )
+}
 
 // ----------------------------------------------------------------------
 // Tasks 3.2–3.4: challenges
@@ -479,4 +515,103 @@ fn damage_is_skipped_when_the_challenger_leaves_before_damage() {
         "no damage was dealt"
     );
     assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 0);
+}
+
+// ----------------------------------------------------------------------
+// In-progress challenge conditions (Enchantress – Unexpected Judge)
+// ----------------------------------------------------------------------
+
+#[test]
+fn a_defender_side_static_applies_only_while_the_challenge_is_in_progress() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    // Enchantress's shape: "While this character is being challenged, she
+    // gets +2 {S}" — she is the defender of the challenge.
+    let enchantress = challenge_conditional(
+        "enchantress-judge",
+        "Enchantress",
+        [1, 9, 1],
+        ChallengeRole::Defender,
+        ModifierCharacteristic::Strength,
+        2,
+    );
+    machine.state_mut().add_definition(enchantress.clone());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &enchantress);
+    let challenger_def =
+        character("plain-challenger", "Plain Challenger", "1", 2, [2, 9, 1], vec![]);
+    machine.state_mut().add_definition(challenger_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &challenger_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(
+                defender,
+                lorcana_core::expression::values::Characteristic::Strength
+            )
+            .expect("strength"),
+        1,
+        "no challenge is in progress, so the condition does not hold"
+    );
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    // The boost applied for this challenge's damage: the defender dealt
+    // 1 + 2, and the window has since closed.
+    assert_eq!(
+        machine.state().objects.get(&challenger).expect("challenger").damage,
+        3,
+        "the defender-side boost applied during the challenge"
+    );
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(
+                defender,
+                lorcana_core::expression::values::Characteristic::Strength
+            )
+            .expect("strength after"),
+        1,
+        "the boost ended with the challenge (CR 4.6.7)"
+    );
+}
+
+#[test]
+fn a_challenger_side_static_applies_while_challenging() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    let attacker = challenge_conditional(
+        "bold-attacker",
+        "Bold Attacker",
+        [2, 9, 1],
+        ChallengeRole::Challenger,
+        ModifierCharacteristic::Strength,
+        2,
+    );
+    machine.state_mut().add_definition(attacker.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &attacker);
+    let defender_def = character("sturdy-defender", "Sturdy Defender", "1", 2, [0, 5, 1], vec![]);
+    machine.state_mut().add_definition(defender_def.clone());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    assert_eq!(
+        machine.state().objects.get(&defender).expect("defender").damage,
+        4,
+        "the challenger-side boost applied while challenging"
+    );
+    assert_eq!(
+        machine
+            .state()
+            .effective_characteristic(
+                challenger,
+                lorcana_core::expression::values::Characteristic::Strength
+            )
+            .expect("strength after"),
+        2,
+        "the boost ended with the challenge (CR 4.6.7)"
+    );
 }

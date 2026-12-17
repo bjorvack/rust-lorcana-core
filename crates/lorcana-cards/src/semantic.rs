@@ -173,6 +173,7 @@ fn walk_clause(
         | EffectExpr::MoveReferencedCards { bind: Some(name), .. }
         | EffectExpr::MoveCards { bind: Some(name), .. }
         | EffectExpr::Draw { bind: Some(name), .. }
+        | EffectExpr::DrawCardOwners { bind: Some(name), .. }
         | EffectExpr::GainLore { bind: Some(name), .. }
         | EffectExpr::LoseLore { bind: Some(name), .. }
         | EffectExpr::Exert { bind: Some(name), .. }
@@ -284,11 +285,22 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
                     read_condition(path, condition, &Scope::default(), &mut diagnostics);
                 }
                 read_static_modifier(path, &static_ability.modifier, &mut diagnostics);
+                check_static_ability_grant(
+                    path,
+                    definition,
+                    &static_ability.modifier,
+                    &mut diagnostics,
+                );
                 let scope = Scope::default();
                 read_duration(path, &static_ability.duration, &scope, &mut diagnostics);
             }
             AbilityExpr::Replacement(replacement) => {
-                read_condition(path, &replacement.applies_to, &Scope::default(), &mut diagnostics);
+                read_replacement_condition(
+                    path,
+                    &replacement.applies_to,
+                    &Scope::default(),
+                    &mut diagnostics,
+                );
                 walk_clause_in_sequence(path, &replacement.effect, &mut diagnostics);
                 check_grants(path, &replacement.effect, &defined_abilities, &mut diagnostics);
                 let scope = Scope::default();
@@ -307,6 +319,37 @@ pub fn validate_references(path: &Path, definition: &CardDefinition) -> Vec<Diag
         check_grants(path, effect, &defined_abilities, &mut diagnostics);
     }
     diagnostics
+}
+
+/// A static grant names a grant payload the same definition carries: an
+/// activated ability addressed by its explicit id, resolved from this card
+/// at activation time.
+fn check_static_ability_grant(
+    path: &Path,
+    definition: &CardDefinition,
+    modifier: &StaticModifier,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let StaticModifier::GrantAbility { ability, .. } = modifier else { return };
+    let payload_is_activated = definition.abilities.iter().any(|candidate| {
+        let AbilityExpr::Activated(activated) = candidate else { return false };
+        lorcana_core::expression::ability::effective_ability_id(
+            Some(&activated.id),
+            activated.name.as_deref(),
+        )
+        .as_ref()
+            == Some(ability)
+    });
+    if !payload_is_activated {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::UnresolvedAbilityReference,
+            path,
+            format!(
+                "static grant references ability {:?}, which the definition does not carry as an activated ability",
+                ability.as_str()
+            ),
+        ));
+    }
 }
 
 /// Whether every ability grant in the clause tree names an ability the
@@ -383,9 +426,26 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
             read_duration(path, duration, scope, diagnostics);
         }
         EffectExpr::GrantAbility { target, duration, .. }
-        | EffectExpr::GrantKeyword { target, duration, .. } => {
+        | EffectExpr::GrantKeyword { target, duration, .. }
+        | EffectExpr::GrantPermission { target, duration, .. } => {
             read_object_ref(path, target, scope, diagnostics);
             read_duration(path, duration, scope, diagnostics);
+        }
+        EffectExpr::DrawCardOwners { of, count, .. } => {
+            read_reference(path, of, scope, diagnostics);
+            read_value(path, count, scope, diagnostics);
+        }
+        EffectExpr::PlayCards { restrictions, .. } => {
+            if let Some(binding) = &restrictions.at_most_cost_of {
+                check_resolved(path, binding, scope, diagnostics);
+            }
+        }
+        EffectExpr::CreateTrigger { carry_bindings, .. } => {
+            // The carried bindings are snapshotted at creation, so every
+            // name must already be established by an earlier clause.
+            for binding in carry_bindings {
+                check_resolved(path, binding, scope, diagnostics);
+            }
         }
         EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. } => {
             read_object_ref(path, target, scope, diagnostics);
@@ -609,7 +669,7 @@ fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut V
         ValueExpr::Sum { group, .. } | ValueExpr::CountDistinct { group, .. } => {
             read_group(path, group, scope, diagnostics);
         }
-        ValueExpr::Stat { of, .. } => {
+        ValueExpr::Stat { of, .. } | ValueExpr::DamageOn { of } => {
             read_reference(path, of, scope, diagnostics);
         }
         ValueExpr::BoundValue(binding) => {
@@ -627,7 +687,12 @@ fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut V
             read_value(path, then_value, scope, diagnostics);
             read_value(path, else_value, scope, diagnostics);
         }
-        ValueExpr::Fixed(_) | ValueExpr::EventCount(_) | ValueExpr::EventExists(_) => {}
+        // The proposed amount reads the replacement pipeline's scope, not
+        // any binding or reference; the rest carry no references at all.
+        ValueExpr::Fixed(_)
+        | ValueExpr::EventCount(_)
+        | ValueExpr::EventExists(_)
+        | ValueExpr::ProposedEventAmount => {}
         ValueExpr::ActualOutcome { effect, .. } => {
             if effect.get() >= scope.steps_available {
                 diagnostics.push(Diagnostic::at_file(
@@ -677,8 +742,21 @@ fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mu
             }
             read_value(path, amount, &scope, diagnostics);
         }
-        StaticModifier::GrantKeyword { target, .. } | StaticModifier::Prevent { target, .. } => {
+        StaticModifier::GrantKeyword { target, .. }
+        | StaticModifier::GrantAbility { target, .. }
+        | StaticModifier::Prevent { target, .. } => {
             read_static_target(path, target, &scope, diagnostics);
+        }
+        StaticModifier::GrantKeywords { target, keywords } => {
+            read_static_target(path, target, &scope, diagnostics);
+            if keywords.is_empty() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::EmptyKeywordGrant,
+                    path,
+                    "a multi-keyword grant lists no keywords",
+                ));
+            }
+            check_granted_keyword_values(path, keywords, diagnostics);
         }
         // No references: the allowance is a per-player constant.
         StaticModifier::AdditionalInk { .. } => {}
@@ -697,8 +775,21 @@ fn read_static_target(
     scope: &Scope,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    if let StaticTarget::Query(query) = target {
-        read_query(path, query, scope, diagnostics);
+    match target {
+        StaticTarget::Query(query) => read_query(path, query, scope, diagnostics),
+        StaticTarget::AnyOf(queries) => {
+            if queries.is_empty() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::EmptyAnyOfTarget,
+                    path,
+                    "an any-of static target lists no alternative queries",
+                ));
+            }
+            for query in queries {
+                read_query(path, query, scope, diagnostics);
+            }
+        }
+        StaticTarget::Source => {}
     }
 }
 
@@ -758,20 +849,46 @@ fn read_reveal_source(
     }
 }
 
+/// Reads a condition outside a replacement's `applies_to`: proposed-event
+/// predicates have no proposed event in scope there, so they are rejected
+/// instead of silently never matching.
 fn read_condition(
     path: &Path,
     condition: &lorcana_core::expression::values::ConditionExpr,
     scope: &Scope,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    read_condition_inner(path, condition, scope, false, diagnostics);
+}
+
+/// Reads a replacement's `applies_to`: the one context evaluated with the
+/// proposed event's facts in scope.
+fn read_replacement_condition(
+    path: &Path,
+    condition: &lorcana_core::expression::values::ConditionExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    read_condition_inner(path, condition, scope, true, diagnostics);
+}
+
+fn read_condition_inner(
+    path: &Path,
+    condition: &lorcana_core::expression::values::ConditionExpr,
+    scope: &Scope,
+    allow_proposed_event: bool,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     use lorcana_core::expression::values::ConditionExpr;
     match condition {
         ConditionExpr::All(conditions) | ConditionExpr::Any(conditions) => {
             for inner in conditions {
-                read_condition(path, inner, scope, diagnostics);
+                read_condition_inner(path, inner, scope, allow_proposed_event, diagnostics);
             }
         }
-        ConditionExpr::Not(inner) => read_condition(path, inner, scope, diagnostics),
+        ConditionExpr::Not(inner) => {
+            read_condition_inner(path, inner, scope, allow_proposed_event, diagnostics);
+        }
         ConditionExpr::Predicate(predicate) => match predicate {
             lorcana_core::expression::values::Predicate::CardExists(query) => {
                 read_query(path, query, scope, diagnostics);
@@ -782,8 +899,22 @@ fn read_condition(
                 read_value(path, left, scope, diagnostics);
                 read_value(path, right, scope, diagnostics);
             }
+            lorcana_core::expression::values::Predicate::ProposedEvent { victim, .. } => {
+                if !allow_proposed_event {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::ProposedEventOutsideReplacement,
+                        path,
+                        "proposed-event conditions are valid only in a replacement's applies_to",
+                    ));
+                }
+                if let Some(victim) = victim {
+                    read_query(path, victim, scope, diagnostics);
+                }
+            }
             lorcana_core::expression::values::Predicate::EventMatches(_)
             | lorcana_core::expression::values::Predicate::ControllerIsActive
+            | lorcana_core::expression::values::Predicate::PlayedVia(_)
+            | lorcana_core::expression::values::Predicate::InChallenge(_)
             | lorcana_core::expression::values::Predicate::SourceState(_) => {}
         },
     }
@@ -972,21 +1103,31 @@ fn validate_trigger(
         }
     }
     // Triggers match events outside per-player iteration, so the iterated
-    // player can never resolve in a trigger scope.
-    if let TriggerExpr::CardPlayed { player: PlayerRef::Iterated, .. } = trigger {
-        diagnostics.push(Diagnostic::at_file(
-            DiagnosticCode::InvalidTriggerScope,
-            path,
-            "play triggers cannot scope to the iterated player",
-        ));
+    // player can never resolve in a trigger scope; binding-derived owners
+    // equally never resolve at queue time.
+    if let TriggerExpr::CardPlayed { player, .. } = trigger {
+        validate_trigger_player_scope(path, Some(player), "play", diagnostics);
     }
-    if let TriggerExpr::CharacterQuested { player: Some(PlayerRef::Iterated), .. } = trigger {
-        diagnostics.push(Diagnostic::at_file(
-            DiagnosticCode::InvalidTriggerScope,
-            path,
-            "quest triggers cannot scope to the iterated player",
-        ));
+    if let TriggerExpr::CharacterQuested { player: Some(player), .. } = trigger {
+        validate_trigger_player_scope(path, Some(player), "quest", diagnostics);
     }
+    if let TriggerExpr::ObjectReadied { card, player } = trigger {
+        // A ready trigger can only ever be about the ability's own object:
+        // another reference could never match, so it is reported instead of
+        // silently configuring a dead trigger.
+        if card.as_ref().is_some_and(|reference| {
+            !matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+        }) {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidTriggerScope,
+                path,
+                "ready triggers can only filter to the ability's own source card",
+            ));
+        }
+        validate_trigger_player_scope(path, player.as_ref(), "ready", diagnostics);
+    }
+    validate_damage_trigger_scope(path, trigger, diagnostics);
+    validate_card_scoped_trigger(path, trigger, diagnostics);
     if matches!(trigger, TriggerExpr::ChallengeDeclared { .. }) && !context.is_character() {
         diagnostics.push(Diagnostic::at_file(
             DiagnosticCode::CharacterOnlyOperation,
@@ -1016,6 +1157,104 @@ fn validate_trigger(
     }
     if let TriggerExpr::CharacterBanished { filter } = trigger {
         validate_banished_filter(path, context, Some(filter), diagnostics);
+    }
+}
+
+/// Damage triggers scope like ready triggers: only the ability's own
+/// source card can be named, and iterated players can never resolve in a
+/// trigger scope.
+fn validate_damage_trigger_scope(
+    path: &Path,
+    trigger: &TriggerExpr,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let (card, player, what) = match trigger {
+        TriggerExpr::CharacterDamaged { card, victim } => (card, victim, "damage-taken"),
+        _ => return,
+    };
+    if card.as_ref().is_some_and(|reference| {
+        !matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+    }) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            format!("{what} triggers can only filter to the ability's own source card"),
+        ));
+    }
+    if matches!(player, Some(PlayerRef::Iterated)) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            format!("{what} triggers cannot scope to the iterated player"),
+        ));
+    }
+}
+
+/// Leaves-play and card-moved triggers scope by card and player. A
+/// leaves-play card filter can only ever match the ability's own object,
+/// and trigger scopes never see resolution bindings or per-player
+/// iteration, so binding-derived and iterated player references are
+/// rejected wherever a trigger names a player.
+fn validate_card_scoped_trigger(
+    path: &Path,
+    trigger: &TriggerExpr,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    match trigger {
+        TriggerExpr::CardLeftPlay { card, player } => {
+            if card.as_ref().is_some_and(|reference| {
+                !matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+            }) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "leaves-play triggers can only filter to the ability's own source card",
+                ));
+            }
+            validate_trigger_player_scope(path, player.as_ref(), "leaves-play", diagnostics);
+        }
+        TriggerExpr::CardMoved { filter: Some(filter), .. } => {
+            validate_trigger_player_scope(path, filter.owner.as_ref(), "card-moved", diagnostics);
+        }
+        TriggerExpr::DamageRemoved { card, player } => {
+            if let Some(query) = card {
+                read_query(path, query, &Scope::default(), diagnostics);
+                if query.zone != Zone::Play {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::InvalidTriggerScope,
+                        path,
+                        "damage-removal card filters must query the play zone",
+                    ));
+                }
+            }
+            validate_trigger_player_scope(path, player.as_ref(), "damage-removal", diagnostics);
+        }
+        _ => {}
+    }
+}
+
+/// Trigger player scopes resolve at queue time without resolution
+/// bindings and outside per-player iteration, so neither a binding-derived
+/// owner reference nor the iterated player can resolve.
+fn validate_trigger_player_scope(
+    path: &Path,
+    player: Option<&PlayerRef>,
+    what: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if matches!(player, Some(PlayerRef::Iterated)) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            format!("{what} triggers cannot scope to the iterated player"),
+        ));
+    }
+    if matches!(player, Some(PlayerRef::OwnerOf(_))) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            format!("{what} triggers cannot scope to a bound card's owner"),
+        ));
     }
 }
 
@@ -1072,11 +1311,18 @@ fn check_static_modifier(
         ),
         // Every keyword is character-shaped; granting one to a non-character
         // kind never carries rules meaning. Questing and singing are
-        // character actions, so preventing them is character-only as well.
-        StaticModifier::Prevent { target, .. } => (target, true),
+        // character actions, so preventing them is character-only as well;
+        // a granted ability is exercised through character activation.
+        StaticModifier::Prevent { target, .. } | StaticModifier::GrantAbility { target, .. } => {
+            (target, true)
+        }
         StaticModifier::GrantKeyword { target, keyword } => {
             // The character-shaped target check below covers the rest.
             check_granted_resist_value(path, keyword, diagnostics);
+            (target, true)
+        }
+        StaticModifier::GrantKeywords { target, keywords } => {
+            check_granted_keyword_values(path, keywords, diagnostics);
             (target, true)
         }
         StaticModifier::PaymentReduction { target, .. } => {
@@ -1130,6 +1376,9 @@ fn check_static_modifier(
         StaticTarget::Query(query) => {
             !matches!(query.card_type, KindFilter::Character | KindFilter::Any)
         }
+        StaticTarget::AnyOf(queries) => queries
+            .iter()
+            .any(|query| !matches!(query.card_type, KindFilter::Character | KindFilter::Any)),
         StaticTarget::Source => !context.is_character(),
     };
     if character_only && target_is_non_character {
@@ -1163,6 +1412,18 @@ fn check_granted_resist_value(path: &Path, keyword: &Keyword, diagnostics: &mut 
                 format!("a granted Resist parameter {amount} must be positive"),
             ));
         }
+    }
+}
+
+/// Every keyword of a multi-keyword grant carries the same well-formedness
+/// rules as a single-keyword grant.
+fn check_granted_keyword_values(
+    path: &Path,
+    keywords: &[Keyword],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for keyword in keywords {
+        check_granted_resist_value(path, keyword, diagnostics);
     }
 }
 
@@ -1570,6 +1831,249 @@ mod tests {
         }))];
     }
 
+    // ------------------------------------------------------------------
+    // Round-3 vocabulary validation
+    // ------------------------------------------------------------------
+
+    fn round3_triggered(trigger: TriggerExpr, effect: EffectExpr) -> AbilityExpr {
+        AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ROUND THREE".to_owned()),
+            text: None,
+            trigger,
+            triggers: Vec::new(),
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect,
+            usage_policy: UsagePolicy::default(),
+        }))
+    }
+
+    #[test]
+    fn leaves_play_triggers_reject_non_source_cards_and_binding_players() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::CardLeftPlay {
+                card: Some(Box::new(ReferenceExpr::TriggeringCard)),
+                player: None,
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope],
+            "only the ability's own source card can be named"
+        );
+
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::CardLeftPlay {
+                card: None,
+                player: Some(PlayerRef::OwnerOf(BindingId::new("its_item").expect("valid"))),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope],
+            "trigger scopes never see resolution bindings"
+        );
+    }
+
+    #[test]
+    fn card_moved_triggers_reject_binding_player_scopes() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::CardMoved {
+                from: Some(Zone::Play),
+                to: Some(Zone::Hand),
+                filter: Some(lorcana_core::expression::values::MovedCardFilter {
+                    source: lorcana_core::expression::values::MovedCardSource::OtherThanSource,
+                    owner: Some(PlayerRef::Iterated),
+                    kind: Some(KindFilter::Character),
+                }),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope],
+            "the iterated player can never resolve in a trigger scope"
+        );
+    }
+
+    #[test]
+    fn damage_on_reads_are_validated_like_stat_reads() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::DamageOn {
+                    of: Box::new(ReferenceExpr::Binding(BindingId::new("chosen").expect("valid"))),
+                }),
+                bind: None,
+            },
+        )];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::UnresolvedBinding],
+            "the bound reference must be established by an earlier clause"
+        );
+
+        // An established binding validates cleanly.
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::Sequence(vec![
+                EffectExpr::Select {
+                    selection: Box::new(CardSelection {
+                        query: CardQuery {
+                            keyword: None,
+                            zone: Zone::Play,
+                            owner: PlayerRef::Any,
+                            card_type: KindFilter::Character,
+                            classifications: None,
+                            name: None,
+                            inks: None,
+                            cost: None,
+                            state: None,
+                            stack_position: None,
+                            stat: None,
+                            group: None,
+                            filter_group: None,
+                            exclude: None,
+                        },
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::default(),
+                        visibility: SelectionVisibility::default(),
+                        distinct_by: Distinctness::default(),
+                    }),
+                    bind: BindingId::new("chosen").expect("valid"),
+                },
+                EffectExpr::Draw {
+                    player: PlayerRef::You,
+                    count: Box::new(ValueExpr::DamageOn {
+                        of: Box::new(ReferenceExpr::Binding(
+                            BindingId::new("chosen").expect("valid"),
+                        )),
+                    }),
+                    bind: None,
+                },
+            ]),
+        )];
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn empty_multi_keyword_grants_are_rejected() {
+        use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("TWO KEYWORDS".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::GrantKeywords {
+                target: StaticTarget::Source,
+                keywords: vec![],
+            },
+        }))];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::EmptyKeywordGrant],
+        );
+    }
+
+    #[test]
+    fn static_ability_grants_must_name_a_defined_activated_payload() {
+        use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("GRANT".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::GrantAbility {
+                target: StaticTarget::Source,
+                ability: AbilityId::new("missing_payload").expect("valid"),
+            },
+        }))];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::UnresolvedAbilityReference],
+        );
+
+        // A defined activated payload validates cleanly.
+        definition.abilities.push(AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("missing_payload").expect("valid"),
+            name: Some(String::new()),
+            text: None,
+            cost: CostExpr::ExertSource,
+            usage_policy: UsagePolicy::default(),
+            effect: EffectExpr::Sequence(vec![]),
+        })));
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn carried_trigger_bindings_must_be_established() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::CreateTrigger {
+                trigger: TriggerExpr::EndOfTurn,
+                effect: Box::new(EffectExpr::Banish {
+                    target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                        BindingId::new("mim_targets").expect("valid"),
+                    ))),
+                    bind: None,
+                }),
+                duration: Duration::ThisTurn,
+                carry_bindings: vec![BindingId::new("mim_targets").expect("valid")],
+            },
+        )];
+        // Both the carried snapshot and the trigger's own reference to the
+        // binding are unresolved: the delayed effect resolves against the
+        // snapshot, and no earlier clause established the name.
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::UnresolvedBinding, DiagnosticCode::UnresolvedBinding],
+            "the snapshot names a binding no earlier clause established"
+        );
+    }
+
+    #[test]
+    fn challenge_declared_board_scopes_are_accepted_on_characters() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ChallengeDeclared {
+                participation:
+                    lorcana_core::expression::values::ChallengeDeclarationParticipation::ControlledChallenger,
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn grant_permission_clauses_validate_their_target_and_duration() {
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::GrantPermission {
+                target: ObjectRef::Source,
+                grant: lorcana_core::expression::ability::PermissionGrant::ChallengeReadyCharacters,
+                duration: Duration::ThisTurn,
+            },
+        )];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
     #[test]
     fn play_triggers_reject_the_iterated_player_scope() {
         let play_trigger = |player: PlayerRef| {
@@ -1599,7 +2103,7 @@ mod tests {
 
         for player in [PlayerRef::You, PlayerRef::Opponent, PlayerRef::Any] {
             let mut valid = character();
-            valid.abilities = vec![play_trigger(player)];
+            valid.abilities = vec![play_trigger(player.clone())];
             assert_eq!(
                 validate_kind_semantics(Path::new("cards/x.ron"), &valid),
                 Vec::new(),
@@ -2136,6 +2640,292 @@ mod tests {
     }
 
     #[test]
+    fn a_ready_trigger_with_a_foreign_card_filter_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ALWAYS TOGETHER".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ObjectReadied {
+                card: Some(Box::new(ReferenceExpr::TriggeringCard)),
+                player: Some(PlayerRef::You),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn a_ready_trigger_scoped_to_the_iterated_player_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ALWAYS TOGETHER".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ObjectReadied {
+                card: Some(Box::new(ReferenceExpr::ThisCard)),
+                player: Some(PlayerRef::Iterated),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn a_ready_trigger_on_the_source_with_a_player_scope_is_accepted() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("ALWAYS TOGETHER".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ObjectReadied {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: Some(PlayerRef::You),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+                left: Box::new(ValueExpr::Fixed(2)),
+                op: ComparisonOp::GreaterOrEqual,
+                right: Box::new(ValueExpr::Fixed(2)),
+            })),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(2)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert!(diagnostics.is_empty(), "a well-formed ready trigger validates: {diagnostics:?}");
+    }
+
+    #[test]
+    fn a_damage_taken_trigger_with_a_foreign_card_filter_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("RELENTLESS".to_owned()),
+            text: None,
+            trigger: TriggerExpr::CharacterDamaged {
+                card: Some(Box::new(ReferenceExpr::TriggeringCard)),
+                victim: Some(PlayerRef::Opponent),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn a_damage_taken_trigger_scoped_to_the_iterated_player_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("RELENTLESS".to_owned()),
+            text: None,
+            trigger: TriggerExpr::CharacterDamaged {
+                card: None,
+                victim: Some(PlayerRef::Iterated),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn a_damage_removed_trigger_with_a_foreign_card_filter_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("OLDEST AND WISEST".to_owned()),
+            text: None,
+            trigger: TriggerExpr::DamageRemoved {
+                card: Some(Box::new(CardQuery {
+                    keyword: None,
+                    zone: Zone::Hand,
+                    owner: PlayerRef::You,
+                    card_type: KindFilter::Character,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                })),
+                player: Some(PlayerRef::You),
+            },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn a_damage_removed_trigger_scoped_to_the_iterated_player_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("OLDEST AND WISEST".to_owned()),
+            text: None,
+            trigger: TriggerExpr::DamageRemoved { card: None, player: Some(PlayerRef::Iterated) },
+            triggers: vec![],
+            origin: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    }
+
+    #[test]
+    fn well_formed_damage_triggers_are_accepted() {
+        for trigger in [
+            TriggerExpr::CharacterDamaged {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                victim: Some(PlayerRef::Opponent),
+            },
+            TriggerExpr::DamageRemoved { card: None, player: Some(PlayerRef::You) },
+        ] {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+                id: None,
+                name: Some("DAMAGE WATCHER".to_owned()),
+                text: None,
+                trigger,
+                triggers: vec![],
+                origin: None,
+                condition: None,
+                condition_timing: ConditionTiming::AtTrigger,
+                guard: None,
+                resolution_condition: None,
+                effect: EffectExpr::GainLore {
+                    player: PlayerRef::You,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                    bind: None,
+                },
+                usage_policy: UsagePolicy::Unlimited,
+            }))];
+            let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+            assert!(
+                diagnostics.is_empty(),
+                "a well-formed damage trigger validates: {diagnostics:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_proposed_event_condition_outside_a_replacement_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("MISPLACED".to_owned()),
+            text: None,
+            trigger: TriggerExpr::StartOfTurn,
+            triggers: vec![],
+            origin: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::ProposedEvent {
+                kind: lorcana_core::expression::values::EventKind::DamageDealt,
+                victim: None,
+            })),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let mut diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        diagnostics.extend(validate_references(Path::new("cards/x.ron"), &definition));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::ProposedEventOutsideReplacement]);
+    }
+
+    #[test]
+    fn a_replacement_applies_to_may_use_a_proposed_event_condition() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Replacement(Box::new(ReplacementAbility {
+            id: None,
+            name: Some("SELFLESS PROTECTOR".to_owned()),
+            text: None,
+            applies_to: ConditionExpr::Predicate(Predicate::ProposedEvent {
+                kind: lorcana_core::expression::values::EventKind::DamageDealt,
+                victim: Some(Box::new(CardQuery {
+                    keyword: None,
+                    zone: Zone::Play,
+                    owner: PlayerRef::You,
+                    card_type: KindFilter::Character,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                })),
+            }),
+            effect: EffectExpr::Sequence(vec![]),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+        }))];
+        let mut diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        diagnostics.extend(validate_references(Path::new("cards/x.ron"), &definition));
+        assert!(
+            diagnostics.is_empty(),
+            "a replacement's applies_to is the proposed-event scope: {diagnostics:?}"
+        );
+    }
+
+    #[test]
     fn a_static_amount_with_an_unknown_binding_is_rejected() {
         let mut definition = character();
         definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
@@ -2297,5 +3087,102 @@ mod tests {
             let diagnostics = validate_references(Path::new("cards/x.ron"), &pay_then_cost(cost));
             assert_eq!(codes(&diagnostics), vec![expected]);
         }
+    }
+
+    fn any_of_characteristic_static(target: StaticTarget) -> AbilityExpr {
+        AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("ROYAL COUNSEL".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target,
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))
+    }
+
+    fn play_character_query(class: Option<&str>) -> CardQuery {
+        CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            classifications: class
+                .map(|value| vec![Classification::from_unchecked(value.to_owned())]),
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+        }
+    }
+
+    #[test]
+    fn an_empty_any_of_static_target_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![any_of_characteristic_static(StaticTarget::AnyOf(vec![]))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::EmptyAnyOfTarget]);
+    }
+
+    #[test]
+    fn an_any_of_static_target_with_a_non_character_alternative_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("STEEL SKIN".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::GrantKeyword {
+                target: StaticTarget::AnyOf(vec![
+                    play_character_query(Some("Prince")),
+                    CardQuery { card_type: KindFilter::Item, ..play_character_query(None) },
+                ]),
+                keyword: Keyword::Resist(1),
+            },
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+    }
+
+    #[test]
+    fn an_any_of_static_target_walks_every_alternatives_references() {
+        let mut definition = character();
+        let mut dangling = play_character_query(Some("Queen"));
+        dangling.exclude =
+            Some(Box::new(ReferenceExpr::Binding(BindingId::new("missing").expect("valid"))));
+        definition.abilities = vec![any_of_characteristic_static(StaticTarget::AnyOf(vec![
+            play_character_query(Some("Prince")),
+            dangling,
+        ]))];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_four_classification_any_of_static_target_is_accepted() {
+        let mut definition = character();
+        definition.abilities = vec![any_of_characteristic_static(StaticTarget::AnyOf(vec![
+            play_character_query(Some("Prince")),
+            play_character_query(Some("Princess")),
+            play_character_query(Some("King")),
+            play_character_query(Some("Queen")),
+        ]))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert!(diagnostics.is_empty(), "a royal any-of static validates: {diagnostics:?}");
+        assert_eq!(
+            validate_references(Path::new("cards/x.ron"), &definition),
+            Vec::new(),
+            "every alternative's references resolve"
+        );
     }
 }

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::expression::ability::AbilityId;
+use crate::expression::cost::PlayOptionKind;
 use crate::expression::values::{EventKind, Zone};
 use crate::schema::{CardDefinition, CardDefinitionId};
 
@@ -168,6 +169,14 @@ impl GameState {
                     .get(instance_id)
                     .ok_or(GameStateError::UnknownCard(*instance_id))?
                     .location;
+                // A departure from play names the departed object, matching
+                // whole-object moves, so a leaving card's abilities stay
+                // findable after the move (CR 1.8.2 scan).
+                let departed = if origin.map(|l| l.zone) == Some(Zone::Play) {
+                    self.object_for_instance(*instance_id)
+                } else {
+                    None
+                };
                 let mut affected = vec![*instance_id];
                 let mut event_controller = self
                     .instances
@@ -202,11 +211,12 @@ impl GameState {
                 };
                 // A play's event provenance names the in-play object created
                 // for the card, so triggers match event-time data even after
-                // the card later leaves play.
+                // the card later leaves play; a departure names the departed
+                // object.
                 let event_source = if *destination == Zone::Play {
                     self.object_for_instance(*instance_id)
                 } else {
-                    None
+                    departed
                 };
                 // A card entering play is controlled by its new controller at
                 // event time; departures keep the pre-move controller for
@@ -347,6 +357,39 @@ impl GameState {
             effect,
             payment,
             None,
+            None,
+            Vec::new(),
+        )
+    }
+
+    /// Records a card play with its announced play option as provenance
+    /// (CR 4.3.2.2).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_played_event(
+        &mut self,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        effect: Option<EffectInstanceId>,
+        play_option: Option<PlayOptionKind>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            EventKind::PlayedCard,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            Vec::new(),
+            origin,
+            destination,
+            None,
+            effect,
+            None,
+            None,
+            play_option,
             Vec::new(),
         )
     }
@@ -376,6 +419,7 @@ impl GameState {
             None,
             None,
             challenge,
+            None,
             subject_keywords,
         )
     }
@@ -395,6 +439,7 @@ impl GameState {
         effect: Option<EffectInstanceId>,
         payment: Option<PaymentProvenance>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
+        play_option: Option<PlayOptionKind>,
         subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
@@ -412,6 +457,7 @@ impl GameState {
             ability,
             effect,
             payment,
+            play_option,
             challenge,
             subject_keywords,
             turn_number: self.turn.number,
