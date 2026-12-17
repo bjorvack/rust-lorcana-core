@@ -99,3 +99,57 @@ device-split decision (worker inference on CPU vs GPU).
 The model-in-the-loop decision rate (policy inference added per decision) is
 the Phase-2 measurement; at 330 enumerated-and-applied decisions/s, policy
 inference has a ~3 ms decision budget before it becomes the bottleneck.
+
+## Training stack decision (add-rl-training-loop)
+
+Recorded from the task-1 spike; these are the pinned inputs every later
+section builds on.
+
+**Burn fit (task 1.1): use burn-rl's `Environment` + `Policy` traits, hand-roll
+the PPO loop; `burn-train` is not a dependency.** Sources read: burn-rl
+0.22.1, burn-train 0.22.1 (crates.io sources). The decision, against the PPO
+requirements (on-policy, GAE, clipped objective, entropy):
+
+- burn-rl's `Environment` (state/step/reset, `MAX_STEPS`) and `Policy`
+  (forward/action/state/update, `PolicyState`) fit the arena and the
+  masked-softmax policy exactly — both are implemented, not hand-rolled.
+- burn-rl's `TransitionBuffer` is a fixed-shape, random-sampling replay
+  buffer (`SliceAccess` storage, `sample()` draws random indices with
+  replacement). It is DQN-style off-policy machinery: it cannot hold
+  variable-length candidate enumerations (D2) and cannot feed an on-policy
+  update. The on-policy rollout buffer (variable-shape, GAE-ready) is
+  hand-rolled in `lorcana-nn`.
+- burn-train's `rl` feature ships exactly one strategy,
+  `OffPolicyStrategy`, a replay-buffer loop with warmup and random
+  sampling — it contradicts the on-policy requirement and implements no
+  GAE, clipped objective, or entropy bonus (verified by source search).
+  Its `Custom(RLStrategy)` extension point requires adopting the
+  event-processor/checkpoint/metric machinery (`RLComponentsTypes`,
+  `AsyncProcessorTraining`) for zero algorithmic benefit.
+- Pinned: `burn = 0.22.1`, `burn-rl = 0.22.1`. burn lives only in
+  `lorcana-nn`; core, cards, arena, wasm never depend on it. burn-rl is
+  edition-2024, so `lorcana-nn` effectively requires a ≥1.85 toolchain
+  (the workspace MSRV stays 1.81 for the engine crates; the wasm client
+  does not consume lorcana-nn).
+
+**Device decision (task 1.2): CPU-first for both roles; Metal is available
+but unused.** Measured on this MacBook (Apple Silicon, release build,
+burn-spike over burn 0.22.1; toy policy = 128→256→256 state trunk with logit
+and value heads):
+
+| Role | Flex CPU (pure Rust) | Metal (wgpu) |
+| --- | --- | --- |
+| Policy inference, batch 1 | **0.019 ms/call** | 0.069 ms/call |
+| PPO-shaped update, batch 256 | 1.28 ms/step | **0.49 ms/step** |
+
+Worker inference at batch 1 is 3.6× faster on CPU — kernel-launch and sync
+overhead dominates Metal at small batches — and spends 0.6% of the 3 ms
+decision budget. Metal's 2.6× update-step win does not matter: a PPO
+iteration's wall time is dominated by self-play collection, and a handful of
+CPU minibatch steps cost single-digit milliseconds. Single-device CPU keeps
+the loop free of device transfers, keeps worker and trainer weights
+identical, and avoids wgpu device management in workers. Note: the
+CubeCL-`cpu` backend (burn's JIT CPU path) requires `llvm-sys` and does not
+build against this machine's LLVM; Flex is the CPU backend of record.
+Model-in-the-loop games/s will be measured again by the training harness
+(task 6) with the real model.

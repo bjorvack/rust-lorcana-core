@@ -54,6 +54,7 @@ mod import_set;
 mod snapshot;
 
 mod crosscheck;
+mod vocab;
 
 #[cfg(test)]
 mod import_parity_tests;
@@ -142,6 +143,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             primitives()?;
             Ok(0)
         }
+        "vocab" => vocab::command(&cards_dir, &rest[1..]),
         "--help" | "-h" | "help" => {
             println!("{USAGE}");
             Ok(0)

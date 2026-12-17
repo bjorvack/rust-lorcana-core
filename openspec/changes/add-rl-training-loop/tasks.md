@@ -2,15 +2,15 @@
 
 ## 1. Spike: burn fit + backend decision
 
-- [ ] 1.1 Evaluate `burn-train`'s `rl` feature and `burn-rl` 0.22.1 traits against the PPO requirements (on-policy, GAE, clipped objective, entropy); record the use-vs-hand-roll decision and the pinned burn versions in `docs/ai-arena.md`.
-- [ ] 1.2 Micro-benchmark on the MacBook: toy policy net inference latency + PPO update step on CPU vs Metal; record the per-role device decision in `docs/ai-arena.md`.
+- [x] 1.1 Evaluate `burn-train`'s `rl` feature and `burn-rl` 0.22.1 traits against the PPO requirements (on-policy, GAE, clipped objective, entropy); record the use-vs-hand-roll decision and the pinned burn versions in `docs/ai-arena.md`.
+- [x] 1.2 Micro-benchmark on the MacBook: toy policy net inference latency + PPO update step on CPU vs Metal; record the per-role device decision in `docs/ai-arena.md`.
 
 ## 2. `lorcana-encoding`
 
-- [ ] 2.1 Implement the vocabulary CLI command: registry walk → `fixtures/vocab/card-vocab.ron` (+ JSON twin), unknown buckets, canonical SHA-256; commit the generated Set-1 vocabulary.
-- [ ] 2.2 Implement decision-record encoding: redacted `GameView` → state tensors, `LegalAction` → action tensors, chosen index; feature-schema version constant.
-- [ ] 2.3 Wasm-cleanliness gate: the crate compiles to `wasm32-unknown-unknown` with serde-only dependencies.
-- [ ] 2.4 Tests: encoding determinism (same record → identical tensors), vocabulary hash verification, unknown-type bucketing (synthetic unknown keyword/effect), vocab-version mismatch refusal.
+- [x] 2.1 Implement the vocabulary CLI command: registry walk → `fixtures/vocab/card-vocab.ron` (+ JSON twin), unknown buckets, canonical SHA-256; commit the generated Set-1 vocabulary.
+- [x] 2.2 Implement decision-record encoding: redacted `GameView` → state tensors, `LegalAction` → action tensors, chosen index; feature-schema version constant.
+- [x] 2.3 Wasm-cleanliness gate: the crate compiles to `wasm32-unknown-unknown` with serde-only dependencies.
+- [x] 2.4 Tests: encoding determinism (same record → identical tensors), vocabulary hash verification, unknown-type bucketing (synthetic unknown keyword/effect), vocab-version mismatch refusal.
 
 ## 3. `lorcana-nn`
 
