@@ -41,7 +41,9 @@ jobs:
       # One line per completed set's pinned snapshot: a lost or silently
       # edited ability must fail CI (add-set-import-command, task 2.2c).
       - name: Check imported sets against their snapshots
-        run: cargo run --quiet -p lorcana-cli -- import-set --set 1 --check
+        run: |
+          cargo run --quiet -p lorcana-cli -- import-set --set 1 --check
+          cargo run --quiet -p lorcana-cli -- import-set --set 2 --check
 
       - name: Run tests
         run: cargo test --workspace --all-features
