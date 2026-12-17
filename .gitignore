@@ -3,3 +3,7 @@
 .DS_Store
 scripts/__pycache__/
 .codegraph/
+
+# wasm-pack build output
+lorcana-wasm/pkg/
+crates/lorcana-wasm/pkg/
