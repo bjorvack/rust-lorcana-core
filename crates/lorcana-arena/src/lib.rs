@@ -26,7 +26,9 @@ pub use agent::{Agent, HeuristicAgent, Knowledge, RandomAgent};
 pub use batch::{run_batch, BatchOutcome};
 pub use benchmark::{run_benchmark, BenchmarkReport};
 pub use enumerate::{apply, enumerate};
-pub use episode::{run, run_recorded, EpisodeConfig, EpisodeError, EpisodeRecord, RecordingMeta};
+pub use episode::{
+    decision_actor, run, run_recorded, EpisodeConfig, EpisodeError, EpisodeRecord, RecordingMeta,
+};
 pub use telemetry::{
     read_shard, write_shard, DecisionRecord, GameFooter, GameTranscript, ReplayAgent, Shard,
     ShardHeader, SHARD_SCHEMA_VERSION,
