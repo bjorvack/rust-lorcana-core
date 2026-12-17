@@ -11,9 +11,9 @@ Last updated: 2026-12-17.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 82 |
+| Verified | encoded and exercised by a behavior test | 97 |
 | Encoded | typed abilities, no test yet | 68 |
-| Pending | `Unencoded` placeholder remains | 54 |
+| Pending | `Unencoded` placeholder remains | 39 |
 | Total | | 204 |
 
 ## Done — verified
@@ -65,26 +65,40 @@ Last updated: 2026-12-17.
 | `hold-still` | `hold_still_removes_up_to_four_damage_from_a_chosen_character` |
 | `honest-john-not-that-honest` | `honest_john_not_that_honest_makes_each_opponent_lose_lore_on_a_floodborn_play` |
 | `hypnotize` | `hypnotize_makes_each_opponent_discard_then_draws_a_card` |
+| `im-stuck` | `im_stuck_exerted_target_cannot_ready_at_its_controllers_next_ready_step` |
 | `jafar-dreadnought` | `jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn` |
+| `james-role-model` | `james_role_model_enters_the_inkwell_exerted_when_banished` |
 | `jiminy-cricket-pinocchios-conscience` | `jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play` |
 | `judy-hopps-optimistic-officer` | `judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws` |
+| `king-louie-jungle-vip` | `king_louie_jungle_vip_removes_up_to_two_damage_when_another_character_is_banished` |
 | `kronk-junior-chipmunk` | `kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge` |
 | `kuzco-wanted-llama` | `kuzco_wanted_llama_draws_when_banished` |
+| `lady-tremaine-imperious-queen` | `lady_tremaine_imperious_queen_makes_each_opponent_banish_one_of_their_characters` |
 | `last-cannon` | `last_cannon_activates_to_grant_challenger_for_the_turn` |
+| `launch` | `launch_banishes_a_chosen_item_of_yours_to_deal_five_damage` |
 | `lawrence-jealous-manservant` | `lawrence_jealous_manservant_gets_plus_four_strength_only_while_undamaged` |
 | `legend-of-the-sword-in-the-stone` | `legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn` |
 | `let-the-storm-rage-on` | `let_the_storm_rage_on_deals_two_damage_and_draws` |
 | `li-shang-archery-instructor` | `li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest` |
+| `lucifer-cunning-cat` | `lucifer_cunning_cat_lets_each_opponent_discard_two_cards_or_one_action` |
+| `madam-mim-fox` | `madam_mim_fox_banishes_herself_or_returns_another_of_yours_to_hand` |
+| `madam-mim-purple-dragon` | `madam_mim_purple_dragon_banishes_herself_or_returns_two_others_to_hand` |
 | `madam-mim-rival-of-merlin` | `madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn` |
+| `madam-mim-snake` | `madam_mim_snake_banishes_herself_or_returns_another_of_yours_to_hand` |
 | `merlin-crab` | `merlin_crab_grants_challenger_on_play_and_on_leaving_play` |
 | `merlin-goat` | `merlin_goat_gains_lore_on_play_and_on_leaving_play` |
 | `merlin-rabbit` | `merlin_rabbit_may_draw_on_play_and_on_leaving_play` |
 | `merlin-shapeshifter` | `merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand` |
 | `merlin-squirrel` | `merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play` |
+| `mickey-mouse-friendly-face` | `mickey_mouse_friendly_face_reduces_the_next_character_play_by_three` |
 | `minnie-mouse-wide-eyed-diver` | `minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action` |
+| `mother-gothel-withered-and-wicked` | `mother_gothel_withered_and_wicked_enters_play_with_three_damage` |
+| `mrs-judson-housekeeper` | `mrs_judson_housekeeper_inks_the_top_card_when_a_floodborn_character_is_played` |
 | `mufasa-betrayed-leader` | `mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it` |
 | `mulan-reflecting` | `mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it` |
+| `namaari-morning-mist` | `namaari_morning_mist_challenges_ready_characters_while_she_stays_in_play` |
 | `namaari-nemesis` | `namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character` |
+| `nana-darling-family-pet` | `nana_darling_family_pet_removes_all_damage_from_a_chosen_character_on_a_floodborn_play` |
 | `nick-wilde-wily-fox` | `nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play` |
 | `noi-orphaned-thief` | `noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play` |
 | `nothing-to-hide` | `nothing_to_hide_reveals_each_opponents_hand_and_draws` |
@@ -97,6 +111,7 @@ Last updated: 2026-12-17.
 | `pete-bad-guy` | `pete_bad_guy_stacks_action_strength_until_his_lore_threshold` |
 | `peter-pans-dagger` | `peter_pans_dagger_boosts_only_your_evasive_characters` |
 | `peter-pans-shadow-not-sewn-on` | `peter_pans_shadow_grants_evasive_to_your_other_rush_characters` |
+| `pick-a-fight` | `pick_a_fight_lets_the_chosen_character_challenge_ready_characters_this_turn` |
 | `pinocchio-on-the-run` | `pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand` |
 | `pinocchio-talkative-puppet` | `pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character` |
 | `queen-of-hearts-quick-tempered` | `queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character` |
@@ -180,25 +195,10 @@ Last updated: 2026-12-17.
 
 | Card | What it still needs |
 | --- | --- |
-| `im-stuck` | _not yet triaged in detail_ |
-| `james-role-model` | _not yet triaged in detail_ |
-| `king-louie-jungle-vip` | _not yet triaged in detail_ |
-| `lady-tremaine-imperious-queen` | _not yet triaged in detail_ |
-| `lady-tremaine-overbearing-matriarch` | _not yet triaged in detail_ |
-| `last-stand` | _not yet triaged in detail_ |
-| `launch` | _not yet triaged in detail_ |
-| `lucifer-cunning-cat` | _not yet triaged in detail_ |
-| `madam-mim-fox` | _not yet triaged in detail_ |
-| `madam-mim-purple-dragon` | _not yet triaged in detail_ |
-| `madam-mim-snake` | _not yet triaged in detail_ |
-| `maurices-workshop` | _not yet triaged in detail_ |
-| `mickey-mouse-friendly-face` | _not yet triaged in detail_ |
-| `mother-gothel-withered-and-wicked` | _not yet triaged in detail_ |
-| `mrs-judson-housekeeper` | _not yet triaged in detail_ |
-| `namaari-morning-mist` | _not yet triaged in detail_ |
-| `nana-darling-family-pet` | _not yet triaged in detail_ |
-| `pick-a-fight` | _not yet triaged in detail_ |
-| `prince-john-greediest-of-all` | _not yet triaged in detail_ |
+| `lady-tremaine-overbearing-matriarch` | Unsure: the "with more lore than you" clause needs a player-lore read; the value vocabulary (ValueExpr/Predicate) exposes only card characteristics, not a player's lore total, so the comparison cannot be expressed. |
+| `last-stand` | Unsure: "who was challenged this turn" needs a challenge-participation card filter (CardQuery state/event filter); StateFilter has only Ready/Exerted/Damaged/Undamaged and EventQuery::CountEvents cannot scope to the chosen card. |
+| `maurices-workshop` | Unsure: "another item" needs a self-exclusion on CardPlayed triggers — the engine's CardPlayed trigger has no exclude-self filter and a behavior test confirmed the workshop's own play queues its own trigger, so the printed self-exclusion cannot be expressed. |
+| `prince-john-greediest-of-all` | Unsure: no trigger primitive watches discards — EventKind::CardDiscarded has no TriggerExpr variant and TriggerExpr::CardMoved explicitly matches only CardMoved/CardLeftPlay events, so "whenever your opponent discards 1 or more cards" cannot fire; the per-discard event granularity would also need a count over the discarded batch. |
 | `queen-of-hearts-capricious-monarch` | _not yet triaged in detail_ |
 | `rapunzel-sunshine` | _not yet triaged in detail_ |
 | `ratigan-very-large-mouse` | _not yet triaged in detail_ |
