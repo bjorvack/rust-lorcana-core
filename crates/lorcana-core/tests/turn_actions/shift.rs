@@ -14,6 +14,46 @@ use lorcana_core::turn::TurnCommand;
 // ----------------------------------------------------------------------
 
 #[test]
+fn a_printed_entry_marker_exerts_a_ready_shift_stack() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let young = deal_to_hand(&mut machine, p1, &f.young_hero.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: young,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play young hero");
+    let stack = machine.state().object_for_instance(young).expect("young hero object");
+    assert!(
+        machine.state().objects.get(&stack).expect("stack").ready,
+        "the shift target starts ready"
+    );
+
+    // The grown hero carries the entry marker on top of its Shift.
+    let mut grown_def = f.grown_hero.clone();
+    grown_def.abilities.push(crate::support::enters_play_exerted_marker("YAWN!"));
+    machine.state_mut().add_definition(grown_def.clone());
+    let grown = deal_to_hand(&mut machine, p1, &grown_def.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: grown,
+            option: Some(1),
+            shift_target: Some(stack),
+            enter_exerted: false,
+        })
+        .expect("shift");
+
+    assert!(
+        !machine.state().objects.get(&stack).expect("stack").ready,
+        "the marker character enters play exerted through the shift"
+    );
+}
+
+#[test]
 fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
     let (p1, _p2) = player_ids();
     let (mut machine, _f) = machine();

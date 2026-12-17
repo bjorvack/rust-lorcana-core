@@ -237,6 +237,18 @@ Two predicates read resolution-time context rather than persistent state:
   validation rejects it in triggered-ability conditions, duration
   conditions, and guards, where no proposed event exists and a false
   match would silently disable the clause.
+- `Predicate::ProposedEventChallenge { role, other }` reads the proposed
+  event's challenge context: the evaluating source must hold `role` in the
+  challenge that proposed the damage, and the opposite role's object must
+  match the `other` card query (play zone, owner scope resolved against
+  the replacement's controller, full card match). It gates a rewrite on
+  the challenge's *target* — "whenever this character challenges a damaged
+  character" composes it with `ProposedEvent { kind: DamageDealt, victim }`
+  scoped to the challenged side. It is replacement-only like
+  `ProposedEvent`, holds nothing without a source object, and never holds
+  for effect-initiated damage proposals: only the challenge-damage step
+  attaches a challenge context, so effect damage dealt during a challenge
+  is not challenge damage.
 - `Predicate::InChallenge(ChallengeRole)` holds while the recorded
   in-progress challenge names the evaluating source object in that role
   (`Defender` for "while being challenged", `Challenger` for "while
@@ -408,6 +420,17 @@ be the source (`can't challenge this character`) or an owner-relative query
 a property of either side, so a low-cost challenger may still choose an
 unprotected legal target and a higher-cost challenger may choose the
 protected one.
+
+`StaticModifier::EntersPlayExerted` marks the character to enter play
+exerted. It is an entry state the play paths apply when the marked card
+enters play (CR 4.3.3) — the same enter-play state as Bodyguard's optional
+exerted entry, after Shift inheritance and before the play becomes
+observable — not a continuous modifier: while the card is in play the
+marker reads as nothing, and the entry records no exert event. Drying and
+the ready step keep their ordinary behavior, so the character readies on
+its controller's next ready step. Validation accepts only the canonical
+shape — an unconditional, while-source-in-play static on a character —
+because the play paths honor exactly that form.
 
 `Predicate::SourceState` encodes wordings such as "while this character is
 exerted". The source identity comes from the evaluation scope, never from

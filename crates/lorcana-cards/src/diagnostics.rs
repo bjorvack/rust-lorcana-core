@@ -125,6 +125,11 @@ pub enum DiagnosticCode {
     /// to a single player, such as a multi-opponent or binding-derived
     /// scope in a player-lore value.
     InvalidValuePlayerScope,
+    /// An enters-play-exerted static marker carries a condition or a
+    /// duration other than while-source-in-play; the play paths honor only
+    /// the unconditional form, so another shape would silently apply as
+    /// unconditional.
+    InvalidEntryMarker,
 }
 
 impl DiagnosticCode {
@@ -180,6 +185,7 @@ impl DiagnosticCode {
             Self::ProposedEventOutsideReplacement => "proposed-event-outside-replacement",
             Self::EmptyAnyOfTarget => "empty-any-of-target",
             Self::InvalidValuePlayerScope => "invalid-value-player-scope",
+            Self::InvalidEntryMarker => "invalid-entry-marker",
         }
     }
 }

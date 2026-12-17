@@ -290,6 +290,37 @@ the delayed wording's pronouns refer to ("at the end of the turn, banish
 against the snapshot. Naming a binding no earlier clause established fails
 validation with `unresolved-binding`.
 
+### Replacement applies_to: gating on the challenge's defender
+
+A replacement's `applies_to` may gate on the proposed event's challenge
+context. `Predicate::ProposedEventChallenge { role, other }` requires the
+replacement's own source to hold `role` in the proposed challenge and the
+opposite role's object to match the `other` query — `role: Challenger`
+with a `Damaged` opposing-character query encodes "this character
+challenges a damaged character". Compose it with
+`Predicate::ProposedEvent { kind: DamageDealt, victim }` scoped to the
+challenged side (`owner: You`): a challenge proposes **two** damage events
+with the same challenge context — the challenger's deal (victim = the
+defender) and the defender's deal (victim = the challenger) — and the
+owner-scoped victim query is what picks the incoming one. A challenge-gated
+rewrite without a scoped victim query (`victim: None`) would rewrite the
+defender's incoming damage instead. "Takes no damage" needs no healing
+clause: when a replacement applies, the proposed damage is never placed, so
+an empty `effect: Sequence([])` rewrite is the honest encoding of a
+prevented event.
+
+### Enters-play-exerted markers
+
+A character whose printed text says "This character enters play exerted"
+is a **static ability** with `modifier: EntersPlayExerted`. The play paths
+honor the marker when the marked card enters play — hand plays, Shift
+entries, and effect-initiated plays alike — as the same enter-play state
+Bodyguard's optional exerted entry uses; it is not a continuous modifier
+and has no effect while the card is in play. The marker must be an
+unconditional, while-source-in-play static on a character: a conditional or
+time-limited form fails validation with `invalid-entry-marker`, and a
+non-character carrier fails with `character-only-operation`.
+
 ### Granting complete abilities
 
 `GrantAbility { target, ability, duration }` grants a named complete ability the granting card itself defines; the granted body resolves from the granting card's definition at grant time, so the grant keeps resolving after the granter leaves play, and naming an ability the card does not define is a loud resolution error. A granted **triggered** ability on a character triggers like a printed one with the bearer as its source; a "your characters gain … this turn" wording grants with `duration: ThisTurn`.

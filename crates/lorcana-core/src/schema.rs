@@ -737,6 +737,24 @@ impl CardDefinition {
     pub fn expected_id(&self) -> Result<CardDefinitionId, InvalidDefinitionId> {
         CardDefinitionId::from_full_name(&self.full_name())
     }
+
+    /// Whether the card's printed static abilities mark it to enter play
+    /// exerted — an enter-play state the play paths apply when the played
+    /// card enters play (CR 4.3.3), like Bodyguard's optional exerted
+    /// entry. Only the canonical marker shape counts; validation rejects
+    /// every other form so a conditional or time-limited marker can never
+    /// silently apply as unconditional.
+    #[must_use]
+    pub fn enters_play_exerted(&self) -> bool {
+        use crate::expression::ability::StaticModifier;
+        use crate::expression::values::Duration;
+        self.abilities.iter().any(|ability| {
+            matches!(ability, AbilityExpr::Static(static_ability)
+                if static_ability.condition.is_none()
+                    && static_ability.duration == Duration::IndefiniteWhileSourceInPlay
+                    && matches!(static_ability.modifier, StaticModifier::EntersPlayExerted))
+        })
+    }
 }
 
 /// One card file: a single gameplay definition.

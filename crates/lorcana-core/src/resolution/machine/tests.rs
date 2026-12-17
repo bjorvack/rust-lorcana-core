@@ -6203,6 +6203,51 @@ mod trigger_and_bag_tests {
     }
 
     #[test]
+    fn an_effect_play_honors_the_printed_entry_marker() {
+        // Sleepy – Nodding Off's shape: the printed "enters play exerted"
+        // marker applies however the card enters play, including effect
+        // plays that do not exert of their own.
+        let (mut state, object) = play_state();
+        let mut def = plain_character("test-entry-marker");
+        def.inkable = false;
+        def.abilities =
+            vec![AbilityExpr::Static(Box::new(crate::expression::ability::StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: crate::expression::ability::StaticModifier::EntersPlayExerted,
+            }))];
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id, PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deck the card");
+
+        let bound = BindingId::new("revealed").expect("valid");
+        let effect = EffectExpr::PlayCards {
+            cards: ReferenceExpr::Binding(bound.clone()),
+            player: PlayerRef::You,
+            cost: EffectPlayCost::Free,
+            restrictions: crate::expression::effects::EffectPlayRestrictions {
+                source_zone: Some(Zone::Deck),
+                ..crate::expression::effects::EffectPlayRestrictions::default()
+            },
+            enter_exerted: false,
+        };
+        let mut context = context_for(object);
+        context.bindings.insert(bound, Binding::Cards(BTreeSet::from([card])));
+        let mut resolver = Resolver::for_effect(effect, context);
+        resolver.run(&mut state).expect("play resolves");
+
+        let played_object = state.object_for_instance(card).expect("in play");
+        let played = state.objects.get(&played_object).expect("object");
+        assert!(!played.ready, "the printed marker enters the character exerted");
+        assert!(played.drying, "an effect play dries like a turn-action play");
+    }
+
+    #[test]
     fn a_deck_top_song_plays_for_free_and_resolves_as_nested_work() {
         // Mulan – Reflecting's shape: play the revealed deck-top song for
         // free; its effect resolves as nested action work.

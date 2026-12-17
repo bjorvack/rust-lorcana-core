@@ -55,6 +55,20 @@ pub(crate) fn gain_lore_trigger(id: &str, trigger: TriggerExpr) -> AbilityExpr {
     }))
 }
 
+/// The Sleepy – Nodding Off shape: a character whose printed static marks
+/// it to enter play exerted.
+pub(crate) fn enters_play_exerted_marker(name: &str) -> AbilityExpr {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier};
+    AbilityExpr::Static(Box::new(StaticAbility {
+        id: None,
+        name: Some(name.to_owned()),
+        text: None,
+        condition: None,
+        duration: Duration::IndefiniteWhileSourceInPlay,
+        modifier: StaticModifier::EntersPlayExerted,
+    }))
+}
+
 #[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
 pub(crate) fn character(
     id: &str,

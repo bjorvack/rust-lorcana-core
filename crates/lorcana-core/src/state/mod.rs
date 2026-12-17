@@ -20,7 +20,7 @@ pub mod zone;
 
 pub use crate::expression::values::Zone;
 pub use context::{Binding, EffectOutcome, PerPlayerPart, ResolutionContext, UsageKey};
-pub use eval::{EvalScope, ProposedEventFacts};
+pub use eval::{EvalScope, ProposedEventChallenge, ProposedEventFacts};
 pub use events::{
     CardInstanceView, Command, EventCause, EventRecord, GameView, ModifierView, ObjectView,
 };

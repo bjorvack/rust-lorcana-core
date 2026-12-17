@@ -1,8 +1,9 @@
 //! The play-card process: payment before entry, exerted entry, and resolution in the play zone.
 
-use crate::support::{deal_to_hand, inkwell, machine, player_ids, rejection};
+use crate::support::{character, deal_to_hand, inkwell, machine, player_ids, rejection};
 use lorcana_core::expression::values::{EventKind, PaymentPurpose, Zone};
 use lorcana_core::resolution::OptionalAnswer;
+use lorcana_core::schema::CardDefinition;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
 
 // ----------------------------------------------------------------------
@@ -69,6 +70,75 @@ fn bodyguard_played_without_exerted_entry_enters_ready() {
     let played = machine.state().objects.get(&object).expect("object");
     assert!(played.ready, "declining Bodyguard's optional exerted entry enters ready");
     assert!(played.drying, "the ordinary drying rule still applies");
+}
+
+/// The Sleepy – Nodding Off shape: a character whose printed static marks
+/// it to enter play exerted.
+fn yawn_character() -> CardDefinition {
+    let mut def = character("test-yawn", "Sleepy Test", "Nodding", 2, [2, 3, 2], vec![]);
+    def.abilities = vec![crate::support::enters_play_exerted_marker("YAWN!")];
+    def
+}
+
+#[test]
+fn a_printed_enters_play_exerted_marker_exerts_the_played_character() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    inkwell(&mut machine, p1, &f.filler.id, 4);
+    let marker_def = yawn_character();
+    machine.state_mut().add_definition(marker_def.clone());
+    let plain_card = deal_to_hand(&mut machine, p1, &f.bully.id, 1).remove(0);
+    let card = deal_to_hand(&mut machine, p1, &marker_def.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: plain_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play plain character");
+    machine
+        .submit(TurnCommand::PlayCard {
+            card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play marker character");
+
+    let plain = machine
+        .state()
+        .objects
+        .get(&machine.state().object_for_instance(plain_card).expect("plain object"))
+        .expect("plain object");
+    assert!(plain.ready, "a character without the marker enters ready");
+    let object = machine.state().object_for_instance(card).expect("marker object");
+    let played = machine.state().objects.get(&object).expect("marker object");
+    assert!(!played.ready, "the printed marker enters the character exerted");
+    assert!(played.drying, "the ordinary drying rule still applies");
+    // CR 8.3.2's enter-play state, not a separate exert action: the entry
+    // records no exert event.
+    assert!(
+        !machine
+            .state()
+            .events
+            .log
+            .iter()
+            .any(|event| event.kind == EventKind::ObjectExerted
+                && event.affected_cards.contains(&card)),
+        "an exerted entry is not an exert action"
+    );
+
+    // The ready step readies it like any other exerted character
+    // (CR 3.2.1.1): the ready step readies the active player's objects, so
+    // the character readies when its controller's next turn starts.
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn one");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn two");
+    assert!(
+        machine.state().objects.get(&object).expect("marker object").ready,
+        "the ready step readies the marker character"
+    );
 }
 
 #[test]

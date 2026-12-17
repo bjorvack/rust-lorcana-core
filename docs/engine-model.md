@@ -553,6 +553,15 @@ The pipeline applies:
 
 There is no unmodified intermediate in-play state.
 
+A character's printed `EntersPlayExerted` static marker is an enter-play
+state of this kind, not a trigger: both play paths — the turn machine's
+hand and Shift plays and the resolver's effect-initiated plays — apply it
+after Shift inheritance and before the played-card event makes the entry
+observable, exactly where Bodyguard's optional exerted entry is applied
+(CR 8.3.2). The entry records no exert event; drying and the ready step
+keep their ordinary behavior, so the character readies on its controller's
+next ready step.
+
 ## Choice handling
 
 Every player-facing choice becomes a typed decision:
@@ -615,6 +624,14 @@ machine effect work, with a context carrying the replacement's source,
 its controller, and the proposed event facts. The rewrite's resolution can
 queue triggers like any other clause; remaining damage passes continue
 afterward. If no replacement applies, the damage is placed directly.
+
+Challenge-damage proposals carry the challenge's participants
+(`ProposedEventFacts.challenge`: challenger and defender object
+instances), evaluated against the pre-damage state so neither side's
+placed damage changes the other side's applicability mid-application
+(CR 4.6.6.2's simultaneity). Effect-initiated damage proposals carry no
+challenge context, so a challenge-gated condition rewrites only the
+challenge's own damage, never effect damage dealt during the challenge.
 
 Applicability scopes per replacement: each candidate is evaluated with its
 own source and controller, so "yours" in a victim filter resolves against

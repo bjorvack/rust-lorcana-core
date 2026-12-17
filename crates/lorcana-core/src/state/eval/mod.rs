@@ -13,6 +13,18 @@ use super::game::GameStateError;
 use super::id::{ModifierId, ObjectInstanceId, PlayerId};
 use crate::expression::values::EventKind;
 
+/// The challenge whose damage step proposed the event (CR 4.6.6). Only
+/// the challenge-damage seam fills this in: effect-initiated damage
+/// proposals carry none, so a challenge-gated condition never rewrites
+/// effect damage that merely happens during a challenge.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ProposedEventChallenge {
+    /// The challenging character.
+    pub challenger: ObjectInstanceId,
+    /// The challenged character.
+    pub defender: ObjectInstanceId,
+}
+
 /// The facts of the event node a replacement is about to rewrite, derived
 /// from the clause itself at the proposal checkpoint (CR 6.5). Only
 /// damage-shaped clauses carry facts today; other clauses propose no facts
@@ -26,6 +38,9 @@ pub struct ProposedEventFacts {
     /// The amount the clause would apply, when it is a determined number.
     /// Up-to amounts are chosen interactively and propose none.
     pub amount: Option<i64>,
+    /// The challenge whose damage step proposed the event, when the
+    /// proposal comes from the challenge-damage seam (CR 4.6.6).
+    pub challenge: Option<ProposedEventChallenge>,
 }
 
 /// The scope a value or condition is evaluated in: the referenced objects,

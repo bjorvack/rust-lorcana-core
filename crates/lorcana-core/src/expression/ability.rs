@@ -365,6 +365,12 @@ pub enum StaticModifier {
         /// Which defenders are protected.
         protected: StaticTarget,
     },
+    /// Marks the character to enter play exerted. This is an entry state
+    /// the play paths apply when the marked card enters play (CR 4.3.3,
+    /// the same enter-play state as Bodyguard's optional exerted entry),
+    /// not a continuous modifier: while the card is in play the marker
+    /// reads as nothing. Only characters can carry it.
+    EntersPlayExerted,
 }
 
 /// An ability that applies while its condition holds, recalculated from

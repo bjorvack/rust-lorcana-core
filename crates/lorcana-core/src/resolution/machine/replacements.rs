@@ -144,7 +144,7 @@ impl Resolver {
             // exists for the rewrite to read.
             AmountSpec::UpTo(_) => None,
         };
-        Ok(Some(crate::state::ProposedEventFacts { kind, victims, amount }))
+        Ok(Some(crate::state::ProposedEventFacts { kind, victims, amount, challenge: None }))
     }
 
     /// Applies the chosen replacement to the node being proposed: the

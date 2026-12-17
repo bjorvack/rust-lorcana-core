@@ -828,7 +828,9 @@ impl Resolver {
             if let Some(object_id) = object {
                 if let Some(object) = state.objects.get_mut(&object_id) {
                     object.drying = true;
-                    if enter_exerted {
+                    // The card's own printed entry marker rides the effect
+                    // play exactly like the turn-action play path.
+                    if enter_exerted || definition.enters_play_exerted() {
                         object.ready = false;
                     }
                 }

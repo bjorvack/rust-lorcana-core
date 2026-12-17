@@ -360,12 +360,16 @@ impl TurnMachine {
             }
             object_id
         };
-        if declaration.enter_exerted {
+        let printed_exerted_entry = matches!(definition.kind, CardKind::Character { .. })
+            && definition.enters_play_exerted();
+        if declaration.enter_exerted || printed_exerted_entry {
             // CR 8.3.2: Bodyguard's optional entry is an enter-play state,
-            // not a separate exert action. Apply it after Shift inheritance
-            // and before PlayedCard makes the completed entry observable.
+            // not a separate exert action; a printed "enters play exerted"
+            // marker is the same enter-play state on the card's own play.
+            // Apply it after Shift inheritance and before PlayedCard makes
+            // the completed entry observable.
             let object = source.ok_or(GameStateError::InvalidMove(
-                "a Bodyguard play did not create an in-play object",
+                "an exerted-entry play did not create an in-play object",
             ))?;
             candidate.set_object_ready_in_place(object, false)?;
         }
@@ -1160,6 +1164,10 @@ impl TurnMachine {
         let defender_damage = defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
 
         let mut candidate = self.state.clone();
+        // CR 4.6.6.2: the damage is simultaneous, so both proposals read
+        // the pre-damage state — neither side's placed damage may make the
+        // other side's applicability see a changed board mid-application.
+        let proposal_state = self.state.clone();
         for (attacker, victim, dealt, placed, victim_role) in [
             (
                 challenger,
@@ -1183,9 +1191,10 @@ impl TurnMachine {
                 kind: EventKind::DamageDealt,
                 victims: vec![victim],
                 amount: Some(i64::from(dealt)),
+                challenge: Some(crate::state::ProposedEventChallenge { challenger, defender }),
             };
             if let Some(replacement) =
-                Self::first_applicable_challenge_replacement(&candidate, victim, &facts)?
+                Self::first_applicable_challenge_replacement(&proposal_state, victim, &facts)?
             {
                 pending_rewrites.push(PendingChallengeRewrite {
                     effect: replacement.effect.clone(),

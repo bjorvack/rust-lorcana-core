@@ -378,28 +378,7 @@ impl GameState {
                 // as "a character of yours".
                 for object in &proposed.victims {
                     let Some(game_object) = self.objects.get(object) else { continue };
-                    let owner_matches = match &query.owner {
-                        PlayerRef::You => game_object.controller == scope.controller,
-                        PlayerRef::Opponent => self
-                            .players
-                            .opponents_of(scope.controller)?
-                            .contains(&game_object.controller),
-                        PlayerRef::Any => true,
-                        PlayerRef::Iterated => match scope.iterated {
-                            Some(player) => player == game_object.controller,
-                            None => {
-                                return Err(GameStateError::UnsupportedValue(
-                                    "iterated player reference in a proposed-event scope",
-                                ))
-                            }
-                        },
-                        PlayerRef::OwnerOf(_) => {
-                            return Err(GameStateError::UnsupportedValue(
-                                "owner-of-binding reference in a proposed-event scope",
-                            ))
-                        }
-                    };
-                    if !owner_matches {
+                    if !self.proposed_owner_matches(&query.owner, game_object.controller, scope)? {
                         continue;
                     }
                     let Some(top) = game_object.stack.top() else {
@@ -410,6 +389,9 @@ impl GameState {
                     }
                 }
                 Ok(false)
+            }
+            Predicate::ProposedEventChallenge { role, other } => {
+                self.proposed_challenge_matches(*role, other, scope)
             }
             Predicate::InChallenge(role) => {
                 // The turn machine records the window from the challenge's
@@ -427,6 +409,82 @@ impl GameState {
                 })
             }
         }
+    }
+
+    /// Whether the proposed event's challenge context pins the source into
+    /// `role` and the opposite role's object into `other`'s query. Only
+    /// challenge-damage proposals carry a challenge context; effect damage
+    /// during a challenge is not challenge damage. The role pins the
+    /// source, mirroring `InChallenge`: without a source object the
+    /// relation cannot hold.
+    fn proposed_challenge_matches(
+        &self,
+        role: crate::expression::values::ChallengeRole,
+        other: &CardQuery,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        let Some(proposed) = scope.proposed_event else { return Ok(false) };
+        let Some(challenge) = proposed.challenge else { return Ok(false) };
+        let Some(source) = scope.source else { return Ok(false) };
+        let (role_holds, other_object) = match role {
+            crate::expression::values::ChallengeRole::Challenger => {
+                (challenge.challenger == source, challenge.defender)
+            }
+            crate::expression::values::ChallengeRole::Defender => {
+                (challenge.defender == source, challenge.challenger)
+            }
+        };
+        if !role_holds {
+            return Ok(false);
+        }
+        // The opposite role's object is an in-play object, so a non-play
+        // zone can never match; that is vacuity, not a dropped clause.
+        if other.zone != Zone::Play {
+            return Ok(false);
+        }
+        let Some(game_object) = self.objects.get(&other_object) else {
+            return Ok(false);
+        };
+        if !self.proposed_owner_matches(&other.owner, game_object.controller, scope)? {
+            return Ok(false);
+        }
+        let Some(top) = game_object.stack.top() else {
+            return Ok(false);
+        };
+        self.card_matches_query(top.instance_id, Some(other_object), other, scope)
+    }
+
+    /// Whether a proposed-event owner scope (`You`/`Opponent`/`Any`/
+    /// `Iterated`/`OwnerOf`) matches an object controlled by
+    /// `object_controller`: the evaluation controller decides "you" and
+    /// "opponent", and the iterated player resolves only inside per-player
+    /// iteration. A binding-derived owner never resolves here.
+    fn proposed_owner_matches(
+        &self,
+        owner: &PlayerRef,
+        object_controller: PlayerId,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        Ok(match owner {
+            PlayerRef::You => object_controller == scope.controller,
+            PlayerRef::Opponent => {
+                self.players.opponents_of(scope.controller)?.contains(&object_controller)
+            }
+            PlayerRef::Any => true,
+            PlayerRef::Iterated => match scope.iterated {
+                Some(player) => player == object_controller,
+                None => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "iterated player reference in a proposed-event scope",
+                    ))
+                }
+            },
+            PlayerRef::OwnerOf(_) => {
+                return Err(GameStateError::UnsupportedValue(
+                    "owner-of-binding reference in a proposed-event scope",
+                ))
+            }
+        })
     }
 
     fn count_source(

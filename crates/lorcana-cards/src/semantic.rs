@@ -65,6 +65,7 @@ pub fn validate_kind_semantics(path: &Path, definition: &CardDefinition) -> Vec<
             }
             AbilityExpr::Static(static_ability) => {
                 check_static_modifier(path, context, &static_ability.modifier, &mut diagnostics);
+                check_entry_marker_shape(path, static_ability, &mut diagnostics);
             }
             AbilityExpr::Replacement(replacement) => {
                 walk_effect(path, context, &replacement.effect, &mut diagnostics);
@@ -769,8 +770,9 @@ fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mu
             }
             check_granted_keyword_values(path, keywords, diagnostics);
         }
-        // No references: the allowance is a per-player constant.
-        StaticModifier::AdditionalInk { .. } => {}
+        // No references: the allowance is a per-player constant, and an
+        // entry marker is read from the printed ability by the play paths.
+        StaticModifier::AdditionalInk { .. } | StaticModifier::EntersPlayExerted => {}
         // Both sides of the relational restriction are queries and may
         // reference bindings.
         StaticModifier::PreventChallenge { challenger, protected } => {
@@ -921,6 +923,18 @@ fn read_condition_inner(
                 if let Some(victim) = victim {
                     read_query(path, victim, scope, diagnostics);
                 }
+            }
+            lorcana_core::expression::values::Predicate::ProposedEventChallenge {
+                other, ..
+            } => {
+                if !allow_proposed_event {
+                    diagnostics.push(Diagnostic::at_file(
+                        DiagnosticCode::ProposedEventOutsideReplacement,
+                        path,
+                        "proposed-event conditions are valid only in a replacement's applies_to",
+                    ));
+                }
+                read_query(path, other, scope, diagnostics);
             }
             lorcana_core::expression::values::Predicate::EventMatches(_)
             | lorcana_core::expression::values::Predicate::ControllerIsActive
@@ -1336,6 +1350,27 @@ fn validate_banished_filter(
     }
 }
 
+/// An enters-play-exerted marker is an entry state the play paths read
+/// from the printed ability: only the unconditional, while-source-in-play
+/// form is honored, so a conditional or time-limited marker would silently
+/// apply as unconditional and is rejected instead.
+fn check_entry_marker_shape(
+    path: &Path,
+    ability: &lorcana_core::expression::ability::StaticAbility,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if !matches!(ability.modifier, StaticModifier::EntersPlayExerted) {
+        return;
+    }
+    if ability.condition.is_some() || ability.duration != Duration::IndefiniteWhileSourceInPlay {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidEntryMarker,
+            path,
+            "an enters-play-exerted marker must be an unconditional, while-source-in-play static",
+        ));
+    }
+}
+
 /// Static modifiers apply continuously to a target query; permission
 /// modifiers only make sense for characters, and stat modifiers only for
 /// kinds that carry statistics.
@@ -1401,6 +1436,19 @@ fn check_static_modifier(
                     DiagnosticCode::InvalidTriggerScope,
                     path,
                     "additional-ink statics cannot scope to the iterated player",
+                ));
+            }
+            return;
+        }
+        // An exerted entry is a character state, like every keyword grant;
+        // the marker has no target of its own — it always applies to the
+        // entering card itself.
+        StaticModifier::EntersPlayExerted => {
+            if !context.is_character() {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::CharacterOnlyOperation,
+                    path,
+                    "an enters-play-exerted marker is a character entry state",
                 ));
             }
             return;
@@ -3121,6 +3169,168 @@ mod tests {
             diagnostics.is_empty(),
             "a replacement's applies_to is the proposed-event scope: {diagnostics:?}"
         );
+    }
+
+    #[test]
+    fn a_replacement_applies_to_may_gate_on_the_challenge_defender() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Replacement(Box::new(ReplacementAbility {
+            id: None,
+            name: Some("CHAMPION OF KUMANDRA".to_owned()),
+            text: None,
+            applies_to: ConditionExpr::All(vec![
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: lorcana_core::expression::values::EventKind::DamageDealt,
+                    victim: Some(Box::new(CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    })),
+                }),
+                ConditionExpr::Predicate(Predicate::ProposedEventChallenge {
+                    role: lorcana_core::expression::values::ChallengeRole::Challenger,
+                    other: Box::new(CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::Opponent,
+                        card_type: KindFilter::Character,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: Some(lorcana_core::expression::values::StateFilter::Damaged),
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                    }),
+                }),
+            ]),
+            effect: EffectExpr::Sequence(vec![]),
+            duration: Duration::IndefiniteWhileSourceInPlay,
+        }))];
+        let mut diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        diagnostics.extend(validate_references(Path::new("cards/x.ron"), &definition));
+        assert!(
+            diagnostics.is_empty(),
+            "the challenge gate is a proposed-event scope read: {diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn a_challenge_defender_predicate_outside_a_replacement_is_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("MISPLACED GATE".to_owned()),
+            text: None,
+            trigger: TriggerExpr::StartOfTurn,
+            triggers: vec![],
+            origin: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::ProposedEventChallenge {
+                role: lorcana_core::expression::values::ChallengeRole::Challenger,
+                other: Box::new(CardQuery {
+                    keyword: None,
+                    zone: Zone::Play,
+                    owner: PlayerRef::Opponent,
+                    card_type: KindFilter::Character,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                }),
+            })),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
+        let mut diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        diagnostics.extend(validate_references(Path::new("cards/x.ron"), &definition));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::ProposedEventOutsideReplacement]);
+    }
+
+    #[test]
+    fn an_entry_marker_on_a_character_is_accepted() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("YAWN!".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::EntersPlayExerted,
+        }))];
+        let mut diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        diagnostics.extend(validate_references(Path::new("cards/x.ron"), &definition));
+        assert!(
+            diagnostics.is_empty(),
+            "the canonical marker is an unconditional while-source-in-play static: {diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn an_entry_marker_on_a_non_character_is_rejected() {
+        let mut definition = item();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("MISPLACED YAWN".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::EntersPlayExerted,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+    }
+
+    #[test]
+    fn a_conditional_or_finite_duration_entry_marker_is_rejected() {
+        let conditional = || {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("CONDITIONAL YAWN".to_owned()),
+                text: None,
+                condition: Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::EntersPlayExerted,
+            }))];
+            definition
+        };
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &conditional());
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidEntryMarker]);
+
+        let mut finite = character();
+        finite.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("TURN-LONG YAWN".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::ThisTurn,
+            modifier: StaticModifier::EntersPlayExerted,
+        }))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &finite);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidEntryMarker]);
     }
 
     #[test]

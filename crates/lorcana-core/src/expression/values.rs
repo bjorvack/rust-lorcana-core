@@ -618,6 +618,22 @@ pub enum Predicate {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         victim: Option<Box<CardQuery>>,
     },
+    /// The proposed event's challenge context pins the evaluating source
+    /// into `role` and the opposite role's object into `other`'s query,
+    /// encoding wordings such as "this character challenges a damaged
+    /// character" (`role: Challenger`, a damaged-character query for the
+    /// defender). Only challenge-damage proposals carry a challenge
+    /// context — effect damage during a challenge is not challenge damage
+    /// — and like the other proposed-event predicates this is valid only
+    /// in a replacement's `applies_to`; without a source object the
+    /// relation cannot hold.
+    ProposedEventChallenge {
+        /// The role the evaluating source must hold in the proposed
+        /// challenge.
+        role: ChallengeRole,
+        /// The query the opposite role's object must match.
+        other: Box<CardQuery>,
+    },
     /// The source object participates in the challenge currently in
     /// progress, in the given role — "while this character is being
     /// challenged" is the defender role, "while challenging" the challenger

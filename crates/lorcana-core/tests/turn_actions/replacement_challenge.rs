@@ -4,11 +4,14 @@
 //! shape), not only for resolver-proposed effect damage.
 
 use crate::support::{arrange_in_play, character, machine, player_ids};
+use lorcana_core::expression::ability::TriggeredAbility;
 use lorcana_core::expression::effects::{AmountSpec, EffectExpr, ObjectRef, ObjectTarget};
 use lorcana_core::expression::values::{
-    CardQuery, ConditionExpr, Duration, EventKind, KindFilter, PlayerRef, Predicate, ValueExpr,
+    CardQuery, ChallengeDeclarationParticipation, ChallengeRole, ConditionExpr, Duration,
+    EventKind, KindFilter, PlayerRef, Predicate, StateFilter, TriggerExpr, UsagePolicy, ValueExpr,
     Zone,
 };
+use lorcana_core::expression::AbilityExpr;
 use lorcana_core::schema::CardDefinition;
 use lorcana_core::turn::TurnCommand;
 
@@ -36,6 +39,11 @@ fn yours_query() -> CardQuery {
         filter_group: None,
         exclude: None,
     }
+}
+
+/// The challenge gate's defender query: an opposing damaged character.
+fn opposing_damaged_query() -> CardQuery {
+    CardQuery { state: Some(StateFilter::Damaged), owner: PlayerRef::Opponent, ..yours_query() }
 }
 
 #[test]
@@ -91,6 +99,182 @@ fn challenge_damage_is_rewritten_by_a_replacement() {
     assert_eq!(
         protector_damage, 3,
         "the rewrite put that many counters on the replacement source instead"
+    );
+    let _ = f;
+}
+
+/// A Raya-shaped gate: the challenger takes no damage from challenges
+/// against damaged characters. The rewrite is empty because an applied
+/// replacement never places the proposed damage.
+fn damaged_defender_gate() -> (ConditionExpr, EffectExpr) {
+    (
+        ConditionExpr::All(vec![
+            ConditionExpr::Predicate(Predicate::ProposedEvent {
+                kind: EventKind::DamageDealt,
+                victim: Some(Box::new(yours_query())),
+            }),
+            ConditionExpr::Predicate(Predicate::ProposedEventChallenge {
+                role: ChallengeRole::Challenger,
+                other: Box::new(opposing_damaged_query()),
+            }),
+        ]),
+        EffectExpr::Sequence(vec![]),
+    )
+}
+
+#[test]
+fn a_replacement_gated_on_a_damaged_defender_rewrites_only_that_challenge() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+
+    let challenger_def =
+        character("test-gated-challenger", "Gated", "Challenger", 3, [3, 9, 1], vec![]);
+    machine.state_mut().add_definition(challenger_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &challenger_def);
+
+    let defender_def = survivor("test-defender");
+    machine.state_mut().add_definition(defender_def.clone());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    // "a damaged character": the pre-challenge damage the gate reads.
+    machine.state_mut().objects.get_mut(&defender).expect("defender").damage = 1;
+
+    let (applies_to, effect) = damaged_defender_gate();
+    machine
+        .state_mut()
+        .create_replacement(
+            Some(challenger),
+            p1,
+            applies_to,
+            effect,
+            Duration::IndefiniteWhileSourceInPlay,
+        )
+        .expect("create replacement");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge resolves");
+
+    let challenger_damage =
+        machine.state().objects.get(&challenger).map_or(0, |object| object.damage);
+    let defender_damage = machine.state().objects.get(&defender).map_or(0, |object| object.damage);
+    assert_eq!(challenger_damage, 0, "she takes no damage from the challenge");
+    assert_eq!(
+        defender_damage, 4,
+        "the defender still takes its challenge damage (1 pre-existing + 3 dealt)"
+    );
+}
+
+#[test]
+fn an_undamaged_defender_does_not_trigger_the_challenge_gate() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+
+    let challenger_def =
+        character("test-gated-challenger", "Gated", "Challenger", 3, [3, 9, 1], vec![]);
+    machine.state_mut().add_definition(challenger_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &challenger_def);
+
+    let defender_def = survivor("test-defender");
+    machine.state_mut().add_definition(defender_def.clone());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    let (applies_to, effect) = damaged_defender_gate();
+    machine
+        .state_mut()
+        .create_replacement(
+            Some(challenger),
+            p1,
+            applies_to,
+            effect,
+            Duration::IndefiniteWhileSourceInPlay,
+        )
+        .expect("create replacement");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge resolves");
+
+    let challenger_damage =
+        machine.state().objects.get(&challenger).map_or(0, |object| object.damage);
+    let defender_damage = machine.state().objects.get(&defender).map_or(0, |object| object.damage);
+    assert_eq!(challenger_damage, 1, "an undamaged defender does not trigger the gate");
+    assert_eq!(defender_damage, 3, "the defender still takes its challenge damage");
+}
+
+#[test]
+fn the_challenge_gate_requires_the_source_to_hold_the_role() {
+    // The gate is pinned to the replacement's own source: a bystander's
+    // gated replacement must not rewrite another character's challenge,
+    // and effect damage during the challenge is not challenge damage.
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+
+    // A declaration trigger deals effect damage to the challenger while
+    // the challenge is in progress; its proposal carries no challenge
+    // context, so the gate must never rewrite it.
+    let challenger_def = character(
+        "test-gated-challenger",
+        "Gated",
+        "Challenger",
+        3,
+        [3, 9, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: None,
+            text: None,
+            trigger: TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            },
+            triggers: Vec::new(),
+            origin: None,
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::PutDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(2))),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    machine.state_mut().add_definition(challenger_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &challenger_def);
+
+    // The bystander carries the gate but never challenges.
+    let bystander_def = character("test-gate-bystander", "Bystander", "Gate", 2, [1, 9, 1], vec![]);
+    machine.state_mut().add_definition(bystander_def.clone());
+    let (_, bystander) = arrange_in_play(&mut machine, p1, &bystander_def);
+
+    let defender_def = survivor("test-defender");
+    machine.state_mut().add_definition(defender_def.clone());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    machine.state_mut().objects.get_mut(&defender).expect("defender").damage = 1;
+
+    let (applies_to, effect) = damaged_defender_gate();
+    machine
+        .state_mut()
+        .create_replacement(
+            Some(bystander),
+            p1,
+            applies_to,
+            effect,
+            Duration::IndefiniteWhileSourceInPlay,
+        )
+        .expect("create replacement");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge starts");
+    // The declaration trigger parks in the bag; resolving it lets the
+    // challenge continue into the damage step.
+    machine
+        .submit_bag_ability(crate::support::pending_bag_entry(&machine))
+        .expect("resolve declaration trigger");
+
+    let challenger_damage =
+        machine.state().objects.get(&challenger).map_or(0, |object| object.damage);
+    assert_eq!(
+        challenger_damage, 3,
+        "the bystander's gate rewrote neither the effect damage nor the challenge damage"
     );
     let _ = f;
 }
