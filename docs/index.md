@@ -27,7 +27,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
 | [`future-compatibility.md`](future-compatibility.md) | Later-set constraints without premature implementation |
 | [`testing.md`](testing.md) | Required tests, fixtures, linters, and CI |
-| [`ai-arena.md`](ai-arena.md) | The AI arena and training foundation: legality snapshots, episodes, telemetry, benchmark record |
+| [`ai-arena.md`](ai-arena.md) | The AI arena and training foundation: legality snapshots, episodes, telemetry, benchmark record, training stack, and gate record |
 | [`rust-guidelines.md`](rust-guidelines.md) | Rust engineering guidelines: types, errors, determinism, lints, and the review checklist |
 | [`references.md`](references.md) | Official and research sources |
 
@@ -57,8 +57,13 @@ The [golden expression matrix](golden-expression-matrix.md) completes this deliv
 docs/                 Canonical design documentation
 crates/lorcana-core   Deterministic rules engine and schema types
 crates/lorcana-cards  Card loading, registry, and validation
-crates/lorcana-cli    Development CLI
+crates/lorcana-arena  Seeded episodes, enumeration, agent boundary, telemetry
+crates/lorcana-encoding  Vocabulary and decision-record feature encoding (wasm-clean)
+crates/lorcana-nn     burn play model, PPO trainer, eval gates (burn only here)
+crates/lorcana-cli    Development CLI (vocab generation and card tooling)
+crates/lorcana-wasm   Engine + legality + arena facade compiled to wasm
 cards/                Flat RON card definitions (filename = definition ID); set manifests under cards/sets/
+fixtures/             Format snapshots (formats/) and generated vocabulary (vocab/)
 scripts/              Local quality gates
 ```
 

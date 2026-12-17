@@ -31,11 +31,23 @@
 
 ## 6. Eval harness + gates
 
-- [ ] 6.1 Implement the fixed-corpus eval harness: mirrored-seat win rates vs `RandomAgent` and `HeuristicAgent` from a checkpoint, G0–G2 gates enforced, report JSON.
+- [x] 6.1 Implement the fixed-corpus eval harness: mirrored-seat win rates vs `RandomAgent` and `HeuristicAgent` from a checkpoint, G0–G2 gates enforced, report JSON.
 - [ ] 6.2 Run the first overnight training batch from the random baseline; record the gate results in `docs/ai-arena.md`.
+  - Note (2026-12-17): NOT launched, per plan. The time-boxed smoke run
+    (`cargo run --release -p lorcana-nn --example smoke-train`, 89 s,
+    10 iterations × 12 episodes) is recorded in `docs/ai-arena.md` as
+    end-to-end evidence: G0 passes from the first update, G1 (≥90% vs
+    random) passes and holds, G2 at 37.5% and climbing. The real batch
+    awaits launch.
 - [ ] 6.3 Assess G2; if it stalls, decide with data whether the opponent-hand auxiliary head enters scope (design D10) and record the outcome.
+  - Note (2026-12-17): preliminary read from the smoke curves — G2 looks
+    reachable without the opponent-hand head: the vs-heuristic win rate
+    climbs monotonically (0% → 25% → 37.5% over 10 iterations), entropy
+    declines healthily, and KL stays bounded; the blocker is training
+    volume (120 episodes so far), not information poverty. The corpus is
+    small (8 games per row, ±17 points), so the overnight batch decides.
 
 ## 7. Documentation + final gates
 
-- [ ] 7.1 Update `docs/ai-arena.md`: backend decision, architecture delta (encoding/models/loop), gate record, run profile; `docs/index.md` reading order.
-- [ ] 7.2 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
+- [x] 7.1 Update `docs/ai-arena.md`: backend decision, architecture delta (encoding/models/loop), gate record, run profile; `docs/index.md` reading order.
+- [x] 7.2 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.

@@ -153,3 +153,74 @@ CubeCL-`cpu` backend (burn's JIT CPU path) requires `llvm-sys` and does not
 build against this machine's LLVM; Flex is the CPU backend of record.
 Model-in-the-loop games/s will be measured again by the training harness
 (task 6) with the real model.
+
+## Architecture delta (add-rl-training-loop)
+
+The Phase-2 crates and their seams, on top of the foundation:
+
+```text
+lorcana-encoding   serde-only, wasm-clean: generated CardVocabulary
+                   (canonical SHA-256, unknown buckets, RON+JSON twins in
+                   fixtures/vocab/), card/state/action feature extraction
+                   with FEATURE_SCHEMA_VERSION; the Encoder verifies the
+                   vocabulary hash and refuses version mismatches.
+lorcana-nn         burn only: CardTable (every definition's features as one
+                   row-major matrix), card/state/action encoders, a policy
+                   head scoring enumerated candidates (masked softmax over
+                   per-candidate scores, scaled dot product, finite -1e9
+                   padding mask), value + lore + game-end heads (state-only
+                   inputs), EpisodeEnvironment (burn-rl Environment trait
+                   over the arena), the hand-rolled on-policy PPO trainer,
+                   and the eval-gate harness. burnpack artifacts bind the
+                   vocabulary hash and feature-schema version.
+```
+
+The `GameView` gained a public per-player lore map in this change (the
+Phase-1 view omitted the win condition); the shard schema version is 2.
+
+The training loop: scoped-thread workers clone the current policy each
+iteration (the weight-sync cadence), sample actions with splitmix64 draws
+keyed by (run seed, iteration, episode, step), and feed a drained-every-
+iteration rollout buffer; GAE threads seats separately; the update is a
+clipped surrogate + value loss + entropy bonus + auxiliary heads under
+Adam with gradient-norm clipping. Checkpoints bind model weights,
+optimizer record, and the run cursor; resume reproduces the trajectory
+exactly (regression-tested). Telemetry shards stay archival: the
+environment records decisions, the runner may write shards, the optimizer
+never trains from them.
+
+## Smoke-run gate record
+
+`cargo run --release -p lorcana-nn --example smoke-train` — the time-boxed
+evidence run for the training loop (the overnight batch of task 6.2 is
+not launched yet). Config: 10 iterations × 12 episodes, 2 workers,
+γ 0.99 λ 0.95 ε 0.2, Adam 3e-4, grad-norm clip 0.5; corpus: 4 seeds × 2
+opponents × 2 mirrored seats = 16 games per eval.
+
+| Checkpoint | vs Random (G1) | vs Heuristic (G2) | Entropy | Value loss | KL |
+| --- | --- | --- | --- | --- | --- |
+| Baseline (untrained) | 75% | 0% | — | — | — |
+| Iteration 3 | 100% | 25% | 1.64 | 0.12 | +0.02 |
+| Iteration 10 | **100%** ✓ | 37.5% | **1.24** | **0.07** | ≤0.04 ✓ |
+
+G0 sanity passed from the first update (losses finite, KL bounded, entropy
+declining); G1 passed at iteration 3 and held; G2 (≥50%) not yet reached.
+Throughput with the model in the loop: ~1.8 episodes/s (~7 s per
+12-episode iteration), roughly 2.5× under the arena-only 4.6 games/s —
+policy inference + encoding are no longer free but enumeration still
+dominates. Total wall time for the run: 89 s.
+
+Two honest caveats: the eval corpus is 8 games per opponent row (a 3/8
+vs-heuristic rate carries a ±17-point confidence interval), and fresh-run
+weight initialization is not reproducible across processes (the Flex
+backend's init draw); checkpoint resume is exact, which is the D7
+requirement.
+
+## Run profile
+
+- Device: Flex CPU for workers and training (see the device decision
+  above); Metal available but unused.
+- Smoke profile: `PpoConfig::smoke(seed)` — 8–12 episodes/iteration,
+  2 workers, minibatch 32, 2 epochs.
+- Overnight batch (task 6.2, pending launch): same loop, more iterations;
+  the first gate run targets G2 on the 200-game mirrored corpus.
