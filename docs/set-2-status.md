@@ -11,9 +11,9 @@ Last updated: 2026-12-17.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 63 |
+| Verified | encoded and exercised by a behavior test | 82 |
 | Encoded | typed abilities, no test yet | 68 |
-| Pending | `Unencoded` placeholder remains | 73 |
+| Pending | `Unencoded` placeholder remains | 54 |
 | Total | | 204 |
 
 ## Done — verified
@@ -25,6 +25,7 @@ Last updated: 2026-12-17.
 | `bashful-hopeless-romantic` | `bashful_hopeless_romantic_quests_only_with_another_seven_dwarfs_in_play` |
 | `basil-great-mouse-detective` | `basil_great_mouse_detective_draws_two_on_a_shift_play_and_not_on_a_base_play` |
 | `beast-relentless` | `beast_relentless_readies_on_opposing_damage_and_may_be_declined` |
+| `beast-selfless-protector` | `beast_selfless_protector_redirects_effect_and_challenge_damage_to_itself` |
 | `beast-tragic-hero` | `beast_tragic_hero_start_of_turn_draws_when_undamaged_and_boosts_when_damaged` |
 | `belle-hidden-archer` | `belle_hidden_archer_makes_the_challenger_discard_their_hand` |
 | `bibbidi-bobbidi-boo` | `bibbidi_bobbidi_boo_returns_a_character_and_plays_a_same_cost_character_free` |
@@ -33,9 +34,14 @@ Last updated: 2026-12-17.
 | `charge` | `charge_grants_challenger_and_resist_until_the_turn_ends` |
 | `chief-bogo-respected-officer` | `chief_bogo_respected_officer_damages_each_opposing_character_on_a_floodborn_play` |
 | `christopher-robin-adventurer` | `christopher_robin_adventurer_ready_step_gains_lore_only_with_two_other_characters` |
+| `cinderella-stouthearted` | `cinderella_stouthearted_challenges_ready_characters_after_a_song_until_turn_end` |
+| `cogsworth-talking-clock` | `cogsworth_talking_clock_grants_exert_gain_lore_to_reckless_bearers_only` |
 | `croquet-mallet` | `croquet_mallet_banishes_itself_to_grant_rush_for_the_turn` |
 | `cruella-de-vil-fashionable-cruiser` | `cruella_de_vil_fashionable_cruiser_gains_evasive_only_during_her_turn` |
 | `daisy-duck-secret-agent` | `daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest` |
+| `dinner-bell` | `dinner_bell_draws_for_damage_and_banishes_the_chosen_character` |
+| `donald-duck-not-again` | `donald_duck_not_again_gets_plus_one_lore_per_damage_on_him` |
+| `donald-duck-perfect-gentleman` | `donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw` |
 | `donald-duck-sleepwalker` | `donald_duck_sleepwalker_gains_strength_when_an_action_is_played` |
 | `dopey-always-playful` | `dopey_always_playful_boosts_other_seven_dwarfs_until_his_controllers_next_turn` |
 | `dr-facilier-fortune-teller` | `dr_facilier_fortune_teller_denies_questing_during_the_targets_next_turn` |
@@ -52,6 +58,7 @@ Last updated: 2026-12-17.
 | `go-the-distance` | `go_the_distance_readies_a_damaged_character_and_denies_questing` |
 | `grand-duke-advisor-to-the-king` | `grand_duke_boosts_only_prince_princess_king_and_queen_characters` |
 | `grand-pabbie-oldest-and-wisest` | `grand_pabbie_gains_two_lore_when_you_remove_damage` |
+| `gruesome-and-grim` | `gruesome_and_grim_plays_a_free_rush_character_and_banishes_it_at_end_of_turn` |
 | `gumbo-pot` | `gumbo_pot_exerts_itself_to_remove_one_damage_from_up_to_two_characters` |
 | `heihei-persistent-presence` | `heihei_persistent_presence_returns_to_hand_when_banished_in_a_challenge` |
 | `hiram-flaversham-toymaker` | `hiram_flaversham_banishes_an_item_to_draw_two_on_play_and_on_quest` |
@@ -60,6 +67,7 @@ Last updated: 2026-12-17.
 | `hypnotize` | `hypnotize_makes_each_opponent_discard_then_draws_a_card` |
 | `jafar-dreadnought` | `jafar_dreadnought_draws_when_banishing_in_a_challenge_during_his_turn` |
 | `jiminy-cricket-pinocchios-conscience` | `jiminy_cricket_pinocchios_conscience_draws_only_with_pinocchio_in_play` |
+| `judy-hopps-optimistic-officer` | `judy_hopps_optimistic_officer_banishes_a_chosen_item_and_its_owner_draws` |
 | `kronk-junior-chipmunk` | `kronk_junior_chipmunk_deals_two_damage_after_banishing_in_a_challenge` |
 | `kuzco-wanted-llama` | `kuzco_wanted_llama_draws_when_banished` |
 | `last-cannon` | `last_cannon_activates_to_grant_challenger_for_the_turn` |
@@ -67,8 +75,18 @@ Last updated: 2026-12-17.
 | `legend-of-the-sword-in-the-stone` | `legend_of_the_sword_in_the_stone_grants_challenger_for_the_turn` |
 | `let-the-storm-rage-on` | `let_the_storm_rage_on_deals_two_damage_and_draws` |
 | `li-shang-archery-instructor` | `li_shang_archery_instructor_grants_evasive_to_your_characters_on_quest` |
+| `madam-mim-rival-of-merlin` | `madam_mim_rival_of_merlin_plays_a_free_rush_character_and_banishes_it_at_end_of_turn` |
+| `merlin-crab` | `merlin_crab_grants_challenger_on_play_and_on_leaving_play` |
+| `merlin-goat` | `merlin_goat_gains_lore_on_play_and_on_leaving_play` |
+| `merlin-rabbit` | `merlin_rabbit_may_draw_on_play_and_on_leaving_play` |
+| `merlin-shapeshifter` | `merlin_shapeshifter_gets_plus_one_lore_when_another_character_returns_to_hand` |
+| `merlin-squirrel` | `merlin_squirrel_looks_at_the_top_card_on_play_and_on_leaving_play` |
+| `minnie-mouse-wide-eyed-diver` | `minnie_mouse_wide_eyed_diver_counts_only_action_plays_for_the_second_action` |
+| `mufasa-betrayed-leader` | `mufasa_betrayed_leader_plays_a_revealed_character_free_and_exerted_or_returns_it` |
+| `mulan-reflecting` | `mulan_reflecting_plays_a_revealed_song_free_on_quest_or_returns_it` |
 | `namaari-nemesis` | `namaari_nemesis_banishes_herself_as_the_cost_and_a_chosen_character` |
 | `nick-wilde-wily-fox` | `nick_wilde_wily_fox_returns_a_pawpsicle_from_the_discard_on_play` |
+| `noi-orphaned-thief` | `noi_orphaned_thief_gains_resist_and_ward_only_with_an_item_in_play` |
 | `nothing-to-hide` | `nothing_to_hide_reveals_each_opponents_hand_and_draws` |
 | `pack-tactics` | `pack_tactics_gains_lore_for_each_damaged_opposing_character` |
 | `pain-underworld-imp` | `pain_underworld_imp_gets_plus_two_lore_only_at_five_strength` |
@@ -82,6 +100,7 @@ Last updated: 2026-12-17.
 | `pinocchio-on-the-run` | `pinocchio_on_the_run_returns_a_low_cost_card_to_its_owners_hand` |
 | `pinocchio-talkative-puppet` | `pinocchio_talkative_puppet_may_exert_a_chosen_opposing_character` |
 | `queen-of-hearts-quick-tempered` | `queen_of_hearts_quick_tempered_deals_one_damage_to_a_damaged_opposing_character` |
+| `queen-of-hearts-sensing-weakness` | `queen_of_hearts_sensing_weakness_may_draw_when_your_character_challenges` |
 | `rapunzel-gifted-artist` | `rapunzel_gifted_artist_draws_when_removing_damage_from_her_characters` |
 
 ## Encoded, awaiting a behavior test
@@ -156,12 +175,6 @@ Last updated: 2026-12-17.
 | `virana-fang-chief` |
 | `winnie-the-pooh-hunny-wizard` |
 | `yzma-without-beauty-sleep` |
-
-## In flight — current batch
-
-Blocked on engine primitives that have since landed; being encoded now.
-
-`beast-selfless-protector`, `cinderella-stouthearted`, `cogsworth-talking-clock`, `dinner-bell`, `donald-duck-not-again`, `donald-duck-perfect-gentleman`, `gruesome-and-grim`, `judy-hopps-optimistic-officer`, `madam-mim-rival-of-merlin`, `merlin-crab`, `merlin-goat`, `merlin-rabbit`, `merlin-shapeshifter`, `merlin-squirrel`, `minnie-mouse-wide-eyed-diver`, `mufasa-betrayed-leader`, `mulan-reflecting`, `noi-orphaned-thief`, `queen-of-hearts-sensing-weakness`
 
 ## Still needed
 
