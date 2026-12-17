@@ -37,7 +37,7 @@ IN_FLIGHT = {
 ENTRY = re.compile(
     r'CoverageEntry\(\s*id:\s*"(?P<id>[^"]+)".*?'
     r'status:\s*(?P<status>Verified|Encoded|Pending).*?'
-    r'interpretation:\s*(?P<interp>None|Some\("(?P<note>(?:[^"\\]|\\.)*)"\)).*?'
+    r'interpretation:\s*(?P<interp>None|Some\(\s*"(?P<note>(?:[^"\\]|\\.)*)"\s*\)).*?'
     r'tests:\s*\[(?P<tests>[^\]]*)\]',
     re.S,
 )

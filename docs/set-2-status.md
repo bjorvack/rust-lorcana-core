@@ -11,10 +11,10 @@ Last updated: 2026-12-17.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 203 |
+| Verified | encoded and exercised by a behavior test | 204 |
 | Encoded | typed abilities, no test yet | 0 |
 | Pending | `Unencoded` placeholder remains | 0 |
-| Total | | 203 |
+| Total | | 204 |
 
 ## Done — verified
 
@@ -60,7 +60,8 @@ Last updated: 2026-12-17.
 | `cruella-de-vil-perfectly-wretched` | `set_two_behavior::stats_representatives_shift_their_printed_statistics` |
 | `daisy-duck-secret-agent` | `set_two_behavior::daisy_duck_secret_agent_makes_each_opponent_discard_a_card_on_quest` |
 | `dinner-bell` | `set_two_behavior::dinner_bell_draws_for_damage_and_banishes_the_chosen_character` |
-| `doc-leader-of-the-seven-dwarfs` | `set_two_behavior::vanilla_representatives_play_quest_and_exert_across_the_turn_boundary` |
+| `doc-leader-of-the-seven-dwarfs` | `set_two_behavior::doc_leader_of_the_seven_dwarfs_reduces_the_next_character_play_by_one` |
+| `donald-duck-deep-sea-diver` | `set_two_behavior::vanilla_representatives_play_quest_and_exert_across_the_turn_boundary` |
 | `donald-duck-not-again` | `set_two_behavior::donald_duck_not_again_gets_plus_one_lore_per_damage_on_him` |
 | `donald-duck-perfect-gentleman` | `set_two_behavior::donald_duck_perfect_gentleman_lets_each_player_choose_their_own_draw` |
 | `donald-duck-sleepwalker` | `set_two_behavior::donald_duck_sleepwalker_gains_strength_when_an_action_is_played` |
