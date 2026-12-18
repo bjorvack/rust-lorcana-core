@@ -97,6 +97,33 @@ fn an_illegal_submit_is_rejected() {
     assert!(session.submit(&illegal).is_err(), "the illegal command is rejected");
 }
 
+/// The seats payload's declared inks reach validation through the JSON
+/// surface — the wasm twin of the native parity test.
+#[wasm_bindgen_test]
+fn declared_inks_reach_validation_through_the_json_surface() {
+    let snapshot_ron =
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/formats/infinity.ron"));
+    let seats = |inks: &[&str]| {
+        let deck: Vec<String> = ["abu-mischievous-monkey", "aladdin-cornered-swordsman"]
+            .iter()
+            .flat_map(|slug| std::iter::repeat((*slug).to_owned()).take(10))
+            .collect();
+        serde_json::to_string(&vec![serde_json::json!({ "player": 1, "deck": deck, "inks": inks })])
+            .expect("seats serialize")
+    };
+
+    let error = lorcana_wasm::validate_deck(&seats(&["Ruby", "Steel"]), CATALOG_JSON, snapshot_ron)
+        .expect_err("twenty copies exceed the limit");
+    let message = error.as_string().unwrap_or_default();
+    assert!(message.contains("copy-limit"), "{message}");
+    assert!(!message.contains("ink-color"), "declared inks cover the cards: {message}");
+
+    let error = lorcana_wasm::validate_deck(&seats(&["Amber"]), CATALOG_JSON, snapshot_ron)
+        .expect_err("the declaration does not cover Ruby cards");
+    let message = error.as_string().unwrap_or_default();
+    assert!(message.contains("ink-color"), "{message}");
+}
+
 /// Deck validation runs in wasm against the committed snapshot format.
 #[wasm_bindgen_test]
 fn deck_validation_runs_in_wasm() {
