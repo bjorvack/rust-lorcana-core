@@ -71,6 +71,19 @@ else legality-valid random decks. Everything is seeded and
 deterministic; the archive exports as JSON plus arena-playable
 decklists.
 
+**2026-12-18 descriptor revision (research-informed):** the real
+archetype taxonomy — verified against the lorcana.gg Into-the-Inklands
+Week-1 meta report (11 named archetypes with shares and win rates) — is
+**ink-pair first** (21 pairs), **strategy second** (control / tempo /
+aggro / discard / ramp / combo / tribal), **signature cards third**
+(Jafar+AWN Wheel, Beast+Sheriff+Bayou OTK, Bucky discard package…).
+The descriptor grid is therefore keyed by **ink pair** (coarse: the
+deck's one/two inks), with mean-cost band as the second axis; character
+fraction alone cannot represent three distinct Emerald/Steel
+archetypes coexisting. The synergy miner's acceptance test inherits
+ground truth: the mined pairs must rediscover the report's signature
+combos (Beast+Sheriff+Bayou, Jafar+AWN).
+
 ## D7 — synergy priors are mined, hashed, and consumed optionally
 
 `mine-synergy` scans the sibling inkdecks cache tree (the same one-way
