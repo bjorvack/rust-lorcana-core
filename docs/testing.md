@@ -426,20 +426,32 @@ creation, legality, enumeration, and submission over JSON).
 
 ```sh
 # Build the npm package (requires the wasm32 target and wasm-pack):
-RUSTC=~/.cargo/bin/rustc wasm-pack build crates/lorcana-wasm \
-  --target nodejs --out-dir crates/lorcana-wasm/pkg
+PATH="$HOME/.cargo/bin:$PATH" wasm-pack build crates/lorcana-wasm \
+  --target nodejs --out-dir pkg
 
-# The node parity smoke test (native-vs-wasm transcript agreement):
-RUSTC=~/.cargo/bin/rustc wasm-pack test --node --release -p lorcana-wasm
+# The node suite: the wasm facade's tests under node:
+PATH="$HOME/.cargo/bin:$PATH" wasm-pack test --node --release crates/lorcana-wasm
+
+# The parity test (the facade's JSON surface vs the arena runner, native):
+cargo test -p lorcana-wasm --test parity
 
 # The wasm-cleanliness gate (client-facing crates, including
-# lorcana-encoding):
+# lorcana-encoding; pins the rustup toolchain itself):
 ./scripts/check-wasm.sh
 ```
 
-`RUSTC` must point at the rustup-managed `rustc` — the Homebrew `cargo`
-shadows it and Homebrew's rust has no wasm32 std. CI runs the node parity
-test so a native/wasm divergence fails the build.
+Homebrew's `cargo` and `rustc` shadow the rustup ones, and Homebrew's rust
+has no wasm32 std. `wasm-pack` probes `rustc` from `PATH` (it ignores
+`RUSTC`), so the wasm-pack commands prepend `~/.cargo/bin` to `PATH`;
+`scripts/check-wasm.sh` pins `RUSTC` and `CARGO` itself.
+
+CI runs the wasm gate unconditionally: the `check` job's
+`cargo test --workspace` runs the native parity test, and the `wasm` job
+runs `scripts/check-wasm.sh` plus the node suite, so a native/wasm
+divergence fails the build. The default local `./scripts/check.sh` runs
+the native parity test and skips the wasm-pack build to stay fast; opt in
+with `CHECK_WASM=1 ./scripts/check.sh` or run the node suite command above
+directly.
 
 ## Coverage expectations
 

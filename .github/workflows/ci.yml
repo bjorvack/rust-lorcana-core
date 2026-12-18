@@ -51,6 +51,31 @@ jobs:
       - name: Build documentation
         run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@wasm-pack
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      # Native/wasm parity gate (docs/testing.md): the client-facing crates
+      # must stay warning-clean under wasm32, and the node parity transcript
+      # must agree with native so a divergence fails the build.
+      - name: Check wasm32 builds
+        run: sh scripts/check-wasm.sh
+
+      - name: Run node parity tests
+        run: wasm-pack test --node --release crates/lorcana-wasm
+
   coverage:
     runs-on: ubuntu-latest
     steps:

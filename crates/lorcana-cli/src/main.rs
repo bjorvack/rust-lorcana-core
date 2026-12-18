@@ -320,10 +320,12 @@ fn show(cards_dir: &Path, id: &str) -> Result<String, String> {
 /// fails, or the output cannot be written; nothing is written on failure.
 fn export_catalog(cards_dir: &Path, out: &Path) -> Result<(), String> {
     let (registry, _) = load_catalog(cards_dir)?;
+    // Registry iteration is already id-sorted (BTreeMap); the explicit sort
+    // pins the contract so a storage change cannot silently unsort the
+    // hash-pinned payload.
     let mut definitions: Vec<&CardDefinition> = registry.definitions().collect();
     definitions.sort_by(|left, right| left.id.cmp(&right.id));
-    let payload: Vec<CardDefinition> = definitions.into_iter().cloned().collect();
-    let mut json = serde_json::to_string_pretty(&payload)
+    let mut json = serde_json::to_string_pretty(&definitions)
         .map_err(|error| format!("catalog serialization failed: {error}"))?;
     json.push('\n');
     std::fs::write(out, json)
@@ -1691,11 +1693,13 @@ mod tests {
         let ids: Vec<&str> = parsed.iter().map(|definition| definition.id.as_str()).collect();
         assert_eq!(ids, ["aaa-earlier", "fmt-sample"], "ascending, unique ids");
 
-        // The round trip: the payload matches the registry's definitions.
+        // The full round trip: the payload is the registry's definitions,
+        // not just their ids. The skipped-empty serde fields (`text`,
+        // `keywords`, ...) deserialize back to the same empty defaults, so
+        // the comparison holds field by field.
         let (registry, _) = load_catalog(&dir).expect("the catalog loads");
-        let registry_ids: Vec<&str> =
-            registry.definitions().map(|definition| definition.id.as_str()).collect();
-        assert_eq!(ids, registry_ids);
+        let registry_definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
+        assert_eq!(parsed, registry_definitions);
     }
 
     #[test]
