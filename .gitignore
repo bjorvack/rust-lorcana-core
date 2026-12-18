@@ -7,3 +7,6 @@ scripts/__pycache__/
 # wasm-pack build output
 lorcana-wasm/pkg/
 crates/lorcana-wasm/pkg/
+
+# training run checkpoints and eval reports
+runs/
