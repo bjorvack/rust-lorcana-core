@@ -1,0 +1,256 @@
+//! The daytime training runner: courteous by default. Two workers, wall-
+//! clock cap, frequent checkpoints with gate evaluations — designed to run
+//! under `taskpolicy -b` alongside active development and to resume from
+//! its checkpoint after any interruption.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use burn::prelude::*;
+
+use lorcana_cards::loader;
+use lorcana_cards::registry::{CardRegistry, Strictness};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId};
+use lorcana_core::state::id::PlayerId;
+use lorcana_core::state::Player;
+use lorcana_encoding::{CardVocabulary, Encoder};
+use lorcana_nn::eval::{evaluate, EvalConfig};
+use lorcana_nn::trainer::PpoTrainer;
+use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig};
+
+/// The per-seat training inputs one run needs.
+type Setup =
+    (PpoTrainer, Vec<Player>, Vec<CardDefinition>, BTreeMap<PlayerId, Vec<CardDefinitionId>>);
+
+fn main() {
+    if let Err(message) = run() {
+        eprintln!("error: {message}");
+        std::process::exit(2);
+    }
+}
+
+struct Args {
+    iterations: usize,
+    checkpoint_every: usize,
+    seed: u64,
+    max_minutes: Option<u64>,
+    eval_games: usize,
+    out: PathBuf,
+}
+
+fn parse_args() -> Result<Args, String> {
+    let mut args = Args {
+        iterations: 3_000,
+        checkpoint_every: 100,
+        seed: 0x00D1,
+        max_minutes: None,
+        eval_games: 50,
+        out: PathBuf::from("runs/day1"),
+    };
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let mut index = 0;
+    while index < arguments.len() {
+        let flag = arguments[index].as_str();
+        let value = |flag: &str| {
+            arguments.get(index + 1).cloned().ok_or_else(|| format!("{flag} requires a value"))
+        };
+        match flag {
+            "--iterations" => {
+                args.iterations =
+                    value(flag)?.parse().map_err(|_| "--iterations expects a number")?;
+                index += 1;
+            }
+            "--checkpoint-every" => {
+                args.checkpoint_every =
+                    value(flag)?.parse().map_err(|_| "--checkpoint-every expects a number")?;
+                index += 1;
+            }
+            "--seed" => {
+                args.seed = value(flag)?.parse().map_err(|_| "--seed expects a number")?;
+                index += 1;
+            }
+            "--max-minutes" => {
+                args.max_minutes =
+                    Some(value(flag)?.parse().map_err(|_| "--max-minutes expects a number")?);
+                index += 1;
+            }
+            "--eval-games" => {
+                args.eval_games =
+                    value(flag)?.parse().map_err(|_| "--eval-games expects a number")?;
+                index += 1;
+            }
+            "--out" => {
+                args.out = PathBuf::from(value(flag)?);
+                index += 1;
+            }
+            other => return Err(format!("unknown argument {other:?}")),
+        }
+        index += 1;
+    }
+    Ok(args)
+}
+
+fn cards_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
+}
+
+fn fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("fixtures")
+}
+
+/// The committed Set-1/Set-2 catalog, built strictly.
+fn registry() -> Result<CardRegistry, String> {
+    let dir = cards_dir();
+    let mut files = Vec::new();
+    let entries = std::fs::read_dir(&dir)
+        .map_err(|error| format!("cannot read {}: {error}", dir.display()))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("ron") {
+            continue;
+        }
+        let file = loader::load_card_file(&path)
+            .map_err(|diagnostic| format!("{}: {diagnostic}", path.display()))?;
+        files.push((path, file));
+    }
+    let mut manifests = Vec::new();
+    let mut printings_files = Vec::new();
+    for set in [1, 2] {
+        let manifest_path = dir.join("sets").join(format!("set-{set}.ron"));
+        if manifest_path.exists() {
+            let manifest = loader::load_set_manifest(&manifest_path)
+                .map_err(|diagnostic| format!("{}: {diagnostic}", manifest_path.display()))?;
+            manifests.push((manifest_path, manifest));
+            let printings_path = dir.join("sets").join(format!("set-{set}-printings.ron"));
+            let printings = loader::load_printings_file(&printings_path)
+                .map_err(|diagnostic| format!("{}: {diagnostic}", printings_path.display()))?;
+            printings_files.push((printings_path, printings));
+        }
+    }
+    CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict).map_err(
+        |diagnostics| diagnostics.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
+    )
+}
+
+fn setup(args: &Args) -> Result<Setup, String> {
+    let vocabulary: CardVocabulary = ron::from_str(
+        &std::fs::read_to_string(fixtures_dir().join("vocab").join("card-vocab.ron"))
+            .map_err(|error| format!("cannot read vocabulary: {error}"))?,
+    )
+    .map_err(|error| format!("cannot parse vocabulary: {error}"))?;
+    vocabulary.verify().map_err(|error| format!("vocabulary: {error}"))?;
+
+    let registry = registry()?;
+    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> = registry
+        .definitions()
+        .map(|definition| (definition.id.clone(), definition.clone()))
+        .collect();
+    let encoder = Encoder::new(vocabulary.clone(), &definitions_map)
+        .map_err(|error| format!("encoder: {error}"))?;
+    let mut cards = BTreeMap::new();
+    for id in definitions_map.keys() {
+        let features = encoder
+            .card_features(id)
+            .ok_or_else(|| format!("definition {id} is not in the vocabulary"))?
+            .clone();
+        cards.insert(id.clone(), features);
+    }
+    let table = CardTable::new(&vocabulary, &cards);
+    let policy = PlayPolicyConfig::from_table(&table).init(&Device::autodiff(Device::flex()));
+    let mut trainer = PpoTrainer::new(
+        PpoConfig::smoke(args.seed),
+        policy,
+        table,
+        encoder,
+        &Device::autodiff(Device::flex()),
+    )
+    .map_err(|error| format!("trainer: {error}"))?;
+
+    if args.out.join("cursor.ron").exists() {
+        trainer.resume(&args.out).map_err(|error| format!("resume: {error}"))?;
+        println!("resumed from {}", args.out.display());
+    }
+
+    let deck: Vec<CardDefinitionId> = registry
+        .definitions()
+        .take(15)
+        .flat_map(|definition| std::iter::repeat(definition.id.clone()).take(4))
+        .collect();
+    let decks = BTreeMap::from([(PlayerId::new(1), deck.clone()), (PlayerId::new(2), deck)]);
+    let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
+    let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
+    Ok((trainer, players, definitions, decks))
+}
+
+fn evaluate_checkpoint(
+    trainer: &PpoTrainer,
+    args: &Args,
+    players: &[Player],
+    definitions: &[CardDefinition],
+    decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
+) -> Result<(), String> {
+    let driver: &PolicyDriver = trainer.driver();
+    let config = EvalConfig { games_per_opponent: args.eval_games, seed: args.seed };
+    let report = evaluate(driver, trainer.encoder(), &config, None, players, definitions, decks)
+        .map_err(|error| format!("eval: {error}"))?;
+    println!(
+        "eval: random {:.0}% | heuristic {:.0}% | gates {:?}",
+        report.win_rates["random"] * 100.0,
+        report.win_rates["heuristic"] * 100.0,
+        report.gates
+    );
+    let path = args.out.join("eval-latest.json");
+    let json =
+        serde_json::to_string_pretty(&report).map_err(|error| format!("eval report: {error}"))?;
+    std::fs::write(&path, json)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    Ok(())
+}
+
+fn run() -> Result<(), String> {
+    let args = parse_args()?;
+    let started = Instant::now();
+    let cap = args.max_minutes.map(|minutes| Duration::from_secs(minutes * 60));
+    println!(
+        "training: {} iterations target, checkpoint every {}, workers 2, out {}",
+        args.iterations,
+        args.checkpoint_every,
+        args.out.display()
+    );
+
+    let (mut trainer, players, definitions, decks) = setup(&args)?;
+    let mut iteration = 0usize;
+    let mut capped = false;
+    while iteration < args.iterations {
+        let metrics = trainer
+            .train_iteration(&players, &definitions, &decks)
+            .map_err(|error| format!("iteration {iteration}: {error}"))?;
+        iteration += 1;
+        if iteration % 10 == 0 {
+            println!(
+                "iter {iteration}: policy_loss {:.4} value_loss {:.4} entropy {:.3} kl {:.4}",
+                metrics.policy_loss, metrics.value_loss, metrics.entropy, metrics.approximate_kl
+            );
+        }
+        if iteration % args.checkpoint_every == 0 {
+            trainer.checkpoint(&args.out).map_err(|error| format!("checkpoint: {error}"))?;
+            evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+        }
+        if cap.is_some_and(|cap| started.elapsed() >= cap) {
+            capped = true;
+            break;
+        }
+    }
+
+    trainer.checkpoint(&args.out).map_err(|error| format!("final checkpoint: {error}"))?;
+    evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+    if capped {
+        println!(
+            "time cap reached after {iteration} iterations; checkpoint saved — rerun to resume"
+        );
+    } else {
+        println!("complete after {iteration} iterations");
+    }
+    Ok(())
+}

@@ -32,7 +32,7 @@
 ## 6. Eval harness + gates
 
 - [x] 6.1 Implement the fixed-corpus eval harness: mirrored-seat win rates vs `RandomAgent` and `HeuristicAgent` from a checkpoint, G0–G2 gates enforced, report JSON.
-- [ ] 6.2 Run the first overnight training batch from the random baseline; record the gate results in `docs/ai-arena.md`.
+- [ ] 6.2 Run the first overnight training batch from the random baseline; record the gate results in `docs/ai-arena.md`. (2026-12-18: launched as the daytime courteous run `runs/day1` — `PpoConfig::day`, 2 workers, `taskpolicy -b`, 600-minute cap, resumable; gate results land on completion.)
   - Note (2026-12-17): NOT launched, per plan. The time-boxed smoke run
     (`cargo run --release -p lorcana-nn --example smoke-train`, 89 s,
     10 iterations × 12 episodes) is recorded in `docs/ai-arena.md` as

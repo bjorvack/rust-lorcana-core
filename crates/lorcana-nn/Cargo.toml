@@ -8,14 +8,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[dev-dependencies]
-lorcana-cards = { path = "../lorcana-cards" }
-serde_json = { workspace = true }
-
 [dependencies]
 burn = { version = "=0.22.1", features = ["flex", "metal", "optim", "store", "rl"] }
 lorcana-arena = { path = "../lorcana-arena" }
+lorcana-cards = { path = "../lorcana-cards" }
 lorcana-core = { path = "../lorcana-core" }
 lorcana-encoding = { path = "../lorcana-encoding" }
 ron = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
