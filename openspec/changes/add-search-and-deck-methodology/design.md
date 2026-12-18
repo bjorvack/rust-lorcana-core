@@ -71,18 +71,31 @@ else legality-valid random decks. Everything is seeded and
 deterministic; the archive exports as JSON plus arena-playable
 decklists.
 
-**2026-12-18 descriptor revision (research-informed):** the real
-archetype taxonomy — verified against the lorcana.gg Into-the-Inklands
-Week-1 meta report (11 named archetypes with shares and win rates) — is
-**ink-pair first** (21 pairs), **strategy second** (control / tempo /
-aggro / discard / ramp / combo / tribal), **signature cards third**
-(Jafar+AWN Wheel, Beast+Sheriff+Bayou OTK, Bucky discard package…).
-The descriptor grid is therefore keyed by **ink pair** (coarse: the
-deck's one/two inks), with mean-cost band as the second axis; character
-fraction alone cannot represent three distinct Emerald/Steel
-archetypes coexisting. The synergy miner's acceptance test inherits
-ground truth: the mined pairs must rediscover the report's signature
-combos (Beast+Sheriff+Bayou, Jafar+AWN).
+**2026-12-18 descriptor revision (research-informed, then behavioral-first
+per human decision):** research into the real archetype taxonomy
+(lorcana.gg Into-the-Inklands Week-1 report: 11 named archetypes — ink
+pair + strategy label + signature cards) confirmed that *named
+archetypes drift every meta* and hold little durable value as archive
+keys. The descriptors are therefore **behavioral** — computed from the
+typed card features, rotation-proof by construction:
+
+- **pace / aggression proxy**: cheap-character density and lore-per-cost
+  efficiency of the character suite (how fast does this deck threaten lore?)
+- **control density**: fraction of the deck whose effects disrupt
+  (banish/damage/discard/return ops in the typed AST)
+- **curve position**: mean ink cost (already planned)
+
+Ink pair and archetype names are recorded as *metadata* on archive
+entries — useful for humans reading the archive, never as grid keys. A
+future refinement may add gameplay-measured descriptors (observed
+lore-per-turn from telemetry) once archive evaluation runs produce
+them; composition-based descriptors are the v1. The synergy miner's
+signature-combo acceptance test is unaffected: mechanical combos
+(Beast+Sheriff+Bayou, Jafar+AWN) are stable ground truth for mining
+correctness even though archetype *names* drift. Tunable strategy
+profiles are likewise named by their behavioral configuration, not by
+archetype labels; any resemblance of a found config to a named
+archetype is a post-hoc observation, not an archive key.
 
 ## D7 — synergy priors are mined, hashed, and consumed optionally
 
