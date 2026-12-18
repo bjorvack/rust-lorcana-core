@@ -34,6 +34,7 @@
 - [ ] 5.3 Implement the CLI runner: `--generations --population --budget --archive <dims> --out <dir>`; exports the archive JSON and every elite as an arena-playable decklist; optional synergy shaping when `fixtures/synergy/pairs.json` is present.
 - [ ] 5.4 Tests: mutations always emit legality-valid decks (property test over a corpus of mutations); archive cells keep their best genome and distinct cells coexist; determinism per seed; exported elite decklists pass `TurnMachine::setup`.
 - [ ] 5.5 Run a first search (small generations × population under `taskpolicy -b`); record the archive spread and elite win rates in `docs/ai-arena.md`.
+- [ ] 5.6 Implement the strategy classifier in `lorcana-encoding` (ordered rule cascade over behavioral features → structural label; deterministic per decklist); add per-strategy breakdowns to the decksearch archive report and the eval report; tests: deterministic labels per decklist, each cascade rule fires on a constructed profile, threshold defaults documented.
 
 ## 6. Documentation + final gates
 
