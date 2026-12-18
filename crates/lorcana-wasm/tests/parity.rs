@@ -10,7 +10,7 @@ mod support;
 
 use lorcana_arena::{Agent, EpisodeConfig, Knowledge, LegalAction, RandomAgent};
 use lorcana_cards::legality::{DeckEntry, DeckList, FormatRules, FormatSnapshot};
-use lorcana_core::schema::CardDefinitionId;
+use lorcana_core::schema::{CardDefinitionId, Ink};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use support::{catalog, seat_json, CATALOG_JSON};
@@ -113,6 +113,38 @@ fn deck_validation_matches_the_committed_snapshot() {
         diagnostics.iter().map(|diagnostic| diagnostic.code.as_str().to_owned()).collect();
     println!("diagnostic codes: {codes:?}");
     assert!(codes.contains("ink-color"), "{codes:?}");
+}
+
+/// Deck validation honors declared inks: a deck whose cards are covered
+/// by the declaration trips no `ink-color`, while a foreign declaration
+/// does (the native half of the client's validation contract; the wasm
+/// JSON surface is asserted by the wasm-bindgen twin).
+#[test]
+fn wasm_deck_validation_honors_declared_inks() {
+    let deck: Vec<String> = ["abu-mischievous-monkey", "aladdin-cornered-swordsman"]
+        .iter()
+        .flat_map(|slug| std::iter::repeat((*slug).to_owned()).take(10))
+        .collect();
+    let seats =
+        |inks: Vec<Ink>| vec![lorcana_wasm::SeatSpec { player: 1, deck: deck.clone(), inks }];
+    let snapshot = snapshot_ron_text();
+
+    // Abu is Ruby and Aladdin is Steel; declaring both leaves only the
+    // copy-limit violation, never ink-color.
+    let error =
+        lorcana_wasm::validate_decks(&seats(vec![Ink::Ruby, Ink::Steel]), &catalog(), &snapshot)
+            .expect_err("twenty copies exceed the limit");
+    assert!(error.contains("copy-limit"), "{error}");
+    assert!(!error.contains("ink-color"), "declared inks cover the cards: {error}");
+
+    // Declaring a foreign ink trips ink-color for the uncovered cards.
+    let error = lorcana_wasm::validate_decks(&seats(vec![Ink::Amber]), &catalog(), &snapshot)
+        .expect_err("the declaration does not cover Ruby cards");
+    assert!(error.contains("ink-color"), "{error}");
+}
+
+fn snapshot_ron_text() -> String {
+    std::fs::read_to_string(snapshot_path()).expect("infinity snapshot reads")
 }
 
 pub(crate) fn snapshot_path() -> PathBuf {

@@ -23,6 +23,10 @@
 //!   default, `--check` exits nonzero on missing abilities.
 //! - `draft <id>`: print suggested typed clauses for the card's unencoded
 //!   placeholders. Output only; no command writes drafts into card files.
+//! - `export-catalog <out.json>`: write every committed definition as the
+//!   wasm facade's JSON payload, sorted by definition id; byte-identical
+//!   for identical input so downstream builds can hash-pin it. Consumed by
+//!   the `lorcana-web` client's engine sync (its task 3.1).
 //! - `primitives`: print the authoring vocabulary as example RON rendered
 //!   from typed sample values, so examples cannot drift from the schema.
 //!
@@ -74,6 +78,7 @@ commands:
   crosscheck --set N [--strict] [--snapshot PATH] [--refresh]
                                      diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
   draft <id>                         print suggested clauses for a card's placeholders
+  export-catalog <out.json>          write all definitions as the wasm facade's JSON payload
   primitives                         print the authoring vocabulary";
 
 fn main() {
@@ -137,6 +142,11 @@ fn run(args: &[String]) -> Result<i32, String> {
         "draft" => {
             let id = rest.get(1).ok_or("draft requires a card id")?;
             println!("{}", draft::draft(&cards_dir, id)?);
+            Ok(0)
+        }
+        "export-catalog" => {
+            let out = rest.get(1).ok_or("export-catalog requires an output path")?;
+            export_catalog(&cards_dir, Path::new(out))?;
             Ok(0)
         }
         "primitives" => {
@@ -297,6 +307,28 @@ fn show(cards_dir: &Path, id: &str) -> Result<String, String> {
         let _ = writeln!(out, "  {rendered}");
     }
     Ok(out)
+}
+
+/// Writes every committed definition as pretty JSON, sorted by definition
+/// id — the payload the wasm facade's `new_game` and `validate_deck`
+/// accept, byte-identical for identical input so downstream builds can
+/// hash-pin it.
+///
+/// # Errors
+///
+/// Returns an error message when the catalog fails to load, serialization
+/// fails, or the output cannot be written; nothing is written on failure.
+fn export_catalog(cards_dir: &Path, out: &Path) -> Result<(), String> {
+    let (registry, _) = load_catalog(cards_dir)?;
+    let mut definitions: Vec<&CardDefinition> = registry.definitions().collect();
+    definitions.sort_by(|left, right| left.id.cmp(&right.id));
+    let payload: Vec<CardDefinition> = definitions.into_iter().cloned().collect();
+    let mut json = serde_json::to_string_pretty(&payload)
+        .map_err(|error| format!("catalog serialization failed: {error}"))?;
+    json.push('\n');
+    std::fs::write(out, json)
+        .map_err(|error| format!("cannot write {}: {error}", out.display()))?;
+    Ok(())
 }
 
 fn print_keywords(definition: &CardDefinition) -> String {
@@ -1620,5 +1652,60 @@ mod tests {
         std::fs::create_dir_all(&nested).expect("create nested");
         let error = fmt(&nested, true).expect_err("refused");
         assert!(error.contains("fixtures"), "{error}");
+    }
+
+    #[test]
+    fn export_catalog_is_deterministic_sorted_and_facade_shaped() {
+        let dir = temp_cards_dir("export-ok");
+        write_sample(&dir, FMT_SAMPLE);
+        // A second card whose id sorts before the sample's: the output
+        // order must be by definition id, not file discovery order. The
+        // id must equal the full-name slug and every definition needs a
+        // printing, so both cards get their entries.
+        let earlier =
+            FMT_SAMPLE.replace("fmt-sample", "aaa-earlier").replace("Fmt Sample", "Aaa Earlier");
+        std::fs::write(dir.join("aaa-earlier.ron"), &earlier).expect("write fixture");
+        std::fs::write(
+            dir.join("sets").join("set-1.ron"),
+            FMT_MANIFEST
+                .replace("expected_gameplay_cards:Some(1)", "expected_gameplay_cards:Some(2)"),
+        )
+        .expect("write manifest");
+        std::fs::write(
+            dir.join("sets").join("set-1-printings.ron"),
+            FMT_PRINTINGS.replace(
+                "printings:[PrintingEntry(definition:\"fmt-sample\",collector_number:\"099\",rarity:Uncommon,language:\"en\")]",
+                "printings:[PrintingEntry(definition:\"aaa-earlier\",collector_number:\"001\",rarity:Uncommon,language:\"en\"),PrintingEntry(definition:\"fmt-sample\",collector_number:\"099\",rarity:Uncommon,language:\"en\")]",
+            ),
+        )
+        .expect("write printings");
+
+        let out = dir.join("catalog.json");
+        export_catalog(&dir, &out).expect("exports");
+        let first = std::fs::read(&out).expect("read");
+        export_catalog(&dir, &out).expect("exports again");
+        assert_eq!(first, std::fs::read(&out).expect("reread"), "byte-identical rerun");
+
+        let parsed: Vec<CardDefinition> =
+            serde_json::from_slice(&first).expect("the facade payload parses");
+        let ids: Vec<&str> = parsed.iter().map(|definition| definition.id.as_str()).collect();
+        assert_eq!(ids, ["aaa-earlier", "fmt-sample"], "ascending, unique ids");
+
+        // The round trip: the payload matches the registry's definitions.
+        let (registry, _) = load_catalog(&dir).expect("the catalog loads");
+        let registry_ids: Vec<&str> =
+            registry.definitions().map(|definition| definition.id.as_str()).collect();
+        assert_eq!(ids, registry_ids);
+    }
+
+    #[test]
+    fn export_catalog_reports_a_broken_catalog_without_writing() {
+        let dir = temp_cards_dir("export-broken");
+        std::fs::write(dir.join("broken-sample.ron"), "CardFile(schema_version:2,")
+            .expect("write fixture");
+        let out = dir.join("catalog.json");
+        let error = export_catalog(&dir, &out).expect_err("refused");
+        assert!(error.contains("broken-sample"), "{error}");
+        assert!(!out.exists(), "no output is written on failure");
     }
 }
