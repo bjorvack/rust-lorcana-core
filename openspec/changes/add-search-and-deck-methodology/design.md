@@ -97,6 +97,40 @@ profiles are likewise named by their behavioral configuration, not by
 archetype labels; any resemblance of a found config to a named
 archetype is a post-hoc observation, not an archive key.
 
+**Strategy assignment — behavioral features → structural label
+(2026-12-18):** the behavioral axes double as a deterministic
+classifier. Every deck receives one structural strategy from an ordered
+rule cascade over rotation-proof measures:
+
+1. **Combo** — win-condition concentration high: copy concentration
+   among win-con characters, and (when the synergy priors exist) share
+   of the deck inside high-lift clusters
+2. **Disruption** — discard-operator share of the deck high
+3. **Control** — control density high while pace is low
+4. **Aggro** — pace high while the curve is low
+5. **Ramp** — cost-reduction/extra-ink effect share high while the
+   curve is high
+6. **Tempo/Midrange** — the residual; labeled by which side of the pace
+   median it sits on
+
+Thresholds ship hand-documented and calibrate against the anchor corpus
+once it exists — human-labeled tournament decks are the ground truth
+the thresholds must reproduce. The classifier lives in
+`lorcana-encoding` beside the features it reads (serde-only,
+wasm-clean, deterministic per decklist). Consumers:
+
+- **MAP-Elites**: strategy as cell metadata plus stratified
+  initialization (seed every basin so the search explores all of them)
+- **Eval harness**: per-strategy win-rate breakdown — the report stops
+  saying "75% overall" and starts saying "70% vs Control, 40% vs
+  Disruption", which is actionable
+- **Deck search**: strategy-targeted search mode ("evolve the best
+  deck inside the Control basin")
+- **Tunable profiles**: each profile targets one strategy basin
+
+Gameplay-measured reclassification (observed lore-per-turn trajectory
+from telemetry instead of composition) is the v2 refinement.
+
 ## D7 — synergy priors are mined, hashed, and consumed optionally
 
 `mine-synergy` scans the sibling inkdecks cache tree (the same one-way
