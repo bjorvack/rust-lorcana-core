@@ -7,6 +7,7 @@
 //! seeds, so any report is reproducible from it.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use lorcana_arena::{run, Agent, EpisodeConfig, EpisodeError, HeuristicAgent, RandomAgent};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
@@ -242,4 +243,105 @@ pub fn evaluate(
 const fn mix_corpus(seed: u64, index: usize, slot: usize) -> u64 {
     seed ^ (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (slot as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
+}
+
+impl EvalReport {
+    /// Whether this report improves on `best`: strictly higher
+    /// vs-heuristic win rate, ties broken by vs-random.
+    ///
+    /// # Panics
+    ///
+    /// Panics when either report lacks the `heuristic` or `random`
+    /// win-rate key; reports produced by [`evaluate`] always carry both.
+    #[must_use]
+    pub fn beats(&self, best: &EvalReport) -> bool {
+        let key = |report: &Self| (report.win_rates["heuristic"], report.win_rates["random"]);
+        key(self) > key(best)
+    }
+}
+
+/// The promoted best checkpoint's record: the evaluation report and the
+/// iteration that produced it. Serialized as `<run>/best/best.json`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct BestCheckpoint {
+    /// The run iteration whose checkpoint was promoted.
+    pub iteration: usize,
+    /// The promoted evaluation report.
+    pub report: EvalReport,
+}
+
+/// Tracks the best evaluation seen so far — vs-heuristic win rate,
+/// ties broken by vs-random — so the runner can retain a second
+/// checkpoint under the run's `best/` directory. That directory doubles
+/// as the snapshot opponent pool for rollouts.
+#[derive(Clone, Debug, Default)]
+pub struct BestTracker {
+    best: Option<BestCheckpoint>,
+}
+
+impl BestTracker {
+    /// An empty tracker; the first evaluation is always promoted.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { best: None }
+    }
+
+    /// Restores the tracker from a previously written `best.json`, so a
+    /// resumed run keeps promoting only against the recorded best
+    /// instead of re-promoting its first evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message when the file exists but cannot be read
+    /// or parsed.
+    pub fn load(dir: &Path) -> Result<Option<Self>, String> {
+        let path = dir.join("best.json");
+        if !path.exists() {
+            return Ok(None);
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let best: BestCheckpoint = serde_json::from_str(&text)
+            .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        Ok(Some(Self { best: Some(best) }))
+    }
+
+    /// Whether `report` improves on the best recorded evaluation; the
+    /// first evaluation always does.
+    #[must_use]
+    pub fn should_promote(&self, report: &EvalReport) -> bool {
+        self.best.as_ref().map_or(true, |best| report.beats(&best.report))
+    }
+
+    /// Records a promoted evaluation and writes `best.json` under `dir`
+    /// (the run's `best/` directory). Callers write the model checkpoint
+    /// into the same directory before committing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message when the record cannot be serialized or
+    /// the file cannot be written.
+    pub fn commit(
+        &mut self,
+        dir: &Path,
+        iteration: usize,
+        report: EvalReport,
+    ) -> Result<(), String> {
+        let record = BestCheckpoint { iteration, report };
+        let json = serde_json::to_string_pretty(&record)
+            .map_err(|error| format!("best report: {error}"))?;
+        std::fs::create_dir_all(dir)
+            .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
+        let path = dir.join("best.json");
+        std::fs::write(&path, json)
+            .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+        self.best = Some(record);
+        Ok(())
+    }
+
+    /// The best checkpoint recorded so far, if any.
+    #[must_use]
+    pub const fn best(&self) -> Option<&BestCheckpoint> {
+        self.best.as_ref()
+    }
 }

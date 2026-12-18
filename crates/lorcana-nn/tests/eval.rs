@@ -15,7 +15,8 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
-use lorcana_nn::{CardTable, EvalConfig, PlayPolicyConfig, PolicyDriver};
+use lorcana_nn::eval::{BestCheckpoint, BestTracker};
+use lorcana_nn::{CardTable, EvalConfig, EvalReport, GateStates, PlayPolicyConfig, PolicyDriver};
 
 fn cards_dir() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
@@ -126,4 +127,55 @@ fn an_eval_report_enforces_the_gates_and_serializes() {
     assert!(json.contains("win_rates"), "{json}");
     assert!(json.contains("corpus_id"), "{json}");
     assert!(json.contains("promoted"), "{json}");
+}
+
+#[test]
+fn best_checkpoint_promotion_follows_only_improvements() {
+    let report = |heuristic: f64, random: f64| EvalReport {
+        win_rates: BTreeMap::from([
+            ("heuristic".to_owned(), heuristic),
+            ("random".to_owned(), random),
+        ]),
+        games: BTreeMap::from([("heuristic".to_owned(), 8), ("random".to_owned(), 8)]),
+        gates: GateStates::default(),
+        corpus_id: "test".to_owned(),
+        checkpoint_identity: "test".to_owned(),
+        promoted: false,
+    };
+
+    let dir = std::env::temp_dir().join("lorcana-best-tracker-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    let best_json = dir.join("best.json");
+    let mut tracker = BestTracker::new();
+
+    // The first evaluation is the best so far and promotes.
+    assert!(tracker.should_promote(&report(0.25, 1.0)));
+    tracker.commit(&dir, 100, report(0.25, 1.0)).expect("first promotion writes");
+    assert!(best_json.exists(), "best/ exists after the first promotion");
+    let recorded: BestCheckpoint =
+        serde_json::from_str(&std::fs::read_to_string(&best_json).expect("best.json"))
+            .expect("best.json parses");
+    assert_eq!(recorded.iteration, 100);
+
+    // A worse vs-heuristic rate does not promote: the record is untouched.
+    assert!(!tracker.should_promote(&report(0.125, 1.0)));
+    let before = std::fs::read_to_string(&best_json).expect("best.json");
+    assert_eq!(
+        serde_json::from_str::<BestCheckpoint>(&before).expect("best.json").iteration,
+        100,
+        "a non-improving evaluation must leave the promoted checkpoint alone"
+    );
+
+    // A better vs-heuristic rate promotes and overwrites the record.
+    assert!(tracker.should_promote(&report(0.5, 0.75)));
+    tracker.commit(&dir, 200, report(0.5, 0.75)).expect("better promotion writes");
+    let recorded: BestCheckpoint =
+        serde_json::from_str(&std::fs::read_to_string(&best_json).expect("best.json"))
+            .expect("best.json parses");
+    assert_eq!(recorded.iteration, 200);
+    assert_eq!(tracker.best().map(|best| best.iteration), Some(200));
+
+    // Ties on vs-heuristic break by vs-random.
+    assert!(!tracker.should_promote(&report(0.5, 0.5)), "lower vs-random must not promote");
+    assert!(tracker.should_promote(&report(0.5, 1.0)), "higher vs-random must promote");
 }

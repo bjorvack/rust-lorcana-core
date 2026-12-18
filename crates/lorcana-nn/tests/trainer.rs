@@ -196,3 +196,108 @@ fn minibatching_survives_variable_action_counts() {
     assert!(metrics.entropy.is_finite(), "{metrics:?}");
     assert!(metrics.approximate_kl.abs() < 10.0, "KL exploded: {metrics:?}");
 }
+
+#[test]
+fn kl_early_stop_aborts_the_remaining_minibatches() {
+    let (players, definitions, decks) = episode_inputs();
+    // Any real KL exceeds −1, so the first minibatch must abort the
+    // update deterministically (0.0 would depend on the first shuffled
+    // transition's advantage sign, which varies with the init draw).
+    let config = PpoConfig { epochs: 2, target_kl: Some(-1.0), ..test_config(404) };
+    let mut trainer = new_trainer(config);
+    let metrics =
+        trainer.train_iteration(&players, &definitions, &decks).expect("training iteration");
+    assert_eq!(metrics.minibatches, 1, "the guardrail must stop after one minibatch");
+    assert!(metrics.policy_loss.is_finite(), "{metrics:?}");
+}
+
+#[test]
+fn kl_target_none_applies_every_planned_minibatch() {
+    let (players, definitions, decks) = episode_inputs();
+    // One trainer, two epochs: the planned count is exactly twice the
+    // per-epoch chunk count over the collected buffer. (Two fresh
+    // trainers would NOT share a buffer — the init draw differs per
+    // init() call.)
+    let config = PpoConfig { epochs: 2, target_kl: None, ..test_config(505) };
+    let mut trainer = new_trainer(config);
+    let metrics = trainer.train_iteration(&players, &definitions, &decks).expect("two epochs");
+    let per_epoch = trainer.last_transitions().len().div_ceil(trainer.config.minibatch_size);
+    assert!(per_epoch > 1, "the profile must plan several minibatches");
+    assert_eq!(metrics.minibatches, 2 * per_epoch, "no early-stop may drop work");
+}
+
+/// Writes one real checkpoint into `dir` to serve as a pool snapshot.
+fn seed_pool(dir: &std::path::Path) {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).expect("pool dir");
+    let (_, policy, table, encoder) = trainer_parts();
+    let seeder = PpoTrainer::new(
+        PpoConfig::smoke(909),
+        policy,
+        table,
+        encoder,
+        &Device::autodiff(Device::flex()),
+    )
+    .expect("seeder builds");
+    seeder.checkpoint(dir).expect("pool snapshot written");
+}
+
+#[test]
+fn pool_opponent_episodes_buffer_only_learner_seat_transitions() {
+    let (players, definitions, decks) = episode_inputs();
+    let pool = std::env::temp_dir().join("lorcana-opponent-pool");
+    seed_pool(&pool);
+
+    // Probability 1.0: every episode seats the snapshot policy, so no
+    // non-learner transition may reach the buffer.
+    let config =
+        PpoConfig { opponent_pool: Some(pool), snapshot_probability: 1.0, ..test_config(910) };
+    let mut trainer = new_trainer(config);
+    let metrics = trainer.train_iteration(&players, &definitions, &decks).expect("pool iteration");
+    assert!(metrics.policy_loss.is_finite(), "{metrics:?}");
+    let transitions = trainer.last_transitions();
+    assert!(!transitions.is_empty(), "the learner still acts");
+    assert!(
+        transitions
+            .iter()
+            .all(|t| t.actor == PlayerId::new(1) && t.decision.player == PlayerId::new(1)),
+        "the opponent seat's transitions must never train the policy"
+    );
+}
+
+#[test]
+fn an_empty_pool_degrades_to_mirror() {
+    let (players, definitions, decks) = episode_inputs();
+    let pool = std::env::temp_dir().join("lorcana-opponent-pool-empty");
+    let _ = std::fs::remove_dir_all(&pool);
+    std::fs::create_dir_all(&pool).expect("empty pool dir");
+
+    let config =
+        PpoConfig { opponent_pool: Some(pool), snapshot_probability: 1.0, ..test_config(911) };
+    let mut trainer = new_trainer(config);
+    trainer.train_iteration(&players, &definitions, &decks).expect("mirror iteration");
+    assert!(
+        trainer.last_transitions().iter().any(|t| t.actor == PlayerId::new(2)),
+        "an empty pool must behave exactly like mirror self-play"
+    );
+}
+
+#[test]
+fn a_malformed_snapshot_degrades_to_mirror() {
+    let (players, definitions, decks) = episode_inputs();
+    let pool = std::env::temp_dir().join("lorcana-opponent-pool-broken");
+    let _ = std::fs::remove_dir_all(&pool);
+    std::fs::create_dir_all(&pool).expect("pool dir");
+    std::fs::write(pool.join("model.bpk"), "not a burnpack artifact").expect("garbage snapshot");
+
+    let config =
+        PpoConfig { opponent_pool: Some(pool), snapshot_probability: 1.0, ..test_config(912) };
+    let mut trainer = new_trainer(config);
+    let metrics =
+        trainer.train_iteration(&players, &definitions, &decks).expect("fallback iteration");
+    assert!(metrics.policy_loss.is_finite(), "{metrics:?}");
+    assert!(
+        trainer.last_transitions().iter().any(|t| t.actor == PlayerId::new(2)),
+        "a malformed snapshot must fall back to mirror, never crash the worker"
+    );
+}

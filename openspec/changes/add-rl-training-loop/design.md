@@ -145,3 +145,89 @@ integration is the next change after this one.
 > underflows to exact zeros either way, but a finite mask keeps the
 > backward pass free of 0 × inf NaNs (observed as NaN losses in the
 > first smoke run attempt).
+
+## 2026-12-18 — anti-convergence levers (tasks 5.4/5.5)
+
+The live `runs/day1` run's entropy fell 1.33 → 0.59 by iteration 70,
+raising premature-convergence risk. Three scoped levers landed; a fourth
+is deferred with a revisit trigger.
+
+**Lever 2 — KL early-stop guardrail.** `PpoConfig::target_kl` (default
+`Some(0.05)`, `None` disables) aborts the remaining minibatches of the
+current epoch and all remaining epochs once a minibatch's KL estimate
+exceeds the target; `UpdateMetrics.minibatches` records the applied
+count. 0.05 sits above the observed healthy 0.02–0.04 range — the
+guardrail bounds runaway drift, it is not a target to approach. One
+deviation from the scoped test: the abort test pins `target_kl:
+Some(-1.0)` rather than `Some(0.0)`, because `approximate_kl` is the
+first shuffled transition's KL (its sign follows that transition's
+advantage) and the fresh-policy init draw is not reproducible across
+processes — a 0.0 target would make the assertion flaky, a −1.0 target
+is the deterministic always-abort.
+
+**Lever 4 — best-checkpoint retention.** After each checkpoint's gate
+evaluation, a vs-heuristic improvement (ties broken by vs-random) also
+writes the checkpoint to `<out>/best/` plus `best/best.json` (the
+`EvalReport` + iteration). The promotion decision lives in
+`eval::BestTracker` (pure, driver-level tested); a resumed run restores
+the tracker from `best.json` so it keeps promoting against the recorded
+best instead of re-promoting its first evaluation. `<out>/best/` doubles
+as the lever-5 pool.
+
+**Lever 5 — snapshot opponent pool.** Per episode, a seeded draw (split-
+mix streams distinct from the step stream, keyed by the episode seed)
+selects with `snapshot_probability` (default 0.25) a random
+`model.bpk` from `opponent_pool` (default `None` = pure mirror; the
+runner passes `<out>/best` via `--opponents-dir`, `--snapshot-prob`
+overrides the probability). The loaded policy plays the non-learner seat
+(seat 2) while seat 1 keeps the current policy; only learner-seat
+transitions enter the buffer — `finalize_episode`/`compute_gae` thread
+per present seat, so the terminal ±1 still lands exactly once on the
+learner's last transition and the absent seat contributes nothing. An
+empty or missing pool behaves exactly as mirror; a malformed snapshot
+warns once per iteration and falls back to mirror for that episode — a
+worker never crashes on the pool. Pool listing filters to `model.bpk`
+(the checkpoint layout's `optimizer.bpk` and `cursor.ron` are not
+loadable policies) and sorts paths so selection is deterministic.
+
+Two incidental cleanups rode along: the runner's `--workers` flag was
+parsed but never applied (now wired into the config, matching its
+commit's stated intent), and `run_episode` encoded every decision twice
+— the second encode's result was never read (removed).
+
+### Deferred: lever 3 — ε-uniform behavior mix
+
+> **2026-12-18.** Revisit trigger: entropy < ~0.4 **and** the
+> vs-heuristic win rate stalled across two consecutive gate evals →
+> resume with ε = 0.05.
+
+The idea: sample from a behavior mix β = (1−ε)·π + ε/|legal| so every
+legal candidate keeps a floor of exploration mass, while the PPO update
+stays valid through the importance correction — the buffer must record
+**log β** as `old_log_prob` (not log π), because the clipped ratio
+compares the behavior distribution that drew the action against the
+learned one. Sketch in the `PolicyDriver::decide` sampling path:
+
+```rust
+// --- NOT implemented; lever-3 sketch (PolicyDriver::decide) ---
+let probs = flatten(&output.probs);              // π over |legal| candidates
+let floor = epsilon / probs.len() as f32;        // ε-uniform floor
+let beta: Vec<f32> = probs.iter()
+    .map(|p| (1.0 - epsilon) * p + floor)        // β = (1−ε)π + ε/|legal|
+    .collect();
+let chosen = sample_categorical(&beta, mix(seed, stream));
+// PPO validity: the recorded behavior distribution must be the one
+// that drew the action — old_log_prob = log β, not log π. The update's
+// ratio exp(new − old) then corrects the surrogate for the mix exactly,
+// because β is a per-decision mixture of π with a known uniform floor.
+let log_prob = beta[chosen].ln();
+// value: unchanged (state head). Everything downstream — buffer, GAE,
+// update — is untouched: the update already treats old_log_prob as the
+// behavior log-prob.
+```
+
+Only the sampling distribution and the recorded log-prob change; no
+engine, buffer, or update change is required. The risk it carries is
+silent: if `old_log_prob` were left at log π while sampling from β, the
+ratio would be biased by up to ε/|legal| per step and the clipped
+objective would quietly optimize the wrong quantity.

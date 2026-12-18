@@ -32,7 +32,9 @@ pub mod trainer;
 pub use buffer::{AuxTarget, RolloutBuffer, TransitionRecord};
 pub use card_table::CardTable;
 pub use environment::{EpisodeEnvironment, EpisodeObservation};
-pub use eval::{EvalConfig, EvalReport, GateStates, Opponent, PolicyAgent};
+pub use eval::{
+    BestCheckpoint, BestTracker, EvalConfig, EvalReport, GateStates, Opponent, PolicyAgent,
+};
 pub use features::{card_table_inputs, decision_batch, decisions_batch, ActionBatch, StateBatch};
 pub use model::{
     PlayPolicy, PlayPolicyConfig, PolicyOutput, ACTION_KIND_INPUT_WIDTH, CARD_EMBED, DEF_EMBED_DIM,

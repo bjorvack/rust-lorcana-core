@@ -28,6 +28,8 @@
 - [x] 5.1 Implement the loop: parallel self-play workers on the current policy → `TransitionBuffer` → GAE → clipped PPO updates with entropy bonus and gradient clipping → checkpoint (model + optimizer + seeds + cursor).
 - [x] 5.2 Implement resume + weight sync: a run restarts from its checkpoint; workers reload the latest policy on the sync cadence; telemetry shards continue recording during training.
 - [x] 5.3 Tests: checkpoint/resume reproduces the run trajectory; weight sync changes worker behavior and is deterministic per seed; buffer batching is shape-correct under variable action counts.
+- [x] 5.4 KL early-stop guardrail: `PpoConfig::target_kl` (default `Some(0.05)`) aborts the remaining minibatches of the epoch and the remaining epochs once the per-minibatch KL estimate exceeds it; `UpdateMetrics.minibatches` records the applied count. Tests cover the abort and the unbounded path.
+- [x] 5.5 Exploration levers: best-checkpoint retention (a `<out>/best/` checkpoint + `best.json` report promoted on vs-heuristic improvement, ties broken by vs-random, restored on resume) and the snapshot opponent pool (per-episode `snapshot_probability` draw from `opponent_pool` seats the non-learner seat, only learner-seat transitions enter the buffer, an empty/malformed pool degrades to mirror with one warning); runner flags `--opponents-dir` (default `<out>/best`) and `--snapshot-prob` (default 0.25). The ε-uniform rollout mix (lever 3) is deferred — see the dated design note.
 
 ## 6. Eval harness + gates
 
