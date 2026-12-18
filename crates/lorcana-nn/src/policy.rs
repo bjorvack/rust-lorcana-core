@@ -137,15 +137,22 @@ pub fn mix(seed: u64, step: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// Draws one index from `probs` with a uniform draw in `[0, 1)` derived
-/// from `stream`.
+/// A uniform draw in `[0, 1)` from a split-mix64 stream.
 #[must_use]
-pub fn sample_categorical(probs: &[f32], stream: u64) -> usize {
+pub fn uniform_01(stream: u64) -> f32 {
     #[expect(
         clippy::cast_precision_loss,
         reason = "the 53-bit draw fits f32's needs; the low bits only add tie-break noise"
     )]
     let uniform = (stream >> 11) as f32 / (1u64 << 53) as f32;
+    uniform
+}
+
+/// Draws one index from `probs` with a uniform draw in `[0, 1)` derived
+/// from `stream`.
+#[must_use]
+pub fn sample_categorical(probs: &[f32], stream: u64) -> usize {
+    let uniform = uniform_01(stream);
     let mut cumulative = 0.0f32;
     for (index, probability) in probs.iter().enumerate() {
         cumulative += probability;

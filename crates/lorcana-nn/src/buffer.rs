@@ -286,6 +286,35 @@ mod tests {
     }
 
     #[test]
+    fn a_seat_absent_from_the_buffer_leaves_the_surviving_seat_intact() {
+        // Pool-opponent mode filters the non-learner seat out before the
+        // buffer: the learner's terminal reward must still land exactly
+        // once, and GAE must thread the surviving seat alone.
+        let mut buffer = RolloutBuffer::new();
+        buffer.push(transition(PlayerId::new(1), 0.5));
+        buffer.push(transition(PlayerId::new(1), 1.0));
+        let final_lore = BTreeMap::from([(PlayerId::new(1), 20), (PlayerId::new(2), 3)]);
+        buffer.finalize_episode(
+            0,
+            2,
+            lorcana_core::state::game::GameResult {
+                winner: PlayerId::new(1),
+                reason: GameEndReason::LoreReached20,
+            },
+            &final_lore,
+        );
+        let targets = buffer.compute_gae(0.9, 0.95, &[(0, 2)]);
+        let last = &buffer.transitions()[1];
+        assert_eq!(last.reward, 1.0, "the learner's terminal reward lands once");
+        assert!(last.done);
+        assert_eq!(last.aux.expect("aux filled").final_lore, 20.0);
+        // Last step: advantage = reward − value = 1 − 1 = 0; first step:
+        // delta = 0 + 0.9·1 − 0.5 = 0.4 with no later advantage to carry.
+        assert!((targets[1].0 - (1.0 - 1.0)).abs() < 1.0e-5, "{:?}", targets[1]);
+        assert!((targets[0].0 - 0.4).abs() < 1.0e-5, "{:?}", targets[0]);
+    }
+
+    #[test]
     fn variable_enumerations_are_kept_per_transition() {
         let mut buffer = RolloutBuffer::new();
         let mut first = transition(PlayerId::new(1), 0.5);

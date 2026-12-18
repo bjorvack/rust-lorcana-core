@@ -9,9 +9,17 @@
 //! D5/D7). Every sampling draw is keyed by
 //! (run seed, iteration, episode, step), so a run resumes to the same
 //! trajectory from its checkpoint.
+//!
+//! The non-learner seat can be handed to a snapshot opponent pool: per
+//! episode, a seeded draw picks (with `snapshot_probability`) a random
+//! policy from `opponent_pool` to play seat 2 while seat 1 — the learner
+//! — keeps the current policy, and only the learner's transitions enter
+//! the buffer. An empty, missing, or malformed pool degrades to mirror
+//! self-play.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use burn::optim::grad_clipping::GradientClippingConfig;
@@ -28,7 +36,7 @@ use lorcana_encoding::{CardVocabulary, DecisionFeatures, Encoder, FEATURE_SCHEMA
 
 use crate::buffer::{RolloutBuffer, TransitionRecord};
 use crate::environment::EpisodeEnvironment;
-use crate::policy::{mix, PolicyDriver};
+use crate::policy::{mix, uniform_01, PolicyDriver};
 use crate::{card_table_inputs, decisions_batch, CardTable, PlayPolicy, PolicyOutput};
 
 /// PPO hyperparameters and the run profile.
@@ -56,6 +64,19 @@ pub struct PpoConfig {
     pub minibatch_size: usize,
     /// The gradient-norm clip.
     pub grad_clip: f32,
+    /// The KL estimate above which an update aborts its remaining
+    /// minibatches and epochs (the early-stop guardrail). `None` disables
+    /// the guardrail. The default 0.05 sits above the healthy 0.02–0.04
+    /// range observed in the smoke run — it bounds runaway policy drift,
+    /// it is not a tuning target to approach.
+    pub target_kl: Option<f32>,
+    /// The per-episode probability that the non-learner seat plays a
+    /// policy drawn from [`PpoConfig::opponent_pool`] instead of the
+    /// mirror. In `[0, 1]`.
+    pub snapshot_probability: f32,
+    /// The directory holding the snapshot opponent pool; `None` keeps
+    /// pure mirror self-play. A missing or empty pool behaves the same.
+    pub opponent_pool: Option<PathBuf>,
     /// Self-play episodes collected per iteration.
     pub episodes_per_iteration: usize,
     /// Parallel worker threads.
@@ -81,6 +102,9 @@ impl PpoConfig {
             epochs: 2,
             minibatch_size: 32,
             grad_clip: 0.5,
+            target_kl: Some(0.05),
+            snapshot_probability: 0.25,
+            opponent_pool: None,
             episodes_per_iteration: 8,
             workers: 2,
             seed,
@@ -129,6 +153,9 @@ pub struct PpoTrainer {
     pub iteration: usize,
     /// Diagnostics from the last update.
     pub last_metrics: Option<UpdateMetrics>,
+    /// The transitions collected by the most recent iteration, after the
+    /// learner-seat filter.
+    last_transitions: Vec<TransitionRecord>,
 }
 
 /// Losses and statistics from one PPO update.
@@ -142,6 +169,9 @@ pub struct UpdateMetrics {
     pub entropy: f32,
     /// The KL estimate between the behavior and updated policy.
     pub approximate_kl: f32,
+    /// How many minibatches were actually applied — fewer than the
+    /// planned epochs × chunks count when the KL early-stop fired.
+    pub minibatches: usize,
 }
 
 impl PpoTrainer {
@@ -173,7 +203,15 @@ impl PpoTrainer {
             optimizer,
             iteration: 0,
             last_metrics: None,
+            last_transitions: Vec::new(),
         })
+    }
+
+    /// The transitions collected by the most recent iteration, after the
+    /// learner-seat filter, in collection order.
+    #[must_use]
+    pub fn last_transitions(&self) -> &[TransitionRecord] {
+        &self.last_transitions
     }
 
     /// The card table this trainer's model runs against.
@@ -217,6 +255,13 @@ impl PpoTrainer {
         let workers = self.config.workers.min(episodes);
         let iteration = self.iteration;
         let seed = self.config.seed;
+        let pool = pool_snapshots(self.config.opponent_pool.as_deref());
+        // Seat 1 is the learner; seat 2 may be handed to a pool snapshot.
+        let opponent_seat = players.get(1).map_or(PlayerId::new(2), Player::id);
+        let snapshot_probability = self.config.snapshot_probability;
+        // One malformed-snapshot warning per iteration, however many
+        // episodes draw the broken file.
+        let warned_pool = AtomicBool::new(false);
 
         let mut outputs: Vec<EpisodeOutput> = Vec::with_capacity(episodes);
         {
@@ -224,6 +269,8 @@ impl PpoTrainer {
             let table = self.driver.table();
             let encoder = &self.encoder;
             let device = self.driver.device();
+            let pool = &pool;
+            let warned_pool = &warned_pool;
             let per_worker = episodes.div_ceil(workers);
             let chunk: Vec<Result<Vec<EpisodeOutput>, EpisodeError>> = thread::scope(|scope| {
                 let handles: Vec<_> = (0..workers)
@@ -239,13 +286,26 @@ impl PpoTrainer {
                                         .unwrap_or(u64::MAX)
                                         .wrapping_mul(10_003)
                                         .wrapping_add(u64::try_from(episode).unwrap_or(u64::MAX));
+                                    let episode_seed = mix(seed, stream);
+                                    let opponent = select_opponent(
+                                        pool,
+                                        snapshot_probability,
+                                        table,
+                                        &device,
+                                        episode_seed,
+                                        opponent_seat,
+                                        warned_pool,
+                                    );
+                                    let opponent =
+                                        opponent.as_ref().map(|(driver, seat)| (driver, *seat));
                                     run_episode(
                                         &driver,
+                                        opponent,
                                         encoder,
                                         players,
                                         definitions,
                                         decks,
-                                        mix(seed, stream),
+                                        episode_seed,
                                     )
                                 })
                                 .collect()
@@ -271,6 +331,8 @@ impl PpoTrainer {
         outputs.sort_by_key(|output| {
             output.transitions.first().map_or(0, |transition| transition.decision.turn)
         });
+        self.last_transitions =
+            outputs.iter().flat_map(|output| output.transitions.iter().cloned()).collect();
 
         let mut buffer = RolloutBuffer::new();
         let mut bounds: Vec<(usize, usize)> = Vec::with_capacity(outputs.len());
@@ -316,7 +378,7 @@ impl PpoTrainer {
         let stream = u64::try_from(self.iteration).unwrap_or(u64::MAX);
         let order = deterministic_shuffle(transitions.len(), mix(self.config.seed, stream));
         let mut device = Some(self.driver.device());
-        for _epoch in 0..self.config.epochs {
+        'update: for _epoch in 0..self.config.epochs {
             for minibatch in order.chunks(self.config.minibatch_size) {
                 let batch: Minibatch = Minibatch {
                     features: minibatch.iter().map(|&index| features[index].clone()).collect(),
@@ -338,6 +400,13 @@ impl PpoTrainer {
                 entropy += metrics.entropy;
                 kl += metrics.approximate_kl;
                 steps += 1;
+                // Early-stop guardrail: once the policy has drifted past
+                // the target KL, further minibatches (this epoch and the
+                // remaining epochs) would compound the drift, not
+                // correct it.
+                if self.config.target_kl.is_some_and(|target| metrics.approximate_kl > target) {
+                    break 'update;
+                }
             }
             // Epochs after the first use the *updated* policy; the driver
             // already holds it because the optimizer swaps models by value.
@@ -353,6 +422,7 @@ impl PpoTrainer {
             value_loss: value_loss / count,
             entropy: entropy / count,
             approximate_kl: kl / count,
+            minibatches: steps,
         }
     }
 
@@ -410,6 +480,7 @@ impl PpoTrainer {
             value_loss: scalar(&value_loss),
             entropy: scalar(&entropy_per),
             approximate_kl: kl_per,
+            minibatches: 1,
         }
     }
 
@@ -542,9 +613,15 @@ fn statistics(values: &[f32]) -> (f32, f32) {
     (mean, variance.sqrt())
 }
 
-/// Runs one episode on `driver`, returning its transitions and outcome.
+/// Runs one episode, returning its transitions and outcome.
+///
+/// `opponent` seats the non-learner seat with a pool snapshot's policy;
+/// that seat's decisions drive the game but never enter the buffer —
+/// only the learner seat's transitions are recorded. `None` is mirror
+/// self-play: both seats play `driver` and every transition is recorded.
 fn run_episode(
     driver: &PolicyDriver,
+    opponent: Option<(&PolicyDriver, PlayerId)>,
     encoder: &Encoder,
     players: &[Player],
     definitions: &[CardDefinition],
@@ -565,25 +642,29 @@ fn run_episode(
         if observation.legal.is_empty() {
             break environment.result();
         }
-        let sampled = driver.decide(encoder, &observation, step, episode_seed, false);
-        let mut decision = crate::policy::encode_observation(encoder, driver.table(), &observation);
-        decision.chosen = sampled.index;
-        transitions.push(TransitionRecord {
-            decision: lorcana_arena::DecisionRecord {
-                turn: observation.turn,
-                player: observation.actor,
-                view: observation.view.clone(),
-                legal: observation.legal.clone(),
-                chosen: sampled.index,
-                agent: "policy".to_owned(),
-            },
-            log_prob: sampled.log_prob,
-            value: sampled.value,
-            actor: observation.actor,
-            reward: 0.0,
-            done: false,
-            aux: None,
-        });
+        let (acting, learner_transition): (&PolicyDriver, bool) = match opponent {
+            Some((opponent_driver, seat)) if observation.actor == seat => (opponent_driver, false),
+            _ => (driver, true),
+        };
+        let sampled = acting.decide(encoder, &observation, step, episode_seed, false);
+        if learner_transition {
+            transitions.push(TransitionRecord {
+                decision: lorcana_arena::DecisionRecord {
+                    turn: observation.turn,
+                    player: observation.actor,
+                    view: observation.view.clone(),
+                    legal: observation.legal.clone(),
+                    chosen: sampled.index,
+                    agent: "policy".to_owned(),
+                },
+                log_prob: sampled.log_prob,
+                value: sampled.value,
+                actor: observation.actor,
+                reward: 0.0,
+                done: false,
+                aux: None,
+            });
+        }
         let result = environment.step_checked(sampled.index)?;
         step += 1;
         if result.done {
@@ -595,4 +676,73 @@ fn run_episode(
     };
     let final_lore = environment.state().view.lore.clone();
     Ok(EpisodeOutput { transitions, result, final_lore })
+}
+
+/// The split-mix streams for the per-episode opponent-pool draws,
+/// distinct from the decision-step stream (which counts steps from
+/// zero).
+const OPPONENT_SELECT_STREAM: u64 = 0x0_BE1;
+const OPPONENT_INDEX_STREAM: u64 = 0x0_BE2;
+
+/// Picks one episode's opponent policy: with `probability`, a random
+/// snapshot from `pool` plays the given seat; otherwise `None` (both
+/// seats mirror the learner policy). A malformed snapshot warns once and
+/// falls back to the mirror for this episode — a worker never crashes
+/// on the pool.
+fn select_opponent(
+    pool: &[PathBuf],
+    probability: f32,
+    table: &CardTable,
+    device: &Device,
+    episode_seed: u64,
+    opponent_seat: PlayerId,
+    warned: &AtomicBool,
+) -> Option<(PolicyDriver, PlayerId)> {
+    if probability <= 0.0 || pool.is_empty() {
+        return None;
+    }
+    if uniform_01(mix(episode_seed, OPPONENT_SELECT_STREAM)) >= probability {
+        return None;
+    }
+    let draw = mix(episode_seed, OPPONENT_INDEX_STREAM);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the modulus is bounded by the pool length; the cast cannot truncate"
+    )]
+    let index = (draw % u64::try_from(pool.len()).unwrap_or(u64::MAX)) as usize;
+    let path = &pool[index];
+    match crate::artifact::load(path, device, table.vocabulary()) {
+        Ok(policy) => Some((PolicyDriver::new(policy, table.clone(), device), opponent_seat)),
+        Err(error) => {
+            if !warned.swap(true, Ordering::Relaxed) {
+                eprintln!(
+                    "warning: opponent snapshot {} failed to load ({error}); \
+                     falling back to mirror",
+                    path.display()
+                );
+            }
+            None
+        }
+    }
+}
+
+/// Lists the pool directory's model snapshots — its `model.bpk` files,
+/// sorted by path so selection is deterministic. The checkpoint layout
+/// writes `optimizer.bpk` and `cursor.ron` alongside, which are not
+/// loadable policies. A missing or unreadable directory yields an empty
+/// pool (mirror play).
+#[must_use]
+pub fn pool_snapshots(dir: Option<&Path>) -> Vec<PathBuf> {
+    let Some(dir) = dir else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut snapshots: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path.file_name().is_some_and(|name| name == std::ffi::OsStr::new("model.bpk"))
+        })
+        .collect();
+    snapshots.sort();
+    snapshots
 }

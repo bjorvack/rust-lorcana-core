@@ -15,7 +15,7 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
-use lorcana_nn::eval::{evaluate, EvalConfig};
+use lorcana_nn::eval::{evaluate, BestTracker, EvalConfig, EvalReport};
 use lorcana_nn::trainer::PpoTrainer;
 use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig};
 
@@ -38,6 +38,10 @@ struct Args {
     max_minutes: Option<u64>,
     eval_games: usize,
     out: PathBuf,
+    /// The snapshot opponent pool directory; `None` resolves to
+    /// `<out>/best`.
+    opponents_dir: Option<PathBuf>,
+    snapshot_prob: f32,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -49,6 +53,8 @@ fn parse_args() -> Result<Args, String> {
         max_minutes: None,
         eval_games: 50,
         out: PathBuf::from("runs/day1"),
+        opponents_dir: None,
+        snapshot_prob: 0.25,
     };
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let mut index = 0;
@@ -88,6 +94,15 @@ fn parse_args() -> Result<Args, String> {
             }
             "--out" => {
                 args.out = PathBuf::from(value(flag)?);
+                index += 1;
+            }
+            "--opponents-dir" => {
+                args.opponents_dir = Some(PathBuf::from(value(flag)?));
+                index += 1;
+            }
+            "--snapshot-prob" => {
+                args.snapshot_prob =
+                    value(flag)?.parse().map_err(|_| "--snapshot-prob expects a number")?;
                 index += 1;
             }
             other => return Err(format!("unknown argument {other:?}")),
@@ -164,14 +179,16 @@ fn setup(args: &Args) -> Result<Setup, String> {
     }
     let table = CardTable::new(&vocabulary, &cards);
     let policy = PlayPolicyConfig::from_table(&table).init(&Device::autodiff(Device::flex()));
-    let mut trainer = PpoTrainer::new(
-        PpoConfig::smoke(args.seed),
-        policy,
-        table,
-        encoder,
-        &Device::autodiff(Device::flex()),
-    )
-    .map_err(|error| format!("trainer: {error}"))?;
+    let opponents_dir = args.opponents_dir.clone().unwrap_or_else(|| args.out.join("best"));
+    let config = PpoConfig {
+        workers: args.workers,
+        snapshot_probability: args.snapshot_prob,
+        opponent_pool: Some(opponents_dir),
+        ..PpoConfig::smoke(args.seed)
+    };
+    let mut trainer =
+        PpoTrainer::new(config, policy, table, encoder, &Device::autodiff(Device::flex()))
+            .map_err(|error| format!("trainer: {error}"))?;
 
     if args.out.join("cursor.ron").exists() {
         trainer.resume(&args.out).map_err(|error| format!("resume: {error}"))?;
@@ -195,7 +212,7 @@ fn evaluate_checkpoint(
     players: &[Player],
     definitions: &[CardDefinition],
     decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
-) -> Result<(), String> {
+) -> Result<EvalReport, String> {
     let driver: &PolicyDriver = trainer.driver();
     let config = EvalConfig { games_per_opponent: args.eval_games, seed: args.seed };
     let report = evaluate(driver, trainer.encoder(), &config, None, players, definitions, decks)
@@ -211,6 +228,31 @@ fn evaluate_checkpoint(
         serde_json::to_string_pretty(&report).map_err(|error| format!("eval report: {error}"))?;
     std::fs::write(&path, json)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    Ok(report)
+}
+
+/// Retains the best checkpoint so far under `<out>/best/`: on a
+/// vs-heuristic improvement (ties broken by vs-random) the model
+/// checkpoint and its report join the snapshot pool for rollouts.
+fn promote_best(
+    trainer: &PpoTrainer,
+    best: &mut BestTracker,
+    out: &Path,
+    iteration: usize,
+    report: &EvalReport,
+) -> Result<(), String> {
+    if !best.should_promote(report) {
+        return Ok(());
+    }
+    let dir = out.join("best");
+    trainer.checkpoint(&dir).map_err(|error| format!("best checkpoint: {error}"))?;
+    best.commit(&dir, iteration, report.clone())?;
+    println!(
+        "best checkpoint: iteration {} (heuristic {:.0}%, random {:.0}%)",
+        iteration,
+        report.win_rates["heuristic"] * 100.0,
+        report.win_rates["random"] * 100.0
+    );
     Ok(())
 }
 
@@ -219,15 +261,19 @@ fn run() -> Result<(), String> {
     let started = Instant::now();
     let cap = args.max_minutes.map(|minutes| Duration::from_secs(minutes * 60));
     println!(
-        "training: {} iterations target, checkpoint every {}, workers 2, out {}",
+        "training: {} iterations target, checkpoint every {}, workers {}, out {}",
         args.iterations,
         args.checkpoint_every,
+        args.workers,
         args.out.display()
     );
 
     let (mut trainer, players, definitions, decks) = setup(&args)?;
     let mut iteration = 0usize;
     let mut capped = false;
+    // A resumed run keeps promoting against the recorded best instead of
+    // re-promoting its first evaluation.
+    let mut best = BestTracker::load(&args.out.join("best"))?.unwrap_or_default();
     while iteration < args.iterations {
         let metrics = trainer
             .train_iteration(&players, &definitions, &decks)
@@ -241,7 +287,10 @@ fn run() -> Result<(), String> {
         }
         if iteration % args.checkpoint_every == 0 {
             trainer.checkpoint(&args.out).map_err(|error| format!("checkpoint: {error}"))?;
-            evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+            let report = evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+            // The run's true iteration number (resume-aware), not this
+            // process's loop counter.
+            promote_best(&trainer, &mut best, &args.out, trainer.iteration, &report)?;
         }
         if cap.is_some_and(|cap| started.elapsed() >= cap) {
             capped = true;
@@ -250,7 +299,8 @@ fn run() -> Result<(), String> {
     }
 
     trainer.checkpoint(&args.out).map_err(|error| format!("final checkpoint: {error}"))?;
-    evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+    let report = evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
+    promote_best(&trainer, &mut best, &args.out, trainer.iteration, &report)?;
     if capped {
         println!(
             "time cap reached after {iteration} iterations; checkpoint saved — rerun to resume"
