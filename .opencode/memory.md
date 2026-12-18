@@ -126,3 +126,4 @@
 - 2026-12-17: `GameView` gained per-player lore (Phase-1 view omitted the win condition); telemetry shard schema bumped to v2.
 - 2026-12-17: burn gotchas: masked softmax padding must be finite (−1e9; −INF NaNs backward); Flex reorders reductions — batch-composition tolerance ~1e-3, argmax-stable.
 - 2026-12-17: Smoke run (89s, 10 iters × 12 eps): vs-random 75%→100% (G1 pass), vs-heuristic 0%→37.5% climbing, 1.8 episodes/s model-in-loop; overnight batch awaits launch.
+- 2026-12-18: First gate eval (iter 100, 1.2k episodes): vs-random 100% (G1 ✓), vs-heuristic 75% (G2 ✓ — bar 50%, stretch 65%). Measured on 200-game mirrored corpus. Watcher auto-bumped 2→4 workers via SIGTERM+resume exactly as designed.
