@@ -86,6 +86,14 @@ impl PpoConfig {
             seed,
         }
     }
+
+    /// The daytime profile: courteous for a laptop in active use — two
+    /// workers, the same episode volume per iteration as the smoke run,
+    /// with the iteration count owned by the runner's time cap.
+    #[must_use]
+    pub fn day(seed: u64) -> Self {
+        Self { episodes_per_iteration: 12, workers: 2, ..Self::smoke(seed) }
+    }
 }
 
 /// The batched PPO inputs for one minibatch.
@@ -152,6 +160,12 @@ impl PpoTrainer {
         let optimizer = AdamConfig::new()
             .with_grad_clipping(Some(GradientClippingConfig::Norm(config.grad_clip)))
             .init();
+        // The Flex-vs-Autodiff device keys are distinct in burn 0.22: a
+        // policy initialized on the plain Flex device has untracked
+        // params and `backward` panics. Move the policy onto the
+        // trainer's autodiff device whatever the caller initialized it
+        // on.
+        let policy = policy.to_device(device);
         Ok(Self {
             driver: PolicyDriver::new(policy, table, device),
             encoder,
@@ -172,6 +186,18 @@ impl PpoTrainer {
     #[must_use]
     pub fn vocabulary(&self) -> &CardVocabulary {
         self.driver.table().vocabulary()
+    }
+
+    /// The trained policy's driver, for evaluation.
+    #[must_use]
+    pub fn driver(&self) -> &PolicyDriver {
+        &self.driver
+    }
+
+    /// The encoder the trainer builds observations with.
+    #[must_use]
+    pub fn encoder(&self) -> &Encoder {
+        &self.encoder
     }
 
     /// Runs one PPO iteration: parallel workers collect episodes on the
@@ -367,7 +393,6 @@ impl PpoTrainer {
         let invalid = actions.valid.clone().equal(Tensor::zeros_like(&actions.valid));
         let safe_log_probs = output.log_probs.clone().mask_fill(invalid, 0.0);
         let entropy_per = -(output.probs.clone() * safe_log_probs).sum_dim(1).mean();
-        let _ = entropy_per;
 
         let loss = policy_loss.clone() + self.config.value_weight * value_loss.clone()
             - self.config.entropy_bonus * entropy_per.clone();

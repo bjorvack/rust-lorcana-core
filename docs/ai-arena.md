@@ -222,5 +222,20 @@ requirement.
   above); Metal available but unused.
 - Smoke profile: `PpoConfig::smoke(seed)` — 8–12 episodes/iteration,
   2 workers, minibatch 32, 2 epochs.
-- Overnight batch (task 6.2, pending launch): same loop, more iterations;
-  the first gate run targets G2 on the 200-game mirrored corpus.
+- Daytime/courteous profile (task 6.2): `PpoConfig::day(seed)` — 2
+  workers, 12 episodes/iteration — launched under background QoS so
+  active development keeps the cores:
+
+  ```sh
+  taskpolicy -b caffeinate -i \
+    cargo run --release -p lorcana-nn --bin train -- \
+    --out runs/day1 --checkpoint-every 100 --max-minutes 600
+  ```
+
+  Checkpoints land in `runs/day1/` every 100 iterations with a gate
+  evaluation (`eval-latest.json`); the runner is time-capped, resumable
+  (rerun the same command — `cursor.ron` triggers resume), and safe to
+  interrupt. While a run is active, use `taskpolicy -b` (or stop it —
+  checkpoint/resume is exact) whenever the machine is needed for heavy
+  work.
+- The first gate run targets G2 on the 200-game mirrored corpus.
