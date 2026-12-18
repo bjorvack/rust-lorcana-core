@@ -2,16 +2,20 @@
 
 ## ADDED Requirements
 
-### Requirement: Information-set search over the redacted view
-The system SHALL provide an MCTS agent that searches from the redacted view of its seat, determinizing hidden zones by sampling from the known decklist minus observed cards, and the agent SHALL never read hidden card identities or the underlying game state.
+### Requirement: Information-set search with redaction discipline
+The system SHALL provide an MCTS search agent that operates on a machine clone handed to it at the current decision point, determinizing hidden zones by sampling from the known decklist minus observed cards, expanding only the root decision point's redacted enumeration, and returning a chosen action from that enumeration. The search SHALL never read hidden card identities outside its sampled determinizations, and the view-only `Agent` boundary for ordinary agents SHALL remain unchanged.
 
 #### Scenario: Determinizations stay honest
 - **WHEN** determinization samples are recorded across a search
 - **THEN** no sampled hidden card identity originates outside the opponent's known decklist minus observed cards
 
-#### Scenario: The agent plugs into the existing boundary
-- **WHEN** the MCTS agent runs as an evaluation opponent
-- **THEN** it decides from the enumerated legal actions and its redacted view alone
+#### Scenario: The chosen action is root-legal
+- **WHEN** the search returns a decision
+- **THEN** the chosen action is a member of the root decision point's redacted enumeration
+
+#### Scenario: Machine access does not elevate the boundary
+- **WHEN** the runner hands the MCTS agent a machine clone and the redacted root view
+- **THEN** ordinary view-only agents keep the unchanged `Agent` boundary, and the search's hidden-zone access is limited to decklist-fair sampling
 
 ### Requirement: Budgeted, deterministic search
 The search SHALL enforce its simulation and wall-clock budget loudly, expand only enumerated legal actions, and produce identical root decisions for identical seeds, views, and budgets.

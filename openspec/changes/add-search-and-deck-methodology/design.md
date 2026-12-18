@@ -39,7 +39,10 @@ by enumeration order. Extreme weight vectors produce real personalities
 `weight_search` runs coordinate + random search over weight vectors,
 scoring each by win rate on a fixed corpus via the SPRT-gated compare —
 a promoted weight vector must beat the baseline with SPRT significance,
-not noise.
+not noise. Equivalence caveat: a weighted sum cannot express the
+heuristic's lexicographic priority cascade in general, so the
+legacy-equivalent vector's bar is decision-distribution agreement on a
+shared corpus, not exact per-decision equality.
 
 ## D5 — ISMCTS with decklist-fair determinization
 
@@ -51,17 +54,21 @@ UCT selection over the arena's enumeration, random rollout capped by
 depth, reward = terminal ±1 from the root seat's perspective. Budget
 (simulations and wall-clock) is enforced loudly. The MCTS agent never
 reads hidden card identities — determinization samples definitions, and
-the redacted-view boundary (Phase-1 spec) is untouched. `MctsAgent`
-implements the arena `Agent` trait, so eval/benchmark consume it
-unchanged.
+the redacted-view boundary (Phase-1 spec) is untouched. The MCTS agent is a
+**search agent with machine access** — the runner hands it a machine
+clone and the redacted root view (search is impossible from a redacted
+view alone, which cannot be re-simulated). The view-only `Agent`
+boundary for ordinary agents is unchanged; eval/benchmark gain a
+separate search-agent plug point.
 
 ## D6 — MAP-Elites: quality-diversity over decks
 
 Archive = grid over behavior descriptors; initial descriptors: mean ink
 cost (banded) × character fraction (banded). Each cell holds its best
 genome (deck) by fitness = win rate over a fixed-budget game set vs the
-configured opponent pool (tunable profiles + heuristic + policy
-snapshots when present). Mutations (drawn from the taxonomy, all
+configured fitness-opponent suite (tunable profiles + heuristic +
+policy snapshots when present; deliberately named a *suite* to avoid
+colliding with the training lever's snapshot pool). Mutations (drawn from the taxonomy, all
 legality-repaired through `FormatRules` — propose, validate, retry with
 a bounded retry): add random legal card, remove a card, swap a card for
 a same-cost-band card, shift the curve (cheaper/pricier swap), swap an
