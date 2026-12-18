@@ -9,3 +9,12 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run --quiet -p lorcana-cli -- fmt --check
 cargo test --workspace --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
+
+# The wasm parity suite costs a wasm-pack build, so the default local run
+# skips it; CI runs the gate unconditionally (docs/testing.md). wasm-pack
+# probes `rustc` on PATH and ignores RUSTC, so it needs the rustup toolchain
+# first; check-wasm.sh pins the toolchain itself.
+if [[ "${CHECK_WASM:-0}" == "1" ]]; then
+    sh scripts/check-wasm.sh
+    PATH="$HOME/.cargo/bin:$PATH" wasm-pack test --node --release crates/lorcana-wasm
+fi
