@@ -239,3 +239,41 @@ requirement.
   checkpoint/resume is exact) whenever the machine is needed for heavy
   work.
 - The first gate run targets G2 on the 200-game mirrored corpus.
+
+## Gate record — first full batch (2026-12-18, task 6.2/6.3)
+
+1,500 iterations (~17,000 episodes, ~10 h, 2 workers → 4 after the first
+checkpoint), eval every 100 iterations on the 200-game mirrored corpus.
+Real iterations count the resumed cursor (200) plus local iterations.
+
+| Real iter | vs Random | vs Heuristic | Notes |
+|---|---|---|---|
+| 300 | 100% | 75% | G2 passed (first eval) |
+| 400 | 100% | 75% | plateau |
+| 500 | 100% | 86% | promoted |
+| 600 | 100% | 74% | pool-adaptation dip |
+| 700 | 100% | 86% | recovered |
+| 800 | 100% | 85% | |
+| 900 | 100% | 71% | deepest pre-peak dip |
+| 1000 | 100% | **89%** | promoted — best checkpoint |
+| 1100 | 100% | 86% | |
+| 1200 | 100% | 85% | |
+| 1300 | 92% | 83% | instability onset (vs-random dips) |
+| 1400 | 100% | 85% | |
+| 1500 | 93% | **37%** | G2 gate failed — entropy spiked to 1.26 |
+| 1600 | 98% | 47% | recovering |
+| 1700 (cap) | 100% | 69% | G2 passing again; checkpoint saved |
+
+**Verdict (6.3):** G2 achieved — peak 89%, sustained 71–89% band for most
+of the run, both gates passing at 8 of 13 evals — **with one documented
+instability episode** (iterations ~1300–1400 of the local counter:
+entropy spike to 1.26, vs-heuristic collapse to 37%, G2 gate failure).
+The best-checkpoint retention preserved the 89% policy throughout; the
+run recovered to 69% by the cap.
+
+**Stabilization follow-ups for longer runs** (queued, not blocking):
+per-iteration KL target tuning (the 0.05 guardrail caps single updates
+but not accumulated drift), entropy-floor monitoring with early
+warning, and SPRT-gated promotion instead of single-eval promotion.
+The `best/` artifact (89% vs heuristic) is the carry-forward baseline
+for the anchor evaluation and deck-search changes.

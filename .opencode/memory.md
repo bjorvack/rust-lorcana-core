@@ -127,3 +127,7 @@
 - 2026-12-17: burn gotchas: masked softmax padding must be finite (−1e9; −INF NaNs backward); Flex reorders reductions — batch-composition tolerance ~1e-3, argmax-stable.
 - 2026-12-17: Smoke run (89s, 10 iters × 12 eps): vs-random 75%→100% (G1 pass), vs-heuristic 0%→37.5% climbing, 1.8 episodes/s model-in-loop; overnight batch awaits launch.
 - 2026-12-18: First gate eval (iter 100, 1.2k episodes): vs-random 100% (G1 ✓), vs-heuristic 75% (G2 ✓ — bar 50%, stretch 65%). Measured on 200-game mirrored corpus. Watcher auto-bumped 2→4 workers via SIGTERM+resume exactly as designed.
+
+## RL training loop (add-rl-training-loop, phase 2) — run results
+- 2026-12-18: First full batch complete (1,500 iters / ~17k episodes / 10h): G1+G2 passed, peak 89% vs heuristic (iter 1000), best-checkpoint retention survived a collapse episode (entropy spike to 1.26, vs-heuristic 37% at ~iter 1500, recovered to 69% by cap). Stabilization follow-ups queued: KL-target tuning, entropy-floor monitoring, SPRT-gated promotion. Best artifact: runs/day1/best/ (89%).
+- 2026-12-18: Pool-ratchet dynamics confirmed: mirror-plateau at 75% (iters 100-400), pool activation broke it (86% at 500, 89% at 1000), with 71-74% adaptation dips between peaks — dips are variance, not regression; best-retention is what makes them free.

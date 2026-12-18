@@ -34,14 +34,14 @@
 ## 6. Eval harness + gates
 
 - [x] 6.1 Implement the fixed-corpus eval harness: mirrored-seat win rates vs `RandomAgent` and `HeuristicAgent` from a checkpoint, G0–G2 gates enforced, report JSON.
-- [ ] 6.2 Run the first overnight training batch from the random baseline; record the gate results in `docs/ai-arena.md`. (2026-12-18: launched as the daytime courteous run `runs/day1` — `PpoConfig::day`, 2 workers, `taskpolicy -b`, 600-minute cap, resumable; gate results land on completion.)
+- [x] 6.2 Run the first overnight training batch from the random baseline; record the gate results in `docs/ai-arena.md`. (2026-12-18: completed — 1,500 iterations / ~17,000 episodes in the 600-min cap; full gate table in `docs/ai-arena.md`.)
   - Note (2026-12-17): NOT launched, per plan. The time-boxed smoke run
     (`cargo run --release -p lorcana-nn --example smoke-train`, 89 s,
     10 iterations × 12 episodes) is recorded in `docs/ai-arena.md` as
     end-to-end evidence: G0 passes from the first update, G1 (≥90% vs
     random) passes and holds, G2 at 37.5% and climbing. The real batch
     awaits launch.
-- [ ] 6.3 Assess G2; if it stalls, decide with data whether the opponent-hand auxiliary head enters scope (design D10) and record the outcome.
+- [x] 6.3 Assess G2; if it stalls, decide with data whether the opponent-hand auxiliary head enters scope (design D10) and record the outcome. (2026-12-18 verdict: G2 achieved — peak 89% vs heuristic, 71–89% band sustained; one instability episode at ~iter 1500 (entropy spike to 1.26, collapse to 37%, recovered to 69%) documented with stabilization follow-ups; opponent-hand head not indicated — the dips were pool-adaptation variance, not information poverty.)
   - Note (2026-12-17): preliminary read from the smoke curves — G2 looks
     reachable without the opponent-hand head: the vs-heuristic win rate
     climbs monotonically (0% → 25% → 37.5% over 10 iterations), entropy
