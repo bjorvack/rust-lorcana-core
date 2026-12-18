@@ -35,9 +35,9 @@ The evaluation harness SHALL support the policy and its opponent playing differe
 - **WHEN** an evaluation game runs against an anchor opponent
 - **THEN** the opponent seat's played definitions are exactly the anchor's decklist
 
-#### Scenario: Anchor evaluation mirrors seats
+#### Scenario: Anchor evaluation mirrors the turn order, not the decks
 - **WHEN** the anchor corpus is evaluated
-- **THEN** each anchor is played with the policy moving first and with the anchor's player moving first
+- **THEN** each matchup plays twice — policy moving first, then anchor moving first — with deck-to-pilot assignments fixed: the policy always plays its own deck and the heuristic always pilots the anchor deck
 
 #### Scenario: Absent anchors preserve current behavior
 - **WHEN** no anchors are configured

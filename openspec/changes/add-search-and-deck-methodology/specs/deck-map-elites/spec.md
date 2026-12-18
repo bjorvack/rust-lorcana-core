@@ -14,7 +14,7 @@ The system SHALL provide deck mutations — add, remove, same-band swap, curve s
 - **THEN** the mutation is reported as skipped; no illegal deck is emitted
 
 ### Requirement: MAP-Elites archive over behavior descriptors
-The system SHALL maintain an archive keyed by behavior descriptors (mean ink-cost band × character fraction) in which each occupied cell holds its highest-fitness genome, distinct cells coexist, and fitness is the win rate of a fixed-budget game set against the configured opponent pool.
+The system SHALL maintain an archive keyed by the behavioral descriptors (pace/aggression proxy, control density, curve position — design D6; ink pair and archetype names recorded as metadata, never as keys) in which each occupied cell holds its highest-fitness genome, distinct cells coexist, and fitness is the win rate of a fixed-budget game set against the configured fitness-opponent suite.
 
 #### Scenario: Cells keep their best and coexist
 - **WHEN** a genome scores lower than a cell's elite but lands in a different cell

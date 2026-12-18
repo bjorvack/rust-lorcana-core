@@ -46,8 +46,15 @@ policy plays its own deck in the mirrored seat. This reuses the
 existing mirrored-seat machinery with one change: the eval harness
 gains **per-seat deck support** (`TurnMachine::setup` already takes a
 per-player deck map; the harness hard-coded a shared deck). Both
-orderings (policy first / anchor first) are played, as the existing
-mirroring does.
+turn orders (policy first / anchor first) are played. Deck-to-pilot
+assignment is fixed across orderings — only the turn order mirrors;
+the deck-swapped variant (the policy piloting the anchor deck) is a
+separate deck-quality measurement, deferred per D8.
+
+v1 measurement note: the policy's deck in this change is its training
+deck — AI-built decks arrive with the deck-search change. The
+`vs_anchors` gate therefore measures the policy-vs-human-deck
+matchup, not yet the full "AI-built decks" success bar.
 
 ## D6 — the gate is the standing success bar
 
