@@ -33,6 +33,7 @@ fn main() {
 struct Args {
     iterations: usize,
     checkpoint_every: usize,
+    workers: usize,
     seed: u64,
     max_minutes: Option<u64>,
     eval_games: usize,
@@ -43,6 +44,7 @@ fn parse_args() -> Result<Args, String> {
     let mut args = Args {
         iterations: 3_000,
         checkpoint_every: 100,
+        workers: 2,
         seed: 0x00D1,
         max_minutes: None,
         eval_games: 50,
@@ -64,6 +66,10 @@ fn parse_args() -> Result<Args, String> {
             "--checkpoint-every" => {
                 args.checkpoint_every =
                     value(flag)?.parse().map_err(|_| "--checkpoint-every expects a number")?;
+                index += 1;
+            }
+            "--workers" => {
+                args.workers = value(flag)?.parse().map_err(|_| "--workers expects a number")?;
                 index += 1;
             }
             "--seed" => {
