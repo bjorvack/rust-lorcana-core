@@ -331,7 +331,9 @@ fn run(options: &Options, cards_dir: &Path) -> Result<(), String> {
 ///
 /// Returns an error message when two definitions normalize to the same
 /// name.
-fn name_index(registry: &CardRegistry) -> Result<BTreeMap<String, CardDefinitionId>, String> {
+pub(crate) fn name_index(
+    registry: &CardRegistry,
+) -> Result<BTreeMap<String, CardDefinitionId>, String> {
     let mut names: BTreeMap<String, CardDefinitionId> = BTreeMap::new();
     for definition in registry.definitions() {
         let key = normalize_name(&definition.full_name());

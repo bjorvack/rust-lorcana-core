@@ -1,0 +1,402 @@
+{
+  "schema": 1,
+  "corpus": {
+    "payloads_scanned": 3,
+    "decks_mined": 3,
+    "decks_duplicated": 0,
+    "decks_without_matches": 0,
+    "skipped_cards": {},
+    "skipped_card_instances": 0
+  },
+  "parameters": {
+    "top": 40,
+    "min_count": 2
+  },
+  "pairs_by_count": [
+    {
+      "a": "befuddle",
+      "b": "elsa-snow-queen",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "befuddle",
+      "b": "friends-on-the-other-side",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "befuddle",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "elsa-snow-queen",
+      "b": "friends-on-the-other-side",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "elsa-snow-queen",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "genie-on-the-job",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "hans-scheming-prince",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "friends-on-the-other-side",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "hans-scheming-prince",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "mad-hatter-gracious-host",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "mad-hatter-gracious-host",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "mother-gothel-selfish-manipulator",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    }
+  ],
+  "pairs_by_lift": [
+    {
+      "a": "befuddle",
+      "b": "elsa-snow-queen",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "befuddle",
+      "b": "friends-on-the-other-side",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "befuddle",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "elsa-snow-queen",
+      "b": "friends-on-the-other-side",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "elsa-snow-queen",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "genie-on-the-job",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "hans-scheming-prince",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "flynn-rider-charming-rogue",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "friends-on-the-other-side",
+      "b": "maleficent-sorceress",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "hans-scheming-prince",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "genie-on-the-job",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "kuzco-temperamental-emperor",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "hans-scheming-prince",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mad-hatter-gracious-host",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "kuzco-temperamental-emperor",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "mad-hatter-gracious-host",
+      "b": "mother-gothel-selfish-manipulator",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": true
+    },
+    {
+      "a": "mad-hatter-gracious-host",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    },
+    {
+      "a": "mother-gothel-selfish-manipulator",
+      "b": "mother-knows-best",
+      "count": 2,
+      "lift": 1.5,
+      "graph_predicted": false
+    }
+  ],
+  "interaction_graph": {
+    "predicted": 12,
+    "unpredicted": 15
+  },
+  "content_sha256": "b3d42f0de77da30a39afff90ee9cc5746abe494b430f672b56b7107c7d04e32a"
+}

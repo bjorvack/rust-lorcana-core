@@ -23,9 +23,9 @@
 
 ## 4. Synergy priors
 
-- [ ] 4.1 Implement `lorcana-cli mine-synergy --cache-dir <path> --top <k> [--min-count <n>]`: cache-tree scan (reuses the anchors change's `cache-scan` helper in lorcana-cli), pairwise co-occurrence counts + lift over decks, output `fixtures/synergy/pairs.json` (top-K by count and by lift, definition-ID keyed, corpus stats, content hash).
-- [ ] 4.2 Tests: mining is deterministic for a corpus; unknown cards are skipped and counted; pairs reference valid definition IDs; re-mining an unchanged corpus is byte-identical.
-- [ ] 4.3 Run the miner over the sibling cache; commit `fixtures/synergy/pairs.json`; record the top pairs in `docs/ai-arena.md` alongside the interaction-graph overlap summary (informational).
+- [x] 4.1 Implement `lorcana-cli mine-synergy --cache-dir <path> --top <k> [--min-count <n>]`: cache-tree scan (reuses the anchors change's `cache-scan` helper in lorcana-cli), pairwise co-occurrence counts + lift over decks, output `fixtures/synergy/pairs.json` (top-K by count and by lift, definition-ID keyed, corpus stats, content hash).
+- [x] 4.2 Tests: mining is deterministic for a corpus; unknown cards are skipped and counted; pairs reference valid definition IDs; re-mining an unchanged corpus is byte-identical.
+- [x] 4.3 Run the miner over the sibling cache; commit `fixtures/synergy/pairs.json`; record the top pairs in `docs/ai-arena.md` alongside the interaction-graph overlap summary (informational).
 
 ## 5. MAP-Elites deck search
 

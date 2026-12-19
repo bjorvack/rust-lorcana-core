@@ -436,6 +436,59 @@ over those baselines on this corpus. A promoted vector is significant,
 not merely ahead — vectors that only led on measured win rate were
 recorded and discarded.
 
+## Synergy priors (add-search-and-deck-methodology)
+
+`lorcana-cli mine-synergy` scans the sibling inkdecks cache (the same
+one-way discipline and the same `cache-scan` helper the anchors importer
+uses) and mines pairwise card co-occurrence counts and lift over the
+registry's definitions, matched through the anchors importer's normalized
+full-name index. Decks are deduplicated by their identity hash (the same
+deck found twice — a deck file plus an embedded copy — counts once); a
+card whose name matches no definition contributes no pairs and its skip
+count lands in the artifact's corpus stats. Output:
+`fixtures/synergy/pairs.json` — the top pairs by count and by lift,
+definition-ID keyed, with corpus stats and a SHA-256 canonical content
+hash (the deck search rebuilds the same canonical text and leaves fitness
+unshaped on a hash mismatch or an absent file). Mining is deterministic
+for a given corpus; a re-run over an unchanged cache is byte-identical.
+
+### Mining record (2026-12-19, tasks 4.1–4.3)
+
+`cargo run -p lorcana-cli -- mine-synergy` (defaults: `--top 40`,
+`--min-count 2`) over the sibling cache as of that date:
+
+- **Corpus**: 3 payloads scanned, 3 decks mined, 0 duplicated, 0 without
+  matches, 0 skipped card instances — the same three Lorcana HQ
+  Constructed Tournament decks the anchors change imported (the corpus is
+  the anchors' trust floor; it grows as the sibling pipeline fills its
+  cache and the import re-runs).
+- **Top pairs**: every listed pair carries count 2 of 3 decks and lift
+  1.5 — the maximum observable at this corpus size, reached by every
+  pair whose two cards both appear in exactly the same two of the three
+  decks (ties break by definition-ID order). The head of the list is the
+  Amethyst/Emerald midrange cluster shared by the Franz deck and one
+  other (`befuddle` × `elsa-snow-queen`, `befuddle` ×
+  `friends-on-the-other-side`, …), then the Emerald/Steel cluster around
+  `flynn-rider-charming-rogue`.
+- **Signature combos are unobservable in this corpus**: the
+  Beast+Sheriff+Bayou combo cannot be mined at all — the Sheriff and
+  Bayou cards are not in the encoded Set-1/Set-2 catalog — and Jafar +
+  A Whole New World do not co-occur (Jafar – Keeper of Secrets appears
+  only in Steadfast's deck, A Whole New World only in Mebibyte's, so the
+  pair counts 1-of-3 decks and falls under the `--min-count 2` floor).
+  The mining *mechanics* are what this change validates; the combos are
+  the acceptance check for when the corpus grows.
+- **Interaction-graph overlap** (informational): the computed graph —
+  typed-feature reactivity edges only (play/discard triggers reach any
+  card, character-event triggers reach characters, Singer reaches songs,
+  Support reaches characters; deliberately coarse, never rules text) —
+  predicts 12 of the 27 listed pairs and misses 15. The predicted set is
+  the `flynn-rider-charming-rogue` cluster (a `CardPlayed` trigger
+  reacts to every card); the unpredicted set is same-archetype co-picks
+  (`befuddle` × `elsa-snow-queen`) the coarse kind-reactivity model
+  does not represent — the known limitation of a structural graph
+  against real human deckbuilding.
+
 ## Information-set MCTS (add-search-and-deck-methodology)
 
 `lorcana_arena::mcts::MctsAgent` is a **search agent with machine

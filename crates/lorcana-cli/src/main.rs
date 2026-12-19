@@ -59,6 +59,7 @@ mod crosscheck;
 mod draft;
 mod import_anchors;
 mod import_set;
+mod mine_synergy;
 mod snapshot;
 mod vocab;
 
@@ -82,6 +83,8 @@ commands:
   draft <id>                         print suggested clauses for a card's placeholders
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
+   mine-synergy [--cache-dir PATH] [--top K] [--min-count N] [--out DIR]
+                                      mine pairwise card co-occurrence + lift from the sibling inkdecks cache
   compare [--games N] [--seed N] [--alpha F] [--beta F] [--elo0 F] [--elo1 F]
           [--agent-a NAME] [--agent-b NAME] [--no-mirror] [--deck vanilla|abilities]
                                      sequential SPRT comparison of two agents on a deterministic mirror deck
@@ -152,6 +155,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             Ok(0)
         }
         "import-anchors" => import_anchors::command(&cards_dir, &rest[1..]),
+        "mine-synergy" => mine_synergy::command(&cards_dir, &rest[1..]),
         "compare" => compare_cmd::command(&cards_dir, &rest[1..]),
         "export-catalog" => {
             let out = rest.get(1).ok_or("export-catalog requires an output path")?;
@@ -171,7 +175,7 @@ fn run(args: &[String]) -> Result<i32, String> {
     }
 }
 
-fn default_cards_dir() -> PathBuf {
+pub(crate) fn default_cards_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
 }
 
