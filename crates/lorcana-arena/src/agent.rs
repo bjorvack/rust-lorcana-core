@@ -162,7 +162,14 @@ impl HeuristicAgent {
         Self { name: "heuristic".to_owned() }
     }
 
-    fn mulligan_choice(view: &GameView, knowledge: &Knowledge, legal: &[LegalAction]) -> usize {
+    /// The keep-or-mulligan rule shared by the reference heuristic and
+    /// the strategy family: keep when the hand holds at least three
+    /// inkable cards, else mulligan toward the largest hand.
+    pub(crate) fn mulligan_choice(
+        view: &GameView,
+        knowledge: &Knowledge,
+        legal: &[LegalAction],
+    ) -> usize {
         // The enumerated subsets include the full hand; its inkable count
         // decides keep versus mulligan.
         let hand: Vec<CardInstanceId> = legal

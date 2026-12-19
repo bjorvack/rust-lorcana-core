@@ -334,3 +334,43 @@ the aggro matchup (Mebibyte, 57%) is the closest. The untrained-model
 baseline on this corpus has not been measured; the anchor corpus joins
 the standing gate set from here (reports gain per-anchor rates and the
 gate; training-runner evals load the committed corpus automatically).
+
+## Methodology: rating and sequential comparison (add-search-and-deck-methodology)
+
+Strength numbers come from one harness (`lorcana_arena::compare`): games
+run through the same series driver for view-only and search agents, so
+every rate below is produced by identical machinery. The seed stream is
+fixed and reported; a *mirrored* comparison plays each seed twice with
+the pilots swapped, cancelling first-player advantage exactly for
+seat-independent agents.
+
+### SPRT usage rules
+
+- **SPRT answers pass/fail questions**: "is A stronger than B, at these
+  error rates?" The decision (H1 = the `--elo1` bound holds, H0 = the
+  `--elo0` bound holds, undecided) is a pure function of the win/loss
+  sequence — exact binomial log-likelihood ratio, no draws (design D2).
+- **Elo is for ordering and tracking**: the series report converts the
+  measured win rate to an Elo difference with a Wald confidence
+  interval. It describes *this corpus and this opponent*.
+- **No cross-corpus comparison**: Elo differences measured on different
+  seed streams, decks, or opponent sets are incomparable; a "rating"
+  without its corpus is meaningless (design D3). For pass/fail gates,
+  prefer the SPRT decision over eyeballing a rate.
+
+### The `compare` subcommand
+
+```sh
+cargo run -p lorcana-cli -- compare --games 40 --seed 7 \
+  --alpha 0.05 --beta 0.05 --elo0 0 --elo1 25 \
+  --agent-a heuristic --agent-b random
+```
+
+Both seats pilot the same deterministic 60-card vanilla mirror deck, so
+a comparison isolates the agents. `--agent-a/--agent-b` name the pilots
+(`heuristic`, `random`; the strategy profiles and the MCTS search agent
+join below). The report is JSON: decision, games played, wins/losses,
+the result sequence, final LLR with its bounds, and the series Elo with
+its 95% interval. With the default pair (elo0 = 0, elo1 = 25) a
+decisive series needs roughly 45 net wins — widen `--elo1` for small
+test corpora, keep 25 for real gate questions.

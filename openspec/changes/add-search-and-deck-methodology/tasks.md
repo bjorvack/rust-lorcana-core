@@ -2,10 +2,10 @@
 
 ## 1. Rating + SPRT
 
-- [ ] 1.1 Implement `lorcana-arena/src/rating.rs`: binomial SPRT (H0/H1 Elo bounds, alpha/beta, exact LLR accumulation, `Decision` = H0/H1/undecided), series-level MLE Elo difference with confidence interval, incremental K-factor update, win-rate↔Elo conversions.
-- [ ] 1.2 Implement the sequential `compare` harness: two agents, a seed stream, games applied until the SPRT decides or the budget caps; the report carries the decision, games played, and final rates.
-- [ ] 1.3 Tests: LLR matches hand-computed values on known sequences; the decision is deterministic per sequence; a truly stronger agent (heuristic vs random) reaches the H1 decision within the budget; identical-strength agents (mirrored seeds) do not false-accept at the configured error rates; Elo conversion round-trips known pairs.
-- [ ] 1.4 Wire SPRT into the runner as `compare` subcommand; document usage rules (SPRT for pass/fail, Elo for ordering, no cross-corpus comparison) in `docs/ai-arena.md`.
+- [x] 1.1 Implement `lorcana-arena/src/rating.rs`: binomial SPRT (H0/H1 Elo bounds, alpha/beta, exact LLR accumulation, `Decision` = H0/H1/undecided), series-level MLE Elo difference with confidence interval, incremental K-factor update, win-rate↔Elo conversions.
+- [x] 1.2 Implement the sequential `compare` harness: two agents, a seed stream, games applied until the SPRT decides or the budget caps; the report carries the decision, games played, and final rates.
+- [x] 1.3 Tests: LLR matches hand-computed values on known sequences; the decision is deterministic per sequence; a truly stronger agent (heuristic vs random) reaches the H1 decision within the budget; identical-strength agents (mirrored seeds) do not false-accept at the configured error rates; Elo conversion round-trips known pairs.
+- [x] 1.4 Wire SPRT into the runner as `compare` subcommand; document usage rules (SPRT for pass/fail, Elo for ordering, no cross-corpus comparison) in `docs/ai-arena.md`.
 
 ## 2. Tunable opponents
 

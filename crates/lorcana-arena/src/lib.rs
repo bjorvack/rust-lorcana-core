@@ -16,8 +16,11 @@ mod action;
 mod agent;
 mod batch;
 mod benchmark;
+mod compare;
 mod enumerate;
 mod episode;
+mod rating;
+mod search;
 pub mod telemetry;
 
 pub use action::{Answer, LegalAction};
@@ -25,9 +28,17 @@ pub use agent::{Agent, HeuristicAgent, Knowledge, RandomAgent};
 #[cfg(not(target_arch = "wasm32"))]
 pub use batch::{run_batch, BatchOutcome};
 pub use benchmark::{run_benchmark, BenchmarkReport};
+pub use compare::{run_compare, CompareAgents, CompareConfig, CompareReport};
 pub use enumerate::{apply, enumerate};
 pub use episode::{
     decision_actor, run, run_recorded, EpisodeConfig, EpisodeError, EpisodeRecord, RecordingMeta,
+};
+pub use rating::{
+    elo_diff_to_win_rate, series_elo, win_rate_to_elo_diff, Decision, EloRating, Outcome,
+    SeriesElo, Sprt, SprtConfig,
+};
+pub use search::{
+    run_series_game, SearchAgent, SearchContext, SearchError, SeatAgent, SeriesError,
 };
 pub use telemetry::{
     read_shard, write_shard, DecisionRecord, GameFooter, GameTranscript, ReplayAgent, Shard,

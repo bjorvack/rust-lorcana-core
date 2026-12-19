@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+lorcana-arena = { path = "../lorcana-arena" }
 lorcana-cards = { path = "../lorcana-cards" }
 lorcana-core = { path = "../lorcana-core" }
 lorcana-encoding = { path = "../lorcana-encoding" }

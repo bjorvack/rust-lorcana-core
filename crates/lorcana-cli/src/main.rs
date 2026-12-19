@@ -54,6 +54,7 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, Classific
 use std::str::FromStr;
 
 mod cache_scan;
+mod compare_cmd;
 mod crosscheck;
 mod draft;
 mod import_anchors;
@@ -81,6 +82,9 @@ commands:
   draft <id>                         print suggested clauses for a card's placeholders
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
+  compare [--games N] [--seed N] [--alpha F] [--beta F] [--elo0 F] [--elo1 F]
+          [--agent-a NAME] [--agent-b NAME] [--no-mirror]
+                                     sequential SPRT comparison of two agents on the vanilla mirror deck
   export-catalog <out.json>          write all definitions as the wasm facade's JSON payload
   primitives                         print the authoring vocabulary";
 
@@ -148,6 +152,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             Ok(0)
         }
         "import-anchors" => import_anchors::command(&cards_dir, &rest[1..]),
+        "compare" => compare_cmd::command(&cards_dir, &rest[1..]),
         "export-catalog" => {
             let out = rest.get(1).ok_or("export-catalog requires an output path")?;
             export_catalog(&cards_dir, Path::new(out))?;
