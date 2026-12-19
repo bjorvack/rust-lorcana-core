@@ -19,7 +19,7 @@
 - [x] 3.1 Implement `lorcana-arena/src/mcts.rs`: single-tree ISMCTS — decklist-fair determinization (opponent hand sampled from their decklist minus observed cards), UCT selection, budget-limited rollouts, terminal ±1 from the root seat; loud budget-exhaustion error.
 - [x] 3.2 Implement the MCTS search agent (machine-clone access + seed + simulation budget per decision) and the runner hook to use it as an eval opponent; the view-only `Agent` trait is unchanged for ordinary agents.
 - [x] 3.3 Tests: only enumerated legal actions are expanded; determinism per seed; the agent never observes hidden card identities (recording-agent style assertion over determinization samples); budget exhaustion is loud; on the smoke corpus, an MCTS-piloted deck defeats the heuristic-piloted same deck in a head-to-head series at a documented simulation budget.
-- [ ] 3.4 Measure and record in `docs/ai-arena.md`: MCTS-vs-heuristic win rate at simulation budgets {100, 500, 2000} per decision; the record names the recommended eval budget.
+- [x] 3.4 Measure and record in `docs/ai-arena.md`: MCTS-vs-heuristic win rate at simulation budgets {100, 500, 2000} per decision; the record names the recommended eval budget.
 
 ## 4. Synergy priors
 

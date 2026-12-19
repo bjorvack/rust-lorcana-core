@@ -474,8 +474,8 @@ reward; rollouts heuristic-guided.
 | --- | --- | --- | --- |
 | 32 | 4 | 0-4 | visit counts too diffuse; below the useful floor |
 | 100 | 4 | **3-1** | the recommended eval budget |
-| 500 | 2 | 2-0 | sharper; ~20 min/game wall clock |
-| 2000 | 2 | in flight | ~5 h/game wall clock; same command as the rows above |
+| 500 | 2 | 2-0 | ~20 min/game wall clock |
+| 2000 | 2 | 2-0 | ~4 h/game wall clock; same command as the rows above |
 
 On the *vanilla* mirror deck (no abilities) the same search measures
 even against the heuristic (4-4 at 100 simulations over mirrored
