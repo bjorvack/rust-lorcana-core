@@ -17,8 +17,8 @@
 
 ## 3. First anchor evaluation
 
-- [ ] 3.1 Evaluate the current best checkpoint against the anchor corpus; record the per-anchor table and the `vs_anchors` gate result in `docs/ai-arena.md`.
-- [ ] 3.2 Update `docs/ai-arena.md` with the anchor provenance section (source repo, import date, deck count, rejection summary) and the new gate; `docs/index.md` if a new page is warranted.
+- [x] 3.1 Evaluate the current best checkpoint against the anchor corpus; record the per-anchor table and the `vs_anchors` gate result in `docs/ai-arena.md`.
+- [x] 3.2 Update `docs/ai-arena.md` with the anchor provenance section (source repo, import date, deck count, rejection summary) and the new gate; `docs/index.md` if a new page is warranted.
 
 ## 4. Final gates
 

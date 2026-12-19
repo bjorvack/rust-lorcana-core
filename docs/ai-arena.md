@@ -277,3 +277,60 @@ but not accumulated drift), entropy-floor monitoring with early
 warning, and SPRT-gated promotion instead of single-eval promotion.
 The `best/` artifact (89% vs heuristic) is the carry-forward baseline
 for the anchor evaluation and deck-search changes.
+
+## Eval anchors (add-tournament-anchor-eval)
+
+The standing success bar — "AI-built decks, played by the AI, ≥55%
+against curated Set-1-era meta decks" — gets its first live measurement
+here. Tournament decks from the sibling `lorcana-deck-builder` project's
+inkdecks cache are imported into **committed eval anchors**
+(`fixtures/eval-anchors/`) and face the policy in the eval harness,
+piloted by the deterministic heuristic while the policy keeps its own
+deck, in both turn orders. Anchors are evaluation-only: they never enter
+the PPO buffer or the opponent snapshot pool.
+
+### Provenance
+
+- **Source**: `lorcana-deck-builder` inkdecks cache
+  (`.data-cache/inkdecks/`), read one-way at import time by
+  `lorcana-cli import-anchors` (design D1: the arena never depends on
+  the sibling path; re-running the import as the cache grows is the
+  refresh path).
+- **Imported**: 2026-12-19, over the cache as of that date (3 deck
+  files, all from the Lorcana HQ Constructed Tournament, 2023-08-09 —
+  Set-1 launch era).
+- **Result**: 3 anchors imported, 0 rejected. Decks: Mebibyte's
+  Emerald/Steel aggro (60 cards), Franz's Amethyst/Emerald midrange
+  (60), Steadfast's Amethyst/Ruby control (64). Legality validated
+  through `FormatRules::standard()` + the committed infinity snapshot;
+  identity = SHA-256 of the sorted definition/count list; re-import over
+  an unchanged cache is byte-identical.
+- **Corpus size note (design D6)**: three anchors is at the trust floor,
+  but each anchor row below carries 100 mirrored games, so per-row rates
+  have ±~10-point confidence intervals; the corpus grows as the sibling
+  pipeline fills its cache and the import re-runs.
+
+### Gate record — first anchor evaluation (2026-12-19, task 3.1)
+
+`cargo run --release -p lorcana-nn --bin eval_anchors -- --games-per-anchor 50`
+(100 mirrored games per anchor, seed 0xE0) against the promoted
+iteration-1000 checkpoint (89% vs heuristic on the reference corpus;
+this release-mode measurement re-measured 91% on the same harness).
+The policy plays its training deck (first 15 definitions × 4 — design
+D5's v1 note: AI-built decks arrive with the deck-search change, so this
+measures the policy-vs-human-deck matchup, not yet the full success
+bar).
+
+| Anchor | Archetype | Games | Win % |
+| --- | --- | --- | --- |
+| Steadfast (Amethyst/Ruby) | Control | 100 | **98%** |
+| Franz (Amethyst/Emerald) | Midrange | 100 | 78% |
+| Mebibyte (Emerald/Steel) | Aggro | 100 | 57% |
+| **Corpus** | — | 300 | **77.7%** |
+
+**Verdict (3.1):** `vs_anchors` gate **PASSES** at 77.7% (bar: ≥55%),
+not provisional (3 anchors). Every anchor clears the bar individually —
+the aggro matchup (Mebibyte, 57%) is the closest. The untrained-model
+baseline on this corpus has not been measured; the anchor corpus joins
+the standing gate set from here (reports gain per-anchor rates and the
+gate; training-runner evals load the committed corpus automatically).

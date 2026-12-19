@@ -83,3 +83,28 @@ harness. Training on the eval opponents would invalidate every gate.
   AI's deck* (the reverse question: does the AI deck hold up when
   both seats play equally well) — deferred; it belongs to the
   deck-quality question, not the policy-eval question.
+
+## Deviations (dated, with rationale)
+
+- **2026-12-19 — no wall-clock import date or win-rate fields in the
+  committed index.** Task 1.3's "import date" and D4's "win-rate fields
+  filled by evaluations" would both make re-imports non-byte-identical
+  (a wall-clock date changes per day; filled win rates are overwritten
+  by the next import). The spec's re-import idempotency scenario is
+  normative and wins. The import date lives in `docs/ai-arena.md`'s
+  provenance section; per-anchor win rates live in the evaluation
+  reports (`eval-anchors.json`, eval-latest.json) and the gate record.
+  The index instead carries the identity hash, sources, the legality
+  snapshot identity, and corpus stats.
+- **2026-12-19 — deck inks are derived, not declared.** The inkdecks
+  cache records no ink selection, so the importer derives the deck's
+  inks as the union of its cards' inks; `FormatRules`' distinct-ink
+  check then rejects >2-ink decks exactly as a declared selection
+  would. No validation rule is added beyond the existing policy (D3
+  holds).
+- **2026-12-19 — anchor game seeds occupy a third slot space.** The
+  anchor corpus reuses `mix_corpus` with slots `2 + anchor_index`, after
+  the random (0) and heuristic (1) reference slots, so anchor games
+  neither collide with nor perturb the reference corpus's seeds.
+  Existing reports are unchanged (empty anchors keep the historic
+  corpus id byte-for-byte).
