@@ -21,6 +21,7 @@ mod enumerate;
 mod episode;
 mod rating;
 mod search;
+mod strategy;
 pub mod telemetry;
 
 pub use action::{Answer, LegalAction};
@@ -39,6 +40,10 @@ pub use rating::{
 };
 pub use search::{
     run_series_game, SearchAgent, SearchContext, SearchError, SeatAgent, SeriesError,
+};
+pub use strategy::{
+    weight_search, CandidateRecord, SearchCorpus, StrategyProfile, StrategyWeights, TunableAgent,
+    WeightSearchConfig, WeightSearchReport, WEIGHT_DIMENSIONS,
 };
 pub use telemetry::{
     read_shard, write_shard, DecisionRecord, GameFooter, GameTranscript, ReplayAgent, Shard,

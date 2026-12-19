@@ -1,0 +1,17 @@
+{
+  "name": "search-passive-0",
+  "description": "SPRT-promoted over the passive (do-nothing) baseline vs the legacy vector: 12-0 on the gating corpus (seeds 700-705 mirrored, elo0 0, elo1 100, alpha beta 0.05). Flat appetite: plays, quests, challenges and inks whatever is available, no cost or lore sensitivity, no risk aversion.",
+  "weights": {
+    "play": 2.0,
+    "play_cost": 0.0,
+    "quest": 2.0,
+    "quest_lore": 0.0,
+    "challenge": 2.0,
+    "challenge_damage": 2.0,
+    "ink": 2.0,
+    "ink_cost": 2.0,
+    "aggression": 0.0,
+    "end_turn": 0.0,
+    "ability": 0.0
+  }
+}

@@ -368,9 +368,70 @@ cargo run -p lorcana-cli -- compare --games 40 --seed 7 \
 
 Both seats pilot the same deterministic 60-card vanilla mirror deck, so
 a comparison isolates the agents. `--agent-a/--agent-b` name the pilots
-(`heuristic`, `random`; the strategy profiles and the MCTS search agent
-join below). The report is JSON: decision, games played, wins/losses,
-the result sequence, final LLR with its bounds, and the series Elo with
-its 95% interval. With the default pair (elo0 = 0, elo1 = 25) a
-decisive series needs roughly 45 net wins — widen `--elo1` for small
-test corpora, keep 25 for real gate questions.
+(`heuristic`, `random`, `tunable:<profile>` from
+`fixtures/strategies/`, and `mcts:<sims>` below). The report is JSON:
+decision, games played, wins/losses, the result sequence, final LLR
+with its bounds, and the series Elo with its 95% interval. With the
+default pair (elo0 = 0, elo1 = 25) a decisive series needs roughly 45
+net wins — widen `--elo1` for small test corpora, keep 25 for real gate
+questions.
+
+## Tunable opponents (add-search-and-deck-methodology)
+
+`StrategyWeights` parameterizes a weighted feature scorer over the
+enumerated legal actions (design D4): per-action-kind base values
+(`play`, `quest`, `challenge`, `ink`, `ability`, `end_turn`) plus
+linear feature coefficients (`play_cost`, `quest_lore`,
+`challenge_damage`, `ink_cost`) and `aggression`, which scales the risk
+terms a challenge subtracts — a LOW aggression ignores the challenger's
+own losses (all-in), a HIGH aggression avoids trades. Ties break by
+enumeration order. A weighted sum cannot express the heuristic's
+lexicographic cascade in general, so the legacy-equivalent vector's bar
+is decision-distribution agreement on a shared corpus: on the smoke
+corpus (seeds 400–403, vanilla mirror deck) the `legacy` vector's
+chosen-action-kind distribution matches `HeuristicAgent`'s exactly
+(total variation 0.0; a random baseline measures 0.49).
+
+Mulligan and pending-choice decisions are outside the weights: every
+profile shares the heuristic's fixed rules there (keep ≥3 inkable;
+decline optionals).
+
+### The profile family (`fixtures/strategies/`)
+
+| Profile | Behavior | vs heuristic (12 mirrored games, elo1 100) |
+| --- | --- | --- |
+| `legacy` | the heuristic equivalent | 6-6, undecided (the behavioral baseline) |
+| `all-quest` | quests whenever any character can, avoids inking | 6-6, undecided |
+| `ink-rush` | inks every inkable card immediately, delays questing | 6-6, undecided |
+| `aggro` | challenges whenever legal, ignores own losses | 6-6, undecided |
+| `search-passive-0/1` | SPRT-promoted weight-search vectors | see the search record below |
+
+On the vanilla mirror corpus the profiles play measurably different
+games (the distribution test pins quest-gap 7.2 points and ink-gap 3.7
+points between `all-quest` and `ink-rush`) but measure even against the
+heuristic: the mirrored pairs split 1-1 and every SPRT stays Undecided.
+The corpus is weak at separating pilots — behavior, not win rate, is
+what the family demonstrably varies here, and richer corpora (the
+anchor decks, the deck-search outputs) are where rates should spread.
+
+`lorcana-cli compare --agent-a tunable:all-quest --agent-b heuristic`
+plays any family member against any other agent. The weight search
+(`lorcana_arena::strategy::weight_search`) hunts coordinate-ladder and
+random candidates on a fixed corpus; a promotion requires an SPRT H1
+decision against the current baseline vector at the configured error
+rates, never a mere win-rate lead (design D4). The search is
+deterministic per seed and corpus.
+
+### Weight-search record
+
+The multi-start search (passive, all-quest, ink-rush, aggro starts;
+coordinate ladder {0, 2} plus 4 random candidates per start; gating =
+12 mirrored games, elo0 0, elo1 100, α = β = 0.05, seed 2026; runner:
+`cargo run --release -p lorcana-arena --example weight_search
+[--write-fixtures]`) promoted two vectors from the passive start — both
+12-0 over the gating corpus with SPRT H1, exported as
+`search-passive-0.json` and `search-passive-1.json`. The all-quest,
+ink-rush, and aggro starts promoted nothing: no candidate reached H1
+over those baselines on this corpus. A promoted vector is significant,
+not merely ahead — vectors that only led on measured win rate were
+recorded and discarded.

@@ -1,0 +1,17 @@
+{
+  "name": "ink-rush",
+  "description": "Ink rush: inks every inkable card immediately (biggest first), develops the board, delays questing until nothing else is available.",
+  "weights": {
+    "play": 1.0,
+    "play_cost": 0.15,
+    "quest": 0.2,
+    "quest_lore": 0.5,
+    "challenge": 0.05,
+    "challenge_damage": 0.1,
+    "ink": 0.3,
+    "ink_cost": 0.05,
+    "aggression": 0.3,
+    "end_turn": -1.0,
+    "ability": 0.0
+  }
+}

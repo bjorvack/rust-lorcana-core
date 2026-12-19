@@ -9,10 +9,10 @@
 
 ## 2. Tunable opponents
 
-- [ ] 2.1 Implement `StrategyWeights` + `TunableAgent`: weighted feature scoring over the enumeration (quest/challenge/ink/aggression/risk terms), deterministic tie-breaking; the existing `HeuristicAgent` behavior remains available as one named weight vector.
-- [ ] 2.2 Implement `weight_search`: coordinate + random search over weight vectors on a fixed corpus, each candidate scored by measured win rate; promotion requires SPRT significance over the baseline vector.
-- [ ] 2.3 Tests: identical weights reproduce `HeuristicAgent` decisions on a corpus; extreme profiles produce distinct, legal play (all-quest profile quests maximally; ink-rush inks early); weight search improves measured win rate over the baseline vector on the smoke corpus.
-- [ ] 2.4 Export the searched weight vectors as named eval profiles into `fixtures/strategies/`; document the family in `docs/ai-arena.md`.
+- [x] 2.1 Implement `StrategyWeights` + `TunableAgent`: weighted feature scoring over the enumeration (quest/challenge/ink/aggression/risk terms), deterministic tie-breaking; the existing `HeuristicAgent` behavior remains available as one named weight vector.
+- [x] 2.2 Implement `weight_search`: coordinate + random search over weight vectors on a fixed corpus, each candidate scored by measured win rate; promotion requires SPRT significance over the baseline vector.
+- [x] 2.3 Tests: identical weights reproduce `HeuristicAgent` decisions on a corpus; extreme profiles produce distinct, legal play (all-quest profile quests maximally; ink-rush inks early); weight search improves measured win rate over the baseline vector on the smoke corpus.
+- [x] 2.4 Export the searched weight vectors as named eval profiles into `fixtures/strategies/`; document the family in `docs/ai-arena.md`.
 
 ## 3. IS-MCTS
 

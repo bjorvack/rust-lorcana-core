@@ -1,0 +1,17 @@
+{
+  "name": "legacy",
+  "description": "The legacy-heuristic equivalent: plays the most expensive character first, then quests, then inks; tuned until its decision distribution tracks HeuristicAgent on the shared smoke corpus (TVD 0.0 over seeds 400-403).",
+  "weights": {
+    "play": 1.0,
+    "play_cost": 0.15,
+    "quest": 0.2,
+    "quest_lore": 0.5,
+    "challenge": 0.05,
+    "challenge_damage": 0.1,
+    "ink": 0.3,
+    "ink_cost": 0.05,
+    "aggression": 0.3,
+    "end_turn": -1.0,
+    "ability": 0.0
+  }
+}

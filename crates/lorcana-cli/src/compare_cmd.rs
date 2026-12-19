@@ -13,10 +13,11 @@
 //! this corpus* and is never compared across corpora.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use lorcana_arena::{
     run_compare, CompareAgents, CompareConfig, HeuristicAgent, RandomAgent, SeatAgent, SprtConfig,
+    StrategyProfile, TunableAgent,
 };
 use lorcana_cards::registry::CardRegistry;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind};
@@ -34,6 +35,7 @@ struct Options {
     elo1: f64,
     agent_a: String,
     agent_b: String,
+    profile_dir: PathBuf,
 }
 
 /// Runs the `compare` subcommand.
@@ -53,6 +55,7 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
         elo1: 25.0,
         agent_a: "heuristic".to_owned(),
         agent_b: "random".to_owned(),
+        profile_dir: repo_root().join("fixtures").join("strategies"),
     };
     let mut index = 0;
     while index < args.len() {
@@ -67,6 +70,7 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
                 | "--elo1"
                 | "--agent-a"
                 | "--agent-b"
+                | "--profile-dir"
         );
         if takes_value {
             let value = arg_value(args, flag, index + 1)?;
@@ -89,6 +93,7 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
                 }
                 "--agent-a" => options.agent_a.clone_from(&value),
                 "--agent-b" => options.agent_b = value,
+                "--profile-dir" => options.profile_dir = PathBuf::from(&value),
                 _ => unreachable!("flag checked as value-taking"),
             }
             index += 2;
@@ -129,8 +134,8 @@ fn run(options: &Options, cards_dir: &Path) -> Result<(), String> {
     decks.insert(PlayerId::new(2), deck);
     let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
 
-    let agent_a = parse_agent(&options.agent_a)?;
-    let agent_b = parse_agent(&options.agent_b)?;
+    let agent_a = parse_agent(&options.agent_a, &options.profile_dir)?;
+    let agent_b = parse_agent(&options.agent_b, &options.profile_dir)?;
     let factories = CompareAgents { a: &agent_a, b: &agent_b };
     // One seed per game when unmirrored, one per mirrored pair.
     let per_seed = u64::from(options.mirrored) + 1;
@@ -154,10 +159,31 @@ fn run(options: &Options, cards_dir: &Path) -> Result<(), String> {
 
 /// Parses an agent specification into a per-game seat factory.
 ///
+/// Agents: `heuristic`, `random`, and `tunable:<profile>` (a named
+/// profile from `--profile-dir`).
+///
 /// # Errors
 ///
-/// Returns an error message for an unknown agent name.
-fn parse_agent(spec: &str) -> Result<Box<dyn Fn(u64, usize) -> SeatAgent>, String> {
+/// Returns an error message for an unknown or malformed agent name.
+fn parse_agent(
+    spec: &str,
+    profile_dir: &Path,
+) -> Result<Box<dyn Fn(u64, usize) -> SeatAgent>, String> {
+    if let Some(profile_name) = spec.strip_prefix("tunable:") {
+        let profiles = StrategyProfile::load_dir(profile_dir)?;
+        let profile_name = profile_name.to_owned();
+        let profile =
+            profiles.into_iter().find(|profile| profile.name == profile_name).ok_or_else(|| {
+                format!("unknown profile {profile_name:?} in {}", profile_dir.display())
+            })?;
+        let weights = profile.weights;
+        return Ok(Box::new(move |_seed, _seat| {
+            SeatAgent::View(Box::new(TunableAgent::named(
+                format!("tunable:{profile_name}"),
+                weights.clone(),
+            )))
+        }));
+    }
     match spec {
         "heuristic" => {
             Ok(Box::new(|_seed, _seat| SeatAgent::View(Box::new(HeuristicAgent::new()))))
@@ -165,8 +191,15 @@ fn parse_agent(spec: &str) -> Result<Box<dyn Fn(u64, usize) -> SeatAgent>, Strin
         "random" => {
             Ok(Box::new(|seed, seat| SeatAgent::View(Box::new(RandomAgent::new(seed, seat)))))
         }
-        other => Err(format!("unknown agent {other:?}; expected heuristic or random")),
+        other => Err(format!(
+            "unknown agent {other:?}; expected heuristic, random, or tunable:<profile>"
+        )),
     }
+}
+
+/// This repository's root, for the fixture defaults.
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
 /// The deterministic mirror deck: four copies of each vanilla definition

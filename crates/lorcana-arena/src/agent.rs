@@ -72,7 +72,7 @@ impl Knowledge {
     }
 
     /// The printed lore of the object's top card.
-    fn lore_of(&self, view: &GameView, object: ObjectInstanceId) -> i64 {
+    pub(crate) fn lore_of(&self, view: &GameView, object: ObjectInstanceId) -> i64 {
         view.objects
             .get(&object)
             .and_then(|object_view| object_view.top_instance)
@@ -81,6 +81,27 @@ impl Knowledge {
             .and_then(|definition| self.lore.get(definition))
             .map_or(0, |lore| i64::from(*lore))
     }
+
+    /// The printed cost of the object's top card, 0 when hidden.
+    pub(crate) fn cost_of_object(&self, view: &GameView, object: ObjectInstanceId) -> i64 {
+        view.objects
+            .get(&object)
+            .and_then(|object_view| object_view.top_instance)
+            .map_or(0, |card| self.cost_of(view, card))
+    }
+}
+
+/// The pending-choice rule shared by the reference heuristic and the
+/// search agents: decline optionals, otherwise answer with the first
+/// enumerated choice.
+pub(crate) fn decline_or_first_choice(legal: &[LegalAction]) -> usize {
+    legal
+        .iter()
+        .position(|action| {
+            matches!(action, LegalAction::Choice(Answer::Optional(OptionalAnswer::Declined)))
+        })
+        .or_else(|| legal.iter().position(|action| matches!(action, LegalAction::Choice(_))))
+        .unwrap_or(0)
 }
 
 /// One seat's decision-maker.
