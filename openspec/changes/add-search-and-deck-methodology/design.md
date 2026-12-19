@@ -216,3 +216,18 @@ interpretations the specs left open.
    strategy weights and the search tree: mulligans reuse the heuristic's
    keep rule and pending choices decline optionals / take the first
    enumerated answer, identically for every profile and the MCTS agent.
+8. **Head-to-head test is release-only (3.3).** One 100-simulation game
+   costs ~25 min in a release build and hours in debug, so
+   `mcts_defeats_the_heuristic_head_to_head` carries
+   `#[cfg_attr(debug_assertions, ignore = ...)]` and the debug gate
+   skips it; the recorded CLI row (seeds 911–914, 3-1) and the release
+   test run are the evidence. Corpus: the *tactical* mirror deck (five
+   encoded removal actions + vanilla characters) — the vanilla mirror
+   corpus measures even (4-4 at 100 simulations) because a 4-copy
+   vanilla curve gives look-ahead nothing to exploit; strength claims
+   must name their deck.
+9. **Measurement registry parity.** The `compare` CLI loads the catalog
+   leniently over every per-set printings file (the CLI's existing
+   behavior), and the head-to-head test builds the same lenient catalog
+   so the test and the recorded rows play identical games; the other
+   arena test fixtures keep the strict Set-1-only registry.
