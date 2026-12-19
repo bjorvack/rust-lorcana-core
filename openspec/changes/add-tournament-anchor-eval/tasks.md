@@ -22,4 +22,4 @@
 
 ## 4. Final gates
 
-- [ ] 4.1 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
+- [x] 4.1 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
