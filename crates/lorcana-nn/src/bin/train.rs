@@ -15,7 +15,7 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
-use lorcana_nn::eval::{evaluate, BestTracker, EvalConfig, EvalReport};
+use lorcana_nn::eval::{evaluate, load_anchors, BestTracker, EvalConfig, EvalReport};
 use lorcana_nn::trainer::PpoTrainer;
 use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig};
 
@@ -120,6 +120,11 @@ fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("fixtures")
 }
 
+/// The committed anchor corpus the eval gate faces, when imported.
+fn anchors_dir() -> PathBuf {
+    fixtures_dir().join("eval-anchors")
+}
+
 /// The committed Set-1/Set-2 catalog, built strictly.
 fn registry() -> Result<CardRegistry, String> {
     let dir = cards_dir();
@@ -214,15 +219,41 @@ fn evaluate_checkpoint(
     decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
 ) -> Result<EvalReport, String> {
     let driver: &PolicyDriver = trainer.driver();
-    let config = EvalConfig { games_per_opponent: args.eval_games, seed: args.seed };
+    // Anchors load from the committed fixtures directory when present
+    // (design D2); an absent or empty directory preserves the historic
+    // reference-agent-only corpus.
+    let anchors = if anchors_dir().exists() {
+        load_anchors(&anchors_dir(), definitions).map_err(|error| format!("anchors: {error}"))?
+    } else {
+        Vec::new()
+    };
+    let config = EvalConfig { games_per_opponent: args.eval_games, seed: args.seed, anchors };
     let report = evaluate(driver, trainer.encoder(), &config, None, players, definitions, decks)
         .map_err(|error| format!("eval: {error}"))?;
-    println!(
-        "eval: random {:.0}% | heuristic {:.0}% | gates {:?}",
-        report.win_rates["random"] * 100.0,
-        report.win_rates["heuristic"] * 100.0,
-        report.gates
-    );
+    if report.gates.vs_anchors.is_some() {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the anchor count is small; the value only formats a percent"
+        )]
+        let anchor_average = report.anchor_win_rates.values().sum::<f64>()
+            / report.anchor_win_rates.len().max(1) as f64
+            * 100.0;
+        println!(
+            "eval: random {:.0}% | heuristic {:.0}% | anchors {:.0}%{} | gates {:?}",
+            report.win_rates["random"] * 100.0,
+            report.win_rates["heuristic"] * 100.0,
+            anchor_average,
+            if report.gates.vs_anchors_provisional { " (provisional)" } else { "" },
+            report.gates
+        );
+    } else {
+        println!(
+            "eval: random {:.0}% | heuristic {:.0}% | gates {:?}",
+            report.win_rates["random"] * 100.0,
+            report.win_rates["heuristic"] * 100.0,
+            report.gates
+        );
+    }
     let path = args.out.join("eval-latest.json");
     let json =
         serde_json::to_string_pretty(&report).map_err(|error| format!("eval report: {error}"))?;

@@ -1,12 +1,14 @@
 //! The evaluation harness: fixed-seed mirrored-seat win rates against the
 //! arena's reference agents, with the staged gates (G0 sanity, G1 ≥ 90%
-//! vs random, G2 ≥ 50% vs heuristic) enforced and reported.
+//! vs random, G2 ≥ 50% vs heuristic) enforced and reported, plus the
+//! success-bar anchor gate (≥ 55% against heuristic-piloted tournament
+//! decks, design D5/D6).
 //!
 //! Every game runs twice — once per seat assignment — so a seat
 //! advantage cannot flatter the policy. The corpus identifier names the
 //! seeds, so any report is reproducible from it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use lorcana_arena::{run, Agent, EpisodeConfig, EpisodeError, HeuristicAgent, RandomAgent};
@@ -21,20 +23,158 @@ use crate::policy::{encode_observation, PolicyDriver};
 use crate::trainer::UpdateMetrics;
 use crate::{card_table_inputs, decision_batch};
 
+/// One imported tournament deck the policy faces as an anchor opponent:
+/// the heuristic agent pilots this decklist while the policy keeps its
+/// own (design D5). Anchors are evaluation-only data (design D7): nothing
+/// here feeds the training buffer or the opponent snapshot pool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchorDeck {
+    /// The identity hash: SHA-256 over the sorted definition/count list.
+    hash: String,
+    /// The source deck's name, for reports.
+    name: String,
+    /// The identity-level deck: definition ids and copy counts.
+    cards: BTreeMap<CardDefinitionId, u32>,
+}
+
+impl AnchorDeck {
+    /// Builds an anchor deck from its identity parts.
+    #[must_use]
+    pub fn new(hash: String, name: String, cards: BTreeMap<CardDefinitionId, u32>) -> Self {
+        Self { hash, name, cards }
+    }
+
+    /// The identity hash.
+    #[must_use]
+    pub fn hash(&self) -> &str {
+        &self.hash
+    }
+
+    /// The source deck's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The per-copy decklist the seat plays: definitions sorted, each
+    /// repeated by its copy count. This is exactly what
+    /// `TurnMachine::setup` places in the seat's deck zone.
+    #[must_use]
+    pub fn decklist(&self) -> Vec<CardDefinitionId> {
+        // `std::iter::repeat_n` postdates the workspace MSRV.
+        let mut list = Vec::new();
+        for (definition, count) in &self.cards {
+            let count = usize::try_from(*count).unwrap_or(0);
+            for _ in 0..count {
+                list.push(definition.clone());
+            }
+        }
+        list
+    }
+}
+
+/// The on-disk shape of one anchor file (written by `lorcana-cli
+/// import-anchors`); fields the evaluation does not need deserialize as
+/// absent.
+#[derive(serde::Deserialize)]
+struct AnchorFileRecord {
+    hash: String,
+    name: String,
+    cards: Vec<AnchorCardRecord>,
+}
+
+/// The on-disk shape of one anchor file's card entry.
+#[derive(serde::Deserialize)]
+struct AnchorCardRecord {
+    definition: CardDefinitionId,
+    count: u32,
+}
+
+/// The on-disk shape of the `anchors.json` index.
+#[derive(serde::Deserialize)]
+struct AnchorIndexRecord {
+    anchors: Vec<AnchorIndexEntry>,
+}
+
+/// The on-disk shape of one `anchors.json` index entry.
+#[derive(serde::Deserialize)]
+struct AnchorIndexEntry {
+    hash: String,
+}
+
+/// Loads the anchor corpus from an import output directory: every anchor
+/// file the `anchors.json` index lists, definitions verified against the
+/// game's definitions so an unknown id fails at load, not mid-eval.
+///
+/// # Errors
+///
+/// Returns an error message when the index or an anchor file cannot be
+/// read or parsed, an anchor's definition is unknown to the game, or a
+/// count is zero.
+pub fn load_anchors(dir: &Path, definitions: &[CardDefinition]) -> Result<Vec<AnchorDeck>, String> {
+    let known: BTreeSet<&CardDefinitionId> =
+        definitions.iter().map(|definition| &definition.id).collect();
+    let index_path = dir.join("anchors.json");
+    let index_text = std::fs::read_to_string(&index_path)
+        .map_err(|error| format!("cannot read {}: {error}", index_path.display()))?;
+    let index: AnchorIndexRecord = serde_json::from_str(&index_text)
+        .map_err(|error| format!("cannot parse {}: {error}", index_path.display()))?;
+    let mut anchors = Vec::new();
+    for entry in &index.anchors {
+        let path = dir.join(format!("{}.json", entry.hash));
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let record: AnchorFileRecord = serde_json::from_str(&text)
+            .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        let mut cards = BTreeMap::new();
+        for card in &record.cards {
+            if card.count == 0 {
+                return Err(format!(
+                    "{}: definition {} has a zero count",
+                    path.display(),
+                    card.definition
+                ));
+            }
+            if !known.contains(&card.definition) {
+                return Err(format!(
+                    "{}: definition {} is unknown to the game's definitions",
+                    path.display(),
+                    card.definition
+                ));
+            }
+            cards.insert(card.definition.clone(), card.count);
+        }
+        if record.hash != entry.hash {
+            return Err(format!(
+                "{}: file hash {} does not match the index entry {}",
+                path.display(),
+                record.hash,
+                entry.hash
+            ));
+        }
+        anchors.push(AnchorDeck::new(record.hash, record.name, cards));
+    }
+    Ok(anchors)
+}
+
 /// The evaluation profile.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct EvalConfig {
     /// The games per opponent, before seat mirroring doubles them.
     pub games_per_opponent: usize,
     /// The corpus master seed; game seeds derive from it deterministically.
     pub seed: u64,
+    /// The anchor corpus: heuristic-piloted tournament decks the policy
+    /// faces in addition to the reference agents. Empty means no anchor
+    /// games run and the anchor gate reports `None`.
+    pub anchors: Vec<AnchorDeck>,
 }
 
 impl EvalConfig {
-    /// The smoke-corpus profile.
+    /// The smoke-corpus profile: no anchors.
     #[must_use]
     pub const fn smoke() -> Self {
-        Self { games_per_opponent: 4, seed: 0xE0 }
+        Self { games_per_opponent: 4, seed: 0xE0, anchors: Vec::new() }
     }
 }
 
@@ -57,6 +197,16 @@ pub struct GateStates {
     pub vs_random: Option<bool>,
     /// G2: at least 50% win rate against the heuristic agent.
     pub vs_heuristic: Option<bool>,
+    /// The success bar (design D6): at least 55% across the anchor
+    /// corpus; `None` when no anchors are configured. Serialized only
+    /// when present so absent-anchor reports keep their historic shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vs_anchors: Option<bool>,
+    /// Whether the anchor corpus is too small to trust (fewer than 3
+    /// anchors): the gate reports, but its verdict is provisional.
+    /// Serialized only when set, for the same reason.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vs_anchors_provisional: bool,
 }
 
 /// One evaluation's report.
@@ -74,6 +224,14 @@ pub struct EvalReport {
     pub checkpoint_identity: String,
     /// Whether the checkpoint is promoted (all applicable gates pass).
     pub promoted: bool,
+    /// Win rates per anchor, keyed by identity hash. Serialized only
+    /// when anchors ran, so absent-anchor reports keep their historic
+    /// shape.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anchor_win_rates: BTreeMap<String, f64>,
+    /// The games behind each anchor win rate, keyed by identity hash.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anchor_games: BTreeMap<String, usize>,
 }
 
 /// Drives the policy from the redacted seat view inside the arena's
@@ -135,8 +293,33 @@ fn flatten(tensor: &burn::prelude::Tensor<2>) -> Vec<f32> {
     tensor.to_data().as_slice::<f32>().expect("f32 tensor").to_vec()
 }
 
+/// Builds the per-game seat decks: the policy seat keeps its assigned
+/// deck; the opponent seat plays the anchor's decklist when one is set
+/// (the heuristic pilots it, design D5), else its own assigned deck.
+/// This map is exactly what `TurnMachine::setup` places into the seats.
+#[must_use]
+pub fn matchup_decks(
+    decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
+    policy_first: bool,
+    anchor: Option<&AnchorDeck>,
+) -> BTreeMap<PlayerId, Vec<CardDefinitionId>> {
+    // The harness corpus is strictly two-seat: the policy's seat index
+    // picks player 1 or 2 (`usize::from(!policy_first)`), the opponent
+    // seat takes the other.
+    let policy_id = PlayerId::new(u64::from(!policy_first) + 1);
+    let opponent_id = PlayerId::new(u64::from(policy_first) + 1);
+    let mut matchup = decks.clone();
+    if let Some(anchor) = anchor {
+        matchup.insert(opponent_id, anchor.decklist());
+    }
+    debug_assert!(matchup.contains_key(&policy_id), "the policy seat always has a deck");
+    matchup
+}
+
 /// Plays one game: the policy against `opponent`, `policy_first` naming
-/// the policy's seat. Returns whether the policy won.
+/// the policy's seat. With `anchor` set the opponent seat plays the
+/// anchor's decklist, piloted by the heuristic. Returns whether the
+/// policy won.
 #[allow(clippy::too_many_arguments)]
 fn play_game(
     driver: &PolicyDriver,
@@ -147,6 +330,7 @@ fn play_game(
     players: &[Player],
     definitions: &[CardDefinition],
     decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
+    anchor: Option<&AnchorDeck>,
 ) -> Result<bool, EpisodeError> {
     let mut policy_agent = PolicyAgent::new(driver, encoder);
     let mut opponent_agent: Box<dyn Agent> = match opponent {
@@ -158,8 +342,9 @@ fn play_game(
     } else {
         [opponent_agent.as_mut(), &mut policy_agent]
     };
+    let matchup = matchup_decks(decks, policy_first, anchor);
     let record =
-        run(seed, players, definitions.to_vec(), decks, &mut agents, &EpisodeConfig::default())?;
+        run(seed, players, definitions.to_vec(), &matchup, &mut agents, &EpisodeConfig::default())?;
     let policy_seat = usize::from(!policy_first);
     let policy_id = players.get(policy_seat).map_or(PlayerId::new(1), Player::id);
     Ok(record.result.winner == policy_id)
@@ -198,6 +383,7 @@ pub fn evaluate(
                     players,
                     definitions,
                     decks,
+                    None,
                 )? {
                     wins[slot] += 1;
                 }
@@ -217,25 +403,68 @@ pub fn evaluate(
     games.insert("random".to_owned(), total);
     games.insert("heuristic".to_owned(), total);
 
+    // Anchor games: the policy keeps its deck, the heuristic pilots the
+    // anchor deck, both turn orders (design D5). The anchor slot space
+    // starts after the reference opponents so seeds never collide.
+    let tally = run_anchor_games(driver, encoder, config, players, definitions, decks)?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the corpus size is small; the cast cannot truncate"
+    )]
+    let anchor_rate = |anchor: &AnchorDeck| {
+        let wins = tally.wins.get(anchor.hash()).copied().unwrap_or(0);
+        let games = tally.games.get(anchor.hash()).copied().unwrap_or(0);
+        f64::from(wins as u32) / f64::from(games as u32)
+    };
+    let anchor_win_rates: BTreeMap<String, f64> = config
+        .anchors
+        .iter()
+        .map(|anchor| (anchor.hash().to_owned(), anchor_rate(anchor)))
+        .collect();
+
     let sanity = metrics.map(|metrics| {
         metrics.policy_loss.is_finite()
             && metrics.value_loss.is_finite()
             && metrics.entropy.is_finite()
             && metrics.approximate_kl.abs() < 1.0
     });
+    let vs_anchors = if config.anchors.is_empty() {
+        None
+    } else {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "corpus sizes are small; the ratio only feeds a threshold compare"
+        )]
+        let corpus_rate = tally.wins.values().sum::<usize>() as f64
+            / tally.games.values().sum::<usize>().max(1) as f64;
+        Some(corpus_rate >= 0.55)
+    };
+    let vs_anchors_provisional = !config.anchors.is_empty() && config.anchors.len() < 3;
     let gate_states = GateStates {
         sanity,
         vs_random: Some(win_rates["random"] >= 0.90),
         vs_heuristic: Some(win_rates["heuristic"] >= 0.50),
+        vs_anchors,
+        vs_anchors_provisional,
     };
     let promoted = gate_states.sanity.unwrap_or(false) && gate_states.vs_random.unwrap_or(false);
+    let corpus_anchors = if config.anchors.is_empty() {
+        String::new()
+    } else {
+        format!("+{}a", config.anchors.len())
+    };
     Ok(EvalReport {
         win_rates,
         games,
         gates: gate_states,
-        corpus_id: format!("smoke-v1:{}x{}", config.seed, config.games_per_opponent),
+        corpus_id: format!(
+            "smoke-v1:{}x{}{corpus_anchors}",
+            config.seed, config.games_per_opponent
+        ),
         checkpoint_identity: driver.table().vocabulary().content_sha256().to_owned(),
         promoted,
+        anchor_win_rates,
+        anchor_games: tally.games,
     })
 }
 
@@ -243,6 +472,52 @@ pub fn evaluate(
 const fn mix_corpus(seed: u64, index: usize, slot: usize) -> u64 {
     seed ^ (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (slot as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
+}
+
+/// The anchor corpus's per-hash tallies.
+#[derive(Default)]
+struct AnchorTally {
+    /// Games won by the policy per anchor hash.
+    wins: BTreeMap<String, usize>,
+    /// Games played per anchor hash.
+    games: BTreeMap<String, usize>,
+}
+
+/// Runs the anchor corpus: per anchor, `games_per_opponent` mirrored
+/// games (the policy keeps its deck, the heuristic pilots the anchor
+/// deck, both turn orders).
+fn run_anchor_games(
+    driver: &PolicyDriver,
+    encoder: &Encoder,
+    config: &EvalConfig,
+    players: &[Player],
+    definitions: &[CardDefinition],
+    decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
+) -> Result<AnchorTally, EpisodeError> {
+    let mut tally = AnchorTally::default();
+    for (anchor_index, anchor) in config.anchors.iter().enumerate() {
+        let slot = 2 + anchor_index;
+        for index in 0..config.games_per_opponent {
+            let seed = mix_corpus(config.seed, index, slot);
+            for policy_first in [true, false] {
+                if play_game(
+                    driver,
+                    encoder,
+                    Opponent::Heuristic,
+                    seed,
+                    policy_first,
+                    players,
+                    definitions,
+                    decks,
+                    Some(anchor),
+                )? {
+                    *tally.wins.entry(anchor.hash().to_owned()).or_default() += 1;
+                }
+                *tally.games.entry(anchor.hash().to_owned()).or_default() += 1;
+            }
+        }
+    }
+    Ok(tally)
 }
 
 impl EvalReport {

@@ -4,7 +4,7 @@
 
 #![expect(clippy::expect_used, reason = "test fixtures unwrap setup values")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use burn::prelude::*;
@@ -99,7 +99,7 @@ fn an_eval_report_enforces_the_gates_and_serializes() {
     // A small corpus keeps the model-in-the-loop games bounded; the gate
     // arithmetic is what is under test, not the win rates of an untrained
     // policy.
-    let config = EvalConfig { games_per_opponent: 1, seed: 0xE0 };
+    let config = EvalConfig { games_per_opponent: 1, seed: 0xE0, anchors: Vec::new() };
     let report = lorcana_nn::eval::evaluate(
         &driver,
         &encoder,
@@ -141,6 +141,8 @@ fn best_checkpoint_promotion_follows_only_improvements() {
         corpus_id: "test".to_owned(),
         checkpoint_identity: "test".to_owned(),
         promoted: false,
+        anchor_win_rates: BTreeMap::new(),
+        anchor_games: BTreeMap::new(),
     };
 
     let dir = std::env::temp_dir().join("lorcana-best-tracker-test");
@@ -178,4 +180,138 @@ fn best_checkpoint_promotion_follows_only_improvements() {
     // Ties on vs-heuristic break by vs-random.
     assert!(!tracker.should_promote(&report(0.5, 0.5)), "lower vs-random must not promote");
     assert!(tracker.should_promote(&report(0.5, 1.0)), "higher vs-random must promote");
+}
+
+/// The eval fixtures plus a one-anchor opponent built from the training
+/// deck's own definitions (a legal 60-card deck).
+fn anchor_parts(
+    parts: &EvalParts,
+) -> (lorcana_nn::eval::AnchorDeck, BTreeMap<PlayerId, Vec<CardDefinitionId>>) {
+    let (_, _, _, _, decks) = parts;
+    let training_deck = decks.get(&PlayerId::new(1)).expect("deck");
+    let mut cards = BTreeMap::new();
+    for definition in training_deck {
+        *cards.entry(definition.clone()).or_insert(0) += 1;
+    }
+    let anchor =
+        lorcana_nn::eval::AnchorDeck::new("aa11".repeat(16), "Synthetic Anchor".to_owned(), cards);
+    (anchor, decks.clone())
+}
+
+#[test]
+fn an_anchor_opponent_plays_its_own_decklist() {
+    let parts = eval_parts();
+    let (anchor, decks) = anchor_parts(&parts);
+    let opponent_deck = lorcana_nn::eval::matchup_decks(&decks, true, Some(&anchor))
+        .get(&PlayerId::new(2))
+        .expect("opponent deck")
+        .clone();
+    // This is exactly the list TurnMachine::setup places in the anchor
+    // seat: definitions equal the anchor's, every copy counted.
+    assert_eq!(opponent_deck, anchor.decklist());
+    assert_eq!(opponent_deck.len(), 60, "the anchor decklist is a full deck");
+    let policy_deck = lorcana_nn::eval::matchup_decks(&decks, false, Some(&anchor))
+        .get(&PlayerId::new(2))
+        .expect("policy deck when second")
+        .clone();
+    assert_eq!(
+        policy_deck,
+        decks.get(&PlayerId::new(1)).expect("deck").clone(),
+        "the policy keeps its own deck in both seat orderings"
+    );
+}
+
+#[test]
+fn per_anchor_rates_and_the_vs_anchors_gate_land_in_the_report() {
+    let parts = eval_parts();
+    let (driver, encoder, players, definitions, _) = &parts;
+    let (anchor, decks) = anchor_parts(&parts);
+    let config = EvalConfig { games_per_opponent: 1, seed: 0xE0, anchors: vec![anchor.clone()] };
+    let report =
+        lorcana_nn::eval::evaluate(driver, encoder, &config, None, players, definitions, &decks)
+            .expect("evaluation completes");
+
+    // One anchor, mirrored: two games, both counted under the hash.
+    assert_eq!(report.anchor_games.get(anchor.hash()), Some(&2));
+    let rate = report.anchor_win_rates.get(anchor.hash()).expect("rate");
+    assert!((0.0..=1.0).contains(rate));
+    assert!(report.gates.vs_anchors.is_some());
+    assert!(report.gates.vs_anchors_provisional, "one anchor is below the 3-anchor trust floor");
+    assert!(report.corpus_id.ends_with("+1a"), "{}", report.corpus_id);
+
+    // The full report serializes the anchor fields.
+    let json = serde_json::to_string(&report).expect("report serializes");
+    assert!(json.contains("anchor_win_rates"), "{json}");
+    assert!(json.contains("vs_anchors"), "{json}");
+}
+
+#[test]
+fn absent_anchor_runs_keep_today_s_report_shape() {
+    let (driver, encoder, players, definitions, decks) = eval_parts();
+    let config = EvalConfig { games_per_opponent: 1, seed: 0xE0, anchors: Vec::new() };
+    let report = lorcana_nn::eval::evaluate(
+        &driver,
+        &encoder,
+        &config,
+        None,
+        &players,
+        &definitions,
+        &decks,
+    )
+    .expect("evaluation completes");
+
+    let json = serde_json::to_string(&report).expect("report serializes");
+    assert!(!json.contains("anchor"), "no anchor fields when none ran: {json}");
+    assert!(!json.contains("vs_anchors"), "no anchor gate when none ran: {json}");
+    assert_eq!(report.gates.vs_anchors, None);
+    assert!(!report.gates.vs_anchors_provisional);
+    assert!(report.anchor_win_rates.is_empty());
+    assert!(report.anchor_games.is_empty());
+}
+
+#[test]
+fn load_anchors_reads_the_import_output_and_rejects_unknown_definitions() {
+    let parts = eval_parts();
+    let (_, _, _, definitions, _) = &parts;
+    let (anchor, _) = anchor_parts(&parts);
+
+    let dir = std::env::temp_dir().join("lorcana-nn-anchors-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("anchor dir");
+    let hash = anchor.hash();
+    std::fs::write(dir.join("anchors.json"), format!(r#"{{"anchors":[{{"hash":"{hash}"}}]}}"#))
+        .expect("index");
+    // The anchor file records identity-level counts, exactly as the
+    // importer writes them; the deck's 15 definitions carry 4 copies
+    // each.
+    let file_cards: Vec<String> = anchor
+        .decklist()
+        .iter()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|definition| format!(r#"{{"definition":"{definition}","count":4}}"#))
+        .collect();
+    std::fs::write(
+        dir.join(format!("{hash}.json")),
+        format!(
+            r#"{{"hash":"{hash}","name":"Synthetic Anchor","inks":[],"cards":[{}]}}"#,
+            file_cards.join(",")
+        ),
+    )
+    .expect("anchor file");
+
+    let loaded = lorcana_nn::eval::load_anchors(&dir, definitions).expect("anchors load");
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].hash(), anchor.hash());
+    assert_eq!(loaded[0].decklist(), anchor.decklist());
+
+    // An unknown definition fails at load, never mid-eval.
+    let unknown =
+        r#"{"hash":"bb22","name":"Broken","cards":[{"definition":"not-a-card","count":4}]}"#;
+    std::fs::write(dir.join("anchors.json"), r#"{"anchors":[{"hash":"bb22"}]}"#).expect("index");
+    std::fs::write(dir.join("bb22.json"), unknown).expect("anchor file");
+    let error =
+        lorcana_nn::eval::load_anchors(&dir, definitions).expect_err("unknown definition refuses");
+    assert!(error.contains("not-a-card"), "{error}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

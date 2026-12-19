@@ -10,10 +10,10 @@
 
 ## 2. Anchor opponents in the eval harness
 
-- [ ] 2.1 Add per-seat decks to the eval harness: policy seat plays its deck, the opponent seat plays the anchor deck (the heuristic agent pilots it); both seat orderings play, mirroring the existing corpus mechanics.
-- [ ] 2.2 Load anchors from the fixtures directory into `EvalConfig` (anchor list + path); absent anchors preserve today's behavior exactly.
-- [ ] 2.3 Extend `EvalReport` with per-anchor win rates and the `vs_anchors` gate (≥ 55%, provisional below 3 anchors); JSON serializes the new fields.
-- [ ] 2.4 Tests: an anchor opponent plays its own decklist (its seat's played definitions equal the anchor's); per-anchor rates land in the report; absent-anchor runs are byte-identical to today's reports.
+- [x] 2.1 Add per-seat decks to the eval harness: policy seat plays its deck, the opponent seat plays the anchor deck (the heuristic agent pilots it); both seat orderings play, mirroring the existing corpus mechanics.
+- [x] 2.2 Load anchors from the fixtures directory into `EvalConfig` (anchor list + path); absent anchors preserve today's behavior exactly.
+- [x] 2.3 Extend `EvalReport` with per-anchor win rates and the `vs_anchors` gate (≥ 55%, provisional below 3 anchors); JSON serializes the new fields.
+- [x] 2.4 Tests: an anchor opponent plays its own decklist (its seat's played definitions equal the anchor's); per-anchor rates land in the report; absent-anchor runs are byte-identical to today's reports.
 
 ## 3. First anchor evaluation
 
