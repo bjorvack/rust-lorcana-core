@@ -19,6 +19,7 @@ mod benchmark;
 mod compare;
 mod enumerate;
 mod episode;
+mod mcts;
 mod rating;
 mod search;
 mod strategy;
@@ -34,6 +35,7 @@ pub use enumerate::{apply, enumerate};
 pub use episode::{
     decision_actor, run, run_recorded, EpisodeConfig, EpisodeError, EpisodeRecord, RecordingMeta,
 };
+pub use mcts::{DeterminizationRecord, MctsAgent, MctsConfig, RolloutPolicy};
 pub use rating::{
     elo_diff_to_win_rate, series_elo, win_rate_to_elo_diff, Decision, EloRating, Outcome,
     SeriesElo, Sprt, SprtConfig,

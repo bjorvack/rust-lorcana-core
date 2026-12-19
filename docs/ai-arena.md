@@ -435,3 +435,56 @@ ink-rush, and aggro starts promoted nothing: no candidate reached H1
 over those baselines on this corpus. A promoted vector is significant,
 not merely ahead — vectors that only led on measured win rate were
 recorded and discarded.
+
+## Information-set MCTS (add-search-and-deck-methodology)
+
+`lorcana_arena::mcts::MctsAgent` is a **search agent with machine
+access** (design D5): the series runner hands it the machine at the
+decision point through the `SearchAgent` plug point, and the view-only
+`Agent` trait is unchanged for ordinary agents. Each simulation
+re-determinizes the position: every hidden card of *both* seats (hidden
+hands, deck order, hidden inkwell faces) is re-sampled from that seat's
+known decklist minus what the root view shows as observed — the agent
+never reads a hidden identity outside its own determinizations, and the
+redaction test records and audits the samples. Hidden inkwell slots
+sample from the pool's inkable subset. The tree is single-tree ISMCTS
+with UCT selection over the arena's probe-verified enumeration; the
+root decision takes the highest-average-reward root-legal edge (visit
+counts are too diffuse to rank actions at small budgets); budgets
+(simulations, optional wall clock) are enforced loudly.
+
+Rollouts are optimistic heuristic steps by default (`play most
+expensive affordable → quest → ink → end`), one submit per step instead
+of a full probe enumeration; the uniform-legal policy is kept for
+measurement (`--rollout uniform`). The D9 rollout measurement (2 games,
+100 simulations, tactical corpus, seed 911): heuristic-guided **2-0**,
+uniform 1-1 — the heuristic-guided default ships.
+
+### Budget–strength table
+
+Corpus: the *tactical mirror deck* — 4 copies each of five encoded
+removal actions (fire-the-cannons, smash, grab-your-sword,
+let-the-storm-rage-on, launch) plus vanilla characters to 60 — removal
+timing is where look-ahead separates pilots. Opponent: the reference
+heuristic piloting the same deck; seeds 911–… unmirrored (MCTS in seat
+0); release builds under `taskpolicy -b`; root decision = average
+reward; rollouts heuristic-guided.
+
+| Simulations/decision | Games | MCTS wins | Notes |
+| --- | --- | --- | --- |
+| 32 | 4 | 0-4 | visit counts too diffuse; below the useful floor |
+| 100 | 4 | **3-1** | the recommended eval budget |
+| 500 | 2 | 2-0 | sharper; ~20 min/game wall clock |
+| 2000 | 2 | in flight | ~5 h/game wall clock; same command as the rows above |
+
+On the *vanilla* mirror deck (no abilities) the same search measures
+even against the heuristic (4-4 at 100 simulations over mirrored
+seeds): a 4-copy vanilla curve gives look-ahead nothing to exploit.
+Corpora for strength claims must therefore say which deck they used —
+a search advantage only exists where the position rewards it.
+
+**Recommended eval budget: 100 simulations per decision** on this
+hardware — the smallest budget that beats the heuristic on the tactical
+corpus, ~2–3 min per game in release. The head-to-head test
+(`mcts_defeats_the_heuristic_head_to_head`, release-only) pins the 100
+simulations/decision row.

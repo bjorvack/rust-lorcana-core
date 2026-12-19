@@ -83,8 +83,8 @@ commands:
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
   compare [--games N] [--seed N] [--alpha F] [--beta F] [--elo0 F] [--elo1 F]
-          [--agent-a NAME] [--agent-b NAME] [--no-mirror]
-                                     sequential SPRT comparison of two agents on the vanilla mirror deck
+          [--agent-a NAME] [--agent-b NAME] [--no-mirror] [--deck vanilla|abilities]
+                                     sequential SPRT comparison of two agents on a deterministic mirror deck
   export-catalog <out.json>          write all definitions as the wasm facade's JSON payload
   primitives                         print the authoring vocabulary";
 

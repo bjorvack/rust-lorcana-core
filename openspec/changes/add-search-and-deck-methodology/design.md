@@ -167,3 +167,52 @@ changes to the training loop.
   coarse; T5.2 records the archive's spread and informs whether a third
   descriptor (e.g. removal density) joins.
 - Weight-search corpus size vs SPRT false-negative rate (T2.2).
+
+## Implementation notes (2026-12-19, groups 1–3)
+
+Recorded during implementation; none narrow scope, all pin
+interpretations the specs left open.
+
+1. **D4 aggression direction (2.1).** `aggression` multiplies the risk
+   terms a challenge score subtracts (expected self-damage plus the
+   banished challenger's lore-plus-cost value). LOW aggression tolerates
+   own losses (all-in), HIGH aggression avoids trades — the literal
+   `minus aggression × (risk terms)` reading of D4.
+2. **D4 weight dimensions (2.1).** The enumeration contains actions D4's
+   list does not name scores for: playing cards, activating abilities,
+   ending the turn. `StrategyWeights` therefore carries explicit base
+   values (`play`, `ability`, `end_turn`) and linear coefficients
+   (`play_cost`, `quest_lore`, `challenge_damage`, `ink_cost`) beside
+   D4's named quest/challenge/ink/aggression terms. Ties break by
+   enumeration order throughout.
+3. **Legacy-equivalence level (2.3).** The `legacy` vector reproduces
+   the heuristic's chosen-action-kind distribution exactly on the smoke
+   corpus (total variation 0.0 over seeds 400–403, both seats); per-
+   decision (kind, index) equality does *not* hold in general — the D4
+   caveat is load-bearing, and the test pins the distribution, not
+   per-decision equality.
+4. **Determinization scope (3.1).** Every hidden card of *both* seats is
+   resampled per simulation (hands where hidden, deck order, hidden
+   inkwell faces) from that seat's decklist minus what the root view
+   shows as observed — own-deck order is hidden information too, and
+   resampling it keeps simulated draws honest. Hidden inkwell slots
+   sample from the pool's inkable subset (a card in an inkwell is
+   inkable by construction); a decklist that understates the actual
+   cards falls back to sampling the full decklist.
+5. **Rollout policy (D9/T3.1).** Both policies are implemented
+   (`RolloutPolicy::Uniform` and `::Heuristic`); the default is
+   heuristic-guided optimistic steps (play most expensive affordable,
+   then quest, then ink, then end) — probing is skipped in rollouts: a
+   guessed action is submitted and a rejection falls back to ending the
+   turn, making a rollout step cost one submit instead of a full
+   enumeration. The D9 measurement record lands with the budget table.
+6. **Root decision rule (3.1).** The chosen root action is the
+   root-legal edge with the highest average reward, then most visits,
+   then enumeration order — not the classic most-visited robust child:
+   at small budgets visit counts are too diffuse to rank actions (every
+   root action gets exactly one expansion visit), and the rollout
+   averages are the only signal the search has.
+7. **Mulligan and pending-choice decisions** are outside both the
+   strategy weights and the search tree: mulligans reuse the heuristic's
+   keep rule and pending choices decline optionals / take the first
+   enumerated answer, identically for every profile and the MCTS agent.
