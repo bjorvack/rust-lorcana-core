@@ -141,3 +141,121 @@ fn deck_validation_runs_in_wasm() {
     let message = error.as_string().unwrap_or_default();
     assert!(message.contains("copy-limit"), "{message}");
 }
+
+// ---------------------------------------------------------------------------
+// Event tail twin (task 1.2): the same assertions through the JSON surface,
+// plus the failure diagnostics, which panic off-wasm32 (JsValue error
+// construction is wasm-only).
+// ---------------------------------------------------------------------------
+
+#[wasm_bindgen_test]
+fn the_event_tail_agrees_through_the_json_surface() {
+    let seats = seat_json();
+    let mut session = lorcana_wasm::new_game(0, &seats, CATALOG_JSON).expect("session sets up");
+
+    // Setup dealt both hands: fourteen draw events in commit order.
+    let tail: serde_json::Value =
+        serde_json::from_str(&session.events_since(0).expect("tail reads")).expect("tail parses");
+    let events = tail["events"].as_array().expect("events array");
+    assert_eq!(events.len(), 14, "seven draws per seat: {events:?}");
+    let cursor = tail["cursor"].as_u64().expect("cursor");
+    assert_eq!(cursor, events.last().expect("last event")["id"].as_u64().expect("event id"));
+
+    // The empty mulligan keep commits no events.
+    let legal: Vec<LegalAction> =
+        serde_json::from_str(&session.enumerate().expect("enumeration")).expect("actions parse");
+    let keep = legal
+        .iter()
+        .find(|action| matches!(action, LegalAction::Mulligan { cards, .. } if cards.is_empty()))
+        .expect("keep action");
+    session.submit(&serde_json::to_string(keep).expect("action serializes")).expect("accepted");
+    let tail: serde_json::Value =
+        serde_json::from_str(&session.events_since(cursor).expect("tail reads"))
+            .expect("tail parses");
+    assert!(tail["events"].as_array().expect("events").is_empty());
+    assert_eq!(tail["cursor"].as_u64(), Some(cursor));
+
+    // A cursor beyond the log fails loudly, naming the failure.
+    let error = session.events_since(u64::MAX).expect_err("bad cursor rejected");
+    let message = error.as_string().unwrap_or_default();
+    assert!(message.contains("cursor"), "{message}");
+    assert!(message.contains("ends at"), "{message}");
+}
+
+/// The agent surface in wasm: registered names attach, unknown names fail
+/// loudly listing the registered agents, an agent-less seat rejects
+/// stepping, and the random and heuristic agents drive a full game through
+/// the JSON surface to the same result as the arena runner.
+#[wasm_bindgen_test]
+fn the_agent_surface_agrees_through_the_json_surface() {
+    let seats = seat_json();
+
+    // Unknown agent names fail loudly, listing the registered agents.
+    let mut session = lorcana_wasm::new_game(0, &seats, CATALOG_JSON).expect("session sets up");
+    let error = session.set_agent(1, "cheater").expect_err("unknown name rejected");
+    let message = error.as_string().unwrap_or_default();
+    assert!(message.contains("heuristic, random"), "{message}");
+
+    // An agent seat steps one decision per call; the agent-less seat
+    // rejects stepping.
+    session.set_agent(1, "random").expect("registered name attaches");
+    assert_eq!(session.auto_step().expect("agent seat steps"), 1);
+    let error = session.auto_step().expect_err("agent-less seat rejected");
+    assert!(error.as_string().unwrap_or_default().contains("no agent"), "{error:?}");
+    drop(session);
+
+    // Both registered agents drive the full game to the arena runner's
+    // result through the JSON surface.
+    for name in ["random", "heuristic"] {
+        let mut session = lorcana_wasm::new_game(0, &seats, CATALOG_JSON).expect("session sets up");
+        session.set_agent(1, name).expect("agent attaches");
+        session.set_agent(2, name).expect("agent attaches");
+        let mut steps = 0;
+        while session.awaiting().is_some() {
+            session.auto_step().expect("the agent seat steps");
+            steps += 1;
+            assert!(steps < 20_000, "step budget exceeded");
+        }
+        let result = session.result().expect("game ended").expect("result present");
+        let parsed: serde_json::Value = serde_json::from_str(&result).expect("result parses");
+        let winner = parsed["winner"].as_u64().expect("winner id");
+
+        let registry = lorcana_cards::registry::CardRegistry::build_from_definitions(catalog())
+            .expect("tiny catalog builds");
+        let deck: Vec<CardDefinitionId> = ["abu-mischievous-monkey", "aladdin-cornered-swordsman"]
+            .iter()
+            .flat_map(|slug| {
+                std::iter::repeat(slug.parse::<CardDefinitionId>().expect("id")).take(10)
+            })
+            .collect();
+        let decks = std::collections::BTreeMap::from([
+            (PlayerId::new(1), deck.clone()),
+            (PlayerId::new(2), deck),
+        ]);
+        let players = vec![
+            lorcana_core::state::Player::new(PlayerId::new(1)),
+            lorcana_core::state::Player::new(PlayerId::new(2)),
+        ];
+        let mut first = first_agent(name, 0);
+        let mut second = first_agent(name, 1);
+        let record = lorcana_arena::run(
+            0,
+            &players,
+            registry.definitions().cloned().collect::<Vec<CardDefinition>>(),
+            &decks,
+            &mut [&mut *first, &mut *second],
+            &EpisodeConfig::default(),
+        )
+        .expect("arena episode completes");
+
+        assert_eq!(winner, record.result.winner.get(), "{name} winner disagrees");
+        assert_eq!(steps, record.steps, "{name} step count disagrees");
+    }
+}
+
+fn first_agent(name: &str, seat: usize) -> Box<dyn Agent> {
+    match name {
+        "random" => Box::new(lorcana_arena::RandomAgent::new(0, seat)),
+        _ => Box::new(lorcana_arena::HeuristicAgent::new()),
+    }
+}

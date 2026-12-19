@@ -12,7 +12,7 @@ use crate::expression::values::{
 use crate::resolution::error::ResolutionError;
 use crate::resolution::step::{
     ChoiceAnswer, ChoiceRequest, EffectCursor, EffectFrame, OptionalAnswer, PendingChoice,
-    PendingPayment, ResolutionStep, SelectionAction,
+    PendingDecision, PendingPayment, ResolutionStep, SelectionAction,
 };
 use crate::state::queue::EffectContext;
 use crate::state::EvalScope;
@@ -27,6 +27,23 @@ impl Resolver {
             Some(ResolutionStep::Choice { request, answer: None, chooser, .. }) => {
                 Some(PendingChoice { request: request.clone(), chooser: *chooser })
             }
+            _ => None,
+        }
+    }
+
+    /// The decision context for the choice currently waiting for an answer,
+    /// if any: the pending choice plus the source object the deciding
+    /// effect came from, read from the parked step's continuation context.
+    #[must_use]
+    pub fn pending_decision(&self) -> Option<PendingDecision> {
+        match self.pending.front() {
+            Some(ResolutionStep::Choice {
+                request, answer: None, chooser, continuation, ..
+            }) => Some(PendingDecision {
+                request: request.clone(),
+                chooser: *chooser,
+                source: continuation.context.source,
+            }),
             _ => None,
         }
     }

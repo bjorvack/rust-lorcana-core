@@ -175,6 +175,10 @@ pub struct CardInstanceView {
     pub definition_id: Option<CardDefinitionId>,
     /// How the card's face is visible.
     pub visibility: Visibility,
+    /// Whether the card is exerted in its inkwell (CR 7.5.4). Exertion is
+    /// public status, so it is reported for every viewer; always false
+    /// outside the inkwell.
+    pub exerted: bool,
 }
 
 /// A player-facing view of an in-play object.
@@ -192,6 +196,24 @@ pub struct ObjectView {
     pub top_instance: Option<CardInstanceId>,
     /// The number of cards in the stack.
     pub depth: usize,
+    /// The effective strength of the top card, when the viewer can see its
+    /// face; zero otherwise.
+    pub effective_strength: i32,
+    /// The effective willpower of the top card, when visible; zero otherwise.
+    pub effective_willpower: i32,
+    /// The effective lore of the top card, when visible; zero otherwise.
+    pub effective_lore: i32,
+    /// The cost the controller would pay to play the top card today: the
+    /// printed cost plus every applicable cost adjustment, floored at zero
+    /// (CR 1.5.4). Zero when the face is hidden.
+    pub effective_cost: i32,
+    /// The keyword families printed on the top card's definition, when the
+    /// face is visible; empty otherwise.
+    pub printed_keywords: Vec<KeywordKind>,
+    /// The keyword families active on the object from effects — granted
+    /// instances and continuous statics — distinct from the printed set;
+    /// empty when the face is hidden.
+    pub granted_keywords: Vec<KeywordKind>,
 }
 
 /// A redacted view of an active modifier.

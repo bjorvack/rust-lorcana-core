@@ -42,6 +42,29 @@ impl GameState {
         self.raw_characteristic_with(object_id, characteristic, &[], 0)
     }
 
+    /// The amount `modifier` currently contributes: the stored amount for a
+    /// [`AmountTiming::ResolvedOnce`] modifier, the re-evaluated expression
+    /// for a continuous or historical one. Views report this amount for
+    /// modifiers whose target is visible; the evaluation may read other
+    /// objects and the event log.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the amount expression cannot be
+    /// evaluated or overflows the report range.
+    pub fn modifier_display_amount(&self, modifier: &Modifier) -> Result<i32, GameStateError> {
+        let amount = match modifier.timing {
+            AmountTiming::ResolvedOnce => modifier
+                .resolved_amount
+                .ok_or(GameStateError::UnsupportedValue("resolved amount missing"))?,
+            AmountTiming::Continuous | AmountTiming::Historical => {
+                let raw = self.modifier_amount(modifier, &[], 0)?;
+                i32::try_from(raw).map_err(|_| GameStateError::IntegerOverflow)?
+            }
+        };
+        Ok(amount)
+    }
+
     pub(super) fn raw_characteristic_with(
         &self,
         object_id: ObjectInstanceId,

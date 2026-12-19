@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use crate::expression::values::{EventKind, Zone};
 use crate::resolution::{
-    OptionalAnswer, PendingChoice, ResolutionError, ResolutionOutcome, Resolver,
+    OptionalAnswer, PendingChoice, PendingDecision, ResolutionError, ResolutionOutcome, Resolver,
 };
 use crate::schema::{CardDefinition, CardDefinitionId};
 use crate::state::{
@@ -357,6 +357,26 @@ impl TurnMachine {
     #[must_use]
     pub fn pending_choice(&self) -> Option<PendingChoice> {
         self.resolution.as_ref().and_then(Resolver::pending_choice)
+    }
+
+    /// The decision context the machine waits on, if any: a pending
+    /// resolution choice with its source, or the setup mulligan decision.
+    /// `None` when the machine awaits a command rather than an answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when the setup mulligan hand cannot be
+    /// read from the zones.
+    pub fn pending_decision(&self) -> Result<Option<PendingDecision>, GameStateError> {
+        if let Some(player) = self.awaiting_mulligan() {
+            let hand = self.state.zones.cards_in_zone(Zone::Hand, player)?.to_vec();
+            return Ok(Some(PendingDecision {
+                request: crate::resolution::ChoiceRequest::Mulligan { hand },
+                chooser: player,
+                source: None,
+            }));
+        }
+        Ok(self.resolution.as_ref().and_then(Resolver::pending_decision))
     }
 
     /// Submits an optional-clause answer to the pending decision.

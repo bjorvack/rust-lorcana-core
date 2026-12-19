@@ -73,17 +73,15 @@ instance's visibility grants the viewer knowledge (the existing
 owner-deck leak (CR 7.2.2) the client currently suppresses; the client's
 count-only rendering stays as defense in depth.
 
-### D7 — Challenge targeting: verify, then align (contingent)
+### D7 — Challenge targeting: verified, no change (resolved)
 
 The engine rejects challenges against ready defenders, citing CR 4.6.4.2, and
-models `ChallengeReadyCharacters` as a waiver grant. Standard play — and the
-client's rules reading — treats ready defenders as challengeable. Task 6.1
-verifies the official CR text first: if ready defenders are legal, the
-limiter is removed (the grant becomes a harmless no-op, kept for card
-wordings that restate the permission) and the turn-actions requirement is
-updated; if the exerted requirement stands, the delta is dropped and the
-exerted behavior documented in rules-map instead. No code changes before the
-verification.
+models `ChallengeReadyCharacters` as a waiver grant. Task 6.1 verified the
+official CR 2.3.0 text: “Second, the player chooses an exerted opposing
+character to be challenged.” The exerted requirement stands, so the limiter
+stays, the grant stays as a restatement for card wordings that carry it, and
+the contingent turn-actions delta was dropped; the finding and its citation
+are recorded in `docs/rules-map.md`. No code changes were needed.
 
 ## Risks / Trade-offs
 
@@ -104,5 +102,6 @@ The client bumps its pin once, after all three land.
 
 ## Open Questions
 
-- The exact CR 4.6.4.2 wording for the challenge-defender rule (verification
-  task 6.1; no web access was available when this change was written).
+- ~~The exact CR 4.6.4.2 wording for the challenge-defender rule~~ — resolved
+  by task 6.1: the official CR 2.3.0 text requires an exerted defender; see
+  D7 and `docs/rules-map.md`.

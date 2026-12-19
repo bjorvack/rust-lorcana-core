@@ -1,5 +1,7 @@
 //! Duration liveness for modifiers, rule modifiers, keyword grants, and events.
 
+use std::collections::BTreeSet;
+
 use crate::expression::keyword::{Keyword, KeywordKind};
 use crate::expression::values::{Duration, EventKind, EventQuery, PaymentKind, PlayerRef};
 
@@ -448,6 +450,31 @@ impl GameState {
             }
         }
         Ok(grants)
+    }
+
+    /// The keyword families active on `object` from effects: granted
+    /// instances and continuous statics, deduplicated and in family order.
+    /// Configured keywords on the card definition are not included, so a
+    /// view can report the printed and granted sets side by side.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a grant duration or static target
+    /// cannot be evaluated.
+    pub fn effect_keyword_families(
+        &self,
+        object: ObjectInstanceId,
+    ) -> Result<Vec<KeywordKind>, GameStateError> {
+        let mut granted = BTreeSet::new();
+        for grant in self.active_keyword_grants(object)? {
+            granted.insert(grant.keyword.kind());
+        }
+        for kind in KeywordKind::ALL {
+            if !self.static_keyword_instances(object, kind, 0)?.is_empty() {
+                granted.insert(kind);
+            }
+        }
+        Ok(granted.into_iter().collect())
     }
 
     /// Whether `object` currently has a keyword of `kind`, from its top

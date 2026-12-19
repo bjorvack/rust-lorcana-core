@@ -51,8 +51,11 @@ capabilities:
   and expose per-card exertion; free inspection of the inkwell stays
   prevented.
 - Redact deck faces in every view unless a look effect grants the knowledge.
-- Verify the challenge-defender rule against CR 4.6.4.2 and either restore
-  ready-defender challenges or document the exerted requirement's basis.
+- Verify the challenge-defender rule against CR 4.6.4.2. **Verified: the
+  official CR 2.3.0 wording requires an exerted defender** (“Second, the
+  player chooses an exerted opposing character to be challenged”), so the
+  current behavior stands, the basis is documented in `rules-map.md`, and no
+  turn-actions delta is carried.
 
 ## Capabilities
 
@@ -64,8 +67,9 @@ capabilities:
   characteristics.
 - `runtime-state`: tiered inkwell knowledge in views, inkwell exertion
   exposure, deck-face redaction.
-- `turn-actions`: challenge-defender targeting (contingent on the CR
-  verification).
+
+(The contingent `turn-actions` delta was dropped after the CR 4.6.4.2
+verification confirmed the exerted-defender requirement.)
 
 ## Impact
 

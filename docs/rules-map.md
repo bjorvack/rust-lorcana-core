@@ -60,11 +60,17 @@ Official rules [CR 5.1](https://lorcana.gg/rules/comprehensive-rules/#r-5-1) and
 
 Stack movement is normally an atomic multi-card transition. See [`engine-model.md`](engine-model.md#stacks).
 
+### Inkwell knowledge tiers
+
+Official rules [CR 4.2.1.1](https://lorcana.gg/rules/comprehensive-rules/#r-4-2-1-1), [CR 4.2.3.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-2-3-2), and [CR 7.5.6](https://lorcana.gg/rules/comprehensive-rules/#r-7-5-6) tier the knowledge of inkwell card faces, and [CR 7.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-7-5-4) forbids free inspection even by the owner. A player's view therefore reports an inkwell card's identity only through the tiers: a card inked by the turn action is public (its ink is announced); a card an effect put into the inkwell from a hand stays known to that hand's owner; a card inked from any other zone is known only to viewers who saw it in its source zone, which the ink event's provenance records. Exertion is public status (CR 7.5.4), so the view reports it for every viewer. Deck faces are count-only knowledge even to the owner (CR 7.2.2); the view redacts them unless a look effect set the card's visibility, and the knowledge ends when the card moves.
+
 ### Challenges
 
 Official rules [CR 4.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-6) split challenges into declaration and damage steps. Triggers from declaration resolve before damage. Damage is simultaneous. Removing a participant before damage prevents that damage. Readying a challenger does not remove it from the challenge.
 
 The declaration step fixes four distinct participant references: the challenging character, the challenged object, the challenging player, and the challenged player. “Challenges” and “is challenged” are therefore different trigger predicates, not one boolean challenge participation flag. Challenge-banishment provenance is separate again: it records which character's challenge damage banished which victim since the last game-state check.
+
+**The challenged character must be exerted (verified against the official text).** CR 2.3.0, [CR 4.6.4.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4-2): “Second, the player chooses an exerted opposing character to be challenged.” Ready defenders are not challengeable, and CR 4.6.4.1 fixes the challenger's own requirements (in play since the beginning of the Set step, ready). The engine rejects a challenge against a ready defender with that rule as its basis, and the `ChallengeReadyCharacters` permission grant waives exactly this requirement for card wordings that restate the permission; the Bodyguard limiter uses the same answer to decide which Bodyguards count as challengeable. An earlier draft of `add-web-client-facade-surface` suspected standard play allowed ready defenders; the official wording settled the question, so the exerted requirement stays and no runtime change was made.
 
 ### Zone-change identity
 

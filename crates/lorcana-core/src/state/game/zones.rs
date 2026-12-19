@@ -95,10 +95,12 @@ impl GameState {
         match instance.visibility {
             Visibility::FaceUp | Visibility::Revealed => true,
             Visibility::PrivatelyKnown(p) => p == viewer,
-            Visibility::FaceDown => match instance.location.map(|l| l.zone) {
-                Some(Zone::Hand | Zone::Deck) => instance.owner == viewer,
-                _ => false,
-            },
+            // A deck is count-only knowledge even to its owner (CR 7.2.2);
+            // its faces stay redacted unless a look effect set the
+            // instance's visibility above. A hand's faces stay owner-known.
+            Visibility::FaceDown => {
+                instance.location.map(|l| l.zone) == Some(Zone::Hand) && instance.owner == viewer
+            }
         }
     }
 

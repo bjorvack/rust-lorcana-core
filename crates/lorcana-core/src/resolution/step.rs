@@ -403,6 +403,21 @@ pub struct PendingChoice {
     pub chooser: crate::state::PlayerId,
 }
 
+/// The decision context a client renders above its choice panel: what is
+/// being decided, who decides, and the source object the deciding effect
+/// came from, when one exists. The bag is public (CR 7.1.2.1); this is its
+/// decision counterpart.
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
+pub struct PendingDecision {
+    /// What is being decided.
+    pub request: ChoiceRequest,
+    /// Who decides.
+    pub chooser: crate::state::PlayerId,
+    /// The object whose ability or effect asked for the decision, when the
+    /// decision came from one.
+    pub source: Option<crate::state::ObjectInstanceId>,
+}
+
 /// A payment the machine waits for before continuing its dependent clause.
 #[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct PendingPayment {

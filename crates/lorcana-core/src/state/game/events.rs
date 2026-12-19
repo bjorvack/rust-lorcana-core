@@ -1,11 +1,12 @@
 //! Event identity and recording, command application and replay, and the
 //! per-player view of the state.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::ability::AbilityId;
 use crate::expression::cost::PlayOptionKind;
-use crate::expression::values::{EventKind, Zone};
+use crate::expression::keyword::{Keyword, KeywordKind};
+use crate::expression::values::{Characteristic, EventKind, Zone};
 use crate::schema::{CardDefinition, CardDefinitionId};
 
 use crate::state::events::{
@@ -16,7 +17,10 @@ use crate::state::modifier::AmountTiming;
 use crate::state::payment::PaymentProvenance;
 use crate::state::player::Player;
 
-use super::{GameState, GameStateError, ZoneLocation, ZoneTransition, ZoneTransitionBatch};
+use super::{
+    CardInstance, GameState, GameStateError, ZoneLocation, ZoneTransition, ZoneTransitionBatch,
+};
+use crate::state::Object;
 
 impl GameState {
     /// Issues the next event identifier.
@@ -77,31 +81,80 @@ impl GameState {
     /// # Errors
     ///
     /// Returns [`GameStateError::UnknownPlayer`] when `viewer` is not in the
-    /// game.
+    /// game, or a characteristic, cost, or modifier evaluation error when a
+    /// visible object's effective values cannot be computed.
     pub fn view_for(&self, viewer: PlayerId) -> Result<GameView, GameStateError> {
         if !self.players.contains(viewer) {
             return Err(GameStateError::UnknownPlayer(viewer));
         }
+        let instances = self.instance_views(viewer);
+        let objects = self.object_views(viewer)?;
+        let modifiers = self.visible_modifier_views(viewer)?;
+        Ok(GameView {
+            players: self.players.clone(),
+            turn: self.turn.clone(),
+            lore: self.resources.lore.clone(),
+            instances,
+            objects,
+            modifiers,
+        })
+    }
+
+    /// The redacted card-instance views for `viewer`: faces hidden per the
+    /// visibility states, inkwell faces per the knowledge tiers, and
+    /// exertion as public status.
+    fn instance_views(&self, viewer: PlayerId) -> BTreeMap<CardInstanceId, CardInstanceView> {
         let mut instances = BTreeMap::new();
         for (id, instance) in &self.instances {
-            let visible = Self::can_see_face(viewer, instance);
+            let visible = if instance.location.map(|l| l.zone) == Some(Zone::Inkwell) {
+                self.can_see_inkwell_face(viewer, *id, instance)
+            } else {
+                Self::can_see_face(viewer, instance)
+            };
             instances.insert(
                 *id,
                 CardInstanceView {
                     owner: instance.owner,
                     controller: instance.controller,
                     location: instance.location,
-                    definition_id: if visible {
-                        Some(instance.definition_id.clone())
-                    } else {
-                        None
-                    },
+                    definition_id: visible.then(|| instance.definition_id.clone()),
                     visibility: instance.visibility,
+                    exerted: self.resources.exerted_ink.contains(id),
                 },
             );
         }
+        instances
+    }
+
+    /// The object views for `viewer`: public status for every object, and
+    /// effective characteristics and keyword families only where the top
+    /// face is visible.
+    fn object_views(
+        &self,
+        viewer: PlayerId,
+    ) -> Result<BTreeMap<ObjectInstanceId, ObjectView>, GameStateError> {
         let mut objects = BTreeMap::new();
         for (id, object) in &self.objects {
+            let face_visible = object
+                .top_instance()
+                .and_then(|top| self.instances.get(&top))
+                .is_some_and(|instance| Self::can_see_face(viewer, instance));
+            let (effective_strength, effective_willpower, effective_lore, effective_cost) =
+                if face_visible {
+                    let strength = self.effective_characteristic(*id, Characteristic::Strength)?;
+                    let willpower =
+                        self.effective_characteristic(*id, Characteristic::Willpower)?;
+                    let lore = self.effective_characteristic(*id, Characteristic::Lore)?;
+                    let cost = self.object_view_cost(object)?;
+                    (strength, willpower, lore, cost)
+                } else {
+                    (0, 0, 0, 0)
+                };
+            let (printed_keywords, granted_keywords) = if face_visible {
+                self.object_view_keywords(*id)?
+            } else {
+                (Vec::new(), Vec::new())
+            };
             objects.insert(
                 *id,
                 ObjectView {
@@ -111,9 +164,24 @@ impl GameState {
                     damage: object.damage,
                     top_instance: object.top_instance(),
                     depth: object.stack.depth(),
+                    effective_strength,
+                    effective_willpower,
+                    effective_lore,
+                    effective_cost,
+                    printed_keywords,
+                    granted_keywords,
                 },
             );
         }
+        Ok(objects)
+    }
+
+    /// The modifier views for `viewer`: modifiers whose target's top face
+    /// is visible, with the amount reported.
+    fn visible_modifier_views(
+        &self,
+        viewer: PlayerId,
+    ) -> Result<Vec<ModifierView>, GameStateError> {
         let mut modifiers = Vec::new();
         for modifier in self.modifier_registry.characteristic.values() {
             let Some(object) = self.objects.get(&modifier.target) else {
@@ -124,27 +192,114 @@ impl GameState {
                 .top()
                 .and_then(|entry| self.instances.get(&entry.instance_id))
                 .is_some_and(|instance| Self::can_see_face(viewer, instance));
-            if visible {
-                let amount = match modifier.timing {
-                    AmountTiming::ResolvedOnce => modifier.resolved_amount,
-                    _ => None,
-                };
-                modifiers.push(ModifierView {
-                    target: modifier.target,
-                    characteristic: modifier.characteristic,
-                    operation: modifier.operation,
-                    amount,
-                });
+            if !visible {
+                continue;
+            }
+            let amount = match modifier.timing {
+                AmountTiming::ResolvedOnce => modifier.resolved_amount,
+                // Continuous and historical amounts are evaluated on each
+                // query; the target's visibility already gates the whole
+                // entry, so the amount is not a hidden leak.
+                AmountTiming::Continuous | AmountTiming::Historical => {
+                    Some(self.modifier_display_amount(modifier)?)
+                }
+            };
+            modifiers.push(ModifierView {
+                target: modifier.target,
+                characteristic: modifier.characteristic,
+                operation: modifier.operation,
+                amount,
+            });
+        }
+        Ok(modifiers)
+    }
+
+    /// The cost the object's controller would pay today for its top card
+    /// (CR 1.5.4): the printed cost plus applicable payment modifiers and
+    /// static adjustments, floored at zero.
+    fn object_view_cost(&self, object: &Object) -> Result<i32, GameStateError> {
+        let Some(top) = object.top_instance() else { return Ok(0) };
+        let Some(instance) = self.instances.get(&top) else {
+            return Err(GameStateError::UnknownCard(top));
+        };
+        let definition = self
+            .definitions
+            .get(&instance.definition_id)
+            .ok_or_else(|| GameStateError::UnknownDefinition(instance.definition_id.clone()))?;
+        self.quoted_cost(object.controller, top, definition)
+    }
+
+    /// The keyword families of the object's top card, split into printed
+    /// (definition) and granted (active effect grants and continuous
+    /// statics). A family granted on top of a printed copy reports only as
+    /// printed.
+    fn object_view_keywords(
+        &self,
+        object_id: ObjectInstanceId,
+    ) -> Result<(Vec<KeywordKind>, Vec<KeywordKind>), GameStateError> {
+        let object =
+            self.objects.get(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
+        let mut printed = BTreeSet::new();
+        if let Some(top) = object.top_instance() {
+            if let Some(instance) = self.instances.get(&top) {
+                if let Some(definition) = self.definitions.get(&instance.definition_id) {
+                    printed.extend(definition.keywords.iter().map(Keyword::kind));
+                }
             }
         }
-        Ok(GameView {
-            players: self.players.clone(),
-            turn: self.turn.clone(),
-            lore: self.resources.lore.clone(),
-            instances,
-            objects,
-            modifiers,
-        })
+        let mut granted: Vec<KeywordKind> = self
+            .effect_keyword_families(object_id)?
+            .into_iter()
+            .filter(|kind| !printed.contains(kind))
+            .collect();
+        granted.sort_unstable();
+        Ok((printed.into_iter().collect(), granted))
+    }
+
+    /// Whether `viewer` may know the face of the inkwell card `id`.
+    ///
+    /// Inkwell knowledge follows the CR tiers: a card inked by the turn
+    /// action is public (CR 4.2.1.1); a card an effect put into the inkwell
+    /// from a hand stays known to that hand's owner (CR 4.2.3.2); a card
+    /// inked from another zone is known only to viewers who saw it in that
+    /// source zone (CR 7.5.6). Look effects keep working through the
+    /// instance's own visibility state. A card with no recorded ink event
+    /// is anonymous to everyone: no query path performs a free look at
+    /// inkwell faces (CR 7.5.4).
+    fn can_see_inkwell_face(
+        &self,
+        viewer: PlayerId,
+        id: CardInstanceId,
+        instance: &CardInstance,
+    ) -> bool {
+        if Self::can_see_face(viewer, instance) {
+            return true;
+        }
+        // The card's most recent entry into the inkwell: the turn action
+        // records an InkedCard event; effect-initiated moves record
+        // CardMoved (or CardLeftPlay when leaving play) with an inkwell
+        // destination.
+        let Some(event) = self.events.log.iter().rev().find(|event| {
+            event.destination.as_ref().is_some_and(|dest| dest.zone == Zone::Inkwell)
+                && event.affected_cards.contains(&id)
+        }) else {
+            return false;
+        };
+        match event.cause {
+            // The turn action's ink is announced openly (CR 4.2.1.1).
+            EventCause::Command => true,
+            // An effect's ink keeps the source-zone knowledge (CR 4.2.3.2,
+            // CR 7.5.6): a hand's owner keeps knowing their own card; a
+            // public source zone was seen by everyone; a deck or unknown
+            // origin was seen by nobody.
+            EventCause::Ability | EventCause::Replacement => match &event.origin {
+                Some(ZoneLocation { zone: Zone::Hand, owner }) => viewer == *owner,
+                Some(ZoneLocation { zone: Zone::Play | Zone::Discard | Zone::Bag, .. }) => true,
+                _ => false,
+            },
+            // No rule ink exists; unknown provenance stays hidden.
+            EventCause::Rule => false,
+        }
     }
 
     #[allow(clippy::too_many_lines)]
@@ -405,7 +560,7 @@ impl GameState {
         controller: PlayerId,
         affected_cards: Vec<CardInstanceId>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
-        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
+        subject_keywords: Vec<KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         self.record_event_parts(
             kind,
@@ -441,7 +596,7 @@ impl GameState {
         payment: Option<PaymentProvenance>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
         play_option: Option<PlayOptionKind>,
-        subject_keywords: Vec<crate::expression::keyword::KeywordKind>,
+        subject_keywords: Vec<KeywordKind>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.events.sequence += 1;

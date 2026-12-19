@@ -55,7 +55,7 @@ pub enum Keyword {
 ///
 /// Duplicate grants of a non-valued keyword deduplicate by this identity
 /// (CR 8.1.2); valued keywords such as Challenger keep every instance.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum KeywordKind {
     /// See [`Keyword::Bodyguard`].
     Bodyguard,

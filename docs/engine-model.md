@@ -232,6 +232,56 @@ Event provenance is required for:
 
 Historical queries use these records. See [`expression-semantics.md`](expression-semantics.md#event-queries).
 
+## Player-facing views
+
+Views redact hidden information; the redaction rules are the public read
+side of the zones model. The wasm facade (`crates/lorcana-wasm`) serves them
+as JSON.
+
+`view_for(player)` produces a [`GameView`](crates/lorcana-core/src/state/events.rs):
+ordered players, turn state, public lore totals, card-instance views, object
+views, and the active modifiers whose target is visible. The view-side rules
+and their official bases:
+
+- **Event tail.** `Session::events_since(cursor)` returns every event
+  committed after a cursor in commit order with the provenance the log
+  records (kind, cause, affected cards and players, origin/destination,
+  payment reference). The cursor is the last delivered event's identifier;
+  event identifiers are monotonic and the log is append-only, so a cursor
+  beyond the log is a broken client and fails loudly. The cursor is
+  intentionally not the per-turn event sequence, which resets each turn
+  (CR 1.8 provenance; the tail is a UI read, not a rules concept).
+- **Pending view.** `Session::pending_view()` returns the ordered public bag
+  — each player's pending triggered effects in bag order, players in turn
+  order from the active player, with source references — and the pending
+  decision (kind, chooser, source object) or `null` when the machine awaits
+  a command rather than an answer. The bag is public
+  ([CR 7.1.2.1](https://lorcana.gg/rules/comprehensive-rules/#r-7-1-2-1)); a
+  queued trigger's source reference stays visible even after its source
+  object left play.
+- **Effective characteristics.** Each visible object view carries the
+  effective strength, willpower, and lore (printed value plus active
+  modifiers and continuous statics), the effective cost (printed cost plus
+  applicable payment modifiers and static adjustments, floored at zero,
+  CR 1.5.4), and the active keyword families split into printed (the
+  definition's) and granted (effect grants and continuous statics). Faces
+  the viewer cannot see report zeros and empty keyword sets, and modifier
+  amounts are visible only when the target's top face is visible — a
+  continuous amount is evaluated at view time, not leaked from a hidden
+  source.
+- **Inkwell tiers.** Inkwell identities follow the knowledge tiers
+  (CR 4.2.1.1 / 4.2.3.2 / 7.5.6): turn-action inked cards are public,
+  effect-inked cards from a hand stay owner-known, and effect-inked cards
+  from other zones are known only to viewers who saw them in the source
+  zone — read from the ink event's provenance. Exertion is public status
+  (CR 7.5.4): every inkwell card view carries `exerted`. No query path
+  performs a free look at inkwell faces. See
+  [`rules-map.md`](rules-map.md#inkwell-knowledge-tiers).
+- **Deck redaction.** Deck faces are count-only knowledge even to the owner
+  (CR 7.2.2); the view redacts them unless a look effect set the instance's
+  visibility (`PrivatelyKnown`/`Revealed`), and a later move withdraws the
+  knowledge again.
+
 ## Game-state checks
 
 Game-state checks are checkpointed fixpoints, not immediate reactions.

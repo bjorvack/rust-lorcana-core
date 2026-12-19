@@ -3369,4 +3369,442 @@ mod tests {
             Err(GameStateError::UnknownPlayer(id)) if id == PlayerId::new(9)
         ));
     }
+
+    // -------------------------------------------------------------------
+    // Effective characteristics and keyword families (task 4.1)
+    // -------------------------------------------------------------------
+
+    /// The object view reports effective strength, willpower, lore, and
+    /// cost, with the modifier amounts visible: a continuous buff, a
+    /// debuff, a cost modifier, and a granted keyword, each checked against
+    /// the fixture definition.
+    #[test]
+    fn view_reports_effective_characteristics_keywords_and_modifier_amounts() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(card).expect("object");
+
+        // The printed baseline: 3/4 for 1 lore at cost 3.
+        let view = state.view_for(PlayerId::new(2)).expect("view");
+        let object_view = view.objects.get(&object).expect("object view");
+        assert_eq!(object_view.effective_strength, 3);
+        assert_eq!(object_view.effective_willpower, 4);
+        assert_eq!(object_view.effective_lore, 1);
+        assert_eq!(object_view.effective_cost, 3);
+        assert_eq!(object_view.printed_keywords, Vec::new());
+        assert_eq!(object_view.granted_keywords, Vec::new());
+
+        // A continuous buff and a debuff: both amounts visible, effective
+        // values follow.
+        state
+            .add_modifier(
+                object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("buff");
+        state
+            .add_modifier(
+                object,
+                Characteristic::Willpower,
+                ModifierOperation::Subtract,
+                ValueExpr::Fixed(1),
+                AmountTiming::ResolvedOnce,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("debuff");
+
+        let view = state.view_for(PlayerId::new(2)).expect("view");
+        let object_view = view.objects.get(&object).expect("object view");
+        assert_eq!(object_view.effective_strength, 5, "printed 3 plus the continuous buff");
+        assert_eq!(object_view.effective_willpower, 3, "printed 4 minus the debuff");
+        let buff = view
+            .modifiers
+            .iter()
+            .find(|modifier| {
+                modifier.characteristic == Characteristic::Strength
+                    && modifier.operation == ModifierOperation::Add
+            })
+            .expect("the buff is visible to the opponent");
+        assert_eq!(buff.amount, Some(2), "the continuous amount is reported");
+        let debuff = view
+            .modifiers
+            .iter()
+            .find(|modifier| modifier.operation == ModifierOperation::Subtract)
+            .expect("the debuff is visible");
+        assert_eq!(
+            debuff.amount,
+            Some(1),
+            "the amount is the magnitude; Subtract carries the sign"
+        );
+
+        // A cost modifier: the quoted cost drops below the printed cost.
+        state
+            .add_payment_modifier(
+                -2,
+                PaymentModifierScope::SpecificCard { instance: card },
+                PlayerId::new(1),
+                None,
+                Duration::ThisTurn,
+            )
+            .expect("cost modifier");
+        let view = state.view_for(PlayerId::new(1)).expect("view");
+        assert_eq!(view.objects.get(&object).expect("object view").effective_cost, 1);
+
+        // A granted keyword: reported as granted, distinct from the
+        // definition's printed set.
+        state
+            .grant_keyword(
+                object,
+                Keyword::Evasive,
+                None,
+                Duration::ThisTurn,
+                PlayerId::new(1),
+                None,
+            )
+            .expect("grant");
+        let view = state.view_for(PlayerId::new(2)).expect("view");
+        let object_view = view.objects.get(&object).expect("object view");
+        assert_eq!(object_view.printed_keywords, Vec::new(), "nothing printed on the fixture");
+        assert_eq!(object_view.granted_keywords, vec![KeywordKind::Evasive]);
+    }
+
+    /// A hidden face stays hidden: the object view of a facedown object
+    /// carries no effective characteristics or keywords.
+    #[test]
+    fn view_hides_effective_characteristics_of_hidden_faces() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceDown,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play facedown");
+        let object = state.object_for_instance(card).expect("object");
+
+        let view = state.view_for(PlayerId::new(2)).expect("view");
+        let object_view = view.objects.get(&object).expect("object view");
+        assert_eq!(object_view.effective_strength, 0, "the opponent sees no characteristics");
+        assert_eq!(object_view.effective_cost, 0);
+        assert_eq!(object_view.printed_keywords, Vec::new());
+        assert_eq!(object_view.granted_keywords, Vec::new());
+        assert!(view.modifiers.is_empty(), "modifiers on hidden targets stay redacted");
+    }
+
+    // -------------------------------------------------------------------
+    // Inkwell knowledge tiers (task 5.1)
+    // -------------------------------------------------------------------
+
+    /// The three inkwell knowledge tiers, for both viewers: a turn-action
+    /// ink is public, an effect ink from a hand stays owner-known, and an
+    /// effect ink from a deck stays anonymous to everyone.
+    #[test]
+    fn inkwell_tiering_is_public_owner_known_or_anonymous() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        // Tier 1 (CR 4.2.1.1): the turn-action ink is announced openly —
+        // the recorded InkedCard command event makes it public.
+        let turn_inked = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(turn_inked, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .move_card(turn_inked, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("ink");
+        state
+            .record_event(
+                EventKind::InkedCard,
+                None,
+                EventCause::Command,
+                PlayerId::new(1),
+                vec![turn_inked],
+                Vec::new(),
+                Some(ZoneLocation { zone: Zone::Hand, owner: PlayerId::new(1) }),
+                Some(ZoneLocation { zone: Zone::Inkwell, owner: PlayerId::new(1) }),
+                None,
+                None,
+                None,
+            )
+            .expect("ink event");
+
+        // Tier 2 (CR 4.2.3.2): an effect put this card into the inkwell
+        // from its owner's hand — the owner keeps knowing it.
+        let hand_inked = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(hand_inked, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .move_card(hand_inked, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("effect ink");
+        state
+            .record_event(
+                EventKind::CardMoved,
+                None,
+                EventCause::Ability,
+                PlayerId::new(1),
+                vec![hand_inked],
+                Vec::new(),
+                Some(ZoneLocation { zone: Zone::Hand, owner: PlayerId::new(1) }),
+                Some(ZoneLocation { zone: Zone::Inkwell, owner: PlayerId::new(1) }),
+                None,
+                None,
+                None,
+            )
+            .expect("effect ink event");
+
+        // Tier 3 (CR 7.5.6): an effect moved this card from the deck, which
+        // nobody saw the face of — anonymous to everyone.
+        let deck_inked = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(deck_inked, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("shuffle in");
+        state
+            .move_card(deck_inked, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("effect ink");
+        state
+            .record_event(
+                EventKind::CardMoved,
+                None,
+                EventCause::Ability,
+                PlayerId::new(1),
+                vec![deck_inked],
+                Vec::new(),
+                Some(ZoneLocation { zone: Zone::Deck, owner: PlayerId::new(1) }),
+                Some(ZoneLocation { zone: Zone::Inkwell, owner: PlayerId::new(1) }),
+                None,
+                None,
+                None,
+            )
+            .expect("effect ink event");
+
+        for viewer in [PlayerId::new(1), PlayerId::new(2)] {
+            let view = state.view_for(viewer).expect("view");
+            assert_eq!(
+                view.instances[&turn_inked].definition_id,
+                Some(def.id.clone()),
+                "turn-action ink is public to viewer {viewer}"
+            );
+            let expected = if viewer == PlayerId::new(1) { Some(def.id.clone()) } else { None };
+            assert_eq!(
+                view.instances[&hand_inked].definition_id, expected,
+                "hand-inked is owner-only knowledge, viewer {viewer}"
+            );
+            assert!(
+                view.instances[&deck_inked].definition_id.is_none(),
+                "deck-inked stays anonymous to viewer {viewer}"
+            );
+        }
+    }
+
+    /// An effect ink from a public source zone is known to every viewer
+    /// (CR 7.5.6): everyone saw the card there.
+    #[test]
+    fn effect_ink_from_a_public_zone_is_public_knowledge() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("discard");
+        state
+            .move_card(card, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("effect ink");
+        state
+            .record_event(
+                EventKind::CardMoved,
+                None,
+                EventCause::Ability,
+                PlayerId::new(1),
+                vec![card],
+                Vec::new(),
+                Some(ZoneLocation { zone: Zone::Discard, owner: PlayerId::new(1) }),
+                Some(ZoneLocation { zone: Zone::Inkwell, owner: PlayerId::new(1) }),
+                None,
+                None,
+                None,
+            )
+            .expect("effect ink event");
+
+        let view = state.view_for(PlayerId::new(2)).expect("view");
+        assert_eq!(view.instances[&card].definition_id, Some(def.id.clone()));
+    }
+
+    /// Exertion is public status (CR 7.5.4): after a three-ink payment each
+    /// payer's inkwell card reports exerted, identically for every viewer.
+    #[test]
+    fn the_view_reports_the_exerted_ink_split() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let mut ink_cards = Vec::new();
+        for _ in 0..3 {
+            let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+            state
+                .place_card(card, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("ink setup");
+            ink_cards.push(card);
+        }
+        // The ink cards readied: pay for a three-cost card by exerting all
+        // three.
+        for card in &ink_cards {
+            state.set_ink_ready_in_place(*card, false).expect("exert ink");
+        }
+
+        for viewer in [PlayerId::new(1), PlayerId::new(2)] {
+            let view = state.view_for(viewer).expect("view");
+            for card in &ink_cards {
+                assert!(
+                    view.instances[card].exerted,
+                    "the exerted split is public, viewer {viewer}"
+                );
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Deck redaction and the look window (task 5.2)
+    // -------------------------------------------------------------------
+
+    /// Deck faces are count-only knowledge even to the owner (CR 7.2.2): a
+    /// deck-top look grants the looked cards' faces for the knowledge
+    /// window and a later move withdraws them again.
+    #[test]
+    fn deck_faces_stay_redacted_unless_a_look_grants_them() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        let card = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("shuffle in");
+
+        // The owner's deck carries no definitions in any view.
+        for viewer in [PlayerId::new(1), PlayerId::new(2)] {
+            let view = state.view_for(viewer).expect("view");
+            assert!(
+                view.instances[&card].definition_id.is_none(),
+                "the deck face is redacted for viewer {viewer}"
+            );
+        }
+
+        // A deck-top look makes the card privately known to the looker.
+        state.set_visibility(card, Visibility::PrivatelyKnown(PlayerId::new(1))).expect("look");
+        let view = state.view_for(PlayerId::new(1)).expect("owner view");
+        assert_eq!(view.instances[&card].definition_id, Some(def.id.clone()));
+        let view = state.view_for(PlayerId::new(2)).expect("opponent view");
+        assert!(view.instances[&card].definition_id.is_none(), "the look is private");
+
+        // The card moves: the knowledge is withdrawn with the move's
+        // visibility.
+        state
+            .move_card(card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("draw");
+        let view = state.view_for(PlayerId::new(1)).expect("owner view");
+        assert_eq!(view.instances[&card].definition_id, Some(def.id.clone()), "own hand");
+        state
+            .move_card(card, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("back to the deck");
+        let view = state.view_for(PlayerId::new(1)).expect("owner view");
+        assert!(
+            view.instances[&card].definition_id.is_none(),
+            "the look's knowledge does not outlive the move"
+        );
+    }
+
+    // -------------------------------------------------------------------
+    // No free look at inkwell faces (task 5.3)
+    // -------------------------------------------------------------------
+
+    /// The inkwell view exposes nothing beyond the knowledge tiers and
+    /// exertion: no query path performs a free look at inkwell faces
+    /// (CR 7.5.4).
+    #[test]
+    fn the_inkwell_view_exposes_only_tiered_identities_and_exertion() {
+        let opponent = Player::new(PlayerId::new(2));
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[opponent, player]).expect("valid state");
+        let def = character_definition("test-bear", 3, 4, 1);
+        state.add_definition(def.clone());
+
+        // A card placed into the inkwell with no ink event at all — the
+        // raw placement carries no provenance, so it stays anonymous even
+        // to its owner.
+        let anonymous = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(anonymous, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("place ink");
+
+        // A card explicitly placed Revealed is forced face-down by the
+        // inkwell placement and stays hidden.
+        let revealed = state.create_instance(def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(revealed, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        state
+            .move_card(revealed, Zone::Inkwell, PlayerId::new(1), Visibility::Revealed, None)
+            .expect("ink revealed");
+
+        // Exertion is the only extra status the inkwell view reports, and
+        // it never drags the face with it.
+        state.set_ink_ready_in_place(revealed, false).expect("exert ink");
+        for viewer in [PlayerId::new(1), PlayerId::new(2)] {
+            let view = state.view_for(viewer).expect("view");
+            for card in [anonymous, revealed] {
+                assert!(
+                    view.instances[&card].definition_id.is_none(),
+                    "card {card} stays anonymous to viewer {viewer}"
+                );
+            }
+            assert!(view.instances[&revealed].exerted, "exertion is public status");
+            assert!(!view.instances[&anonymous].exerted);
+        }
+    }
 }
