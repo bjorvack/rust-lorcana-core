@@ -1,0 +1,105 @@
+{
+  "hash": "7a7651285b388775e42acf505458009f3a36138f08e99dad220fb5e07b371e02",
+  "name": "Amethyst / Ruby By Steadfast",
+  "inks": [
+    "Amethyst",
+    "Ruby"
+  ],
+  "cards": [
+    {
+      "definition": "aladdin-heroic-outlaw",
+      "count": 3
+    },
+    {
+      "definition": "aladdin-street-rat",
+      "count": 4
+    },
+    {
+      "definition": "be-prepared",
+      "count": 4
+    },
+    {
+      "definition": "befuddle",
+      "count": 4
+    },
+    {
+      "definition": "dragon-fire",
+      "count": 4
+    },
+    {
+      "definition": "elsa-snow-queen",
+      "count": 3
+    },
+    {
+      "definition": "elsa-spirit-of-winter",
+      "count": 3
+    },
+    {
+      "definition": "friends-on-the-other-side",
+      "count": 4
+    },
+    {
+      "definition": "gaston-arrogant-hunter",
+      "count": 3
+    },
+    {
+      "definition": "jafar-keeper-of-secrets",
+      "count": 2
+    },
+    {
+      "definition": "magic-mirror",
+      "count": 2
+    },
+    {
+      "definition": "maleficent-monstrous-dragon",
+      "count": 4
+    },
+    {
+      "definition": "maleficent-sorceress",
+      "count": 4
+    },
+    {
+      "definition": "maui-hero-to-all",
+      "count": 4
+    },
+    {
+      "definition": "mickey-mouse-brave-little-tailor",
+      "count": 2
+    },
+    {
+      "definition": "minnie-mouse-always-classy",
+      "count": 4
+    },
+    {
+      "definition": "rafiki-mysterious-sage",
+      "count": 2
+    },
+    {
+      "definition": "shield-of-virtue",
+      "count": 2
+    },
+    {
+      "definition": "the-queen-wicked-and-vain",
+      "count": 2
+    },
+    {
+      "definition": "ursulas-cauldron",
+      "count": 2
+    },
+    {
+      "definition": "white-rabbits-pocket-watch",
+      "count": 2
+    }
+  ],
+  "sources": [
+    {
+      "cache_path": "decks/24291.json",
+      "deck_id": "24291",
+      "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+      "date": "2023-08-09",
+      "player": "Steadfast",
+      "placement": 2,
+      "archetype": "Control"
+    }
+  ]
+}

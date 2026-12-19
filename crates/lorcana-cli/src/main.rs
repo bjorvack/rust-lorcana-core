@@ -53,11 +53,12 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, Classific
 
 use std::str::FromStr;
 
+mod cache_scan;
+mod crosscheck;
 mod draft;
+mod import_anchors;
 mod import_set;
 mod snapshot;
-
-mod crosscheck;
 mod vocab;
 
 #[cfg(test)]
@@ -78,6 +79,8 @@ commands:
   crosscheck --set N [--strict] [--snapshot PATH] [--refresh]
                                      diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
   draft <id>                         print suggested clauses for a card's placeholders
+  import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
+                                     import tournament deck anchors from the sibling inkdecks cache
   export-catalog <out.json>          write all definitions as the wasm facade's JSON payload
   primitives                         print the authoring vocabulary";
 
@@ -144,6 +147,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             println!("{}", draft::draft(&cards_dir, id)?);
             Ok(0)
         }
+        "import-anchors" => import_anchors::command(&cards_dir, &rest[1..]),
         "export-catalog" => {
             let out = rest.get(1).ok_or("export-catalog requires an output path")?;
             export_catalog(&cards_dir, Path::new(out))?;

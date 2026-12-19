@@ -1,0 +1,63 @@
+{
+  "snapshot": {
+    "format": "infinity",
+    "content_sha256": "42467f229602da5dbf857f5b6c52de6de8112829bda653550d29aadd8ea6a793"
+  },
+  "corpus": {
+    "anchors": 3,
+    "sources": 3,
+    "minimum_deck_size": 60,
+    "maximum_deck_size": 64
+  },
+  "anchors": [
+    {
+      "hash": "7a7651285b388775e42acf505458009f3a36138f08e99dad220fb5e07b371e02",
+      "name": "Amethyst / Ruby By Steadfast",
+      "total_cards": 64,
+      "distinct_cards": 21,
+      "sources": [
+        {
+          "cache_path": "decks/24291.json",
+          "deck_id": "24291",
+          "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+          "date": "2023-08-09",
+          "player": "Steadfast",
+          "placement": 2,
+          "archetype": "Control"
+        }
+      ]
+    },
+    {
+      "hash": "80c303176f6d0acd0a7ad4d255cc334768c264e78f5b27b360471b7a3df6027d",
+      "name": "Emerald / Steel By Mebibyte",
+      "total_cards": 60,
+      "distinct_cards": 17,
+      "sources": [
+        {
+          "cache_path": "decks/24289.json",
+          "deck_id": "24289",
+          "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+          "date": "2023-08-09",
+          "player": "Mebibyte",
+          "archetype": "Aggro"
+        }
+      ]
+    },
+    {
+      "hash": "be87e29cdc6400db9d14d369fab290398f0a2e55bca32660866ac1ac5c08888d",
+      "name": "Amethyst / Emerald By Traverse Tavern - Franz",
+      "total_cards": 60,
+      "distinct_cards": 16,
+      "sources": [
+        {
+          "cache_path": "decks/24290.json",
+          "deck_id": "24290",
+          "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+          "date": "2023-08-09",
+          "player": "Traverse Tavern - Franz",
+          "archetype": "Midrange"
+        }
+      ]
+    }
+  ]
+}

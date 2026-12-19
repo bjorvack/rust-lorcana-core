@@ -2,11 +2,11 @@
 
 ## 1. Importer
 
-- [ ] 1.1 Implement `lorcana-cli import-anchors --cache-dir <path> [--snapshot <path>] [--out <dir>]`: scan the cache tree for deck-shaped JSON (`name` + `cards: [{name, count}]`) — implementing the shared `cache-scan` helper in lorcana-cli that the methodology change's mine-synergy reuses — normalize and match names against the registry, build identity-level decks.
-- [ ] 1.2 Enforce legality per candidate deck through `FormatRules::standard()` + the committed infinity snapshot; every rejected deck lands in `rejections.json` with its reason class (unmatched card, legality diagnostic) and source metadata.
-- [ ] 1.3 Deduplicate by content hash; write `fixtures/eval-anchors/<hash>.json` (definition-ID counts, inks, sources) and the `anchors.json` index (identity hash, sources, import date, corpus stats).
-- [ ] 1.4 Run the import over the sibling cache; commit the converted anchors, index, and rejection log.
-- [ ] 1.5 Tests: name normalization matches known Set-1 spellings; an unmatched card rejects with its class; legality rejections carry the deck-legality diagnostic; dedup collapses identical decks from different sources; re-import with an unchanged cache is byte-identical.
+- [x] 1.1 Implement `lorcana-cli import-anchors --cache-dir <path> [--snapshot <path>] [--out <dir>]`: scan the cache tree for deck-shaped JSON (`name` + `cards: [{name, count}]`) — implementing the shared `cache-scan` helper in lorcana-cli that the methodology change's mine-synergy reuses — normalize and match names against the registry, build identity-level decks.
+- [x] 1.2 Enforce legality per candidate deck through `FormatRules::standard()` + the committed infinity snapshot; every rejected deck lands in `rejections.json` with its reason class (unmatched card, legality diagnostic) and source metadata.
+- [x] 1.3 Deduplicate by content hash; write `fixtures/eval-anchors/<hash>.json` (definition-ID counts, inks, sources) and the `anchors.json` index (identity hash, sources, import date, corpus stats).
+- [x] 1.4 Run the import over the sibling cache; commit the converted anchors, index, and rejection log.
+- [x] 1.5 Tests: name normalization matches known Set-1 spellings; an unmatched card rejects with its class; legality rejections carry the deck-legality diagnostic; dedup collapses identical decks from different sources; re-import with an unchanged cache is byte-identical.
 
 ## 2. Anchor opponents in the eval harness
 

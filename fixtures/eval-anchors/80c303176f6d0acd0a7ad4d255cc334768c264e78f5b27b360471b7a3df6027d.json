@@ -1,0 +1,88 @@
+{
+  "hash": "80c303176f6d0acd0a7ad4d255cc334768c264e78f5b27b360471b7a3df6027d",
+  "name": "Emerald / Steel By Mebibyte",
+  "inks": [
+    "Emerald",
+    "Steel"
+  ],
+  "cards": [
+    {
+      "definition": "a-whole-new-world",
+      "count": 4
+    },
+    {
+      "definition": "beasts-mirror",
+      "count": 4
+    },
+    {
+      "definition": "cheshire-cat-not-all-there",
+      "count": 4
+    },
+    {
+      "definition": "duke-of-weselton-opportunistic-official",
+      "count": 3
+    },
+    {
+      "definition": "flynn-rider-charming-rogue",
+      "count": 4
+    },
+    {
+      "definition": "genie-on-the-job",
+      "count": 2
+    },
+    {
+      "definition": "hans-scheming-prince",
+      "count": 4
+    },
+    {
+      "definition": "hans-thirteenth-in-line",
+      "count": 3
+    },
+    {
+      "definition": "kristoff-official-ice-master",
+      "count": 4
+    },
+    {
+      "definition": "kuzco-temperamental-emperor",
+      "count": 4
+    },
+    {
+      "definition": "mad-hatter-gracious-host",
+      "count": 4
+    },
+    {
+      "definition": "mother-gothel-selfish-manipulator",
+      "count": 2
+    },
+    {
+      "definition": "mother-knows-best",
+      "count": 3
+    },
+    {
+      "definition": "simba-future-king",
+      "count": 4
+    },
+    {
+      "definition": "tinker-bell-giant-fairy",
+      "count": 4
+    },
+    {
+      "definition": "tinker-bell-most-helpful",
+      "count": 4
+    },
+    {
+      "definition": "tinker-bell-tiny-tactician",
+      "count": 3
+    }
+  ],
+  "sources": [
+    {
+      "cache_path": "decks/24289.json",
+      "deck_id": "24289",
+      "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+      "date": "2023-08-09",
+      "player": "Mebibyte",
+      "archetype": "Aggro"
+    }
+  ]
+}

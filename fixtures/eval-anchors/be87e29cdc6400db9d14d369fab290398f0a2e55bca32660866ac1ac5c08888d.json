@@ -1,0 +1,84 @@
+{
+  "hash": "be87e29cdc6400db9d14d369fab290398f0a2e55bca32660866ac1ac5c08888d",
+  "name": "Amethyst / Emerald By Traverse Tavern - Franz",
+  "inks": [
+    "Amethyst",
+    "Emerald"
+  ],
+  "cards": [
+    {
+      "definition": "befuddle",
+      "count": 4
+    },
+    {
+      "definition": "cruella-de-vil-miserable-as-usual",
+      "count": 4
+    },
+    {
+      "definition": "elsa-snow-queen",
+      "count": 4
+    },
+    {
+      "definition": "flynn-rider-charming-rogue",
+      "count": 4
+    },
+    {
+      "definition": "friends-on-the-other-side",
+      "count": 4
+    },
+    {
+      "definition": "genie-on-the-job",
+      "count": 2
+    },
+    {
+      "definition": "hans-scheming-prince",
+      "count": 4
+    },
+    {
+      "definition": "jasper-common-crook",
+      "count": 4
+    },
+    {
+      "definition": "john-silver-alien-pirate",
+      "count": 4
+    },
+    {
+      "definition": "kuzco-temperamental-emperor",
+      "count": 4
+    },
+    {
+      "definition": "mad-hatter-gracious-host",
+      "count": 4
+    },
+    {
+      "definition": "maleficent-sorceress",
+      "count": 4
+    },
+    {
+      "definition": "mother-gothel-selfish-manipulator",
+      "count": 2
+    },
+    {
+      "definition": "mother-knows-best",
+      "count": 4
+    },
+    {
+      "definition": "yzma-alchemist",
+      "count": 4
+    },
+    {
+      "definition": "zeus-god-of-lightning",
+      "count": 4
+    }
+  ],
+  "sources": [
+    {
+      "cache_path": "decks/24290.json",
+      "deck_id": "24290",
+      "tournament": "Lorcana HQ Constructed Tournament (Aug 2023) @ LorcanaHQ",
+      "date": "2023-08-09",
+      "player": "Traverse Tavern - Franz",
+      "archetype": "Midrange"
+    }
+  ]
+}
