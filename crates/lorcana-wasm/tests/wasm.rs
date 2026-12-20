@@ -259,3 +259,30 @@ fn first_agent(name: &str, seat: usize) -> Box<dyn Agent> {
         _ => Box::new(lorcana_arena::HeuristicAgent::new()),
     }
 }
+
+/// The trained model drives a full episode inside wasm: the client
+/// delivers the committed weights with `set_agent_model`, both seats
+/// attach, and `auto_step` plays to a result (the wasm twin of the
+/// native trained-agent parity test).
+#[wasm_bindgen_test]
+fn the_trained_model_drives_an_episode_in_wasm() {
+    let weights: Vec<u8> = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../lorcana-nn/assets/trained/model.bpk"
+    ))
+    .to_vec();
+    let mut session =
+        lorcana_wasm::new_game(0, &seat_json(), CATALOG_JSON).expect("session sets up");
+    session.set_agent_model(1, &weights).expect("seat 1 takes the trained model");
+    session.set_agent_model(2, &weights).expect("seat 2 takes the trained model");
+    let mut steps = 0usize;
+    while session.awaiting().is_some() {
+        session.auto_step().expect("the trained agent steps");
+        steps += 1;
+        assert!(steps < 20_000, "step budget exceeded");
+    }
+    let result = session.result().expect("game ended").expect("result present");
+    let parsed: serde_json::Value = serde_json::from_str(&result).expect("result parses");
+    let winner = parsed["winner"].as_u64().expect("winner id");
+    assert_eq!(winner, 1, "the committed model wins this seed as trained");
+}

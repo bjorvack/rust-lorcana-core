@@ -10,7 +10,7 @@ mod support;
 
 use lorcana_arena::{Agent, EpisodeConfig, HeuristicAgent, Knowledge, LegalAction, RandomAgent};
 use lorcana_cards::legality::{DeckEntry, DeckList, FormatRules, FormatSnapshot};
-use lorcana_core::schema::{CardDefinitionId, Ink};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, Ink};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_core::turn::TurnCommand;
@@ -375,8 +375,7 @@ fn arena_episode(seed: u64, names: [&str; 2]) -> lorcana_arena::EpisodeRecord {
         .collect();
     let decks = BTreeMap::from([(PlayerId::new(1), deck.clone()), (PlayerId::new(2), deck)]);
     let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
-    let definitions: Vec<lorcana_core::schema::CardDefinition> =
-        registry.definitions().cloned().collect();
+    let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
     let mut first = make_agent(names[0], seed, 0);
     let mut second = make_agent(names[1], seed, 1);
     lorcana_arena::run(
@@ -447,4 +446,84 @@ fn submit_ink(session: &mut lorcana_wasm::Session) {
         .find(|action| matches!(action, LegalAction::Command(TurnCommand::Ink { .. })))
         .expect("an ink action is legal");
     session.submit(&legal_json_of(ink)).expect("ink accepted");
+}
+
+/// The trained model drives a full episode through the facade and agrees
+/// with the same episode driven natively by the trained agent: the same
+/// winner and the same number of decisions (the client's AI seat is the
+/// engine's model, not a re-implementation).
+#[test]
+fn the_trained_agent_matches_the_native_runner() {
+    let (facade_winner, facade_steps) = drive_trained_session(0);
+    let record = drive_trained_native(0);
+    assert_eq!(facade_winner, record.0, "the winner agrees");
+    assert_eq!(facade_steps, record.1, "the decision count agrees");
+}
+
+/// Drives a trained-vs-trained episode through the raw facade surface:
+/// `set_agent_model` for both seats, then `auto_step` to the end.
+fn drive_trained_session(seed: u64) -> (u64, usize) {
+    let weights = std::fs::read(model_path()).expect("the committed weights are present");
+    let mut session =
+        lorcana_wasm::new_game(seed, &seat_json(), CATALOG_JSON).expect("session sets up");
+    session.set_agent_model(1, &weights).expect("seat 1 takes the trained model");
+    session.set_agent_model(2, &weights).expect("seat 2 takes the trained model");
+    let mut steps = 0usize;
+    while session.awaiting().is_some() {
+        session.auto_step().expect("the trained agent steps");
+        steps += 1;
+        assert!(steps < 20_000, "step budget exceeded");
+    }
+    let result = session.result().expect("game ended").expect("result is some");
+    let result: serde_json::Value = serde_json::from_str(&result).expect("result parses");
+    (result["winner"].as_u64().expect("winner id"), steps)
+}
+
+/// The native half: the same episode driven by two owned trained agents
+/// through the arena runner.
+fn drive_trained_native(seed: u64) -> (u64, usize) {
+    let definitions = catalog();
+    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> =
+        definitions.iter().cloned().map(|d| (d.id.clone(), d)).collect();
+    let make_agent = || {
+        Box::new(
+            lorcana_nn::TrainedAgent::load_from_bytes(&model_bytes(), &definitions_map)
+                .expect("the trained agent loads"),
+        ) as Box<dyn Agent>
+    };
+    let mut a = make_agent();
+    let mut b = make_agent();
+    let mut agents: [&mut dyn Agent; 2] = [&mut *a, &mut *b];
+    let registry = catalog_registry();
+    let deck: Vec<CardDefinitionId> = ["abu-mischievous-monkey", "aladdin-cornered-swordsman"]
+        .iter()
+        .flat_map(|slug| std::iter::repeat(slug.parse::<CardDefinitionId>().expect("id")).take(10))
+        .collect();
+    let decks = BTreeMap::from([(PlayerId::new(1), deck.clone()), (PlayerId::new(2), deck)]);
+    let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
+    let record = lorcana_arena::run(
+        seed,
+        &players,
+        registry.definitions().cloned().collect::<Vec<_>>(),
+        &decks,
+        &mut agents,
+        &EpisodeConfig::default(),
+    )
+    .expect("arena episode completes");
+    (record.result.winner.get(), record.steps)
+}
+
+fn model_bytes() -> Vec<u8> {
+    std::fs::read(model_path()).expect("the committed weights are present")
+}
+
+fn model_path() -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("crates")
+        .join("lorcana-nn")
+        .join("assets")
+        .join("trained")
+        .join("model.bpk")
 }

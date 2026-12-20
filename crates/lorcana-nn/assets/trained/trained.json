@@ -1,0 +1,11 @@
+{
+  "checkpoint_identity": "5a75af6f1a86880d804a7ad1df8b6a2008a6da52b35e7bff25bef7d2210b5db1",
+  "iteration": 1000,
+  "promoted_from": "runs/day1/best",
+  "promoted": "2026-12-20",
+  "eval": {
+    "win_rates": { "heuristic": 0.89, "random": 1.0 },
+    "games": { "heuristic": 100, "random": 100 },
+    "gates": { "vs_random": true, "vs_heuristic": true }
+  }
+}

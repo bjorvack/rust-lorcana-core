@@ -4229,6 +4229,7 @@ dependencies = [
  "lorcana-arena",
  "lorcana-cards",
  "lorcana-core",
+ "lorcana-nn",
  "serde",
  "serde_json",
  "wasm-bindgen",

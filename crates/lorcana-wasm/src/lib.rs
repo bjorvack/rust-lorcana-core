@@ -47,6 +47,9 @@ pub struct Session {
     decks: BTreeMap<PlayerId, Vec<CardDefinitionId>>,
     knowledge: Knowledge,
     agents: BTreeMap<u64, Box<dyn Agent>>,
+    /// The last delivered trained-model weights, so `set_agent("trained")`
+    /// can re-attach without the client re-fetching the model.
+    trained_weights: Option<Vec<u8>>,
 }
 
 /// The events committed after a cursor, in commit order.
@@ -130,7 +133,14 @@ pub fn new_game(seed: u64, seats_json: &str, definitions_json: &str) -> Result<S
     let machine = TurnMachine::setup(seed, &players, definitions.iter().cloned(), &decks)
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     let knowledge = Knowledge::from_definitions(machine.state().definitions.values());
-    Ok(Session { machine, definitions, decks, knowledge, agents: BTreeMap::new() })
+    Ok(Session {
+        machine,
+        definitions,
+        decks,
+        knowledge,
+        agents: BTreeMap::new(),
+        trained_weights: None,
+    })
 }
 
 #[wasm_bindgen]
@@ -343,14 +353,59 @@ impl Session {
         let built: Box<dyn Agent> = match agent {
             "random" => Box::new(RandomAgent::new(seed, seat)),
             "heuristic" => Box::new(HeuristicAgent::new()),
+            "trained" => {
+                let Some(weights) = &self.trained_weights else {
+                    return Err(JsValue::from_str(
+                        "the trained agent needs its model weights; deliver them with setAgentModel",
+                    ));
+                };
+                Box::new(self.build_trained_agent(player, weights)?)
+            }
             other => {
                 return Err(JsValue::from_str(&format!(
-                    "unknown agent `{other}`; registered agents: heuristic, random"
+                    "unknown agent `{other}`; registered agents: trained, heuristic, random"
                 )));
             }
         };
         self.agents.insert(player, built);
         Ok(())
+    }
+
+    /// Delivers trained-model weights and attaches the trained agent to
+    /// `player`. The bytes are the committed burnpack artifact
+    /// (`crates/lorcana-nn/assets/trained/model.bpk`); their embedded
+    /// vocabulary and feature-schema bindings are verified against this
+    /// game's definitions before any decision is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error string for an unknown player or when the model
+    /// bytes fail the binding verification.
+    #[wasm_bindgen]
+    pub fn set_agent_model(&mut self, player: u64, weights: &[u8]) -> Result<(), JsValue> {
+        let player_id = PlayerId::new(player);
+        let state = self.machine.state();
+        if !state.players.contains(player_id) {
+            return Err(JsValue::from_str(&format!("unknown player {player}")));
+        }
+        let built = self.build_trained_agent(player, weights)?;
+        self.trained_weights = Some(weights.to_vec());
+        self.agents.insert(player, Box::new(built));
+        Ok(())
+    }
+
+    fn build_trained_agent(
+        &self,
+        player: u64,
+        weights: &[u8],
+    ) -> Result<lorcana_nn::TrainedAgent, JsValue> {
+        let definitions: BTreeMap<CardDefinitionId, CardDefinition> = self
+            .definitions
+            .iter()
+            .map(|definition| (definition.id.clone(), definition.clone()))
+            .collect();
+        lorcana_nn::TrainedAgent::load_from_bytes(weights, &definitions)
+            .map_err(|error| JsValue::from_str(&format!("seat {player}: {error}")))
     }
 
     /// Applies exactly one decision for the awaiting agent-controlled seat

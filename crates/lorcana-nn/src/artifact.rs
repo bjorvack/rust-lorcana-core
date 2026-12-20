@@ -106,7 +106,63 @@ pub fn load(
 ) -> Result<PlayPolicy, ArtifactError> {
     let reader =
         burn_pack::Reader::from_file(path).map_err(|error| ArtifactError::Io(error.to_string()))?;
-    let metadata = reader.metadata();
+    verify_binding(reader.metadata(), vocabulary)?;
+
+    let mut model = init_model(device, vocabulary);
+    let mut store = BurnpackStore::from_file(path).validate(true);
+    model.load_from(&mut store).map_err(|error| ArtifactError::Io(error.to_string()))?;
+    Ok(model)
+}
+
+/// Loads a model from in-memory burnpack bytes, with the same binding
+/// verification as [`load`].
+///
+/// # Errors
+///
+/// Returns the mismatching [`ArtifactError`] variant when a recorded
+/// binding differs from the runtime's, or [`ArtifactError::Io`] when the
+/// bytes cannot be parsed or the weights do not fit this model shape.
+pub fn load_from_bytes(
+    bytes: Vec<u8>,
+    device: &Device,
+    vocabulary: &CardVocabulary,
+) -> Result<PlayPolicy, ArtifactError> {
+    let reader = burn_pack::Reader::from_bytes(burn::tensor::Bytes::from_bytes_vec(bytes.clone()))
+        .map_err(|error| ArtifactError::Io(error.to_string()))?;
+    verify_binding(reader.metadata(), vocabulary)?;
+
+    let mut model = init_model(device, vocabulary);
+    let mut store =
+        BurnpackStore::from_bytes(Some(burn::tensor::Bytes::from_bytes_vec(bytes))).validate(true);
+    model.load_from(&mut store).map_err(|error| ArtifactError::Io(error.to_string()))?;
+    Ok(model)
+}
+
+/// Loads the committed trained weights (embedded at compile time), with
+/// the same binding verification as [`load`].
+///
+/// # Panics
+///
+/// Panics when the committed artifact does not match the runtime's
+/// vocabulary or feature schema — that is a build defect (the weights
+/// were promoted against a different encoding), not caller input.
+#[expect(
+    clippy::expect_used,
+    reason = "the committed artifact is part of the build; a binding mismatch is a \
+              promotion defect that must surface as a panic, not a fallback"
+)]
+#[must_use]
+pub fn load_embedded(device: &Device, vocabulary: &CardVocabulary) -> PlayPolicy {
+    load_from_bytes(include_bytes!("../assets/trained/model.bpk").to_vec(), device, vocabulary)
+        .expect("the committed trained artifact must match the runtime encoding")
+}
+
+/// Verifies the artifact's binding metadata against the runtime's
+/// vocabulary and feature schema.
+fn verify_binding(
+    metadata: &std::collections::BTreeMap<String, String>,
+    vocabulary: &CardVocabulary,
+) -> Result<(), ArtifactError> {
     let record =
         |key| metadata.get(key).map(String::as_str).ok_or(ArtifactError::MissingMetadata(key));
     let vocab_hash = record(VOCAB_HASH_KEY)?;
@@ -134,13 +190,14 @@ pub fn load(
             expected: vocabulary.schema_version,
         });
     }
+    Ok(())
+}
 
+/// Builds a freshly initialized model sized from the vocabulary.
+fn init_model(device: &Device, vocabulary: &CardVocabulary) -> PlayPolicy {
     let config = crate::model::PlayPolicyConfig {
         card_row_width: crate::card_table::CardTable::row_width(vocabulary),
         definition_rows: vocabulary.definitions.len() + 1,
     };
-    let mut model = config.init(device);
-    let mut store = BurnpackStore::from_file(path).validate(true);
-    model.load_from(&mut store).map_err(|error| ArtifactError::Io(error.to_string()))?;
-    Ok(model)
+    config.init(device)
 }

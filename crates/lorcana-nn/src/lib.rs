@@ -19,6 +19,7 @@
 //! hash and the feature-schema version; a mismatched artifact refuses to
 //! load (the [`crate::artifact`] module).
 
+pub mod agent;
 pub mod artifact;
 mod buffer;
 mod card_table;
@@ -28,6 +29,8 @@ mod features;
 mod model;
 pub mod policy;
 pub mod trainer;
+
+pub use agent::{TrainedAgent, TrainedAgentError};
 
 pub use buffer::{AuxTarget, RolloutBuffer, TransitionRecord};
 pub use card_table::CardTable;

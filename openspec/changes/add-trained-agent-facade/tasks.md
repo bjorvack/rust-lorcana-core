@@ -2,13 +2,13 @@
 
 ## 1. Weights and loading
 
-- [ ] 1.1 Promote the best checkpoint (`runs/day1/best/model.bpk` + its `checkpoint_identity` and evaluation summary) to a committed path in `crates/lorcana-nn`. Verify: a fresh checkout contains the model bytes and the manifest names the checkpoint identity.
-- [ ] 1.2 Add `artifact::load_from_bytes` using burn-store's in-memory reader, keeping the vocabulary-hash and feature-schema binding. Verify: loading the committed bytes reproduces the file-loaded driver's decisions on a fixed position; tampered bytes fail naming the binding.
+- [x] 1.1 Promote the best checkpoint (`runs/day1/best/model.bpk` + its `checkpoint_identity` and evaluation summary) to a committed path in `crates/lorcana-nn`. Verify: a fresh checkout contains the model bytes and the manifest names the checkpoint identity.
+- [x] 1.2 Add `artifact::load_from_bytes` using burn-store's in-memory reader, keeping the vocabulary-hash and feature-schema binding. Verify: loading the committed bytes reproduces the file-loaded driver's decisions on a fixed position; tampered bytes fail naming the binding.
 
 ## 2. The trained agent
 
-- [ ] 2.1 Add the owned `TrainedAgent` (name `trained`, argmax via `PolicyDriver`) implementing the arena agent trait, constructed from the committed vocabulary and the game's definitions. Verify: a native test drives a seeded episode with two trained agents to a result; repeated runs are identical.
-- [ ] 2.2 Add the facade surface: `set_agent_model(player, weights)` building and attaching the agent, and the `"trained"` arm in `set_agent` that fails loudly without weights. Verify: wasm and native parity tests drive a full trained-vs-trained episode through the facade and match the native driver.
+- [x] 2.1 Add the owned `TrainedAgent` (name `trained`, argmax via `PolicyDriver`) implementing the arena agent trait, constructed from the committed vocabulary and the game's definitions. Verify: a native test drives a seeded episode with two trained agents to a result; repeated runs are identical.
+- [x] 2.2 Add the facade surface: `set_agent_model(player, weights)` building and attaching the agent, and the `"trained"` arm in `set_agent` that fails loudly without weights. Verify: wasm and native parity tests drive a full trained-vs-trained episode through the facade and match the native driver.
 
 ## 3. Wasm gate and budget
 

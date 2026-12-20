@@ -626,3 +626,48 @@ hardware — the smallest budget that beats the heuristic on the tactical
 corpus, ~2–3 min per game in release. The head-to-head test
 (`mcts_defeats_the_heuristic_head_to_head`, release-only) pins the 100
 simulations/decision row.
+
+## The trained model as a seat agent (`add-trained-agent-facade`)
+
+The trained play policy runs inside the wasm facade as a seat agent, so the
+web client can offer it next to the heuristic. The pieces:
+
+- **Weights** — the promoted inference checkpoint lives at
+  `crates/lorcana-nn/assets/trained/model.bpk` with its manifest
+  (`trained.json`: checkpoint identity, iteration, evaluation summary).
+  `runs/` stays ignored; promoting a new best is an explicit commit of the
+  556 KB inference artifact (the 1.1 MB optimizer state never leaves
+  training).
+- **Loading** — `artifact::load_from_bytes` / `load_embedded` verify the
+  artifact's embedded vocabulary hash and feature/schema versions against
+  the runtime before applying weights; a mismatched model refuses to load
+  with a diagnostic naming both sides. The wasm path is burn Flex (the
+  wasm-verified backend); `lorcana-nn` is covered by
+  `scripts/check-wasm.sh`.
+- **The agent** — `lorcana_nn::TrainedAgent` (name `trained`) owns its
+  driver and encoder and decides by deterministic argmax, mirroring
+  `eval::PolicyAgent` without the borrows.
+- **The facade** — `Session::set_agent_model(player, weights)` verifies and
+  attaches the model; `set_agent(player, "trained")` re-attaches from the
+  last delivered weights (and fails loudly when none were delivered).
+  Facade-vs-native parity is asserted in
+  `crates/lorcana-wasm/tests/parity.rs` (`the_trained_agent_matches_the_native_runner`).
+
+### Promotion flow
+
+1. Training writes a new best under `runs/<run>/best/` (never committed).
+2. Promote: copy `model.bpk` to
+   `crates/lorcana-nn/assets/trained/model.bpk`, update `trained.json` with
+   the checkpoint identity and evaluation summary, commit.
+3. The client's next sync exports the model alongside the catalog and its
+   pin bump ships it.
+
+### Measured client bundle cost
+
+Measured with the pinned toolchain (wasm-opt release build): the client's
+`lorcana_wasm_bg.wasm` grew from 2,033,513 bytes to 4,105,905 bytes
+(+2,072,392, ~102%) when `lorcana-nn` and its burn Flex backend joined the
+facade. Gzip compression (the Pages delivery path) takes the same artifact
+from 616,690 to ~1.2 MB. Recorded as accepted for v1; the metal feature is
+irrelevant to wasm builds (burn gates backends by target), so no feature
+scoping was needed.
