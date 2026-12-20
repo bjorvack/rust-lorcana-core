@@ -16,7 +16,7 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::events::GameView;
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
-use lorcana_encoding::Encoder;
+use lorcana_encoding::{classify, deck_measures, Encoder, StrategyLabel};
 
 use crate::environment::EpisodeObservation;
 use crate::policy::{encode_observation, PolicyDriver};
@@ -232,6 +232,15 @@ pub struct EvalReport {
     /// The games behind each anchor win rate, keyed by identity hash.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub anchor_games: BTreeMap<String, usize>,
+    /// Each anchor's structural strategy label (design D6's classifier),
+    /// keyed by identity hash. Serialized only when anchors ran.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anchor_strategies: BTreeMap<String, String>,
+    /// Win rates per strategy label across the anchor corpus (games-
+    /// weighted; the report stops saying "77% overall" and starts saying
+    /// "98% vs Control, 57% vs Aggro"). Serialized only when anchors ran.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub strategy_win_rates: BTreeMap<String, f64>,
 }
 
 /// Drives the policy from the redacted seat view inside the arena's
@@ -360,6 +369,10 @@ fn play_game(
 /// # Errors
 ///
 /// Returns [`EpisodeError`] when a corpus episode fails loudly.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the evaluation's reference-opponent games, anchor games, gates, and report read as one sequence"
+)]
 pub fn evaluate(
     driver: &PolicyDriver,
     encoder: &Encoder,
@@ -422,6 +435,31 @@ pub fn evaluate(
         .map(|anchor| (anchor.hash().to_owned(), anchor_rate(anchor)))
         .collect();
 
+    // Per-strategy breakdown (design D6): each anchor's structural
+    // strategy from the behavioral classifier, win rates games-weighted
+    // per label.
+    let labels = anchor_labels(&config.anchors, definitions);
+    let mut anchor_strategies: BTreeMap<String, String> = BTreeMap::new();
+    let mut strategy_totals: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for anchor in &config.anchors {
+        let Some(label) = labels.get(anchor.hash()) else { continue };
+        anchor_strategies.insert(anchor.hash().to_owned(), label.as_str().to_owned());
+        let wins = tally.wins.get(anchor.hash()).copied().unwrap_or(0);
+        let games = tally.games.get(anchor.hash()).copied().unwrap_or(0);
+        let totals = strategy_totals.entry(label.as_str()).or_default();
+        totals.0 += wins;
+        totals.1 += games;
+    }
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "per-strategy game counts convert to a float rate at the reporting boundary"
+    )]
+    let strategy_win_rates: BTreeMap<String, f64> = strategy_totals
+        .into_iter()
+        .filter(|(_, (_, games))| *games > 0)
+        .map(|(label, (wins, games))| (label.to_owned(), wins as f64 / games as f64))
+        .collect();
+
     let sanity = metrics.map(|metrics| {
         metrics.policy_loss.is_finite()
             && metrics.value_loss.is_finite()
@@ -465,7 +503,29 @@ pub fn evaluate(
         promoted,
         anchor_win_rates,
         anchor_games: tally.games,
+        anchor_strategies,
+        strategy_win_rates,
     })
+}
+
+/// Each anchor's structural strategy label from the behavioral
+/// classifier (composition-measured, deterministic per decklist).
+fn anchor_labels(
+    anchors: &[AnchorDeck],
+    definitions: &[CardDefinition],
+) -> BTreeMap<String, StrategyLabel> {
+    anchors
+        .iter()
+        .map(|anchor| {
+            let measures = deck_measures(anchor.cards.iter().filter_map(|(id, count)| {
+                definitions
+                    .iter()
+                    .find(|definition| &definition.id == id)
+                    .map(|definition| (definition, *count))
+            }));
+            (anchor.hash().to_owned(), classify(&measures, None))
+        })
+        .collect()
 }
 
 /// The corpus's deterministic game seed per index and opponent slot.

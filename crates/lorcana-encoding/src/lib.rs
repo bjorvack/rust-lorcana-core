@@ -21,6 +21,7 @@ mod card;
 mod decision;
 mod names;
 mod state;
+mod strategy;
 mod vocab;
 
 pub use action::{
@@ -31,6 +32,13 @@ pub use decision::{DecisionFeatures, EncodeError, Encoder};
 pub use state::{
     HandSlot, ModifierSlot, ObjectSlot, StateFeatures, MAX_HAND_CARDS, MAX_PLAYERS,
     MAX_STATE_MODIFIERS, MAX_STATE_OBJECTS, STATE_SCALAR_LEN, UNKNOWN_DEFINITION_INDEX,
+};
+pub use strategy::{
+    classify, deck_measures, DeckMeasures, HighLiftShare, StrategyLabel, ACCELERATION_OPS,
+    AGGRO_MEAN_COST_MAX, AGGRO_PACE_MIN, CHEAP_CHARACTER_COST_MAX, COMBO_CONCENTRATION,
+    COMBO_HIGH_LIFT_SHARE, COMBO_WINCON_SHARE, CONTROL_CONTROL_DENSITY, CONTROL_PACE_MAX,
+    DISRUPTION_DISCARD_SHARE, DISRUPTIVE_OPS, PACE_LORE_PER_COST_NORM, PACE_MEDIAN,
+    RAMP_ACCEL_SHARE, RAMP_MEAN_COST_MIN, SYNERGY_HIGH_LIFT, WINCON_CHARACTER_LORE_MIN,
 };
 pub use vocab::{CardVocabulary, VocabularyError, VOCAB_SCHEMA_VERSION};
 

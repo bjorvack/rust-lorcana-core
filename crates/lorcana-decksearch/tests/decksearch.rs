@@ -1,0 +1,411 @@
+//! The MAP-Elites deck-search behavior (openspec
+//! `add-search-and-deck-methodology`, capability `deck-map-elites`):
+//! mutations always emit legality-valid decks, archive cells keep their
+//! best and distinct cells coexist, the search is deterministic per
+//! seed, and exported elites pass `TurnMachine::setup`.
+
+#![expect(clippy::expect_used, reason = "test fixtures unwrap setup values")]
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use lorcana_cards::legality::{FormatRules, FormatSnapshot, LegalityStatus};
+use lorcana_cards::loader;
+use lorcana_cards::registry::{CardRegistry, Strictness};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, Ink};
+use lorcana_core::state::id::PlayerId;
+use lorcana_core::state::rng::DeterministicRng;
+use lorcana_core::state::Player;
+use lorcana_core::turn::TurnMachine;
+use lorcana_decksearch::descriptors::ArchiveKey;
+use lorcana_decksearch::load;
+use lorcana_decksearch::{
+    evaluate, run as run_search, Archive, Cell, CellMetadata, FitnessConfig, FitnessScore, Genome,
+    MutationOutcome, Mutator, OpponentSuite, SearchConfig, SearchOutcome, CURVE_BANDS,
+    MUTATION_KINDS, PACE_BANDS,
+};
+use lorcana_encoding::{classify, deck_measures, StrategyLabel};
+
+fn repo_root() -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+fn cards_dir() -> PathBuf {
+    repo_root().join("cards")
+}
+
+/// The committed Set-1/Set-2 catalog, built strictly (the training
+/// runner's pattern).
+fn registry() -> CardRegistry {
+    let dir = cards_dir();
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("cards dir").flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("ron") {
+            continue;
+        }
+        let file = loader::load_card_file(&path).expect("card file parses");
+        files.push((path, file));
+    }
+    let mut manifests = Vec::new();
+    let mut printings_files = Vec::new();
+    for set in [1, 2] {
+        let manifest_path = dir.join("sets").join(format!("set-{set}.ron"));
+        if manifest_path.exists() {
+            let manifest = loader::load_set_manifest(&manifest_path).expect("manifest");
+            manifests.push((manifest_path, manifest));
+            let printings_path = dir.join("sets").join(format!("set-{set}-printings.ron"));
+            let printings = loader::load_printings_file(&printings_path).expect("printings");
+            printings_files.push((printings_path, printings));
+        }
+    }
+    CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict)
+        .expect("catalog builds")
+}
+
+/// The committed infinity snapshot.
+fn snapshot() -> FormatSnapshot {
+    FormatSnapshot::load(&repo_root().join("fixtures").join("formats").join("infinity.ron"))
+        .expect("snapshot loads")
+}
+
+/// A deterministic legality-valid seed deck: 15 single-ink
+/// Amber/Sapphire definitions, 4 copies each, validated through
+/// `FormatRules`.
+fn seed_deck(registry: &CardRegistry, snapshot: &FormatSnapshot) -> Genome {
+    let mut counts: BTreeMap<CardDefinitionId, u32> = BTreeMap::new();
+    for definition in registry.definitions() {
+        if counts.len() == 15 {
+            break;
+        }
+        let in_inks =
+            definition.inks.as_slice().iter().all(|ink| matches!(ink, Ink::Amber | Ink::Sapphire));
+        if !in_inks || snapshot.status(&definition.id) != Some(LegalityStatus::Legal) {
+            continue;
+        }
+        counts.insert(definition.id.clone(), 4);
+    }
+    let genome = Genome::new(counts);
+    let definitions: BTreeMap<CardDefinitionId, CardDefinition> = registry
+        .definitions()
+        .map(|definition| (definition.id.clone(), definition.clone()))
+        .collect();
+    let deck = genome.to_deck_list(&definitions);
+    FormatRules::standard().validate(snapshot, registry, &deck).expect("the seed deck is legal");
+    genome
+}
+
+/// A heuristic-only fitness setup: the tests' fast path.
+struct TestContext {
+    registry: CardRegistry,
+    snapshot: FormatSnapshot,
+    suite: OpponentSuite,
+    players: Vec<Player>,
+    definitions: Vec<CardDefinition>,
+    reference_deck: Vec<CardDefinitionId>,
+}
+
+/// The fitness reference deck: four copies each of the registry's vanilla
+/// definitions, characters first, to 60 (the runner's rule).
+fn reference_deck(registry: &CardRegistry) -> Vec<CardDefinitionId> {
+    let mut vanilla: Vec<&CardDefinition> = registry
+        .definitions()
+        .filter(|definition| {
+            definition.abilities.is_empty()
+                && definition.effects.is_empty()
+                && definition.keywords.is_empty()
+                && definition.play_options.is_empty()
+        })
+        .collect();
+    vanilla.sort_by(|left, right| left.id.cmp(&right.id));
+    let mut deck = Vec::with_capacity(60);
+    for definition in vanilla {
+        for _ in 0..4 {
+            if deck.len() >= 60 {
+                break;
+            }
+            deck.push(definition.id.clone());
+        }
+    }
+    deck
+}
+
+fn context() -> TestContext {
+    let registry = registry();
+    let suite = OpponentSuite::heuristic_only();
+    let reference = reference_deck(&registry);
+    let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
+    TestContext {
+        registry,
+        snapshot: snapshot(),
+        suite,
+        players: vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))],
+        definitions,
+        reference_deck: reference,
+    }
+}
+
+/// Runs a tiny deterministic search (heuristic-only suite, few games).
+fn tiny_search(context: &TestContext, seed: u64) -> SearchOutcome {
+    let init = vec![seed_deck(&context.registry, &context.snapshot)];
+    let config = SearchConfig {
+        seed,
+        generations: 1,
+        population: 3,
+        games_per_opponent: 1,
+        threads: 2,
+        ..SearchConfig::default()
+    };
+    run_search(
+        &config,
+        &init,
+        &context.registry,
+        &context.snapshot,
+        &context.suite,
+        &context.reference_deck,
+        &context.players,
+        &context.definitions,
+        None,
+    )
+    .expect("the tiny search runs")
+}
+
+#[test]
+fn mutations_always_emit_legality_valid_decks() {
+    let context = context();
+    let mutator = Mutator::new(&context.registry, &context.snapshot);
+    let mut rng = DeterministicRng::new(7);
+    let parent = seed_deck(&context.registry, &context.snapshot);
+    let definitions: BTreeMap<CardDefinitionId, CardDefinition> = context
+        .registry
+        .definitions()
+        .map(|definition| (definition.id.clone(), definition.clone()))
+        .collect();
+
+    let mut applied = 0usize;
+    let mut skipped = 0usize;
+    for round in 0..120 {
+        let kind = MUTATION_KINDS[round % MUTATION_KINDS.len()];
+        match mutator.mutate(&mut rng, kind, &parent) {
+            MutationOutcome::Applied { genome, .. } => {
+                applied += 1;
+                let deck = genome.to_deck_list(&definitions);
+                let diagnostics =
+                    FormatRules::standard().validate(&context.snapshot, &context.registry, &deck);
+                assert!(diagnostics.is_ok(), "{kind:?} emitted an illegal deck: {diagnostics:?}");
+            }
+            MutationOutcome::Skipped { kind, reason } => {
+                skipped += 1;
+                assert!(!reason.is_empty(), "{kind:?} skipped without a reason");
+            }
+        }
+    }
+    assert!(applied > 0, "a legal corpus should apply most mutations");
+    // Copy-weight adjust cannot repair from a one-entry parent (its two
+    // draws hit the same entry); every other kind applies here.
+    assert_eq!(skipped, 20, "only the copy-weight rounds skip on this parent");
+}
+
+#[test]
+fn archive_cells_keep_their_best_and_distinct_cells_coexist() {
+    let genome = Genome::from_pairs([(
+        CardDefinitionId::from_full_name("Beast \u{2013} Test").expect("id"),
+        60,
+    )]);
+    let other = Genome::from_pairs([(
+        CardDefinitionId::from_full_name("Filler \u{2013} Test").expect("id"),
+        60,
+    )]);
+    let key_a = ArchiveKey { pace: 0, control: 0, curve: 0 };
+    let key_b = ArchiveKey { pace: 0, control: 0, curve: 1 };
+    let mut archive = Archive::new((PACE_BANDS, 4, CURVE_BANDS));
+    let metadata = CellMetadata { inks: Vec::new(), strategy: StrategyLabel::Midrange };
+
+    // The high-fitness genome enters cell A; a lower-fitness genome in a
+    // different cell coexists; a lower-fitness genome in cell A does not
+    // replace the elite; a strictly better genome does.
+    assert!(archive.record(Cell {
+        key: key_a,
+        genome: genome.clone(),
+        fitness: 0.6,
+        games: 2,
+        generation: 0,
+        metadata: metadata.clone(),
+    }));
+    assert!(archive.record(Cell {
+        key: key_b,
+        genome: other.clone(),
+        fitness: 0.3,
+        games: 2,
+        generation: 0,
+        metadata: metadata.clone(),
+    }));
+    assert!(!archive.record(Cell {
+        key: key_a,
+        genome: other,
+        fitness: 0.4,
+        games: 2,
+        generation: 1,
+        metadata: metadata.clone(),
+    }));
+    assert!(archive.record(Cell {
+        key: key_a,
+        genome,
+        fitness: 0.9,
+        games: 2,
+        generation: 2,
+        metadata,
+    }));
+
+    assert_eq!(archive.occupied_len(), 2, "distinct cells coexist");
+    assert_eq!(archive.cell(&key_a).expect("cell a").fitness, 0.9);
+    assert_eq!(archive.cell(&key_b).expect("cell b").fitness, 0.3);
+}
+
+#[test]
+fn search_is_deterministic_per_seed() {
+    let context = context();
+    let first = tiny_search(&context, 11);
+    let second = tiny_search(&context, 11);
+    assert_eq!(first.archive.occupied_len(), second.archive.occupied_len());
+    for (left, right) in first.archive.occupied().zip(second.archive.occupied()) {
+        assert_eq!(left.key, right.key);
+        assert_eq!(left.genome, right.genome);
+        assert_eq!(left.fitness, right.fitness);
+        assert_eq!(left.metadata, right.metadata);
+    }
+    assert_eq!(first.evaluations, second.evaluations);
+    assert_eq!(first.mutations_skipped, second.mutations_skipped);
+    // The cells record the backing game count, not the per-opponent
+    // budget: one opponent, one mirrored pair.
+    for cell in first.archive.occupied() {
+        assert_eq!(cell.games, 2, "cell games must equal the fitness set");
+    }
+}
+
+#[test]
+fn a_different_seed_searches_differently() {
+    let context = context();
+    let first = tiny_search(&context, 11);
+    let second = tiny_search(&context, 12);
+    let different = first
+        .archive
+        .occupied()
+        .zip(second.archive.occupied())
+        .any(|(left, right)| left.genome != right.genome);
+    assert!(different, "different seeds should draw different mutations");
+}
+
+#[test]
+fn exported_elites_pass_setup_and_play_to_a_result() {
+    let context = context();
+    let outcome = tiny_search(&context, 11);
+    assert!(outcome.archive.occupied_len() > 0, "the tiny search fills cells");
+
+    let cell = outcome.archive.occupied().next().expect("the tiny search fills cells");
+    let deck = cell.genome.decklist();
+    let mut decks = BTreeMap::new();
+    decks.insert(PlayerId::new(1), deck.clone());
+    decks.insert(PlayerId::new(2), deck);
+    // Setup accepts the elite (this is the export's contract).
+    let machine =
+        TurnMachine::setup(1, &context.players, context.definitions.iter().cloned(), &decks)
+            .expect("setup accepts the elite");
+    let _ = machine;
+
+    // The elite's decklist also drives a full episode to a result.
+    let mut first: Box<dyn lorcana_arena::Agent> = Box::new(lorcana_arena::HeuristicAgent::new());
+    let mut second: Box<dyn lorcana_arena::Agent> = Box::new(lorcana_arena::HeuristicAgent::new());
+    let mut seats: [&mut dyn lorcana_arena::Agent; 2] = [&mut *first, &mut *second];
+    let record = lorcana_arena::run(
+        1,
+        &context.players,
+        context.definitions.iter().cloned(),
+        &decks,
+        &mut seats,
+        &lorcana_arena::EpisodeConfig::default(),
+    )
+    .expect("the episode runs");
+    assert!(record.result.winner == PlayerId::new(1) || record.result.winner == PlayerId::new(2));
+}
+
+#[test]
+fn fitness_is_deterministic_per_seed_and_genome() {
+    let context = context();
+    let genome = seed_deck(&context.registry, &context.snapshot);
+    let config = FitnessConfig { games_per_opponent: 1, threads: 2 };
+    let first = evaluate(
+        &genome,
+        5,
+        &context.suite,
+        &context.reference_deck,
+        &context.players,
+        &context.definitions,
+        &config,
+    )
+    .expect("fitness runs");
+    let second = evaluate(
+        &genome,
+        5,
+        &context.suite,
+        &context.reference_deck,
+        &context.players,
+        &context.definitions,
+        &config,
+    )
+    .expect("fitness runs");
+    assert_eq!(first, second);
+    assert_eq!(first.games, 2, "one mirrored pair per opponent");
+    let _ = FitnessScore { wins: first.wins, games: first.games };
+}
+
+#[test]
+fn the_classifier_labels_anchor_like_decks_deterministically() {
+    // The classifier is the archive's metadata source; a deck's label is
+    // stable and the label set is closed.
+    let context = context();
+    let genome = seed_deck(&context.registry, &context.snapshot);
+    let measures = deck_measures(genome.counts().iter().filter_map(|(id, count)| {
+        context.registry.definition(id).map(|definition| (definition, *count))
+    }));
+    let first = classify(&measures, None);
+    let second = classify(&measures, None);
+    assert_eq!(first, second);
+    assert!(StrategyLabel::all().contains(&first));
+}
+
+#[test]
+fn synergy_shaping_is_absent_neutral_and_hash_checked() {
+    // Absent file: silent neutrality.
+    let absent = load(std::path::Path::new("fixtures/synergy/does-not-exist.json"))
+        .expect("absent never errors");
+    assert_eq!(absent, lorcana_decksearch::LoadOutcome::Absent);
+
+    // A present artifact with high-lift pairs shapes fitness.
+    let shaped = load(&repo_root().join("fixtures").join("synergy").join("pairs.json"))
+        .expect("the committed artifact loads");
+    let pairs = match shaped {
+        lorcana_decksearch::LoadOutcome::Shaped(shaping) => shaping,
+        other => panic!("expected Shaped, got {other:?}"),
+    };
+    // The committed corpus's top pairs sit at lift 1.5, the high-lift
+    // threshold, so shaping carries them.
+    assert!(pairs.high_lift_pair_count() > 0, "the committed artifact has high-lift pairs");
+
+    // A tampered artifact (a lifted count) fails the content hash.
+    let mut artifact: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(repo_root().join("fixtures/synergy/pairs.json"))
+            .expect("artifact"),
+    )
+    .expect("parses");
+    artifact["corpus"]["decks_mined"] = serde_json::json!(99);
+    let tampered_path = std::env::temp_dir().join("decksearch-tampered-pairs.json");
+    std::fs::write(&tampered_path, serde_json::to_string(&artifact).expect("serialize"))
+        .expect("tampered artifact");
+    let outcome = load(&tampered_path).expect("tampered never errors");
+    assert!(
+        matches!(outcome, lorcana_decksearch::LoadOutcome::Unusable(_)),
+        "a tampered artifact must not shape fitness"
+    );
+    std::fs::remove_file(&tampered_path).expect("cleanup");
+}

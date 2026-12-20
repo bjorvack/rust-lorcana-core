@@ -489,6 +489,91 @@ for a given corpus; a re-run over an unchanged cache is byte-identical.
   does not represent — the known limitation of a structural graph
   against real human deckbuilding.
 
+## MAP-Elites deck search (add-search-and-deck-methodology)
+
+`crates/lorcana-decksearch` evolves legality-valid decks across a grid of
+behavioral descriptors (design D6's 2026-12-18 behavioral-first
+revision): pace / aggression proxy, control density, and curve position,
+each banded into 4 equal-width intervals (64 cells). The descriptors are
+computed from typed card features through the strategy classifier's
+measures in `lorcana-encoding` — composition-based, rotation-proof; ink
+pair and strategy label ride on cells as *metadata*, never keys.
+
+- **Fitness**: win rate over a fixed-budget mirrored game set against the
+  *fitness-opponent suite* (the reference heuristic plus the tunable
+  profiles from `fixtures/strategies/`; named a suite, never a pool, to
+  avoid colliding with the training lever's snapshot pool). The genome's
+  seat is piloted by the reference heuristic; every opponent pilots the
+  deterministic vanilla reference deck (four copies each of the
+  registry's vanilla definitions, characters first, to 60). Game seeds
+  derive from (run seed, genome hash, opponent, game index), so fitness
+  is a pure function of those and independent of thread count.
+- **Mutations** (the taxonomy, all repaired through `FormatRules` +
+  the infinity snapshot with bounded propose-validate-retry): add random,
+  remove (topped back up — a bare removal below 60 can never validate),
+  same-cost-band swap, curve shift, ink swap, copy-weight adjust.
+  Exhaustion is reported as a skip; no illegal deck is ever emitted
+  (property-tested).
+- **Init population**: the anchors corpus (`fixtures/eval-anchors/`)
+  when present, then basin-stratified random decks (one biased draw per
+  strategy basin) to the population target — design D6's "seed every
+  basin".
+- **Strategy classifier** (design D6's 2026-12-18 note, task 5.6): an
+  ordered rule cascade over the behavioral measures — combo (win-con
+  concentration, plus a high-lift-share clause when synergy priors
+  exist) → disruption (discard share) → control (density high, pace
+  low) → aggro (pace high, curve low) → ramp (accel share high, curve
+  high) → tempo/midrange (residual, split at the standing pace median).
+  Thresholds are hand-documented public constants in
+  `lorcana-encoding/src/strategy.rs`, deterministic per decklist,
+  wasm-clean, and each rule is test-pinned on a constructed profile.
+  Threshold calibration against the human-labeled anchors is queued
+  until the corpus grows past its current trust floor of 3 decks.
+
+### First-search record (2026-12-19, task 5.5)
+
+`target/release/lorcana-decksearch --generations 6 --population 12
+--budget 2 --threads 4 --seed 2026 --out runs/decksearch-1` (release,
+`taskpolicy -b`; wall ~30 min under background QoS). Configuration: 7
+fitness opponents (heuristic + the six `fixtures/strategies/` profiles) ×
+2 mirrored games per opponent = 28 games per genome; synergy shaping on
+(the committed pairs.json, 27 high-lift pairs). Init population: the 3
+anchors plus basin-stratified random decks to 12; 6 generations × 12
+mutation children → **84 evaluations, 0 skipped mutations** (every
+mutation repaired within the retry bound).
+
+**Archive spread: 9 of 64 cells occupied** — pace bands 3 of 4, control
+bands 3 of 4, curve bands 2 of 4 (curve bands 0 and 3 empty: every elite's
+mean ink cost lands in [2, 5)). D9's coarseness question reads as: three
+banded composition descriptors are *not* over-fine — a 12-deck population
+explores under a sixth of the grid, and the empty aggro/ramp/combo
+basins say the init biases need stronger pulls (or gameplay-measured
+descriptors) before the grid fills.
+
+| Cell (pace × control × curve) | Strategy | Fitness | Elite shape (top copies) |
+| --- | --- | --- | --- |
+| 2 × 0 × 1 | Tempo | **0.576** | Amethyst/Emerald, 23 distinct: Cruella ×4, Megara ×4, Olaf ×4, Tamatoa ×4 |
+| 1 × 2 × 1 | Disruption | 0.485 | Emerald/Steel, 17 distinct: A Whole New World ×4, Beast's Mirror ×4, Cheshire Cat ×4, Flynn ×4 |
+| 1 × 0 × 1 | Midrange | 0.255 | Amber/Emerald, 38 distinct: John Silver ×3, Simba ×3, Stampede ×3 |
+| 0 × 1 × 1 | Control | 0.255 | Sapphire/Steel, 43 distinct: Work Together ×4, Smash ×3 |
+| 0 × 1 × 2 | Control | 0.117 | Amethyst/Ruby, 21 distinct: Be Prepared ×4, Befuddle ×4, Dragon Fire ×4 |
+
+(4 more Midrange cells fill the grid's low-fitness floor, 0.107–0.255.)
+Fitness carries the synergy-shaping bonus, so the AWN+Flynn disruption
+elite's 0.485 includes up to +0.05 of shaping on top of its 28-game win
+rate. Every elite holds exactly 60–63 copies across ≤2 inks, exports in
+the anchors fixture's decklist shape, and passes `TurnMachine::setup`
+(tested); two consecutive runs produced identical archives
+(determinism-per-seed).
+
+The honest caveats: fitness games are heuristic-piloted (the genome seat's
+pilot is fixed), the opponent suite pilots the vanilla reference deck, and
+28 games per genome carry a ±~18-point confidence interval — these elites
+are a *spread* measurement, not a strength claim. Production runs (more
+generations, population, and budget; strategy-targeted search mode) are
+the next change's work, per design D8's scope boundary (no surrogate
+fitness until archive evaluations accumulate).
+
 ## Information-set MCTS (add-search-and-deck-methodology)
 
 `lorcana_arena::mcts::MctsAgent` is a **search agent with machine

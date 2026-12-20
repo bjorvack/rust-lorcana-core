@@ -143,6 +143,8 @@ fn best_checkpoint_promotion_follows_only_improvements() {
         promoted: false,
         anchor_win_rates: BTreeMap::new(),
         anchor_games: BTreeMap::new(),
+        anchor_strategies: BTreeMap::new(),
+        strategy_win_rates: BTreeMap::new(),
     };
 
     let dir = std::env::temp_dir().join("lorcana-best-tracker-test");

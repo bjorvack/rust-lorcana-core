@@ -4186,6 +4186,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lorcana-decksearch"
+version = "0.1.0"
+dependencies = [
+ "lorcana-arena",
+ "lorcana-cards",
+ "lorcana-core",
+ "lorcana-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lorcana-encoding"
 version = "0.1.0"
 dependencies = [

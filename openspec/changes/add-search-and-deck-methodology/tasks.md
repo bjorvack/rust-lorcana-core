@@ -29,12 +29,12 @@
 
 ## 5. MAP-Elites deck search
 
-- [ ] 5.1 Create `crates/lorcana-decksearch`: behavioral descriptors (pace/aggression proxy, control density, curve position — per design D6), archive grid with per-cell elites, fitness = fixed-budget win rate vs the configured fitness-opponent suite (tunable profiles + heuristic), seeded deterministic evaluation.
-- [ ] 5.2 Implement the mutation taxonomy (add, remove, same-band swap, curve shift, ink swap) with `FormatRules` repair and bounded retry; init population from the anchors corpus when present, else legal-random.
-- [ ] 5.3 Implement the CLI runner: `--generations --population --budget --archive <dims> --out <dir>`; exports the archive JSON and every elite as an arena-playable decklist; optional synergy shaping when `fixtures/synergy/pairs.json` is present.
-- [ ] 5.4 Tests: mutations always emit legality-valid decks (property test over a corpus of mutations); archive cells keep their best genome and distinct cells coexist; determinism per seed; exported elite decklists pass `TurnMachine::setup`.
-- [ ] 5.5 Run a first search (small generations × population under `taskpolicy -b`); record the archive spread and elite win rates in `docs/ai-arena.md`.
-- [ ] 5.6 Implement the strategy classifier in `lorcana-encoding` (ordered rule cascade over behavioral features → structural label; deterministic per decklist); add per-strategy breakdowns to the decksearch archive report and the eval report (requires the anchors change — anchor decks are the per-strategy corpus, and threshold calibration uses them); tests: deterministic labels per decklist, each cascade rule fires on a constructed profile, threshold defaults documented.
+- [x] 5.1 Create `crates/lorcana-decksearch`: behavioral descriptors (pace/aggression proxy, control density, curve position — per design D6), archive grid with per-cell elites, fitness = fixed-budget win rate vs the configured fitness-opponent suite (tunable profiles + heuristic), seeded deterministic evaluation.
+- [x] 5.2 Implement the mutation taxonomy (add, remove, same-band swap, curve shift, ink swap) with `FormatRules` repair and bounded retry; init population from the anchors corpus when present, else legal-random.
+- [x] 5.3 Implement the CLI runner: `--generations --population --budget --archive <dims> --out <dir>`; exports the archive JSON and every elite as an arena-playable decklist; optional synergy shaping when `fixtures/synergy/pairs.json` is present.
+- [x] 5.4 Tests: mutations always emit legality-valid decks (property test over a corpus of mutations); archive cells keep their best genome and distinct cells coexist; determinism per seed; exported elite decklists pass `TurnMachine::setup`.
+- [x] 5.5 Run a first search (small generations × population under `taskpolicy -b`); record the archive spread and elite win rates in `docs/ai-arena.md`.
+- [x] 5.6 Implement the strategy classifier in `lorcana-encoding` (ordered rule cascade over behavioral features → structural label; deterministic per decklist); add per-strategy breakdowns to the decksearch archive report and the eval report (requires the anchors change — anchor decks are the per-strategy corpus, and threshold calibration uses them); tests: deterministic labels per decklist, each cascade rule fires on a constructed profile, threshold defaults documented.
 
 ## 6. Documentation + final gates
 

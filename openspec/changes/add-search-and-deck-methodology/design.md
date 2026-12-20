@@ -231,3 +231,50 @@ interpretations the specs left open.
    behavior), and the head-to-head test builds the same lenient catalog
    so the test and the recorded rows play identical games; the other
    arena test fixtures keep the strict Set-1-only registry.
+
+## Implementation notes (2026-12-19, groups 4–5)
+
+Recorded during implementation; none narrow scope, all pin
+interpretations the specs left open.
+
+10. **Interaction graph (D7/4.1).** "The computed interaction graph" is
+    a coarse typed-feature reactivity graph computed from
+    `lorcana_encoding::definition_families`: play/discard triggers reach
+    any card, character-event triggers reach characters, `Singer`
+    reaches songs, `Support` reaches characters. Deliberately
+    conservative (it predicts archetype-level reactivity, not
+    named-card references); the overlap summary exists to make its
+    coverage against real human decks measurable.
+11. **Remove-mutation repair (D6/5.2).** A bare removal below the
+    deck-size minimum can never validate, so `remove` repairs by topping
+    the deck back up with a random legal card after removing one copy —
+    the same propose-validate-retry contract, and the deck size stays
+    legal by construction.
+12. **Fitness pilots (D6/5.1).** The genome seat is piloted by the
+    reference heuristic; each fitness-opponent suite member pilots the
+    deterministic vanilla reference deck (4 copies each of the
+    registry's vanilla definitions, characters first, to 60). D6 left
+    the pilots unspecified; a fixed genome-side pilot keeps fitness a
+    pure function of (run seed, genome, suite, budget).
+13. **Archive grid (D6/5.1).** The v1 grid is 4 × 4 × 4 equal-width
+    bands: pace and control density over `[0, 1]`, curve position over
+    mean ink cost `[0, 8]` (`--archive` accepts band counts; the
+    defaults are the constants in `descriptors.rs`). D9's
+    coarseness question is answered by the first search's recorded
+    spread.
+14. **Eval-report breakdown (5.6).** The eval report
+    (`lorcana-nn::eval::EvalReport`) gains `anchor_strategies` and
+    games-weighted `strategy_win_rates` per label, both
+    skip-serialized when absent so historic report shapes are
+    unchanged. Threshold calibration against human-labeled anchors is
+    queued until the corpus grows past 3 decks (the anchors' recorded
+    trust floor).
+15. **Pre-existing trainer-test flake (observation, not this change's
+    code).** `lorcana-nn`'s `weight_sync_changes_behavior_and_stays_
+    deterministic_per_seed` failed once during the 5.x gates — and was
+    reproduced failing on clean `main` (stashed worktree), then passed
+    3/3 on re-runs. The assertion that one PPO iteration changes some
+    sampled decision depends on the Flex backend's per-process init
+    draw, which `docs/ai-arena.md` already records as not reproducible
+    across processes. Left untouched (D8: no training-loop changes);
+    flagged for the training-loop change to harden.
