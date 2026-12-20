@@ -239,6 +239,14 @@ requirement.
   checkpoint/resume is exact) whenever the machine is needed for heavy
   work.
 - The first gate run targets G2 on the 200-game mirrored corpus.
+- Fleet routing (add-compute-fleet): production-length runs dispatch
+  through the experiments workflow
+  (`.github/workflows/experiments.yml`) to a labeled runner instead of
+  hand-launching on the interactive MacBook — decksearch chunks and MCTS
+  budget rows to the `desktop` role, small sweeps and anchor-eval
+  refreshes to the `nas` role. Training runs stay hand-launched for now
+  (the runner is resumable; a training job type is not warranted until a
+  training workflow exists). See the compute fleet section below.
 
 ## Gate record — first full batch (2026-12-18, task 6.2/6.3)
 
@@ -677,3 +685,143 @@ exported model (`public/models/trained.bpk`) only when a player seats the
 trained agent, with a visible download indicator. The model is served
 gzipped (~10.6 MB) from the same Pages origin. Revisit if burn's wasm
 output shrinks in a future version.
+
+## Compute fleet (add-compute-fleet)
+
+The fleet routes long jobs off the interactive machine through one
+parameterized dispatch workflow (design D1/D2). The runners are GitHub
+self-hosted, labeled by role; a job requests a role's label and
+`.github/workflows/experiments.yml` routes accordingly. Cross-machine
+results are trusted without ceremony because fitness and evaluation are
+deterministic per seed (the determinism contract above) and any
+fleet-produced strength claim promotes through the SPRT comparison
+(design D5) — no trust in wall-clock anecdotes. Security posture,
+accepted for a personal single-user repo (design D1): a self-hosted
+runner executes workflow code on the host, which is the standard
+personal-fleet setup on a private repo whose only committer is the
+owner.
+
+### The fleet
+
+| Node | Hardware | Label | Role |
+| --- | --- | --- | --- |
+| Windows desktop | Ryzen 5 5600, 32 GB, RX 6800XT | `desktop` | sustained work: production decksearch, MCTS budget rows, the Vulkan spike; training runs hand-launched here until a training job type exists |
+| UGREEN NAS | Intel N100 (4 cores), existing Docker stack | `nas` | patient queue: synergy re-mining, small sweeps, anchor-eval refreshes; CPU-capped container so it never starves the NAS's other duties |
+| MacBook | Apple Silicon | — (interactive) | development, evals, the standing gate runs; no runner |
+| GitHub Actions ubuntu-latest | hosted | — | the CI gates (`ci.yml`) and the experiments workflow's runner guard |
+
+Measured throughput per node fills in as fleet runs accumulate (the
+benchmark record above carries the MacBook numbers; task 4.2).
+
+### Setup runbook — Windows desktop (label `desktop`)
+
+1. **Prerequisites**: Git for Windows (it also provides the bash shell
+   the workflow's steps run under), Rust via rustup (`stable`,
+   default profile), then a fresh clone of the repository.
+2. **Register the runner**: GitHub → repository Settings → Actions →
+   Runners → New self-hosted runner → Windows x64. Download and extract
+   `actions/runner`, then from the extracted directory:
+
+   ```powershell
+   ./config.cmd --url https://github.com/bjorvack/rust-lorcana-core --token <TOKEN> --labels desktop
+   ```
+
+   The registration token is minted in that same settings page (or via
+   `POST /repos/{owner}/{repo}/actions/runners/registration-token`) and
+   expires after about an hour — mint it at registration time. The
+   `--labels desktop` flag is what routes the experiments workflow here
+   (the runner also carries the built-in `self-hosted` label).
+3. **Service vs manual start (design D6, decided at install)**:
+   `./run.cmd` runs the runner for the current session only — right for
+   the first bring-up and the trivial-dispatch verification;
+   `./svc install` (or `./config.cmd --runasservice` at registration)
+   registers a Windows service that auto-starts on boot and runs without
+   anyone logged in — right once the overnight queue is trusted. The
+   D6 decision (manual vs service) is recorded here when task 1.1
+   completes the install.
+4. **Verify**: the runner shows Idle in Settings → Actions → Runners;
+   then dispatch the experiments workflow with `runner_label = desktop`
+   and the cheapest job (a small `sprt-compare`, a few games).
+
+### Setup runbook — NAS (label `nas`, Docker, CPU-capped)
+
+The NAS already runs a Docker stack, so the runner ships as one more
+container (design D6): the runner image plus a thin layer with Rust (the
+repository self-contains everything else — clone and build happen in the
+job).
+
+1. **Runner image**: derive from `myoung34/github-runner:latest`
+   (Debian + the actions runner) and add rustup:
+
+   ```dockerfile
+   FROM myoung34/github-runner:latest
+   RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+     | sh -s -- -y --default-toolchain stable --profile minimal
+   ENV PATH="/home/runner/.cargo/bin:${PATH}"
+   ```
+
+2. **Registration + CPU cap** (docker compose):
+
+   ```yaml
+   services:
+     runner:
+       build: .
+       restart: unless-stopped
+       environment:
+         REPO_URL: https://github.com/bjorvack/rust-lorcana-core
+         RUNNER_TOKEN: <TOKEN> # same minting path as the desktop's (expires ~1 h)
+         RUNNER_NAME: nas
+         RUNNER_LABELS: nas
+       # The patient queue shares the NAS with everything else it does:
+       # cap the container well under the four cores (design D1).
+       cpus: 2.0
+       mem_limit: 4g
+   ```
+
+   For unattended re-registration after token expiry, the image also
+   accepts an `ACCESS_TOKEN` (a fine-grained PAT with repository
+   Actions administration) instead of `RUNNER_TOKEN` — the human's call
+   which to run, the same open-questions pattern as design D6. The cap
+   sizes (`cpus`, `mem_limit`) are the human's final call too; the
+   workflow's `threads` input (0 = host default) exists so dispatches
+   can match whatever the cap is set to.
+3. **Verify**: the same trivial dispatch with `runner_label = nas`, and
+   confirm the cap holds (`docker stats`) while the job builds.
+
+### The experiments workflow
+
+Dispatched from the Actions tab (the file must be on the default
+branch). One job type per dispatch, routed to the chosen runner label.
+Behavior worth knowing:
+
+- **Guard**: a first job checks the repo's runner list and fails cleanly
+  with a pointer to these runbooks when no online runner carries the
+  label — a dispatch never queues silently forever.
+- **Concurrency**: one queue per runner label. Two dispatches aimed at
+  the same machine run back-to-back (deliberately *not*
+  cancel-in-progress — a six-hour decksearch chunk must survive a stray
+  dispatch).
+- **Results**: every job uploads a
+  `results-<job_type>-run<id>` artifact and commits the result JSONs
+  plus an `inputs.json` provenance record to the `runs` results branch
+  (bot commit, `[skip ci]`), one directory per run — the archive history
+  lives in git (design D2).
+
+Inputs and their per-job-type interpretation:
+
+| Input | anchor-eval | sprt-compare | decksearch | mcts-rows |
+| --- | --- | --- | --- | --- |
+| `seed` | eval seed | series seed | search seed | row seeds |
+| `games` | games per anchor (mirrored → ×2) | max games | — | games per row |
+| `budget` | — | — | fitness games per opponent | — |
+| `generations` / `population` | — | — | search shape | — |
+| `threads` | — | — | worker cap (0 = host default) | — |
+| `agent_a` / `agent_b` | — | the two agent specs | — | fixed `mcts:<budget>` vs `heuristic`, unmirrored (the budget-strength methodology above) |
+| `elo0` / `elo1` | — | SPRT bounds (error rates fixed at 0.05) | — | — |
+| `mcts_budgets` | — | — | — | comma-separated simulations/decision, one compare row each |
+| `checkpoint_path` / `checkpoint_run_id` / `checkpoint_artifact` | checkpoint source — a host path, or a previous run's artifact (default name `checkpoint` holding `model.bpk`); gitignored per D6 | — | — | — |
+| `init_archive_run_id` | — | — | warm-start chunk from a previous decksearch run's results artifact (design D3; requires the `--init-archive` flag from task 3.1) | — |
+
+SPRT jobs follow the usage rules documented above (pass/fail decisions,
+Elo only within one corpus); the fleet's promotion path is the same SPRT
+comparison as everything else (design D5).
