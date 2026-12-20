@@ -664,10 +664,16 @@ web client can offer it next to the heuristic. The pieces:
 
 ### Measured client bundle cost
 
-Measured with the pinned toolchain (wasm-opt release build): the client's
-`lorcana_wasm_bg.wasm` grew from 2,033,513 bytes to 4,105,905 bytes
-(+2,072,392, ~102%) when `lorcana-nn` and its burn Flex backend joined the
-facade. Gzip compression (the Pages delivery path) takes the same artifact
-from 616,690 to ~1.2 MB. Recorded as accepted for v1; the metal feature is
-irrelevant to wasm builds (burn gates backends by target), so no feature
-scoping was needed.
+Measured with the pinned toolchain (wasm-pack release, post-wasm-opt): the
+client's `lorcana_wasm_bg.wasm` grew from 2,070,009 bytes to 41,466,685
+bytes (~20×) when `lorcana-nn` and its burn Flex backend joined the facade;
+gzip takes the same artifact from ~0.6 MB to ~10.6 MB. The bulk is burn's
+Flex backend infrastructure, not the 556 KB model, and survives wasm-opt —
+feature-scoping (the original contingency) does not apply.
+
+**Accepted trade-off: the trained model ships as a lazy, optional download.**
+The main engine wasm stays at its current size; the client fetches the
+exported model (`public/models/trained.bpk`) only when a player seats the
+trained agent, with a visible download indicator. The model is served
+gzipped (~10.6 MB) from the same Pages origin. Revisit if burn's wasm
+output shrinks in a future version.
