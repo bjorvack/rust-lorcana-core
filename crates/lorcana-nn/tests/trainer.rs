@@ -1,6 +1,8 @@
 //! PPO-loop behavior: checkpoint/resume trajectory reproduction, weight
-//! sync determinism, and shape-correct minibatching under variable action
-//! counts (openspec `add-rl-training-loop`, capability `rl-training`).
+//! sync determinism, the SPRT promotion gate, the entropy-band halt, and
+//! shape-correct minibatching under variable action counts (openspec
+//! `add-rl-training-loop` and `harden-training-loop`, capability
+//! `rl-training`).
 
 #![expect(clippy::expect_used, reason = "test fixtures unwrap setup values")]
 
@@ -16,7 +18,8 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
-use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig, PpoTrainer};
+use lorcana_nn::trainer::{IncumbentBaseline, PromotionVerdict, TrainingError};
+use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig, PpoTrainer, RunCursor};
 
 fn cards_dir() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
@@ -142,16 +145,40 @@ fn a_resumed_run_continues_its_trajectory() {
     assert_eq!(continued.entropy, replayed.entropy, "entropy must reproduce");
 }
 
+/// One PPO iteration must move the policy's decision distribution, and
+/// sampling must stay deterministic per seed.
+///
+/// Root cause of the flake this test replaces (design D4 of the
+/// `harden-training-loop` change; design note 15 of
+/// `add-rl-training-loop`): the "before" side was a *second* fresh
+/// `init()` call, so the assertion "one PPO iteration changes a sampled
+/// decision" depended on Flex's per-process init draw — a lucky draw
+/// sampled identical indices and the test failed roughly once in a
+/// while. The engine was never implicated. The test now compares the
+/// trainer's *own* pre-iteration weights against its post-iteration
+/// weights and asserts the distribution moved: either the sampled choice
+/// differs or the same choice's log-probability does. One Adam step at
+/// the profile's learning rate moves weights by ~lr, far above the f32
+/// noise floor, so the init draw no longer reaches the property under
+/// test (resume reproducibility, which the determinism half still pins).
 #[test]
 fn weight_sync_changes_behavior_and_stays_deterministic_per_seed() {
     let (players, definitions, decks) = episode_inputs();
     let config = test_config(202);
     let mut trainer = new_trainer(config.clone());
 
-    let (_, policy_before, table, encoder) = trainer_parts();
-    let driver_before = PolicyDriver::new(policy_before, table, &Device::flex());
+    // The trainer's own starting weights: the exact init draw training
+    // began from, not a second random one.
+    let driver_before = PolicyDriver::new(
+        trainer.driver.policy().clone(),
+        trainer.driver.table().clone(),
+        &Device::flex(),
+    );
 
     trainer.train_iteration(&players, &definitions, &decks).expect("training iteration");
+
+    // The encoder both drivers encode observations with.
+    let (_, _, _, encoder) = trainer_parts();
 
     // The same seed drives the same sampled sequence on the same weights
     // (determinism), and the updated weights changed the distribution
@@ -165,23 +192,25 @@ fn weight_sync_changes_behavior_and_stays_deterministic_per_seed() {
     )
     .expect("setup");
     let observation = environment.state();
-    let mut diverged = 0usize;
+    let mut moved = 0usize;
     let mut total = 0usize;
     for step in 0..12 {
         let before = driver_before.decide(&encoder, &observation, step, 9, false);
         let after = trainer.driver.decide(&encoder, &observation, step, 9, false);
         let again = trainer.driver.decide(&encoder, &observation, step, 9, false);
         assert_eq!(after.index, again.index, "sampling must be deterministic per seed");
-        diverged += usize::from(before.index != after.index);
+        // The update moved the distribution: either the sampled choice
+        // differs, or the same choice's log-probability does.
+        moved += usize::from(
+            before.index != after.index || (before.log_prob - after.log_prob).abs() > 1.0e-6,
+        );
         total += 1;
         if observation.legal.len() <= 1 {
             break;
         }
     }
     assert_eq!(total, 12);
-    // With a freshly initialized policy vs one PPO iteration, some
-    // sampled actions must differ.
-    assert!(diverged > 0, "weight sync changed no decision in {total}");
+    assert!(moved > 0, "one PPO iteration moved no decision distribution in {total}");
 }
 
 #[test]
@@ -299,5 +328,182 @@ fn a_malformed_snapshot_degrades_to_mirror() {
     assert!(
         trainer.last_transitions().iter().any(|t| t.actor == PlayerId::new(2)),
         "a malformed snapshot must fall back to mirror, never crash the worker"
+    );
+}
+
+/// The incumbent baseline the gate tests share: 50% over 200 games, so
+/// the H0/H1 pair is exactly the SPRT's default constants (elo0 = 0,
+/// elo1 = +25) with the hand-computed per-game LLRs.
+const GATE_BASELINE: IncumbentBaseline = IncumbentBaseline { rate: 0.5, games: 200 };
+
+#[test]
+fn a_decisively_better_challenger_promotes_through_accumulation() {
+    let mut trainer = new_trainer(test_config(601));
+
+    // A challenger at 60/40 over the incumbent's 50%: each evaluation
+    // contributes 60·0.0693692 − 40·0.0745424 ≈ +1.180 to the LLR, so
+    // the window holds twice and crosses the H1 bound (+2.944) on the
+    // third.
+    assert_eq!(
+        trainer.promotion_verdict(Some(GATE_BASELINE), 60, 40),
+        PromotionVerdict::Hold,
+        "one evaluation cannot prove +25 Elo"
+    );
+    assert_eq!(trainer.promotion_window().len(), 100);
+    assert_eq!(trainer.promotion_verdict(Some(GATE_BASELINE), 60, 40), PromotionVerdict::Hold);
+    assert_eq!(
+        trainer.promotion_verdict(Some(GATE_BASELINE), 60, 40),
+        PromotionVerdict::Promote,
+        "the accumulated window decides H1"
+    );
+    // The promotion starts the next window empty: the promoted
+    // evaluation's games established the new incumbent's floor.
+    assert_eq!(trainer.promotion_window(), []);
+}
+
+#[test]
+fn a_flat_challenger_never_promotes_and_h0_resets_the_window() {
+    let mut trainer = new_trainer(test_config(602));
+
+    // A challenger at exactly the incumbent's rate: 50/50 evaluations
+    // drift the LLR down (each loses −0.26 against the +25 Elo H1) until
+    // the H0 bound, and no evaluation may ever promote.
+    let mut rejects = 0usize;
+    for eval in 0..20 {
+        let verdict = trainer.promotion_verdict(Some(GATE_BASELINE), 50, 50);
+        assert_ne!(verdict, PromotionVerdict::Promote, "a flat challenger promoted at {eval}");
+        if verdict == PromotionVerdict::Reject {
+            rejects += 1;
+            assert!(trainer.promotion_window().is_empty(), "a decided H0 resets the window");
+        }
+    }
+    assert!(rejects > 0, "the flat sequence must reach the H0 bound within 20 evaluations");
+}
+
+#[test]
+fn the_first_evaluation_always_promotes() {
+    let mut trainer = new_trainer(test_config(603));
+
+    // No incumbent: even a winless evaluation promotes — the run's first
+    // measurement is the floor every later challenger must beat.
+    assert_eq!(trainer.promotion_verdict(None, 0, 200), PromotionVerdict::Promote);
+    assert_eq!(trainer.promotion_window(), []);
+}
+
+#[test]
+fn the_promotion_window_survives_a_resume() {
+    let mut trainer = new_trainer(test_config(604));
+    assert_eq!(trainer.promotion_verdict(Some(GATE_BASELINE), 60, 40), PromotionVerdict::Hold);
+    let dir = std::env::temp_dir().join("lorcana-promotion-window-resume");
+    let _ = std::fs::remove_dir_all(&dir);
+    trainer.checkpoint(&dir).expect("checkpoint");
+
+    let mut resumed = new_trainer(test_config(604));
+    resumed.resume(&dir).expect("resume");
+    assert_eq!(resumed.promotion_window().len(), 100, "the window persisted");
+    assert_eq!(resumed.iteration, 0);
+
+    // The continued window decides exactly when an unbroken run would:
+    // the second evaluation holds, the third crosses the H1 bound.
+    assert_eq!(resumed.promotion_verdict(Some(GATE_BASELINE), 60, 40), PromotionVerdict::Hold);
+    assert_eq!(resumed.promotion_verdict(Some(GATE_BASELINE), 60, 40), PromotionVerdict::Promote);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_pre_gate_cursor_without_a_window_still_loads() {
+    // Checkpoints written before the promotion gate existed carry no
+    // `promotion_window` field; serde's default keeps them loadable.
+    let text =
+        r#"RunCursor(iteration: 7, seed: 9, feature_schema_version: 1, vocab_sha256: "abc")"#;
+    let cursor: RunCursor = ron::from_str(text).expect("a pre-gate checkpoint parses");
+    assert_eq!(cursor.iteration, 7);
+    assert!(cursor.promotion_window.is_empty(), "the window defaults to empty");
+}
+
+#[test]
+fn a_sub_floor_entropy_halts_loudly_and_the_cursor_stays_pre_halt() {
+    let (players, definitions, decks) = episode_inputs();
+    // A floor no real entropy can reach: the halt path under test is
+    // deterministically sub-floor on any init draw.
+    let halt_config = PpoConfig { entropy_floor: Some(100.0), ..test_config(701) };
+    // The warm-up runs without a floor so iteration 0 completes and the
+    // checkpoint on disk is a completed-iteration state — exactly the
+    // pre-halt state a real run holds when the halt fires (the runner
+    // only checkpoints completed iterations).
+    let mut trainer = new_trainer(PpoConfig { entropy_floor: None, ..test_config(701) });
+    trainer.train_iteration(&players, &definitions, &decks).expect("warm-up iteration");
+    let dir = std::env::temp_dir().join("lorcana-entropy-halt");
+    let _ = std::fs::remove_dir_all(&dir);
+    trainer.checkpoint(&dir).expect("pre-halt checkpoint");
+
+    // The next iteration halts loudly, naming the iteration and values.
+    trainer.config.entropy_floor = Some(100.0);
+    let error = trainer
+        .train_iteration(&players, &definitions, &decks)
+        .expect_err("a sub-floor entropy halts the run");
+    let message = error.to_string();
+    let TrainingError::EntropyFloor { iteration, entropy, floor } = &error else {
+        panic!("the halt is an entropy-floor error: {error:?}");
+    };
+    assert_eq!(*iteration, 2, "the diagnostic names the offending iteration");
+    assert_eq!(*floor, 100.0);
+    assert!(*entropy < *floor);
+    assert!(message.contains("iteration 2"), "{message}");
+    assert!(message.contains("resume"), "{message}");
+    // The halt fired before the cursor advanced: the on-disk checkpoint
+    // stays the resume point.
+    assert_eq!(trainer.iteration, 1);
+
+    // Resuming the pre-halt checkpoint replays the offending iteration
+    // and halts at the same entropy — the halt is a deterministic
+    // function of the run's trajectory.
+    let mut resumed = new_trainer(halt_config);
+    resumed.resume(&dir).expect("resume");
+    assert_eq!(resumed.iteration, 1);
+    let replayed =
+        resumed.train_iteration(&players, &definitions, &decks).expect_err("the halt replays");
+    let TrainingError::EntropyFloor { entropy: replayed_entropy, .. } = replayed else {
+        panic!("the replayed halt is an entropy-floor error: {replayed:?}");
+    };
+    assert_eq!(*entropy, replayed_entropy, "the halt reproduces from the pre-halt checkpoint");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_healthy_iteration_never_trips_the_default_floor() {
+    let (players, definitions, decks) = episode_inputs();
+    // The default profile's floor rides in through `smoke`: a healthy
+    // iteration on the pinned seed must clear it.
+    let mut trainer = new_trainer(test_config(702));
+    let metrics = trainer.train_iteration(&players, &definitions, &decks).expect("no floor trip");
+    assert!(
+        metrics.entropy >= 0.25,
+        "the profile's entropy {:.3} must sit in the healthy band",
+        metrics.entropy
+    );
+}
+
+#[test]
+fn a_resumed_run_reports_its_true_position() {
+    let (players, definitions, decks) = episode_inputs();
+    let config = test_config(703);
+    let mut trainer = new_trainer(config.clone());
+    trainer.train_iteration(&players, &definitions, &decks).expect("warm-up iteration");
+    trainer.checkpoint(std::path::Path::new("/tmp/lorcana-resumed-position")).expect("checkpoint");
+
+    // The runner seeds its loop counter from the trainer's cursor
+    // (design D3), so the first progress report after a resume names a
+    // position past the restored iteration.
+    let cursor_iteration = trainer.iteration;
+    let mut resumed = new_trainer(config);
+    resumed.resume(std::path::Path::new("/tmp/lorcana-resumed-position")).expect("resume");
+    assert_eq!(resumed.iteration, cursor_iteration);
+    resumed.train_iteration(&players, &definitions, &decks).expect("continued iteration");
+    assert!(
+        resumed.iteration > cursor_iteration,
+        "the first report after the resume names {} > the cursor's {}",
+        resumed.iteration,
+        cursor_iteration
     );
 }

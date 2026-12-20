@@ -16,8 +16,16 @@
 //! — keeps the current policy, and only the learner's transitions enter
 //! the buffer. An empty, missing, or malformed pool degrades to mirror
 //! self-play.
+//!
+//! Two guardrails halt the run loudly instead of letting it wander
+//! (design D1/D2 of the `harden-training-loop` change): an iteration whose
+//! entropy falls below [`PpoConfig::entropy_floor`] aborts with the
+//! pre-halt checkpoint preserved, and checkpoint promotion is gated by an
+//! exact binomial SPRT over the accumulated vs-heuristic outcome window,
+//! which persists in the run cursor so a resume continues the window.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -27,7 +35,9 @@ use burn::optim::{AdamConfig, GradientsParams, ModuleOptimizer};
 use burn::prelude::*;
 
 use burn::rl::Environment as _;
-use lorcana_arena::{EpisodeConfig, EpisodeError};
+use lorcana_arena::{
+    win_rate_to_elo_diff, Decision, EpisodeConfig, EpisodeError, Outcome, Sprt, SprtConfig,
+};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::game::GameResult;
 use lorcana_core::state::id::PlayerId;
@@ -77,6 +87,21 @@ pub struct PpoConfig {
     /// The directory holding the snapshot opponent pool; `None` keeps
     /// pure mirror self-play. A missing or empty pool behaves the same.
     pub opponent_pool: Option<PathBuf>,
+    /// The entropy band's lower edge (design D2 of the
+    /// `harden-training-loop` change): when an iteration's mean entropy
+    /// falls below it, the trainer halts loudly with the pre-halt
+    /// checkpoint preserved, and resume-with-tuning is the recovery
+    /// path. `None` disables the halt. The default 0.25 sits under the
+    /// healthy 0.35–0.9 band observed across both training runs.
+    pub entropy_floor: Option<f32>,
+    /// The promotion SPRT's false-accept rate (design D1): the
+    /// probability of promoting a challenger that merely matches the
+    /// incumbent.
+    pub sprt_alpha: f64,
+    /// The promotion SPRT's false-reject rate (design D1): the
+    /// probability of never promoting a challenger that is +25 Elo
+    /// better than the incumbent.
+    pub sprt_beta: f64,
     /// Self-play episodes collected per iteration.
     pub episodes_per_iteration: usize,
     /// Parallel worker threads.
@@ -105,6 +130,9 @@ impl PpoConfig {
             target_kl: Some(0.05),
             snapshot_probability: 0.25,
             opponent_pool: None,
+            entropy_floor: Some(0.25),
+            sprt_alpha: 0.05,
+            sprt_beta: 0.05,
             episodes_per_iteration: 8,
             workers: 2,
             seed,
@@ -139,6 +167,48 @@ pub struct EpisodeOutput {
     pub final_lore: BTreeMap<PlayerId, u32>,
 }
 
+/// Why a training iteration aborted. Every variant is a loud halt: the
+/// on-disk checkpoint stays the pre-halt state, and a resume replays the
+/// offending iteration deterministically.
+#[derive(Debug)]
+pub enum TrainingError {
+    /// A worker episode failed.
+    Episode(EpisodeError),
+    /// An iteration's entropy fell below [`PpoConfig::entropy_floor`]
+    /// (design D2 of the `harden-training-loop` change).
+    EntropyFloor {
+        /// The one-based number of the offending iteration — the runner's
+        /// progress log names the same number.
+        iteration: usize,
+        /// The observed mean entropy.
+        entropy: f32,
+        /// The configured floor the entropy fell below.
+        floor: f32,
+    },
+}
+
+impl From<EpisodeError> for TrainingError {
+    fn from(error: EpisodeError) -> Self {
+        Self::Episode(error)
+    }
+}
+
+impl fmt::Display for TrainingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Episode(error) => write!(f, "{error}"),
+            Self::EntropyFloor { iteration, entropy, floor } => write!(
+                f,
+                "iteration {iteration}: entropy {entropy:.3} fell below the floor {floor:.3} — \
+                 halting before the policy drifts further; the last checkpoint is the pre-halt \
+                 state, so resume from it after raising `entropy_floor` or the entropy bonus"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for TrainingError {}
+
 /// The PPO trainer over one model, card table, and encoder.
 pub struct PpoTrainer {
     /// The run profile.
@@ -156,6 +226,11 @@ pub struct PpoTrainer {
     /// The transitions collected by the most recent iteration, after the
     /// learner-seat filter.
     last_transitions: Vec<TransitionRecord>,
+    /// The promotion window's outcome sequence (design D1 of the
+    /// `harden-training-loop` change): the vs-heuristic results
+    /// accumulated since the incumbent was set. Persisted in the run
+    /// cursor so a resume continues the window.
+    promotion_window: Vec<Outcome>,
 }
 
 /// Losses and statistics from one PPO update.
@@ -172,6 +247,31 @@ pub struct UpdateMetrics {
     /// How many minibatches were actually applied — fewer than the
     /// planned epochs × chunks count when the KL early-stop fired.
     pub minibatches: usize,
+}
+
+/// The incumbent's recorded vs-heuristic baseline, read from
+/// `best/best.json` (design D1 of the `harden-training-loop` change):
+/// the promotion gate's H0 rate and the game count behind it.
+#[derive(Clone, Copy, Debug)]
+pub struct IncumbentBaseline {
+    /// The incumbent's vs-heuristic win rate.
+    pub rate: f64,
+    /// The number of games the rate was measured over.
+    pub games: usize,
+}
+
+/// The promotion gate's verdict for one checkpoint evaluation (design D1
+/// of the `harden-training-loop` change).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PromotionVerdict {
+    /// The evaluation promotes: no incumbent existed (the run's first
+    /// evaluation) or the SPRT decided H1 for the challenger.
+    Promote,
+    /// The SPRT is undecided: the window keeps accumulating and the
+    /// incumbent stands.
+    Hold,
+    /// The SPRT decided H0: the window resets and the incumbent stands.
+    Reject,
 }
 
 impl PpoTrainer {
@@ -204,6 +304,7 @@ impl PpoTrainer {
             iteration: 0,
             last_metrics: None,
             last_transitions: Vec::new(),
+            promotion_window: Vec::new(),
         })
     }
 
@@ -244,13 +345,17 @@ impl PpoTrainer {
     ///
     /// # Errors
     ///
-    /// Returns [`EpisodeError`] when a worker episode fails loudly.
+    /// Returns [`TrainingError::Episode`] when a worker episode fails
+    /// loudly, or [`TrainingError::EntropyFloor`] when the iteration's
+    /// entropy falls below [`PpoConfig::entropy_floor`] — a loud halt
+    /// that fires before the cursor advances, so the on-disk checkpoint
+    /// stays the pre-halt state (design D2).
     pub fn train_iteration(
         &mut self,
         players: &[Player],
         definitions: &[CardDefinition],
         decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
-    ) -> Result<UpdateMetrics, EpisodeError> {
+    ) -> Result<UpdateMetrics, TrainingError> {
         let episodes = self.config.episodes_per_iteration;
         let workers = self.config.workers.min(episodes);
         let iteration = self.iteration;
@@ -346,9 +451,102 @@ impl PpoTrainer {
         }
         let targets = buffer.compute_gae(self.config.gamma, self.config.lambda, &bounds);
         let metrics = self.update(&buffer, &targets);
+        // The entropy-band halt fires before the cursor advances (design
+        // D2): the on-disk checkpoint stays the pre-halt state, and a
+        // resume replays this iteration deterministically — the same
+        // update reproduces the same sub-floor entropy and halts again.
+        if let Some(floor) = self.config.entropy_floor {
+            if metrics.entropy < floor {
+                return Err(TrainingError::EntropyFloor {
+                    iteration: self.iteration + 1,
+                    entropy: metrics.entropy,
+                    floor,
+                });
+            }
+        }
         self.iteration += 1;
         self.last_metrics = Some(metrics);
         Ok(metrics)
+    }
+
+    /// The promotion window's outcome sequence: the vs-heuristic results
+    /// accumulated since the incumbent was set (design D1). Empty after
+    /// a promotion (the challenger starts a fresh window as incumbent)
+    /// or a decided H0 (the window resets).
+    #[must_use]
+    pub fn promotion_window(&self) -> &[Outcome] {
+        &self.promotion_window
+    }
+
+    /// Records one checkpoint evaluation's vs-heuristic outcomes into
+    /// the promotion window and returns the promotion gate's verdict
+    /// (design D1 of the `harden-training-loop` change).
+    ///
+    /// The first evaluation of a run — `baseline` is `None`, no
+    /// incumbent exists — always promotes. Against an incumbent, the
+    /// window's outcomes drive an exact binomial SPRT whose H0 claims
+    /// the challenger plays at the incumbent's recorded rate (`elo0 = 0`
+    /// relative) and whose H1 claims +25 Elo over it, at the configured
+    /// [`PpoConfig::sprt_alpha`] / [`PpoConfig::sprt_beta`] error rates;
+    /// only an H1 decision promotes. A decided H0 resets the window with
+    /// the incumbent unchanged, so a later challenger starts fresh.
+    ///
+    /// `wins` and `losses` are the evaluation's vs-heuristic game
+    /// results; [`crate::eval::EvalReport::heuristic_game_counts`]
+    /// derives them from a report.
+    #[must_use]
+    pub fn promotion_verdict(
+        &mut self,
+        baseline: Option<IncumbentBaseline>,
+        wins: usize,
+        losses: usize,
+    ) -> PromotionVerdict {
+        let Some(baseline) = baseline else {
+            // No incumbent: the promoted evaluation starts the next
+            // window empty — its games established the new floor.
+            self.promotion_window.clear();
+            return PromotionVerdict::Promote;
+        };
+        self.promotion_window.extend(
+            std::iter::repeat(Outcome::Win)
+                .take(wins)
+                .chain(std::iter::repeat(Outcome::Loss).take(losses)),
+        );
+        // The recorded rate converts to an absolute Elo bound; an exact
+        // 0/1 rate clamps by half a game so the bound stays in the
+        // conversion's domain (the same clamp the series estimator
+        // documents). The decision is a pure function of the outcome
+        // sequence, so the persisted window replays to the same LLR.
+        let games = baseline.games.max(1);
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the game count converts to a float rate at the promotion boundary"
+        )]
+        let total = games as f64;
+        let rate = baseline.rate.clamp(0.5 / total, 1.0 - 0.5 / total);
+        let Some(elo0) = win_rate_to_elo_diff(rate) else {
+            // A non-finite recorded rate cannot anchor a hypothesis
+            // pair; hold the gate rather than guess a baseline.
+            return PromotionVerdict::Hold;
+        };
+        let mut sprt = Sprt::new(&SprtConfig {
+            alpha: self.config.sprt_alpha,
+            beta: self.config.sprt_beta,
+            elo0,
+            elo1: elo0 + PROMOTION_ELO_MARGIN,
+        });
+        sprt.replay(self.promotion_window.iter().copied());
+        match sprt.decision() {
+            Decision::H1 => {
+                self.promotion_window.clear();
+                PromotionVerdict::Promote
+            }
+            Decision::H0 => {
+                self.promotion_window.clear();
+                PromotionVerdict::Reject
+            }
+            Decision::Undecided => PromotionVerdict::Hold,
+        }
     }
 
     /// The clipped-surrogate PPO update over the collected buffer.
@@ -503,6 +701,7 @@ impl PpoTrainer {
             seed: self.config.seed,
             feature_schema_version: FEATURE_SCHEMA_VERSION,
             vocab_sha256: self.vocabulary().content_sha256().to_owned(),
+            promotion_window: self.promotion_window.clone(),
         };
         let text = ron::to_string(&cursor).map_err(|error| error.to_string())?;
         std::fs::write(dir.join("cursor.ron"), text).map_err(|error| error.to_string())?;
@@ -547,6 +746,7 @@ impl PpoTrainer {
         );
         self.optimizer = optimizer.load_record(record);
         self.iteration = cursor.iteration;
+        self.promotion_window = cursor.promotion_window;
         Ok(())
     }
 }
@@ -562,6 +762,13 @@ pub struct RunCursor {
     pub feature_schema_version: u32,
     /// The vocabulary hash the run's model is bound to.
     pub vocab_sha256: String,
+    /// The promotion window's outcome sequence (design D1 of the
+    /// `harden-training-loop` change): the vs-heuristic results
+    /// accumulated since the incumbent was set, so a resume continues
+    /// the window. Absent in checkpoints written before the gate
+    /// existed; those resume with an empty window.
+    #[serde(default)]
+    pub promotion_window: Vec<Outcome>,
 }
 
 /// Encodes one raw decision record into features.
@@ -677,6 +884,10 @@ fn run_episode(
     let final_lore = environment.state().view.lore.clone();
     Ok(EpisodeOutput { transitions, result, final_lore })
 }
+
+/// The Elo margin H1 claims over the incumbent's recorded rate (design
+/// D1 of the `harden-training-loop` change: `elo1 = +25` relative).
+const PROMOTION_ELO_MARGIN: f64 = 25.0;
 
 /// The split-mix streams for the per-episode opponent-pool draws,
 /// distinct from the decision-step stream (which counts steps from

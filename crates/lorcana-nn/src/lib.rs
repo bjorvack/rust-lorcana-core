@@ -36,8 +36,8 @@ pub use buffer::{AuxTarget, RolloutBuffer, TransitionRecord};
 pub use card_table::CardTable;
 pub use environment::{EpisodeEnvironment, EpisodeObservation};
 pub use eval::{
-    load_anchors, AnchorDeck, BestCheckpoint, BestTracker, EvalConfig, EvalReport, GateStates,
-    Opponent, PolicyAgent,
+    load_anchors, resolve_anchors, AnchorDeck, BestCheckpoint, BestTracker, EvalConfig, EvalReport,
+    GateStates, Opponent, PolicyAgent,
 };
 pub use features::{card_table_inputs, decision_batch, decisions_batch, ActionBatch, StateBatch};
 pub use model::{
@@ -45,4 +45,7 @@ pub use model::{
     HAND_DYN_WIDTH, MODIFIER_DYN_WIDTH, OBJECT_DYN_WIDTH, STATE_EMBED,
 };
 pub use policy::{PolicyDriver, SampledDecision};
-pub use trainer::{EpisodeOutput, PpoConfig, PpoTrainer, RunCursor, UpdateMetrics};
+pub use trainer::{
+    EpisodeOutput, IncumbentBaseline, PpoConfig, PpoTrainer, PromotionVerdict, RunCursor,
+    TrainingError, UpdateMetrics,
+};

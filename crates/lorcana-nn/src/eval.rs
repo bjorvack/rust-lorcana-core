@@ -157,6 +157,28 @@ pub fn load_anchors(dir: &Path, definitions: &[CardDefinition]) -> Result<Vec<An
     Ok(anchors)
 }
 
+/// Resolves the anchor corpus for a checkpoint evaluation: the runner's
+/// fast-cadence mode (`--no-anchors`, design D3 of the
+/// `harden-training-loop` change) skips the corpus entirely even when
+/// the committed directory exists; otherwise the directory's index
+/// loads, and an absent directory degrades to no anchors (the historic
+/// reference-agent-only corpus).
+///
+/// # Errors
+///
+/// Returns an error message when anchors are enabled and the corpus
+/// cannot be read or parsed.
+pub fn resolve_anchors(
+    dir: &Path,
+    include: bool,
+    definitions: &[CardDefinition],
+) -> Result<Vec<AnchorDeck>, String> {
+    if !include || !dir.exists() {
+        return Ok(Vec::new());
+    }
+    load_anchors(dir, definitions)
+}
+
 /// The evaluation profile.
 #[derive(Clone, Debug)]
 pub struct EvalConfig {
@@ -581,17 +603,33 @@ fn run_anchor_games(
 }
 
 impl EvalReport {
-    /// Whether this report improves on `best`: strictly higher
-    /// vs-heuristic win rate, ties broken by vs-random.
-    ///
-    /// # Panics
-    ///
-    /// Panics when either report lacks the `heuristic` or `random`
-    /// win-rate key; reports produced by [`evaluate`] always carry both.
+    /// The vs-heuristic game counts behind the report: `(wins, games)`.
+    /// The promotion gate accumulates them as an outcome sequence
+    /// (design D1 of the `harden-training-loop` change); the win count
+    /// round-trips exactly through the report's rate for corpus sizes an
+    /// evaluation produces. A report without heuristic games counts as
+    /// zero games.
     #[must_use]
-    pub fn beats(&self, best: &EvalReport) -> bool {
-        let key = |report: &Self| (report.win_rates["heuristic"], report.win_rates["random"]);
-        key(self) > key(best)
+    pub fn heuristic_game_counts(&self) -> (usize, usize) {
+        let games = self.games.get("heuristic").copied().unwrap_or(0);
+        if games == 0 {
+            return (0, 0);
+        }
+        let rate = self.win_rates.get("heuristic").copied().unwrap_or(0.0);
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the corpus size converts to a float rate at the reporting boundary"
+        )]
+        let total = games as f64;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the rounded product is a non-negative whole game count within the corpus size"
+        )]
+        let wins = (rate * total).round() as usize;
+        // A corrupt report's rate above 1 never inflates the count past
+        // the games actually played.
+        (wins.min(games), games)
     }
 }
 
@@ -605,17 +643,20 @@ pub struct BestCheckpoint {
     pub report: EvalReport,
 }
 
-/// Tracks the best evaluation seen so far — vs-heuristic win rate,
-/// ties broken by vs-random — so the runner can retain a second
-/// checkpoint under the run's `best/` directory. That directory doubles
-/// as the snapshot opponent pool for rollouts.
+/// Tracks the promoted best evaluation — the incumbent record under the
+/// run's `best/` directory, restored on resume — so the runner retains
+/// the checkpoint that leads the snapshot opponent pool for rollouts.
+/// The promotion *decision* is the trainer's SPRT gate
+/// ([`crate::trainer::PpoTrainer::promotion_verdict`], design D1 of the
+/// `harden-training-loop` change); this tracker owns the record and its
+/// `best.json` artifact.
 #[derive(Clone, Debug, Default)]
 pub struct BestTracker {
     best: Option<BestCheckpoint>,
 }
 
 impl BestTracker {
-    /// An empty tracker; the first evaluation is always promoted.
+    /// An empty tracker; the run's first promotion writes it.
     #[must_use]
     pub const fn new() -> Self {
         Self { best: None }
@@ -639,13 +680,6 @@ impl BestTracker {
         let best: BestCheckpoint = serde_json::from_str(&text)
             .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
         Ok(Some(Self { best: Some(best) }))
-    }
-
-    /// Whether `report` improves on the best recorded evaluation; the
-    /// first evaluation always does.
-    #[must_use]
-    pub fn should_promote(&self, report: &EvalReport) -> bool {
-        self.best.as_ref().map_or(true, |best| report.beats(&best.report))
     }
 
     /// Records a promoted evaluation and writes `best.json` under `dir`

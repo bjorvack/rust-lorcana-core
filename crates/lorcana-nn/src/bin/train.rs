@@ -15,8 +15,8 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
-use lorcana_nn::eval::{evaluate, load_anchors, BestTracker, EvalConfig, EvalReport};
-use lorcana_nn::trainer::PpoTrainer;
+use lorcana_nn::eval::{evaluate, resolve_anchors, BestTracker, EvalConfig, EvalReport};
+use lorcana_nn::trainer::{IncumbentBaseline, PpoTrainer, PromotionVerdict};
 use lorcana_nn::{CardTable, PlayPolicyConfig, PolicyDriver, PpoConfig};
 
 /// The per-seat training inputs one run needs.
@@ -42,9 +42,18 @@ struct Args {
     /// `<out>/best`.
     opponents_dir: Option<PathBuf>,
     snapshot_prob: f32,
+    /// `--no-anchors`: checkpoint evaluations skip the committed anchor
+    /// corpus (fast cadence, design D3 of the `harden-training-loop`
+    /// change). The default stays anchors-on.
+    no_anchors: bool,
 }
 
 fn parse_args() -> Result<Args, String> {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    parse_from(&arguments)
+}
+
+fn parse_from(arguments: &[String]) -> Result<Args, String> {
     let mut args = Args {
         iterations: 3_000,
         checkpoint_every: 100,
@@ -55,8 +64,8 @@ fn parse_args() -> Result<Args, String> {
         out: PathBuf::from("runs/day1"),
         opponents_dir: None,
         snapshot_prob: 0.25,
+        no_anchors: false,
     };
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
     let mut index = 0;
     while index < arguments.len() {
         let flag = arguments[index].as_str();
@@ -103,6 +112,10 @@ fn parse_args() -> Result<Args, String> {
             "--snapshot-prob" => {
                 args.snapshot_prob =
                     value(flag)?.parse().map_err(|_| "--snapshot-prob expects a number")?;
+                index += 1;
+            }
+            "--no-anchors" => {
+                args.no_anchors = true;
                 index += 1;
             }
             other => return Err(format!("unknown argument {other:?}")),
@@ -220,13 +233,10 @@ fn evaluate_checkpoint(
 ) -> Result<EvalReport, String> {
     let driver: &PolicyDriver = trainer.driver();
     // Anchors load from the committed fixtures directory when present
-    // (design D2); an absent or empty directory preserves the historic
-    // reference-agent-only corpus.
-    let anchors = if anchors_dir().exists() {
-        load_anchors(&anchors_dir(), definitions).map_err(|error| format!("anchors: {error}"))?
-    } else {
-        Vec::new()
-    };
+    // and not skipped with `--no-anchors` (design D3); a skipped or
+    // absent corpus preserves the historic reference-agent-only report.
+    let anchors = resolve_anchors(&anchors_dir(), !args.no_anchors, definitions)
+        .map_err(|error| format!("anchors: {error}"))?;
     let config = EvalConfig { games_per_opponent: args.eval_games, seed: args.seed, anchors };
     let report = evaluate(driver, trainer.encoder(), &config, None, players, definitions, decks)
         .map_err(|error| format!("eval: {error}"))?;
@@ -262,22 +272,46 @@ fn evaluate_checkpoint(
     Ok(report)
 }
 
-/// Retains the best checkpoint so far under `<out>/best/`: on a
-/// vs-heuristic improvement (ties broken by vs-random) the model
-/// checkpoint and its report join the snapshot pool for rollouts.
+/// Retains the promoted checkpoint under `<out>/best/`: the trainer's
+/// SPRT gate decides (design D1 of the `harden-training-loop` change) —
+/// a run's first evaluation promotes, later ones must drive the gate to
+/// H1 against the incumbent's recorded rate, and a decided H0 resets the
+/// promotion window with the incumbent standing. On a promotion the
+/// model checkpoint and its report join the snapshot pool for rollouts,
+/// and the run checkpoint rewrites so the cleared window persists for a
+/// resume.
 fn promote_best(
-    trainer: &PpoTrainer,
+    trainer: &mut PpoTrainer,
     best: &mut BestTracker,
     out: &Path,
     iteration: usize,
     report: &EvalReport,
 ) -> Result<(), String> {
-    if !best.should_promote(report) {
-        return Ok(());
+    let (wins, games) = report.heuristic_game_counts();
+    let baseline = best.best().map(|best| IncumbentBaseline {
+        rate: best.report.win_rates["heuristic"],
+        games: best.report.games["heuristic"],
+    });
+    match trainer.promotion_verdict(baseline, wins, games - wins) {
+        PromotionVerdict::Hold => {
+            println!(
+                "promotion gate: undecided after {} window games; the incumbent stands",
+                trainer.promotion_window().len()
+            );
+            return Ok(());
+        }
+        PromotionVerdict::Reject => {
+            println!("promotion gate: H0 — the incumbent stands, the window resets");
+            return Ok(());
+        }
+        PromotionVerdict::Promote => {}
     }
     let dir = out.join("best");
     trainer.checkpoint(&dir).map_err(|error| format!("best checkpoint: {error}"))?;
     best.commit(&dir, iteration, report.clone())?;
+    // The run checkpoint rewrites with the cleared window: a resume must
+    // never continue a window measured against a replaced incumbent.
+    trainer.checkpoint(out).map_err(|error| format!("run checkpoint: {error}"))?;
     println!(
         "best checkpoint: iteration {} (heuristic {:.0}%, random {:.0}%)",
         iteration,
@@ -300,7 +334,11 @@ fn run() -> Result<(), String> {
     );
 
     let (mut trainer, players, definitions, decks) = setup(&args)?;
-    let mut iteration = 0usize;
+    // The loop counter seeds from the trainer's cursor (design D3 of the
+    // `harden-training-loop` change): a resumed run continues at its
+    // true position, so progress logs and the final count name the run's
+    // real iterations, not this process's local count.
+    let mut iteration = trainer.iteration;
     let mut capped = false;
     // A resumed run keeps promoting against the recorded best instead of
     // re-promoting its first evaluation.
@@ -319,9 +357,8 @@ fn run() -> Result<(), String> {
         if iteration % args.checkpoint_every == 0 {
             trainer.checkpoint(&args.out).map_err(|error| format!("checkpoint: {error}"))?;
             let report = evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
-            // The run's true iteration number (resume-aware), not this
-            // process's loop counter.
-            promote_best(&trainer, &mut best, &args.out, trainer.iteration, &report)?;
+            let iteration = trainer.iteration;
+            promote_best(&mut trainer, &mut best, &args.out, iteration, &report)?;
         }
         if cap.is_some_and(|cap| started.elapsed() >= cap) {
             capped = true;
@@ -331,7 +368,8 @@ fn run() -> Result<(), String> {
 
     trainer.checkpoint(&args.out).map_err(|error| format!("final checkpoint: {error}"))?;
     let report = evaluate_checkpoint(&trainer, &args, &players, &definitions, &decks)?;
-    promote_best(&trainer, &mut best, &args.out, trainer.iteration, &report)?;
+    let iteration = trainer.iteration;
+    promote_best(&mut trainer, &mut best, &args.out, iteration, &report)?;
     if capped {
         println!(
             "time cap reached after {iteration} iterations; checkpoint saved — rerun to resume"
@@ -340,4 +378,22 @@ fn run() -> Result<(), String> {
         println!("complete after {iteration} iterations");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_anchors_defaults_off_and_the_flag_turns_it_on() {
+        let args = parse_from(&["--iterations".to_owned(), "1".to_owned()]).expect("parses");
+        assert!(!args.no_anchors, "the default stays anchors-on");
+        let args = parse_from(&["--no-anchors".to_owned()]).expect("parses");
+        assert!(args.no_anchors, "--no-anchors skips the anchor corpus");
+    }
+
+    #[test]
+    fn an_unknown_argument_is_an_error() {
+        assert!(parse_from(&["--bogus".to_owned()]).is_err());
+    }
 }

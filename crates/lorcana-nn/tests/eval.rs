@@ -130,7 +130,7 @@ fn an_eval_report_enforces_the_gates_and_serializes() {
 }
 
 #[test]
-fn best_checkpoint_promotion_follows_only_improvements() {
+fn best_checkpoint_retention_round_trips_through_best_json() {
     let report = |heuristic: f64, random: f64| EvalReport {
         win_rates: BTreeMap::from([
             ("heuristic".to_owned(), heuristic),
@@ -151,9 +151,9 @@ fn best_checkpoint_promotion_follows_only_improvements() {
     let _ = std::fs::remove_dir_all(&dir);
     let best_json = dir.join("best.json");
     let mut tracker = BestTracker::new();
+    assert!(tracker.best().is_none(), "a fresh tracker has no incumbent");
 
-    // The first evaluation is the best so far and promotes.
-    assert!(tracker.should_promote(&report(0.25, 1.0)));
+    // The first promotion writes the record.
     tracker.commit(&dir, 100, report(0.25, 1.0)).expect("first promotion writes");
     assert!(best_json.exists(), "best/ exists after the first promotion");
     let recorded: BestCheckpoint =
@@ -161,27 +161,24 @@ fn best_checkpoint_promotion_follows_only_improvements() {
             .expect("best.json parses");
     assert_eq!(recorded.iteration, 100);
 
-    // A worse vs-heuristic rate does not promote: the record is untouched.
-    assert!(!tracker.should_promote(&report(0.125, 1.0)));
-    let before = std::fs::read_to_string(&best_json).expect("best.json");
+    // A resume restores the incumbent instead of re-promoting a first
+    // evaluation; the promotion decision itself is the trainer's SPRT
+    // gate (`PpoTrainer::promotion_verdict`, covered in tests/trainer.rs).
+    let restored = BestTracker::load(&dir).expect("load").expect("the incumbent record");
+    assert_eq!(restored.best().map(|best| best.iteration), Some(100));
     assert_eq!(
-        serde_json::from_str::<BestCheckpoint>(&before).expect("best.json").iteration,
-        100,
-        "a non-improving evaluation must leave the promoted checkpoint alone"
+        restored.best().map(|best| best.report.win_rates["heuristic"]),
+        Some(0.25),
+        "the recorded rate is the gate's H0 baseline"
     );
 
-    // A better vs-heuristic rate promotes and overwrites the record.
-    assert!(tracker.should_promote(&report(0.5, 0.75)));
+    // A later promotion overwrites the record.
     tracker.commit(&dir, 200, report(0.5, 0.75)).expect("better promotion writes");
     let recorded: BestCheckpoint =
         serde_json::from_str(&std::fs::read_to_string(&best_json).expect("best.json"))
             .expect("best.json parses");
     assert_eq!(recorded.iteration, 200);
     assert_eq!(tracker.best().map(|best| best.iteration), Some(200));
-
-    // Ties on vs-heuristic break by vs-random.
-    assert!(!tracker.should_promote(&report(0.5, 0.5)), "lower vs-random must not promote");
-    assert!(tracker.should_promote(&report(0.5, 1.0)), "higher vs-random must promote");
 }
 
 /// The eval fixtures plus a one-anchor opponent built from the training
@@ -271,15 +268,11 @@ fn absent_anchor_runs_keep_today_s_report_shape() {
     assert!(report.anchor_games.is_empty());
 }
 
-#[test]
-fn load_anchors_reads_the_import_output_and_rejects_unknown_definitions() {
-    let parts = eval_parts();
-    let (_, _, _, definitions, _) = &parts;
-    let (anchor, _) = anchor_parts(&parts);
-
-    let dir = std::env::temp_dir().join("lorcana-nn-anchors-test");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("anchor dir");
+/// Writes a valid single-anchor corpus directory (index + anchor file),
+/// exactly as the importer's output shape.
+fn write_anchor_dir(dir: &std::path::Path, anchor: &lorcana_nn::eval::AnchorDeck) {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).expect("anchor dir");
     let hash = anchor.hash();
     std::fs::write(dir.join("anchors.json"), format!(r#"{{"anchors":[{{"hash":"{hash}"}}]}}"#))
         .expect("index");
@@ -301,6 +294,16 @@ fn load_anchors_reads_the_import_output_and_rejects_unknown_definitions() {
         ),
     )
     .expect("anchor file");
+}
+
+#[test]
+fn load_anchors_reads_the_import_output_and_rejects_unknown_definitions() {
+    let parts = eval_parts();
+    let (_, _, _, definitions, _) = &parts;
+    let (anchor, _) = anchor_parts(&parts);
+
+    let dir = std::env::temp_dir().join("lorcana-nn-anchors-test");
+    write_anchor_dir(&dir, &anchor);
 
     let loaded = lorcana_nn::eval::load_anchors(&dir, definitions).expect("anchors load");
     assert_eq!(loaded.len(), 1);
@@ -315,5 +318,47 @@ fn load_anchors_reads_the_import_output_and_rejects_unknown_definitions() {
     let error =
         lorcana_nn::eval::load_anchors(&dir, definitions).expect_err("unknown definition refuses");
     assert!(error.contains("not-a-card"), "{error}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn no_anchors_skips_a_present_corpus_and_its_report_omits_anchor_fields() {
+    let parts = eval_parts();
+    let (driver, encoder, players, definitions, decks) = &parts;
+    let (anchor, _) = anchor_parts(&parts);
+
+    // A corpus on disk, like the committed fixtures directory.
+    let dir = std::env::temp_dir().join("lorcana-nn-no-anchors-test");
+    write_anchor_dir(&dir, &anchor);
+
+    // Fast cadence (`--no-anchors`): the corpus is skipped even though
+    // the directory exists.
+    let skipped =
+        lorcana_nn::eval::resolve_anchors(&dir, false, definitions).expect("skipped corpus");
+    assert!(skipped.is_empty(), "the fast-cadence mode runs no anchor games");
+
+    // The default stays anchors-on: the same corpus loads.
+    let loaded = lorcana_nn::eval::resolve_anchors(&dir, true, definitions).expect("loaded corpus");
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].hash(), anchor.hash());
+
+    // An absent directory still degrades to no anchors when enabled.
+    let missing = std::env::temp_dir().join("lorcana-nn-no-anchors-missing");
+    let _ = std::fs::remove_dir_all(&missing);
+    assert_eq!(
+        lorcana_nn::eval::resolve_anchors(&missing, true, definitions).expect("absent corpus"),
+        [],
+        "an absent directory loads no anchors"
+    );
+
+    // The anchor-free evaluation's report omits every anchor field.
+    let config = EvalConfig { games_per_opponent: 1, seed: 0xE0, anchors: skipped };
+    let report =
+        lorcana_nn::eval::evaluate(driver, encoder, &config, None, players, definitions, decks)
+            .expect("evaluation completes");
+    let json = serde_json::to_string(&report).expect("report serializes");
+    assert!(!json.contains("anchor"), "no anchor fields when skipped: {json}");
+    assert_eq!(report.gates.vs_anchors, None);
+    assert!(!report.gates.vs_anchors_provisional);
     let _ = std::fs::remove_dir_all(&dir);
 }
