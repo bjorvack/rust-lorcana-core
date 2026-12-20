@@ -131,3 +131,9 @@
 ## RL training loop (add-rl-training-loop, phase 2) — run results
 - 2026-12-18: First full batch complete (1,500 iters / ~17k episodes / 10h): G1+G2 passed, peak 89% vs heuristic (iter 1000), best-checkpoint retention survived a collapse episode (entropy spike to 1.26, vs-heuristic 37% at ~iter 1500, recovered to 69% by cap). Stabilization follow-ups queued: KL-target tuning, entropy-floor monitoring, SPRT-gated promotion. Best artifact: runs/day1/best/ (89%).
 - 2026-12-18: Pool-ratchet dynamics confirmed: mirror-plateau at 75% (iters 100-400), pool activation broke it (86% at 500, 89% at 1000), with 71-74% adaptation dips between peaks — dips are variance, not regression; best-retention is what makes them free.
+
+## Methodology complete (add-search-and-deck-methodology, archived 2026-12-19)
+- 2026-12-19: All 24 tasks landed: SPRT/Elo (exact binomial LLR), tunable strategy family (6 profiles in fixtures/strategies/, SPRT-gated promotion), IS-MCTS (decklist-fair determinization; budget table: 32 sims 0-4, 100 sims 3-1 recommended, 500 2-0, 2000 ~5h/game), synergy miner + MAP-Elites decksearch crate.
+- 2026-12-19: First MAP-Elites search (6gen×12pop, 2,352 games, ~30min QoS): archive spread 9/64 cells, elites Tempo 0.576 / Disruption 0.485 (AWN+Flynn shaped by mined pairs) / Control 0.107 floor. Empty aggro/ramp/combo cells → basin init needs stronger pulls. Production run pending (bigger gen/pop/budget).
+- 2026-12-19: MCTS corpus discipline: search measures even vs heuristic on vanilla decks (4-4) — strength claims must name the deck; tactical corpus (removal actions) is where search pays. Rollouts: heuristic-guided beat uniform 2-0.
+- 2026-12-19: Known flake: lorcana-nn weight_sync test depends on Flex's per-process init draw (fails once, passes 3/3 on rerun) — recorded for hardening. Synergy corpus at 3 decks is trust-floor: signature combos (Beast+Sheriff+Bayou) not yet minable until the sibling cache grows.
