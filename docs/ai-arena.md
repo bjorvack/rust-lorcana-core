@@ -560,8 +560,19 @@ means chunked and unchunked runs agree within tolerance, not bit for bit.
 An absent `--init-archive` file initializes fresh, exactly as without the
 flag; a file that exists but cannot be used (unparseable, unknown schema,
 bad definition ID) is an error rather than a silent restart. This is what
-lets long searches split across the 6-hour GitHub job limit
-(`add-compute-fleet` design D3).
+lets a long search be split into chunks and resumed after an interruption.
+
+### Fitness throughput (2026-12-21)
+
+Profiling one fitness game (release, 1 thread) put about 92% of the time in
+`enumerate`, which probes every candidate action on a `TurnMachine` clone;
+each clone deep-copied the whole card catalog. `GameState.definitions` is now
+an `Arc` (copy-on-write in `add_definition`), and `lorcana_arena::run` skips
+telemetry through a shared loop with `run_recorded`. The default search
+(6 generations, population 12, budget 2, 16 threads) went from about 6.5 min
+to about 26 s with a byte-identical `archive.json`. The search is CPU-bound
+game simulation (heuristic and tunable agents), so a GPU backend does not
+apply to it; it only matters for the PPO update step in `lorcana-nn`.
 
 ### First-search record (2026-12-19, task 5.5)
 
