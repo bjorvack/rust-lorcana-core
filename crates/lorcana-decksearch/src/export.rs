@@ -16,8 +16,10 @@ use crate::genome::Genome;
 use crate::search::{SearchConfig, SearchOutcome, SpreadReport, StrategySummary};
 use lorcana_encoding::StrategyLabel;
 
-/// The archive JSON's schema version.
-pub const ARCHIVE_SCHEMA: u32 = 1;
+/// The archive JSON's schema version. Version 2 bands the descriptors over
+/// their measured ranges (`widen-decksearch-cells`); a version-1 archive's
+/// keys mean something else, so `--init-archive` rejects it.
+pub const ARCHIVE_SCHEMA: u32 = 2;
 
 /// One elite's decklist entry, in the anchors fixture's card shape.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
