@@ -13,7 +13,6 @@ use crate::episode::{run, EpisodeConfig, EpisodeError, EpisodeRecord};
 
 /// The per-seed outcome of one batch entry.
 #[derive(Clone, Debug, Eq, PartialEq)]
-#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the parallel batch is native-only"))]
 pub struct BatchOutcome {
     /// The seed the episode ran under.
     pub seed: u64,

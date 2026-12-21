@@ -327,7 +327,8 @@ mod tests {
         }
         let mut second = Sprt::new(&SprtConfig::default());
         second.replay([Outcome::Win, Outcome::Win, Outcome::Loss, Outcome::Win]);
-        assert_eq!(first.llr(), second.llr());
+        // Replayability is bit-identical determinism, not a tolerance.
+        assert_eq!(first.llr().to_bits(), second.llr().to_bits());
         assert_eq!(first.decision(), second.decision());
     }
 
@@ -368,7 +369,8 @@ mod tests {
     fn perfect_series_clamps_to_a_finite_estimate() {
         let estimate = series_elo(8, 8).expect("nonempty series");
         assert!(estimate.elo_diff.is_finite());
-        assert_eq!(estimate.win_rate, 1.0);
+        // 8/8 wins is exactly 1.0; compare bits to keep the check exact.
+        assert_eq!(estimate.win_rate.to_bits(), 1.0_f64.to_bits());
     }
 
     /// An empty series has no estimate.

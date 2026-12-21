@@ -192,7 +192,8 @@ fn the_decision_replays_identically_for_the_same_sequence() {
 
     let mut replay = Sprt::new(&config.sprt);
     replay.replay(report.outcomes.iter().copied());
-    assert_eq!(replay.llr(), report.llr_final);
+    // Replayability is bit-identical determinism, not a tolerance.
+    assert_eq!(replay.llr().to_bits(), report.llr_final.to_bits());
     assert_eq!(replay.decision(), report.decision);
 
     let json = report.to_json();
