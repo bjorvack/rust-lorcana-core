@@ -176,7 +176,7 @@ fn the_aggro_rule_fires_on_fast_pace_and_low_curve() {
     // lore-per-cost 1.0 (efficiency saturated), mean cost 1 — and no
     // win-con characters, so the combo rule stays out of the way.
     let deck: Deck = vec![(character("Sprint", 1, 1), 60)];
-    assert_eq!(measures(&deck).wincon_share, 0.0);
+    assert_eq!(measures(&deck).wincon_share.to_bits(), 0.0_f64.to_bits());
     assert_eq!(label(&deck), StrategyLabel::Aggro);
 }
 
@@ -245,6 +245,6 @@ fn measures_deal_with_a_zero_copy_deck() {
     let empty = character("Empty", 1, 0);
     let measures = deck_measures(std::iter::once((&empty, 0)));
     assert_eq!(measures.total_copies, 0);
-    assert_eq!(measures.pace, 0.0);
+    assert_eq!(measures.pace.to_bits(), 0.0_f64.to_bits());
     assert_eq!(classify(&measures, None), StrategyLabel::Midrange);
 }

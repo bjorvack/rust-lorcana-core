@@ -220,13 +220,13 @@ fn a_terminal_step_rewards_exactly_once_and_zero_before() {
                 terminal_reward = step.reward;
                 break;
             }
-            assert_eq!(step.reward, 0.0, "non-terminal steps reward zero");
+            assert_eq!(step.reward.to_bits(), 0.0_f64.to_bits(), "non-terminal steps reward zero");
         }
         assert_eq!(nonzero, 1, "exactly one reward is emitted");
-        assert_eq!(terminal_reward.abs(), 1.0, "terminal reward is +-1");
+        assert_eq!(terminal_reward.abs().to_bits(), 1.0_f64.to_bits(), "terminal reward is +-1");
         let result = environment.result().expect("terminal");
-        let expected = if result.winner == environment.state().actor { 1.0 } else { -1.0 };
-        assert_eq!(terminal_reward, expected);
+        let expected = if result.winner == environment.state().actor { 1.0_f64 } else { -1.0_f64 };
+        assert_eq!(terminal_reward.to_bits(), expected.to_bits());
     }
 }
 
@@ -307,7 +307,7 @@ fn the_burn_rl_trait_surface_steps_the_same_game() {
         let step = environment.step_checked(0).expect("checked step");
         let trait_step = burn::rl::Environment::step(&mut via_trait, 0);
         assert_eq!(step.done, trait_step.done);
-        assert_eq!(step.reward, trait_step.reward);
+        assert_eq!(step.reward.to_bits(), trait_step.reward.to_bits());
         if step.done || via_trait.take_error().is_some() {
             break;
         }
