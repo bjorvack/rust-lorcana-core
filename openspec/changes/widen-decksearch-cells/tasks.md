@@ -1,0 +1,23 @@
+# Tasks
+
+## 1. Measure reachability
+
+- [ ] 1.1 Add the deterministic reachability probe (D1): sample legal decks, print per-descriptor min/p5/p50/p95/max and the occupied-cell count under the current bands.
+- [ ] 1.2 Test: the probe is deterministic per seed and every sampled deck is legal.
+- [ ] 1.3 Run it on the set-1 catalog, record the ranges and the reachable-cell count in `docs/ai-arena.md`, and apply D1's decision rule (calibrate or report-only).
+
+## 2. Calibrate the bands (only if 1.3 says so)
+
+- [ ] 2.1 Replace `CURVE_COST_MAX` and the unit-range pace/control banding with measured `[lo, hi]` range constants (D2); bump the archive `schema`.
+- [ ] 2.2 Tests: each descriptor's end values land in the first and last band; out-of-range values clamp; old-schema archives are rejected by `--init-archive`.
+
+## 3. Spread reporting
+
+- [ ] 3.1 Add `reachable_cells` to the archive `spread` export (D3) and print it in the CLI summary.
+- [ ] 3.2 Test: the export round-trips with the new field and `occupied_cells <= reachable_cells`.
+
+## 4. Re-run and close out
+
+- [ ] 4.1 Repeat the production-size search (8 generations, population 16, budget 8, seed 2026) and a longer one; record occupied vs reachable cells in `docs/ai-arena.md`.
+- [ ] 4.2 Update `docs/ai-arena.md` and the deck methodology descriptor section for the new bands.
+- [ ] 4.3 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
