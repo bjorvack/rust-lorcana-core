@@ -38,6 +38,10 @@ use lorcana_decksearch::{
     load as load_synergy, run as run_search, Genome, LoadOutcome, OpponentSuite, SearchConfig,
 };
 
+/// Decks the run's reachability probe samples to report spread against
+/// reachable cells.
+const REACHABILITY_DECKS: usize = 200;
+
 fn main() {
     if let Err(message) = run() {
         eprintln!("error: {message}");
@@ -315,6 +319,7 @@ fn run() -> Result<(), String> {
         threads: args.threads,
         bands: args.bands,
         generation_offset,
+        reachability_decks: REACHABILITY_DECKS,
     };
     println!(
         "decksearch: seed {} generations {} population {} budget {} (mirrored) opponents {} threads {}",
@@ -373,6 +378,12 @@ fn run() -> Result<(), String> {
         outcome.evaluations,
         outcome.mutations_skipped,
     );
+    if let Some(reachable) = outcome.spread.reachable_cells {
+        println!(
+            "archive: {}/{} reachable cells occupied (reachability probe, {} decks; a lower bound)",
+            outcome.spread.occupied_cells, reachable, REACHABILITY_DECKS,
+        );
+    }
     for (label, summary) in &outcome.strategies {
         println!(
             "  {:>10}: {} cell(s), best fitness {:.3}",

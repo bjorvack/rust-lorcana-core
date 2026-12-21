@@ -688,3 +688,64 @@ fn an_old_grid_archive_is_rejected_by_the_warm_start() {
     assert!(error.contains("schema"), "{error}");
     std::fs::remove_file(path).expect("cleanup");
 }
+
+fn reachable_search(reachability_decks: usize) -> (SearchConfig, SearchOutcome) {
+    let context = context();
+    let config = SearchConfig {
+        seed: 5,
+        generations: 1,
+        population: 3,
+        games_per_opponent: 1,
+        threads: 2,
+        reachability_decks,
+        ..SearchConfig::default()
+    };
+    let init = vec![seed_deck(&context.registry, &context.snapshot)];
+    let outcome = run_search(
+        &config,
+        &init,
+        &context.registry,
+        &context.snapshot,
+        &context.suite,
+        &context.reference_deck,
+        &context.players,
+        &context.definitions,
+        None,
+    )
+    .expect("search runs");
+    (config, outcome)
+}
+
+#[test]
+fn spread_reports_occupied_against_reachable_cells() {
+    let (config, outcome) = reachable_search(6);
+    let reachable = outcome.spread.reachable_cells.expect("the probe ran");
+    assert!(outcome.spread.occupied_cells <= reachable, "occupied never exceeds reachable");
+    assert!(reachable <= outcome.spread.total_cells);
+
+    // The figure survives the export round trip.
+    let export = archive_export(&outcome, &config);
+    let json = serde_json::to_string(&export).expect("serializes");
+    assert!(json.contains("\"reachable_cells\""), "{json}");
+    let spread_json = serde_json::to_string(&export.spread).expect("serializes");
+    let back: lorcana_decksearch::SpreadReport =
+        serde_json::from_str(&spread_json).expect("parses");
+    assert_eq!(back, export.spread);
+    assert_eq!(back.reachable_cells, Some(reachable));
+}
+
+#[test]
+fn a_search_without_a_probe_omits_the_reachable_figure_and_is_unchanged() {
+    let (config, without) = reachable_search(0);
+    assert_eq!(without.spread.reachable_cells, None);
+    let json = serde_json::to_string(&archive_export(&without, &config)).expect("serializes");
+    assert!(!json.contains("reachable_cells"), "an unprobed export is unchanged");
+
+    // The probe uses its own stream: it never perturbs the search.
+    let (_, with) = reachable_search(6);
+    assert_eq!(without.archive.occupied_len(), with.archive.occupied_len());
+    for (left, right) in without.archive.occupied().zip(with.archive.occupied()) {
+        assert_eq!(left.genome, right.genome);
+        assert_eq!(left.fitness.to_bits(), right.fitness.to_bits());
+    }
+}

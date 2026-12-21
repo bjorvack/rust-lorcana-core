@@ -17,10 +17,11 @@ use lorcana_core::state::Player;
 use lorcana_encoding::{classify, deck_measures, StrategyLabel};
 
 use crate::archive::{Archive, Cell, CellMetadata};
-use crate::descriptors::DEFAULT_BANDS;
+use crate::descriptors::{ArchiveKey, DEFAULT_BANDS};
 use crate::fitness::{evaluate, FitnessConfig, OpponentSuite};
 use crate::genome::Genome;
 use crate::mutations::{MutationOutcome, Mutator, MUTATION_KINDS};
+use crate::reachability::{probe, ProbeConfig};
 use crate::synergy::SynergyShaping;
 
 /// The search configuration.
@@ -45,6 +46,11 @@ pub struct SearchConfig {
     /// fresh search, which then behaves exactly as before warm-start
     /// existed.
     pub generation_offset: usize,
+    /// Decks the reachability probe samples to report spread against
+    /// reachable cells (zero skips the probe and the report omits the
+    /// figure). The probe uses its own seeded stream, so it never
+    /// changes the search itself.
+    pub reachability_decks: usize,
 }
 
 impl Default for SearchConfig {
@@ -57,6 +63,7 @@ impl Default for SearchConfig {
             threads: 1,
             bands: DEFAULT_BANDS,
             generation_offset: 0,
+            reachability_decks: 0,
         }
     }
 }
@@ -86,6 +93,13 @@ pub struct SpreadReport {
     pub control_bands_occupied: usize,
     /// Distinct curve bands occupied.
     pub curve_bands_occupied: usize,
+    /// Cells a legal deck can reach under the grid: the reachability
+    /// probe's sample (see [`crate::reachability`]) united with the
+    /// occupied cells, so occupied never exceeds it. A lower-bound
+    /// estimate that tightens with the probe size; absent when the search
+    /// ran without a probe (`reachability_decks` of zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reachable_cells: Option<usize>,
 }
 
 /// The search outcome: the final archive plus the run's bookkeeping.
@@ -245,7 +259,8 @@ pub fn run(
     }
 
     let strategies = strategy_breakdown(&archive);
-    let spread = spread_report(&archive);
+    let reachable = reachable_cells(config, registry, snapshot);
+    let spread = spread_report(&archive, reachable.as_ref());
     Ok(SearchOutcome {
         archive,
         generations_run: config.generations,
@@ -253,6 +268,25 @@ pub fn run(
         mutations_skipped,
         strategies,
         spread,
+    })
+}
+
+/// The cells the reachability probe reaches under the config's grid, or
+/// `None` when the config skips the probe. The probe draws from its own
+/// seeded stream, so it never perturbs the search.
+fn reachable_cells(
+    config: &SearchConfig,
+    registry: &CardRegistry,
+    snapshot: &FormatSnapshot,
+) -> Option<BTreeSet<ArchiveKey>> {
+    (config.reachability_decks > 0).then(|| {
+        let probe_config = ProbeConfig {
+            seed: config.seed,
+            decks: config.reachability_decks,
+            bands: config.bands,
+            ..ProbeConfig::default()
+        };
+        probe(&probe_config, registry, snapshot).cells
     })
 }
 
@@ -277,7 +311,8 @@ pub fn strategy_breakdown(archive: &Archive) -> BTreeMap<StrategyLabel, Strategy
 
 /// The archive's spread report.
 #[must_use]
-pub fn spread_report(archive: &Archive) -> SpreadReport {
+pub fn spread_report(archive: &Archive, reachable: Option<&BTreeSet<ArchiveKey>>) -> SpreadReport {
+    let occupied: BTreeSet<ArchiveKey> = archive.occupied().map(|cell| cell.key).collect();
     let mut pace: BTreeSet<u8> = BTreeSet::new();
     let mut control: BTreeSet<u8> = BTreeSet::new();
     let mut curve: BTreeSet<u8> = BTreeSet::new();
@@ -292,6 +327,7 @@ pub fn spread_report(archive: &Archive) -> SpreadReport {
         pace_bands_occupied: pace.len(),
         control_bands_occupied: control.len(),
         curve_bands_occupied: curve.len(),
+        reachable_cells: reachable.map(|cells| cells.union(&occupied).count()),
     }
 }
 
