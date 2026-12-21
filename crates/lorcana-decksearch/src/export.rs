@@ -5,10 +5,14 @@
 //! anchors do.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use lorcana_core::schema::CardDefinitionId;
+
 use crate::archive::{Archive, Cell};
+use crate::genome::Genome;
 use crate::search::{SearchConfig, SearchOutcome, SpreadReport, StrategySummary};
 use lorcana_encoding::StrategyLabel;
 
@@ -63,6 +67,11 @@ pub struct ArchiveExport {
     pub schema: u32,
     /// The search configuration echo.
     pub config: ConfigEcho,
+    /// Generations completed by earlier chunks before this run (warm-start
+    /// provenance). Omitted when zero, so a fresh run's archive JSON is
+    /// unchanged by the warm-start feature.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub generation_offset: usize,
     /// The archive's spread.
     pub spread: SpreadReport,
     /// The per-strategy breakdown.
@@ -108,6 +117,7 @@ pub fn archive_export(outcome: &SearchOutcome, config: &SearchConfig) -> Archive
         .collect();
     ArchiveExport {
         schema: ARCHIVE_SCHEMA,
+        generation_offset: config.generation_offset,
         config: ConfigEcho {
             seed: config.seed,
             generations: config.generations,
@@ -123,6 +133,87 @@ pub fn archive_export(outcome: &SearchOutcome, config: &SearchConfig) -> Archive
             .collect(),
         cells,
     }
+}
+
+/// Serde predicate for omitting a zero offset.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes the field by reference"
+)]
+const fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
+/// A previous archive loaded as a warm start: its genomes (key order) and
+/// the generation offset the next chunk continues from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WarmStart {
+    /// The previous archive's elite genomes, in key order.
+    pub genomes: Vec<Genome>,
+    /// The previous archive's offset plus the generations it ran: the
+    /// `generation_offset` for the chunk that resumes from it.
+    pub next_generation_offset: usize,
+}
+
+#[derive(Deserialize)]
+struct WarmFile {
+    schema: u32,
+    #[serde(default)]
+    generation_offset: usize,
+    config: WarmConfig,
+    cells: Vec<WarmCell>,
+}
+
+#[derive(Deserialize)]
+struct WarmConfig {
+    generations: usize,
+}
+
+#[derive(Deserialize)]
+struct WarmCell {
+    genome: BTreeMap<String, u32>,
+}
+
+/// Loads a previous archive JSON as a warm start.
+///
+/// An absent file is `Ok(None)`: the caller initializes fresh, exactly as
+/// without the flag. A file that exists but cannot be used (unreadable,
+/// unparseable, wrong schema, bad definition ID) is an error, because
+/// silently restarting from scratch would discard a chunk's work.
+///
+/// # Errors
+///
+/// Returns a diagnostic naming the file and the problem.
+pub fn load_warm_start(path: &Path) -> Result<Option<WarmStart>, String> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let file: WarmFile = serde_json::from_str(&text)
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+    if file.schema != ARCHIVE_SCHEMA {
+        return Err(format!(
+            "{}: archive schema {} is not the supported schema {ARCHIVE_SCHEMA}",
+            path.display(),
+            file.schema
+        ));
+    }
+    let mut genomes = Vec::with_capacity(file.cells.len());
+    for cell in file.cells {
+        let mut counts = BTreeMap::new();
+        for (definition, count) in cell.genome {
+            let id = definition.parse::<CardDefinitionId>().map_err(|error| {
+                format!("{}: invalid definition id {definition:?}: {error}", path.display())
+            })?;
+            counts.insert(id, count);
+        }
+        genomes.push(Genome::new(counts));
+    }
+    Ok(Some(WarmStart {
+        genomes,
+        next_generation_offset: file.generation_offset + file.config.generations,
+    }))
 }
 
 /// Exports one elite as the anchors-fixture decklist shape. The ink
