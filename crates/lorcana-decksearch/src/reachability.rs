@@ -102,6 +102,8 @@ pub struct ReachabilityReport {
     pub occupied_cells: usize,
     /// The grid's total cells.
     pub total_cells: usize,
+    /// The distinct cells the sample reached (the reachable set).
+    pub cells: BTreeSet<ArchiveKey>,
 }
 
 impl ReachabilityReport {
@@ -240,6 +242,7 @@ pub fn probe(
         control_histogram,
         curve_histogram,
         occupied_cells: cells.len(),
+        cells,
         total_cells: config.bands.0 * config.bands.1 * config.bands.2,
     }
 }

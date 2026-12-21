@@ -15,8 +15,9 @@
 
 ## 3. Spread reporting
 
-- [ ] 3.1 Add `reachable_cells` to the archive `spread` export (D3) and print it in the CLI summary.
-- [ ] 3.2 Test: the export round-trips with the new field and `occupied_cells <= reachable_cells`.
+- [x] 3.1 Add `reachable_cells` to the archive `spread` export (D3) and print it in the CLI summary.
+      Reachable = the probe sample united with the occupied cells (a lower-bound estimate); the probe runs when `reachability_decks` > 0 (the CLI uses 200) and the field is omitted otherwise.
+- [x] 3.2 Test: the export round-trips with the new field and `occupied_cells <= reachable_cells`.
 
 ## 4. Re-run and close out
 
