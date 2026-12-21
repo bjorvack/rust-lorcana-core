@@ -16,6 +16,10 @@
 //! run's total. An absent file initializes fresh, exactly as without the
 //! flag; an unusable one is an error.
 //!
+//! `--probe DECKS` skips the search and prints the descriptor reachability
+//! report (openspec `widen-decksearch-cells`): where sampled legal decks
+//! land under the configured bands. Deterministic per `--seed`.
+//!
 //! The synergy file defaults to the repo's committed
 //! `fixtures/synergy/pairs.json`; an absent file shapes nothing, silently.
 
@@ -29,6 +33,7 @@ use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_decksearch::export::{archive_export, elite_files, load_warm_start};
+use lorcana_decksearch::reachability::{probe, ProbeConfig};
 use lorcana_decksearch::{
     load as load_synergy, run as run_search, Genome, LoadOutcome, OpponentSuite, SearchConfig,
 };
@@ -50,6 +55,7 @@ struct Args {
     out: PathBuf,
     synergy: PathBuf,
     init_archive: Option<PathBuf>,
+    probe: Option<usize>,
     cards_dir: PathBuf,
     anchors_dir: PathBuf,
     profile_dir: PathBuf,
@@ -69,6 +75,7 @@ impl Default for Args {
             out: root.join("runs").join("decksearch"),
             synergy: root.join("fixtures").join("synergy").join("pairs.json"),
             init_archive: None,
+            probe: None,
             cards_dir: root.join("cards"),
             anchors_dir: root.join("fixtures").join("eval-anchors"),
             profile_dir: root.join("fixtures").join("strategies"),
@@ -123,6 +130,10 @@ fn parse_args() -> Result<Args, String> {
             "--out" => args.out = PathBuf::from(value("a path")?),
             "--synergy" => args.synergy = PathBuf::from(value("a path")?),
             "--init-archive" => args.init_archive = Some(PathBuf::from(value("a path")?)),
+            "--probe" => {
+                args.probe =
+                    Some(value("a deck count")?.parse().map_err(|_| "--probe expects a number")?);
+            }
             "--cards" => args.cards_dir = PathBuf::from(value("a path")?),
             "--anchors-dir" => args.anchors_dir = PathBuf::from(value("a path")?),
             "--profile-dir" => args.profile_dir = PathBuf::from(value("a path")?),
@@ -243,6 +254,12 @@ fn run() -> Result<(), String> {
     let snapshot = FormatSnapshot::load(&args.snapshot)?;
     let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
     let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
+    if let Some(decks) = args.probe {
+        let config =
+            ProbeConfig { seed: args.seed, decks, bands: args.bands, ..ProbeConfig::default() };
+        println!("{}", probe(&config, &registry, &snapshot));
+        return Ok(());
+    }
     let reference = reference_deck(&registry);
     let profiles = lorcana_arena::StrategyProfile::load_dir(&args.profile_dir)?;
     let suite = OpponentSuite::with_profiles(&profiles);

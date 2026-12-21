@@ -35,6 +35,7 @@ pub mod export;
 pub mod fitness;
 pub mod genome;
 pub mod mutations;
+pub mod reachability;
 pub mod search;
 pub mod synergy;
 

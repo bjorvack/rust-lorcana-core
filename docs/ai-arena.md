@@ -618,6 +618,20 @@ generations, population, and budget; strategy-targeted search mode) are
 the next change's work, per design D8's scope boundary (no surrogate
 fitness until archive evaluations accumulate).
 
+### Descriptor reachability (2026-12-21, `widen-decksearch-cells` tasks 1.1–1.3)
+
+`lorcana-decksearch --probe DECKS [--seed N] [--archive P,C,K]` skips the search and prints where sampled legal decks fall under the grid's bands. The sample is the search's own deck sources: basin-biased random decks (every basin, so the aggro and control extremes are included) plus four mutation steps from each, every deck measured. Deterministic per seed.
+
+Set-1/Set-2 catalog, `--probe 300` (1,498 decks, seed 2026), default 4×4×4 grid:
+
+| descriptor | min | p5 | p50 | p95 | max | bands (4) occupied |
+|---|---|---|---|---|---|---|
+| pace | 0.135 | 0.164 | 0.286 | 0.595 | 0.672 | `[497, 765, 236, 0]` |
+| control density | 0.033 | 0.133 | 0.233 | 0.367 | 0.450 | `[848, 650, 0, 0]` |
+| mean cost | 1.850 | 2.117 | 3.600 | 5.450 | 5.967 | `[18, 1105, 375, 0]` |
+
+The sample reached **11 of 64 cells (17%)**; four of the twelve bands (pace 3, control 2 and 3, curve 3) are structurally unreachable. The first production run's 9 occupied cells were therefore close to the ceiling of this grid, not a budget shortfall: more generations cannot fill bands no legal deck can land in. The cause is the fixed normalization — pace and control density are banded over the full `[0, 1]` although decks stay under about 0.67 and 0.45, and the curve is banded over `[0, 8]` although mean cost stays under about 6. By design D1's rule (calibrate when fewer than 75% of cells are reachable) the change proceeds to calibration (tasks 2.x).
+
 ## Information-set MCTS (add-search-and-deck-methodology)
 
 `lorcana_arena::mcts::MctsAgent` is a **search agent with machine

@@ -611,3 +611,33 @@ fn an_unusable_init_archive_fails_loudly() {
     assert!(error.contains("schema"), "{error}");
     std::fs::remove_file(path).expect("cleanup");
 }
+
+fn small_probe(seed: u64) -> lorcana_decksearch::reachability::ReachabilityReport {
+    use lorcana_decksearch::reachability::{probe, ProbeConfig};
+    let context = context();
+    let config = ProbeConfig { seed, decks: 6, walk_steps: 2, ..ProbeConfig::default() };
+    probe(&config, &context.registry, &context.snapshot)
+}
+
+#[test]
+fn the_reachability_probe_is_deterministic_per_seed() {
+    assert_eq!(small_probe(7), small_probe(7));
+    assert_ne!(small_probe(7), small_probe(8), "a different seed samples different decks");
+}
+
+#[test]
+fn the_reachability_probe_reports_a_consistent_sample() {
+    let report = small_probe(7);
+    assert!(report.samples >= 6, "every starting deck is sampled, plus applied walk children");
+    for histogram in [&report.pace_histogram, &report.control_histogram, &report.curve_histogram] {
+        assert_eq!(histogram.iter().sum::<usize>(), report.samples, "every deck lands in a band");
+    }
+    assert!(report.occupied_cells >= 1 && report.occupied_cells <= report.total_cells);
+    assert_eq!(report.total_cells, 64);
+    for stats in [report.pace, report.control_density, report.mean_cost] {
+        assert!(stats.min <= stats.p5 && stats.p5 <= stats.p50);
+        assert!(stats.p50 <= stats.p95 && stats.p95 <= stats.max);
+    }
+    let text = report.to_string();
+    assert!(text.contains("cells reached"), "{text}");
+}
