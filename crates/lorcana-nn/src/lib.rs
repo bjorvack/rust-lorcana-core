@@ -4,8 +4,12 @@
 //! heads that read only the state representation (design D6).
 //!
 //! All modules are backend-free: burn 0.22 selects the execution backend
-//! at runtime through a `Device` (Flex CPU or Metal on this `MacBook`; see
-//! the training-stack decision in `docs/ai-arena.md`).
+//! at runtime through a `Device`; every device this crate creates is
+//! [`Device::flex()`](burn::tensor::Device) (see the training-stack
+//! decision in `docs/ai-arena.md`). The `metal` feature must stay off:
+//! burn internals (`ModuleOptimizer::load_record`) place restored state on
+//! `Device::default()`, which prefers compiled-in GPU backends and would
+//! initialize a GPU server even on headless machines.
 //!
 //! The forward pass is table-driven: the [`crate::CardTable`] holds every
 //! vocabulary definition's input features as one tensor, the card encoder

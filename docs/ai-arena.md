@@ -132,8 +132,8 @@ requirements (on-policy, GAE, clipped objective, entropy):
   (the workspace MSRV stays 1.81 for the engine crates; the wasm client
   does not consume lorcana-nn).
 
-**Device decision (task 1.2): CPU-first for both roles; Metal is available
-but unused.** Measured on this MacBook (Apple Silicon, release build,
+**Device decision (task 1.2): CPU-first for both roles; `metal` is not
+compiled in.** Measured on this MacBook (Apple Silicon, release build,
 burn-spike over burn 0.22.1; toy policy = 128→256→256 state trunk with logit
 and value heads):
 
@@ -219,7 +219,11 @@ requirement.
 ## Run profile
 
 - Device: Flex CPU for workers and training (see the device decision
-  above); Metal available but unused.
+  above); `metal` stays out of the burn feature list — burn-optim's
+  `load_record` restores optimizer state on `Device::default()`, which
+  prefers compiled-in GPU backends, so a compiled-in Metal would put
+  checkpoint-resume state on a GPU server even though every crate device
+  is Flex (and panic on headless machines with no GPU).
 - Smoke profile: `PpoConfig::smoke(seed)` — 8–12 episodes/iteration,
   2 workers, minibatch 32, 2 epochs.
 - Daytime/courteous profile (task 6.2): `PpoConfig::day(seed)` — 2

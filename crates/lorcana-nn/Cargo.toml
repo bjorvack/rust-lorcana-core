@@ -9,7 +9,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-burn = { version = "=0.22.1", features = ["flex", "metal", "optim", "store", "rl"] }
+# `metal` must stay out of this feature list: burn-optim's `load_record`
+# restores optimizer state on burn's `Device::default()`, which prefers
+# compiled-in GPU backends (CUDA > Metal > ... > Flex). With `metal`
+# enabled, every checkpoint resume initializes a wgpu/Metal server —
+# panicking on headless machines (CI) — while all crate code targets
+# `Device::flex()` (docs/ai-arena.md device decision).
+burn = { version = "=0.22.1", features = ["flex", "optim", "store", "rl"] }
 lorcana-arena = { path = "../lorcana-arena" }
 lorcana-cards = { path = "../lorcana-cards" }
 lorcana-core = { path = "../lorcana-core" }
