@@ -6,8 +6,15 @@
 //! ```sh
 //! cargo run -p lorcana-decksearch --release -- \
 //!   --generations 8 --population 16 --budget 2 --out runs/decksearch-1 \
-//!   [--seed N] [--threads N] [--archive 4,4,4] [--synergy PATH]
+//!   [--seed N] [--threads N] [--archive 4,4,4] [--synergy PATH] \
+//!   [--init-archive PATH]
 //! ```
+//!
+//! `--init-archive PATH` warm-starts from a previous run's `archive.json`:
+//! its elite genomes seed the population (fitness re-evaluated at this
+//! run's budget) and the generation counter continues from the previous
+//! run's total. An absent file initializes fresh, exactly as without the
+//! flag; an unusable one is an error.
 //!
 //! The synergy file defaults to the repo's committed
 //! `fixtures/synergy/pairs.json`; an absent file shapes nothing, silently.
@@ -21,7 +28,7 @@ use lorcana_cards::registry::{CardRegistry, Strictness};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
-use lorcana_decksearch::export::{archive_export, elite_files};
+use lorcana_decksearch::export::{archive_export, elite_files, load_warm_start};
 use lorcana_decksearch::{
     load as load_synergy, run as run_search, Genome, LoadOutcome, OpponentSuite, SearchConfig,
 };
@@ -42,6 +49,7 @@ struct Args {
     bands: (usize, usize, usize),
     out: PathBuf,
     synergy: PathBuf,
+    init_archive: Option<PathBuf>,
     cards_dir: PathBuf,
     anchors_dir: PathBuf,
     profile_dir: PathBuf,
@@ -60,6 +68,7 @@ impl Default for Args {
             bands: (4, 4, 4),
             out: root.join("runs").join("decksearch"),
             synergy: root.join("fixtures").join("synergy").join("pairs.json"),
+            init_archive: None,
             cards_dir: root.join("cards"),
             anchors_dir: root.join("fixtures").join("eval-anchors"),
             profile_dir: root.join("fixtures").join("strategies"),
@@ -113,6 +122,7 @@ fn parse_args() -> Result<Args, String> {
             }
             "--out" => args.out = PathBuf::from(value("a path")?),
             "--synergy" => args.synergy = PathBuf::from(value("a path")?),
+            "--init-archive" => args.init_archive = Some(PathBuf::from(value("a path")?)),
             "--cards" => args.cards_dir = PathBuf::from(value("a path")?),
             "--anchors-dir" => args.anchors_dir = PathBuf::from(value("a path")?),
             "--profile-dir" => args.profile_dir = PathBuf::from(value("a path")?),
@@ -236,7 +246,23 @@ fn run() -> Result<(), String> {
     let reference = reference_deck(&registry);
     let profiles = lorcana_arena::StrategyProfile::load_dir(&args.profile_dir)?;
     let suite = OpponentSuite::with_profiles(&profiles);
-    let init = anchor_genomes(&args.anchors_dir)?;
+    let mut init = anchor_genomes(&args.anchors_dir)?;
+    let mut generation_offset = 0;
+    if let Some(path) = &args.init_archive {
+        match load_warm_start(path)? {
+            Some(warm) => {
+                println!(
+                    "warm-start: {} genome(s) from {}, generation counter resumes at {}",
+                    warm.genomes.len(),
+                    path.display(),
+                    warm.next_generation_offset
+                );
+                init = warm.genomes;
+                generation_offset = warm.next_generation_offset;
+            }
+            None => println!("warm-start: {} absent, fresh init", path.display()),
+        }
+    }
 
     let synergy = match load_synergy(&args.synergy) {
         Ok(LoadOutcome::Shaped(shaping)) => {
@@ -271,6 +297,7 @@ fn run() -> Result<(), String> {
         games_per_opponent: args.budget,
         threads: args.threads,
         bands: args.bands,
+        generation_offset,
     };
     println!(
         "decksearch: seed {} generations {} population {} budget {} (mirrored) opponents {} threads {}",

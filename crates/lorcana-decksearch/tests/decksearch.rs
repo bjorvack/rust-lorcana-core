@@ -18,6 +18,7 @@ use lorcana_core::state::rng::DeterministicRng;
 use lorcana_core::state::Player;
 use lorcana_core::turn::TurnMachine;
 use lorcana_decksearch::descriptors::ArchiveKey;
+use lorcana_decksearch::export::{archive_export, load_warm_start};
 use lorcana_decksearch::load;
 use lorcana_decksearch::{
     evaluate, run as run_search, Archive, Cell, CellMetadata, FitnessConfig, FitnessScore, Genome,
@@ -258,8 +259,8 @@ fn archive_cells_keep_their_best_and_distinct_cells_coexist() {
     }));
 
     assert_eq!(archive.occupied_len(), 2, "distinct cells coexist");
-    assert_eq!(archive.cell(&key_a).expect("cell a").fitness, 0.9);
-    assert_eq!(archive.cell(&key_b).expect("cell b").fitness, 0.3);
+    assert_eq!(archive.cell(&key_a).expect("cell a").fitness.to_bits(), 0.9_f64.to_bits());
+    assert_eq!(archive.cell(&key_b).expect("cell b").fitness.to_bits(), 0.3_f64.to_bits());
 }
 
 #[test]
@@ -271,7 +272,7 @@ fn search_is_deterministic_per_seed() {
     for (left, right) in first.archive.occupied().zip(second.archive.occupied()) {
         assert_eq!(left.key, right.key);
         assert_eq!(left.genome, right.genome);
-        assert_eq!(left.fitness, right.fitness);
+        assert_eq!(left.fitness.to_bits(), right.fitness.to_bits());
         assert_eq!(left.metadata, right.metadata);
     }
     assert_eq!(first.evaluations, second.evaluations);
@@ -457,4 +458,156 @@ fn synergy_shaping_is_absent_neutral_and_hash_checked() {
         "a tampered artifact must not shape fitness"
     );
     std::fs::remove_file(&tampered_path).expect("cleanup");
+}
+
+/// Runs one chunk of a (possibly warm-started) tiny search.
+fn tiny_chunk(
+    context: &TestContext,
+    seed: u64,
+    generations: usize,
+    generation_offset: usize,
+    init: &[Genome],
+) -> (SearchConfig, SearchOutcome) {
+    let config = SearchConfig {
+        seed,
+        generations,
+        population: 3,
+        games_per_opponent: 1,
+        threads: 2,
+        generation_offset,
+        ..SearchConfig::default()
+    };
+    let outcome = run_search(
+        &config,
+        init,
+        &context.registry,
+        &context.snapshot,
+        &context.suite,
+        &context.reference_deck,
+        &context.players,
+        &context.definitions,
+        None,
+    )
+    .expect("the chunk runs");
+    (config, outcome)
+}
+
+/// Writes the chunk's archive JSON to a unique temp file.
+fn write_archive(config: &SearchConfig, outcome: &SearchOutcome, name: &str) -> PathBuf {
+    let path =
+        std::env::temp_dir().join(format!("lorcana-warm-{}-{name}.json", std::process::id()));
+    let json = serde_json::to_string_pretty(&archive_export(outcome, config)).expect("serializes");
+    std::fs::write(&path, json).expect("archive written");
+    path
+}
+
+#[test]
+fn a_chunked_search_continues_its_generation_counter() {
+    let context = context();
+    let seed_genome = seed_deck(&context.registry, &context.snapshot);
+    let (first_config, first) = tiny_chunk(&context, 11, 1, 0, &[seed_genome]);
+    let path = write_archive(&first_config, &first, "continue");
+
+    let warm = load_warm_start(&path).expect("loads").expect("the file exists");
+    assert_eq!(warm.next_generation_offset, 1, "offset plus the generations the chunk ran");
+    assert_eq!(warm.genomes.len(), first.archive.occupied_len());
+
+    let (second_config, second) =
+        tiny_chunk(&context, 11, 1, warm.next_generation_offset, &warm.genomes);
+    assert!(
+        second.archive.occupied().all(|cell| cell.generation >= 1),
+        "warm genomes are re-evaluated at the offset, children continue above it"
+    );
+    assert!(
+        second.archive.occupied().all(|cell| cell.generation <= 2),
+        "the counter stops at offset + generations run (a child only appears if it won a cell)"
+    );
+    assert!(
+        second.archive.occupied().any(|cell| cell.generation >= 1),
+        "the counter never restarts at zero"
+    );
+    // The second chunk's export persists the offset, so a third chunk
+    // resumes at 2.
+    let second_path = write_archive(&second_config, &second, "continue-2");
+    let third = load_warm_start(&second_path).expect("loads").expect("exists");
+    assert_eq!(third.next_generation_offset, 2);
+
+    // Same seed and budget re-evaluate warm genomes to the same fitness,
+    // so chunking never loses the first chunk's best.
+    let best = |outcome: &SearchOutcome| {
+        outcome.archive.occupied().map(|cell| cell.fitness).fold(f64::NEG_INFINITY, f64::max)
+    };
+    assert!(best(&second) >= best(&first));
+    assert!(second.archive.occupied_len() >= first.archive.occupied_len());
+
+    std::fs::remove_file(path).expect("cleanup");
+    std::fs::remove_file(second_path).expect("cleanup");
+}
+
+#[test]
+fn a_chunked_search_stays_within_tolerance_of_the_unchunked_equivalent() {
+    let context = context();
+    let seed_genome = seed_deck(&context.registry, &context.snapshot);
+    let (_, unchunked) = tiny_chunk(&context, 11, 2, 0, std::slice::from_ref(&seed_genome));
+
+    let (first_config, first) = tiny_chunk(&context, 11, 1, 0, &[seed_genome]);
+    let path = write_archive(&first_config, &first, "tolerance");
+    let warm = load_warm_start(&path).expect("loads").expect("exists");
+    let (_, chunked) = tiny_chunk(&context, 11, 1, warm.next_generation_offset, &warm.genomes);
+
+    // Chunks cannot be bit-identical (the second chunk's mutation stream is
+    // offset on purpose), but both walk the same landscape at the same
+    // budget: coverage and the best elite stay close.
+    let best = |outcome: &SearchOutcome| {
+        outcome.archive.occupied().map(|cell| cell.fitness).fold(f64::NEG_INFINITY, f64::max)
+    };
+    let cells = |outcome: &SearchOutcome| outcome.archive.occupied_len();
+    assert!(
+        cells(&chunked).abs_diff(cells(&unchunked)) <= 2,
+        "coverage {} vs {}",
+        cells(&chunked),
+        cells(&unchunked)
+    );
+    assert!(
+        (best(&chunked) - best(&unchunked)).abs() <= 0.25,
+        "best fitness {} vs {}",
+        best(&chunked),
+        best(&unchunked)
+    );
+    std::fs::remove_file(path).expect("cleanup");
+}
+
+#[test]
+fn an_absent_init_archive_initializes_exactly_as_before() {
+    let missing = std::env::temp_dir().join("lorcana-warm-does-not-exist.json");
+    assert_eq!(load_warm_start(&missing).expect("absent is not an error"), None);
+
+    // A default config is a fresh search: same archive as before the
+    // feature, and its export carries no offset field.
+    let context = context();
+    let fresh = tiny_search(&context, 11);
+    let seed_genome = seed_deck(&context.registry, &context.snapshot);
+    let (config, explicit) = tiny_chunk(&context, 11, 1, 0, &[seed_genome]);
+    assert_eq!(fresh.archive.occupied_len(), explicit.archive.occupied_len());
+    for (left, right) in fresh.archive.occupied().zip(explicit.archive.occupied()) {
+        assert_eq!(left.genome, right.genome);
+        assert_eq!(left.generation, right.generation);
+        assert_eq!(left.fitness.to_bits(), right.fitness.to_bits());
+    }
+    let json = serde_json::to_string(&archive_export(&explicit, &config)).expect("serializes");
+    assert!(!json.contains("generation_offset"), "a fresh run's JSON is unchanged");
+}
+
+#[test]
+fn an_unusable_init_archive_fails_loudly() {
+    let path = std::env::temp_dir().join(format!("lorcana-warm-{}-bad.json", std::process::id()));
+    std::fs::write(&path, "{ not json").expect("written");
+    let error = load_warm_start(&path).expect_err("garbage must not silently restart");
+    assert!(error.contains("cannot parse"), "{error}");
+
+    std::fs::write(&path, r#"{"schema":99,"config":{"generations":1},"cells":[]}"#)
+        .expect("written");
+    let error = load_warm_start(&path).expect_err("unknown schema is rejected");
+    assert!(error.contains("schema"), "{error}");
+    std::fs::remove_file(path).expect("cleanup");
 }

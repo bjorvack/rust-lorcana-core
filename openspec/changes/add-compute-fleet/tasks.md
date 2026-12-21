@@ -18,8 +18,8 @@
 
 ## 3. Decksearch warm-start
 
-- [ ] 3.1 Implement `--init-archive <path>`: seed the population from a previous archive's genomes (fitness re-evaluated at the current budget), generation counter offset persisted in the output; absent file = fresh init unchanged.
-- [ ] 3.2 Tests: warm-start from a fixture archive continues the generation counter; a chunked search (two invocations) reaches the same archive as an unchunked equivalent within tolerance; absent-file default is byte-identical to today.
+- [x] 3.1 Implement `--init-archive <path>`: seed the population from a previous archive's genomes (fitness re-evaluated at the current budget), generation counter offset persisted in the output; absent file = fresh init unchanged.
+- [x] 3.2 Tests: warm-start from a fixture archive continues the generation counter; a chunked search (two invocations) reaches the same archive as an unchunked equivalent within tolerance; absent-file default is byte-identical to today.
 
 ## 4. Vulkan spike + close-out
 

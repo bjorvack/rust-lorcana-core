@@ -542,6 +542,27 @@ pair and strategy label ride on cells as *metadata*, never keys.
   Threshold calibration against the human-labeled anchors is queued
   until the corpus grows past its current trust floor of 3 decks.
 
+### Warm-start and chunking (`--init-archive`)
+
+`lorcana-decksearch --init-archive <previous>/archive.json` seeds the
+population from a previous archive's elite genomes instead of the anchors.
+Fitness is re-evaluated at the current budget (same run seed and budget
+reproduce the old scores, so chunking never loses the earlier best), and
+the generation counter continues: the previous export's
+`generation_offset` plus the generations it ran becomes this run's
+offset. Warm genomes are recorded at the offset, children at
+`offset + 1 …`, and the new `archive.json` carries `generation_offset` so
+a third chunk resumes correctly. The field is omitted when zero, so a
+fresh run's JSON is unchanged. The offset is also mixed into the mutation
+RNG stream so a chunk does not replay the previous chunk's draws, which
+means chunked and unchunked runs agree within tolerance, not bit for bit.
+
+An absent `--init-archive` file initializes fresh, exactly as without the
+flag; a file that exists but cannot be used (unparseable, unknown schema,
+bad definition ID) is an error rather than a silent restart. This is what
+lets long searches split across the 6-hour GitHub job limit
+(`add-compute-fleet` design D3).
+
 ### First-search record (2026-12-19, task 5.5)
 
 `target/release/lorcana-decksearch --generations 6 --population 12

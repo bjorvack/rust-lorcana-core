@@ -39,6 +39,12 @@ pub struct SearchConfig {
     pub threads: usize,
     /// The grid's band counts (pace, control, curve).
     pub bands: (usize, usize, usize),
+    /// Generations already completed by earlier chunks of this search
+    /// (warm-start). The init population is recorded at this generation
+    /// and children continue from `generation_offset + 1`; zero for a
+    /// fresh search, which then behaves exactly as before warm-start
+    /// existed.
+    pub generation_offset: usize,
 }
 
 impl Default for SearchConfig {
@@ -50,6 +56,7 @@ impl Default for SearchConfig {
             games_per_opponent: 2,
             threads: 1,
             bands: DEFAULT_BANDS,
+            generation_offset: 0,
         }
     }
 }
@@ -135,7 +142,16 @@ pub fn run(
     definitions: &[CardDefinition],
     synergy: Option<&SynergyShaping>,
 ) -> Result<SearchOutcome, String> {
-    let mut rng = DeterministicRng::new(config.seed);
+    // A warm-started chunk mixes its offset into the mutation stream so it
+    // does not replay the first chunk's draws; offset zero leaves the seed
+    // (and so a fresh search) untouched. Fitness stays keyed on the plain
+    // run seed, so re-evaluated warm genomes keep their scores.
+    let rng_seed = if config.generation_offset == 0 {
+        config.seed
+    } else {
+        config.seed ^ (config.generation_offset as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+    };
+    let mut rng = DeterministicRng::new(rng_seed);
     let mutator = Mutator::new(registry, snapshot);
     let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> =
         definitions.iter().map(|definition| (definition.id.clone(), definition.clone())).collect();
@@ -199,7 +215,7 @@ pub fn run(
             None => break,
         }
     }
-    let generation = 0usize;
+    let generation = config.generation_offset;
     for genome in &init_queue {
         let (fitness, games) = score(genome)?;
         record(&mut archive, genome.clone(), fitness, games, generation);
@@ -207,7 +223,8 @@ pub fn run(
 
     // Generations: children mutate the occupied cells round-robin (key
     // order), deterministically.
-    for generation in 1..=config.generations {
+    for step in 1..=config.generations {
+        let generation = config.generation_offset + step;
         let parent_keys: Vec<_> = archive.occupied().map(|cell| cell.key).collect();
         if parent_keys.is_empty() {
             break;
