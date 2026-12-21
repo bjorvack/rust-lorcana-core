@@ -12,7 +12,7 @@
 
 ## 3. Wasm gate and budget
 
-- [ ] 3.1 Add `lorcana-nn` to `scripts/check-wasm.sh`. Verify: the gate passes with the crate included.
+- [x] 3.1 Add `lorcana-nn` to `scripts/check-wasm.sh`. Verify: the gate passes with the crate included.
 - [x] 3.2 Measure the client wasm bundle growth from the burn dependency and record it in `docs/ai-arena.md`; scope lorcana-nn's `metal` feature to non-wasm targets if the measurement demands it. Verify: the measurement is recorded with the build used.
 
 ## 4. Documentation and gates
