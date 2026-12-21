@@ -17,6 +17,9 @@ fn pretty_config() -> ron::ser::PrettyConfig {
     let mut config = ron::ser::PrettyConfig::default();
     config.struct_names = true;
     config.indentor = "    ".into();
+    // ron defaults to `\r\n` on Windows; the committed card files are LF, so
+    // the canonical layout pins the newline on every platform.
+    config.new_line = "\n".into();
     config
 }
 
