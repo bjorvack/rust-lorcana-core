@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use lorcana_arena::{
     decision_actor, run_series_game, Agent, EpisodeConfig, HeuristicAgent, Knowledge, MctsAgent,
-    MctsConfig, SearchAgent, SearchContext, SearchError, SeatAgent, SeriesError,
+    MctsConfig, RolloutPolicy, SearchAgent, SearchContext, SearchError, SeatAgent, SeriesError,
 };
 use lorcana_cards::loader;
 use lorcana_cards::registry::{CardRegistry, Strictness};
@@ -253,6 +253,65 @@ fn the_same_seed_searches_identically() {
     let second = mcts(16).decide_search(&context).expect("second search");
     assert_eq!(first, second, "the same seed and budget must search identically");
     assert!(first < legal.len(), "the decision is a member of the enumeration");
+}
+
+/// The uniform rollout policy is a supported mode, not dead
+/// configuration: a game played with uniform rollouts completes, and two
+/// uniform-rollout searches with the same seed at the same decision
+/// point return the same legal index.
+#[test]
+fn uniform_rollout_policy_completes_games_and_searches_deterministically() {
+    let (_registry, players, decks, definitions) = fixtures();
+    let mut seats = vec![
+        SeatAgent::Search(Box::new(MctsAgent::new(
+            101,
+            0,
+            MctsConfig {
+                simulations: 8,
+                rollout_policy: RolloutPolicy::Uniform,
+                ..MctsConfig::default()
+            },
+        ))),
+        SeatAgent::View(Box::new(HeuristicAgent::new())),
+    ];
+    let record = run_series_game(
+        101,
+        &players,
+        definitions.iter().cloned(),
+        &decks,
+        &mut seats,
+        &EpisodeConfig::default(),
+    )
+    .expect("episode");
+    assert!(record.steps > 0);
+
+    let (registry, players, decks, _definitions) = fixtures();
+    let (machine, knowledge, legal) = mid_game_position(&registry, &players, &decks, 55, 24);
+    let seat = machine.state().players.active();
+    let decks_owned = decks.clone();
+    let context = SearchContext {
+        machine: &machine,
+        seat,
+        decks: &decks_owned,
+        knowledge: &knowledge,
+        legal: &legal,
+        decision_index: 24,
+    };
+    let uniform_mcts = |seed: u64| {
+        MctsAgent::new(
+            seed,
+            0,
+            MctsConfig {
+                simulations: 16,
+                rollout_policy: RolloutPolicy::Uniform,
+                ..MctsConfig::default()
+            },
+        )
+    };
+    let first = uniform_mcts(77).decide_search(&context).expect("first search");
+    assert!(first < legal.len(), "the decision is a member of the enumeration");
+    let second = uniform_mcts(77).decide_search(&context).expect("second search");
+    assert_eq!(first, second, "the uniform rollout must search deterministically per seed");
 }
 
 /// Determinizations stay honest: with recording on, every sampled

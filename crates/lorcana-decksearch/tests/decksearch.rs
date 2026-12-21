@@ -329,6 +329,55 @@ fn exported_elites_pass_setup_and_play_to_a_result() {
     assert!(record.result.winner == PlayerId::new(1) || record.result.winner == PlayerId::new(2));
 }
 
+/// The archive export carries the anchors-shaped elites and echoes the
+/// run's configuration: every occupied cell exports in key order, named
+/// by its identity hash, and the config echo reproduces the run inputs.
+#[test]
+fn the_archive_export_carries_anchor_shaped_elites_and_the_config_echo() {
+    let context = context();
+    let seed = 11;
+    let outcome = tiny_search(&context, seed);
+    assert!(outcome.archive.occupied_len() > 0, "the tiny search fills cells");
+    // The same configuration `tiny_search` runs with, for the echo.
+    let config = SearchConfig {
+        seed,
+        generations: 1,
+        population: 3,
+        games_per_opponent: 1,
+        threads: 2,
+        ..SearchConfig::default()
+    };
+
+    let export = lorcana_decksearch::export::archive_export(&outcome, &config);
+    assert_eq!(export.schema, lorcana_decksearch::export::ARCHIVE_SCHEMA);
+    assert_eq!(export.config.seed, seed);
+    assert_eq!(export.config.generations, 1);
+    assert_eq!(export.config.population, 3);
+    assert_eq!(export.config.games_per_opponent, 1);
+    assert_eq!(export.config.threads, 2);
+    assert_eq!(export.cells.len(), outcome.archive.occupied_len());
+    // The cells export in the archive's key order.
+    for (exported, cell) in export.cells.iter().zip(outcome.archive.occupied()) {
+        assert_eq!(exported.key, cell.key);
+        assert_eq!(exported.fitness, cell.fitness);
+        assert_eq!(exported.games, cell.games);
+        assert_eq!(exported.generation, cell.generation);
+    }
+
+    // Every elite exports under its identity hash, in the anchors
+    // fixture's decklist shape with positive counts.
+    let elites = lorcana_decksearch::export::elite_files(&outcome.archive);
+    assert_eq!(elites.len(), outcome.archive.occupied_len());
+    for (hash, file) in &elites {
+        assert_eq!(*hash, file.hash, "elites are keyed by their identity hash");
+        assert!(file.name.contains("decksearch"), "the name names the run: {}", file.name);
+        assert!(!file.cards.is_empty(), "the elite carries its decklist");
+        for card in &file.cards {
+            assert!(card.count > 0, "counts are positive: {card:?}");
+        }
+    }
+}
+
 #[test]
 fn fitness_is_deterministic_per_seed_and_genome() {
     let context = context();
