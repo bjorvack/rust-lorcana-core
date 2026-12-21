@@ -69,7 +69,7 @@ impl GameState {
         commands: &[Command],
     ) -> Result<GameState, GameStateError> {
         let mut state = GameState::new(seed, players)?;
-        state.definitions = definitions;
+        state.definitions = std::sync::Arc::new(definitions);
         for command in commands {
             state.apply_command(command)?;
         }

@@ -1053,7 +1053,7 @@ mod tests {
         }
 
         let replayed =
-            GameState::replay(0, &[a, b], state.definitions.clone(), &commands).expect("replay");
+            GameState::replay(0, &[a, b], (*state.definitions).clone(), &commands).expect("replay");
         assert_eq!(replayed, state);
     }
 
