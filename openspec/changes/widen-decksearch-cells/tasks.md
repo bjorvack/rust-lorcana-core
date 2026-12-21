@@ -21,6 +21,8 @@
 
 ## 4. Re-run and close out
 
-- [ ] 4.1 Repeat the production-size search (8 generations, population 16, budget 8, seed 2026) and a longer one; record occupied vs reachable cells in `docs/ai-arena.md`.
-- [ ] 4.2 Update `docs/ai-arena.md` and the deck methodology descriptor section for the new bands.
-- [ ] 4.3 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
+- [x] 4.1 Repeat the production-size search (8 generations, population 16, budget 8, seed 2026) and a longer one; record occupied vs reachable cells in `docs/ai-arena.md`.
+      8 generations: 15/64 cells (15/27 reachable), all bands; 24 generations: 19/64 (19/27). Old grid: 9/64. Recorded in docs/ai-arena.md.
+- [x] 4.2 Update `docs/ai-arena.md` and the deck methodology descriptor section for the new bands.
+- [x] 4.3 Run `openspec validate --all --strict --no-interactive`, then `./scripts/check.sh`; both must pass.
+      Ran the check.sh gates with Windows cargo (no Rust in WSL): openspec validate, fmt, clippy -D warnings, workspace tests, rustdoc -D warnings all pass; the script itself was not run.

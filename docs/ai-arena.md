@@ -639,6 +639,18 @@ The sample reached **11 of 64 cells (17%)**; four of the twelve bands (pace 3, c
 
 **Spread against reachable cells (task 3.1).** The archive's `spread` now carries `reachable_cells` next to `occupied_cells` and `total_cells`. The runner probes 200 decks on the run's grid (its own seeded stream — it never changes the search) and reports the union of the probed cells and the occupied cells, so occupied never exceeds reachable. It is a **lower-bound estimate** that tightens with probe size (a 120-deck probe reached 26 cells, a 300-deck one 29). A search with `reachability_decks` of zero omits the field, and its export is byte-identical to before. The CLI prints `occupied/reachable`.
 
+**Re-run on the calibrated grid (2026-12-21, task 4.1).** Seed 2026, population 16, budget 8, 16 threads, CPU; same settings as the first production run except the generation count.
+
+| run | generations | evaluations | wall time | occupied / total | occupied / reachable | bands (pace/control/curve) | strategies |
+|---|---|---|---|---|---|---|---|
+| first production run (old grid) | 8 | 143 | 169 s | 9 / 64 | n/a | 3 / 3 / 2 | 4 |
+| calibrated | 8 | 144 | 170 s | 15 / 64 | 15 / 27 (56%) | 4 / 4 / 4 | 5 |
+| calibrated | 24 | 400 | 447 s | 19 / 64 | 19 / 27 (70%) | 4 / 4 / 4 | 5 |
+
+Calibration took the same budget from 9 to 15 cells and filled every band; tripling the generations adds 4 more (19). Best fitness by strategy at 24 generations: Aggro 0.580 (2 cells), Tempo 0.509 (2), Midrange 0.336 (10), Control 0.241 (4), Disruption 0.431 (1). The probe adds no measurable runtime (170 s vs 169 s).
+
+Reading it: with the grid right, spread is now limited by budget and by the reachable set (27 cells by a 200-deck probe, a lower bound — it grows with probe size), not by the bands. Midrange fills most cells because the mutation operators random-walk around it; Disruption stays at one cell. If more spread matters, the next levers are a longer run or targeted mutation toward unoccupied reachable cells, not further band changes.
+
 ## Information-set MCTS (add-search-and-deck-methodology)
 
 `lorcana_arena::mcts::MctsAgent` is a **search agent with machine
