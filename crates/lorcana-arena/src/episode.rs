@@ -121,7 +121,12 @@ impl Default for RecordingMeta {
     }
 }
 
-/// Runs one episode and drops the recording.
+/// Runs one episode without recording it.
+///
+/// Walks exactly the decision points [`run_recorded`] does (same machine,
+/// same agents, same result), but never builds the transcript: no
+/// per-decision view or legal-action clones and no event-log copy. Use it
+/// wherever only the result matters (fitness, rating).
 ///
 /// # Errors
 ///
@@ -134,8 +139,7 @@ pub fn run(
     agents: &mut [&mut dyn Agent],
     config: &EpisodeConfig,
 ) -> Result<EpisodeRecord, EpisodeError> {
-    run_recorded(seed, players, definitions, decks, agents, config, &RecordingMeta::default())
-        .map(|(record, _)| record)
+    drive(seed, players, definitions, decks, agents, *config, None).map(|(record, _)| record)
 }
 
 /// Runs one episode: the agents drive a seeded game to its result, and
@@ -155,35 +159,50 @@ pub fn run_recorded(
     config: &EpisodeConfig,
     meta: &RecordingMeta,
 ) -> Result<(EpisodeRecord, crate::telemetry::GameTranscript), EpisodeError> {
+    let mut decisions = Vec::new();
+    let (record, machine) =
+        drive(seed, players, definitions, decks, agents, *config, Some(&mut decisions))?;
+    let header = crate::telemetry::ShardHeader {
+        schema_version: crate::telemetry::SHARD_SCHEMA_VERSION,
+        engine_version: lorcana_core::ENGINE_VERSION.to_owned(),
+        format: meta.format.clone(),
+        legality_snapshot_sha256: meta.legality_snapshot_sha256.clone(),
+        agent_weights_sha256: meta.agent_weights_sha256.clone(),
+        seed,
+        decks: decks.clone(),
+        agents: agents.iter().map(|agent| agent.name().to_owned()).collect(),
+    };
+    let footer = crate::telemetry::GameFooter {
+        result: record.result,
+        steps: record.steps,
+        events: machine.state().events.clone(),
+    };
+    Ok((record, crate::telemetry::GameTranscript { header, decisions, footer }))
+}
+
+/// The shared episode loop. With a recorder it pushes one decision record
+/// per applied action; without one it records nothing. Returns the result
+/// and the finished machine (the recorded path reads its event log).
+fn drive(
+    seed: u64,
+    players: &[Player],
+    definitions: impl IntoIterator<Item = CardDefinition> + Clone,
+    decks: &BTreeMap<PlayerId, Vec<CardDefinitionId>>,
+    agents: &mut [&mut dyn Agent],
+    config: EpisodeConfig,
+    mut recorder: Option<&mut Vec<crate::telemetry::DecisionRecord>>,
+) -> Result<(EpisodeRecord, TurnMachine), EpisodeError> {
     if agents.len() != players.len() {
         return Err(EpisodeError::Stuck { step: 0 });
     }
     let mut machine =
         TurnMachine::setup(seed, players, definitions, decks).map_err(EpisodeError::Setup)?;
 
-    let deck_by_player: BTreeMap<PlayerId, Vec<CardDefinitionId>> = decks.clone();
     let knowledge = Knowledge::from_definitions(machine.state().definitions.values());
-    let mut decisions = Vec::new();
     let mut steps = 0usize;
     loop {
         if let Some(result) = machine.state().result {
-            let header = crate::telemetry::ShardHeader {
-                schema_version: crate::telemetry::SHARD_SCHEMA_VERSION,
-                engine_version: lorcana_core::ENGINE_VERSION.to_owned(),
-                format: meta.format.clone(),
-                legality_snapshot_sha256: meta.legality_snapshot_sha256.clone(),
-                agent_weights_sha256: meta.agent_weights_sha256.clone(),
-                seed,
-                decks: deck_by_player.clone(),
-                agents: agents.iter().map(|agent| agent.name().to_owned()).collect(),
-            };
-            let footer = crate::telemetry::GameFooter {
-                result,
-                steps,
-                events: machine.state().events.clone(),
-            };
-            let record = EpisodeRecord { seed, result, steps };
-            return Ok((record, crate::telemetry::GameTranscript { header, decisions, footer }));
+            return Ok((EpisodeRecord { seed, result, steps }, machine));
         }
         if steps >= config.step_budget {
             return Err(EpisodeError::StepBudgetExceeded { budget: config.step_budget });
@@ -195,32 +214,33 @@ pub fn run_recorded(
             return Err(EpisodeError::Stuck { step: steps });
         }
         let view = machine.state().view_for(actor).map_err(EpisodeError::View)?;
-        let own_deck = deck_by_player.get(&actor).cloned().unwrap_or_default();
+        let own_deck: &[CardDefinitionId] = decks.get(&actor).map_or(&[], Vec::as_slice);
         let seat =
             machine.state().players.all().iter().position(|id| *id == actor).unwrap_or_default();
-        let agent_name = agents.get(seat).map_or(String::new(), |agent| agent.name().to_owned());
         let chosen = agents
             .get_mut(seat)
             .ok_or(EpisodeError::Stuck { step: steps })?
-            .decide(&view, &own_deck, &knowledge, &legal);
+            .decide(&view, own_deck, &knowledge, &legal);
         if chosen >= legal.len() {
             return Err(EpisodeError::AgentOutOfRange {
-                agent: agent_name,
+                agent: agents.get(seat).map_or(String::new(), |agent| agent.name().to_owned()),
                 step: steps,
                 chosen,
                 legal: legal.len(),
             });
         }
-        decisions.push(crate::telemetry::decision_record(
-            machine.state().turn.number,
-            actor,
-            &view,
-            &legal,
-            chosen,
-            &agent_name,
-        ));
-        let action = legal[chosen].clone();
-        apply(&mut machine, &action).map_err(EpisodeError::Apply)?;
+        if let Some(decisions) = recorder.as_deref_mut() {
+            let agent_name = agents.get(seat).map_or("", |agent| agent.name());
+            decisions.push(crate::telemetry::decision_record(
+                machine.state().turn.number,
+                actor,
+                &view,
+                &legal,
+                chosen,
+                agent_name,
+            ));
+        }
+        apply(&mut machine, &legal[chosen]).map_err(EpisodeError::Apply)?;
         steps += 1;
     }
 }

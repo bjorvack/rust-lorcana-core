@@ -16,6 +16,7 @@ mod zones;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::sync::Arc;
 
 use crate::expression::ability::{AbilityId, TriggeredAbility};
 use crate::expression::effects::EffectExpr;
@@ -400,8 +401,10 @@ pub struct GameState {
     pub turn: TurnState,
     /// Seed used to initialize the random source.
     pub seed: u64,
-    /// Loaded card definitions.
-    pub definitions: BTreeMap<CardDefinitionId, CardDefinition>,
+    /// Loaded card definitions. Shared (`Arc`) so cloning the state, which
+    /// the arena does for every action probe, never deep-copies the
+    /// catalog; [`GameState::add_definition`] copies on write.
+    pub definitions: Arc<BTreeMap<CardDefinitionId, CardDefinition>>,
     /// Physical card instances.
     pub instances: BTreeMap<CardInstanceId, CardInstance>,
     /// In-play objects.
@@ -457,7 +460,7 @@ impl GameState {
             players: player_order,
             turn: TurnState::new(active),
             seed,
-            definitions: BTreeMap::new(),
+            definitions: Arc::new(BTreeMap::new()),
             instances: BTreeMap::new(),
             objects: BTreeMap::new(),
             zones,
@@ -492,7 +495,7 @@ impl GameState {
 impl GameState {
     /// Loads a card definition into the state.
     pub fn add_definition(&mut self, definition: CardDefinition) {
-        self.definitions.insert(definition.id.clone(), definition);
+        Arc::make_mut(&mut self.definitions).insert(definition.id.clone(), definition);
     }
 
     /// Returns the definition with `id` if it has been loaded.
