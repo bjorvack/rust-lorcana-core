@@ -140,9 +140,17 @@ fn a_resumed_run_continues_its_trajectory() {
     let replayed =
         resumed.train_iteration(&players, &definitions, &decks).expect("replayed iteration");
 
-    assert_eq!(continued.policy_loss, replayed.policy_loss, "policy loss must reproduce");
-    assert_eq!(continued.value_loss, replayed.value_loss, "value loss must reproduce");
-    assert_eq!(continued.entropy, replayed.entropy, "entropy must reproduce");
+    assert_eq!(
+        continued.policy_loss.to_bits(),
+        replayed.policy_loss.to_bits(),
+        "policy loss must reproduce"
+    );
+    assert_eq!(
+        continued.value_loss.to_bits(),
+        replayed.value_loss.to_bits(),
+        "value loss must reproduce"
+    );
+    assert_eq!(continued.entropy.to_bits(), replayed.entropy.to_bits(), "entropy must reproduce");
 }
 
 /// One PPO iteration must move the policy's decision distribution, and

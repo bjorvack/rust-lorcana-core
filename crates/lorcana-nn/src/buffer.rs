@@ -249,10 +249,10 @@ mod tests {
         );
         // Seat 1 lost: its last transition carries -1 and the aux targets.
         let last = &buffer.transitions()[2];
-        assert_eq!(last.reward, -1.0);
+        assert_eq!(last.reward.to_bits(), (-1.0_f32).to_bits());
         let aux = last.aux.expect("aux filled");
-        assert_eq!(aux.end_reason, 0.0);
-        assert_eq!(aux.final_lore, 12.0);
+        assert_eq!(aux.end_reason.to_bits(), 0.0_f32.to_bits());
+        assert_eq!(aux.final_lore.to_bits(), 12.0_f32.to_bits());
     }
 
     #[test]
@@ -305,9 +305,13 @@ mod tests {
         );
         let targets = buffer.compute_gae(0.9, 0.95, &[(0, 2)]);
         let last = &buffer.transitions()[1];
-        assert_eq!(last.reward, 1.0, "the learner's terminal reward lands once");
+        assert_eq!(
+            last.reward.to_bits(),
+            1.0_f32.to_bits(),
+            "the learner's terminal reward lands once"
+        );
         assert!(last.done);
-        assert_eq!(last.aux.expect("aux filled").final_lore, 20.0);
+        assert_eq!(last.aux.expect("aux filled").final_lore.to_bits(), 20.0_f32.to_bits());
         // Last step: advantage = reward − value = 1 − 1 = 0; first step:
         // delta = 0 + 0.9·1 − 0.5 = 0.4 with no later advantage to carry.
         assert!((targets[1].0 - (1.0 - 1.0)).abs() < 1.0e-5, "{:?}", targets[1]);
