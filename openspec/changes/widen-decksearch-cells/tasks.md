@@ -9,8 +9,9 @@
 
 ## 2. Calibrate the bands (only if 1.3 says so)
 
-- [ ] 2.1 Replace `CURVE_COST_MAX` and the unit-range pace/control banding with measured `[lo, hi]` range constants (D2); bump the archive `schema`.
-- [ ] 2.2 Tests: each descriptor's end values land in the first and last band; out-of-range values clamp; old-schema archives are rejected by `--init-archive`.
+- [x] 2.1 Replace `CURVE_COST_MAX` and the unit-range pace/control banding with measured `[lo, hi]` range constants (D2); bump the archive `schema`.
+      Ranges 0.15–0.65 / 0.05–0.40 / 2.0–5.5 (measured p5–p95, rounded); archive schema 2. Re-probe: every band reachable, 29/64 cells (was 11).
+- [x] 2.2 Tests: each descriptor's end values land in the first and last band; out-of-range values clamp; old-schema archives are rejected by `--init-archive`.
 
 ## 3. Spread reporting
 

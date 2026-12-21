@@ -6,6 +6,8 @@ Changing the bands moves every archive key, so it must be justified by data. A `
 
 Decision rule: a band is *unreachable* if no sampled deck lands in it. If fewer than 75% of cells are reachable, calibrate (D2). Otherwise the cause is budget, and this change stops at reporting (D3) and the re-run (task 4).
 
+Outcome (2026-12-21): 11/64 cells reachable, four bands unreachable → calibrated. After calibration every band is reachable but only 29/64 cells are, because the descriptors correlate; the requirement is therefore per band, and D3 reports occupied against the reachable count rather than 64.
+
 ## D2 — calibrated ranges are named constants, not a learned grid
 
 If calibration is needed, each descriptor gets a `[lo, hi]` range constant taken from the measured p2–p98 span (rounded), and `band` maps `(value - lo) / (hi - lo)` clamped into `[0, bands)`. Constants rather than per-run quantiles because archives must stay comparable across runs and chunked searches (warm-start depends on a stable key meaning). Values outside the range clamp into the end bands, as today.

@@ -41,8 +41,8 @@ pub mod synergy;
 
 pub use archive::{Archive, Cell, CellMetadata};
 pub use descriptors::{
-    archive_key, band, curve_band, Bands, Descriptors, CONTROL_BANDS, CURVE_BANDS, CURVE_COST_MAX,
-    DEFAULT_BANDS, PACE_BANDS,
+    archive_key, band, band_over, curve_band, Bands, Descriptors, CONTROL_BANDS, CONTROL_RANGE,
+    CURVE_BANDS, CURVE_COST_RANGE, DEFAULT_BANDS, PACE_BANDS, PACE_RANGE,
 };
 pub use fitness::{evaluate, FitnessConfig, FitnessOpponent, FitnessScore, OpponentSuite};
 pub use genome::Genome;

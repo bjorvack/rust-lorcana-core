@@ -23,9 +23,17 @@ pub const CURVE_BANDS: usize = 4;
 /// the first search's recorded spread, not by the default.
 pub const DEFAULT_BANDS: (usize, usize, usize) = (PACE_BANDS, CONTROL_BANDS, CURVE_BANDS);
 
-/// The mean cost the curve bands normalize over: a mean cost at or above
-/// this saturates the top band.
-pub const CURVE_COST_MAX: f64 = 8.0;
+/// The pace range the bands span, `(lo, hi)`: the span legal decks reach
+/// (measured 0.135–0.672 over 1,498 sampled decks, 2026-12-21; see
+/// `docs/ai-arena.md` § Descriptor reachability), rounded inward to the
+/// 5th–95th percentile. Values outside clamp into the end bands.
+pub const PACE_RANGE: (f64, f64) = (0.15, 0.65);
+
+/// The control-density range the bands span (measured 0.033–0.450).
+pub const CONTROL_RANGE: (f64, f64) = (0.05, 0.40);
+
+/// The mean-cost range the curve bands span (measured 1.85–5.97).
+pub const CURVE_COST_RANGE: (f64, f64) = (2.0, 5.5);
 
 /// An archive cell's grid coordinates: banded behavioral descriptors.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -83,8 +91,8 @@ impl Descriptors {
     #[must_use]
     pub fn archive_key(&self, bands: Bands) -> ArchiveKey {
         ArchiveKey {
-            pace: band(self.pace, bands.0),
-            control: band(self.control_density, bands.1),
+            pace: band_over(self.pace, PACE_RANGE, bands.0),
+            control: band_over(self.control_density, CONTROL_RANGE, bands.1),
             curve: curve_band(self.mean_cost, bands.2),
         }
     }
@@ -118,10 +126,18 @@ pub fn band(value: f64, bands: usize) -> u8 {
     u8::try_from(flat).unwrap_or(u8::MAX)
 }
 
-/// Bands a mean ink cost over `[0, CURVE_COST_MAX]` into `bands`
+/// Bands `value` over `range = (lo, hi)` into `bands` equal-width
+/// intervals; values outside the range clamp into the first or last band.
+#[must_use]
+pub fn band_over(value: f64, range: (f64, f64), bands: usize) -> u8 {
+    let (lo, hi) = range;
+    band((value - lo) / (hi - lo), bands)
+}
+
+/// Bands a mean ink cost over [`CURVE_COST_RANGE`] into `bands`
 /// equal-width intervals (the single-card cost bands the mutation
 /// taxonomy uses share the same banding).
 #[must_use]
 pub fn curve_band(value: f64, bands: usize) -> u8 {
-    band(value / CURVE_COST_MAX, bands)
+    band_over(value, CURVE_COST_RANGE, bands)
 }

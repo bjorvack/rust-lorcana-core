@@ -506,7 +506,10 @@ for a given corpus; a re-run over an unchanged cache is byte-identical.
 `crates/lorcana-decksearch` evolves legality-valid decks across a grid of
 behavioral descriptors (design D6's 2026-12-18 behavioral-first
 revision): pace / aggression proxy, control density, and curve position,
-each banded into 4 equal-width intervals (64 cells). The descriptors are
+each banded into 4 equal-width intervals (64 cells) over its measured
+range (pace 0.15–0.65, control density 0.05–0.40, mean cost 2.0–5.5;
+values outside clamp into the end bands — see § Descriptor reachability,
+archive schema 2). The descriptors are
 computed from typed card features through the strategy classifier's
 measures in `lorcana-encoding` — composition-based, rotation-proof; ink
 pair and strategy label ride on cells as *metadata*, never keys.
@@ -630,7 +633,9 @@ Set-1/Set-2 catalog, `--probe 300` (1,498 decks, seed 2026), default 4×4×4 gri
 | control density | 0.033 | 0.133 | 0.233 | 0.367 | 0.450 | `[848, 650, 0, 0]` |
 | mean cost | 1.850 | 2.117 | 3.600 | 5.450 | 5.967 | `[18, 1105, 375, 0]` |
 
-The sample reached **11 of 64 cells (17%)**; four of the twelve bands (pace 3, control 2 and 3, curve 3) are structurally unreachable. The first production run's 9 occupied cells were therefore close to the ceiling of this grid, not a budget shortfall: more generations cannot fill bands no legal deck can land in. The cause is the fixed normalization — pace and control density are banded over the full `[0, 1]` although decks stay under about 0.67 and 0.45, and the curve is banded over `[0, 8]` although mean cost stays under about 6. By design D1's rule (calibrate when fewer than 75% of cells are reachable) the change proceeds to calibration (tasks 2.x).
+The sample reached **11 of 64 cells (17%)**; four of the twelve bands (pace 3, control 2 and 3, curve 3) are structurally unreachable. The first production run's 9 occupied cells were therefore close to the ceiling of this grid, not a budget shortfall: more generations cannot fill bands no legal deck can land in. The cause is the fixed normalization — pace and control density are banded over the full `[0, 1]` although decks stay under about 0.67 and 0.45, and the curve is banded over `[0, 8]` although mean cost stays under about 6. By design D1's rule (calibrate when fewer than 75% of cells are reachable) the change proceeded to calibration.
+
+**Calibration (task 2.1).** Each descriptor is now banded over a named range — `PACE_RANGE` 0.15–0.65, `CONTROL_RANGE` 0.05–0.40, `CURVE_COST_RANGE` 2.0–5.5 — chosen from the measured 5th–95th percentile span rounded outward to tidy values (outside values clamp into the end bands). Ranges are constants, not per-run quantiles, so archive keys keep one meaning across runs and warm-start chunks. The archive schema is **2**; a schema-1 archive keys a different grid and `--init-archive` rejects it. Re-probing the same 1,498-deck sample on the calibrated grid: bands pace `[687, 563, 56, 191]`, control `[170, 563, 503, 261]`, curve `[253, 627, 357, 260]` — every band reachable — and **29 of 64 cells** reached (up from 11). The rest of the 3-D grid is out of reach because the descriptors correlate (pace tracks curve: cheap decks are fast), so "reachable cells" is well under 64 even on a perfect grid; the re-run (task 4.1) reports occupied against this reachable count.
 
 ## Information-set MCTS (add-search-and-deck-methodology)
 
