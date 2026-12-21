@@ -109,7 +109,7 @@ pub struct SearchOutcome {
 /// stratifies the init across the classifier's labels (design D6's
 /// "seed every basin" note).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Basin {
+pub(crate) enum Basin {
     Aggro,
     Control,
     Disruption,
@@ -118,7 +118,7 @@ enum Basin {
     Tempo,
 }
 
-const BASINS: [Basin; 6] =
+pub(crate) const BASINS: [Basin; 6] =
     [Basin::Aggro, Basin::Control, Basin::Disruption, Basin::Ramp, Basin::Combo, Basin::Tempo];
 
 /// Runs the MAP-Elites search.
@@ -302,7 +302,7 @@ pub fn spread_report(archive: &Archive) -> SpreadReport {
 /// expensive characters for ramp, high-copy concentration for combo);
 /// legality is still validated through `FormatRules` after each draw.
 /// Returns `None` when the bounded retry cannot produce a legal deck.
-fn biased_random_deck(
+pub(crate) fn biased_random_deck(
     rng: &mut DeterministicRng,
     registry: &CardRegistry,
     snapshot: &FormatSnapshot,

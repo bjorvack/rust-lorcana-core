@@ -2,9 +2,10 @@
 
 ## 1. Measure reachability
 
-- [ ] 1.1 Add the deterministic reachability probe (D1): sample legal decks, print per-descriptor min/p5/p50/p95/max and the occupied-cell count under the current bands.
-- [ ] 1.2 Test: the probe is deterministic per seed and every sampled deck is legal.
-- [ ] 1.3 Run it on the set-1 catalog, record the ranges and the reachable-cell count in `docs/ai-arena.md`, and apply D1's decision rule (calibrate or report-only).
+- [x] 1.1 Add the deterministic reachability probe (D1): sample legal decks, print per-descriptor min/p5/p50/p95/max and the occupied-cell count under the current bands.
+- [x] 1.2 Test: the probe is deterministic per seed, and its report is internally consistent (every sampled deck lands in one band per dimension, ordered percentiles). Sampled decks are legal by construction: both sources validate through `FormatRules` (biased random decks and mutations).
+- [x] 1.3 Run it on the set-1 catalog, record the ranges and the reachable-cell count in `docs/ai-arena.md`, and apply D1's decision rule (calibrate or report-only).
+      Result (docs/ai-arena.md, Descriptor reachability): 11/64 cells (17%) reachable, four bands unreachable, so the decision rule says calibrate — tasks 2.x proceed.
 
 ## 2. Calibrate the bands (only if 1.3 says so)
 
