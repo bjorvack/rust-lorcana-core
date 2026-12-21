@@ -455,7 +455,7 @@ fn a_sub_floor_entropy_halts_loudly_and_the_cursor_stays_pre_halt() {
         panic!("the halt is an entropy-floor error: {error:?}");
     };
     assert_eq!(*iteration, 2, "the diagnostic names the offending iteration");
-    assert_eq!(*floor, 100.0);
+    assert_eq!(floor.to_bits(), 100.0_f32.to_bits());
     assert!(*entropy < *floor);
     assert!(message.contains("iteration 2"), "{message}");
     assert!(message.contains("resume"), "{message}");
@@ -474,7 +474,11 @@ fn a_sub_floor_entropy_halts_loudly_and_the_cursor_stays_pre_halt() {
     let TrainingError::EntropyFloor { entropy: replayed_entropy, .. } = replayed else {
         panic!("the replayed halt is an entropy-floor error: {replayed:?}");
     };
-    assert_eq!(*entropy, replayed_entropy, "the halt reproduces from the pre-halt checkpoint");
+    assert_eq!(
+        entropy.to_bits(),
+        replayed_entropy.to_bits(),
+        "the halt reproduces from the pre-halt checkpoint"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

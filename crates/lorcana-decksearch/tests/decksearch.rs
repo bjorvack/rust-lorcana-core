@@ -349,7 +349,7 @@ fn the_archive_export_carries_anchor_shaped_elites_and_the_config_echo() {
         ..SearchConfig::default()
     };
 
-    let export = lorcana_decksearch::export::archive_export(&outcome, &config);
+    let export = archive_export(&outcome, &config);
     assert_eq!(export.schema, lorcana_decksearch::export::ARCHIVE_SCHEMA);
     assert_eq!(export.config.seed, seed);
     assert_eq!(export.config.generations, 1);
@@ -360,7 +360,7 @@ fn the_archive_export_carries_anchor_shaped_elites_and_the_config_echo() {
     // The cells export in the archive's key order.
     for (exported, cell) in export.cells.iter().zip(outcome.archive.occupied()) {
         assert_eq!(exported.key, cell.key);
-        assert_eq!(exported.fitness, cell.fitness);
+        assert_eq!(exported.fitness.to_bits(), cell.fitness.to_bits());
         assert_eq!(exported.games, cell.games);
         assert_eq!(exported.generation, cell.generation);
     }
