@@ -436,7 +436,9 @@ pub struct Classification(String);
 /// The classification values known to the catalog, sorted. Derived from
 /// the official First Chapter card corpus (verified against the Lorcast
 /// Set 1 data and the official card gallery); later sets extend it
-/// additively.
+/// additively. Hunny, Madrigal, Puppy, and Racer are provisional entries
+/// for later sets, to be reconciled against pinned snapshots by the
+/// all-sets dry-run import.
 const KNOWN_CLASSIFICATIONS: &[&str] = &[
     "Alien",
     "Ally",
@@ -449,15 +451,19 @@ const KNOWN_CLASSIFICATIONS: &[&str] = &[
     "Fairy",
     "Floodborn",
     "Hero",
+    "Hunny",
     "Inventor",
     "King",
     "Knight",
+    "Madrigal",
     "Mentor",
     "Musketeer",
     "Pirate",
     "Prince",
     "Princess",
+    "Puppy",
     "Queen",
+    "Racer",
     "Seven Dwarfs",
     "Sorcerer",
     "Storyborn",
@@ -885,6 +891,14 @@ mod tests {
             assert!(Classification::from_unchecked(value.to_owned()).is_known(), "{value}");
         }
         assert!(!Classification::from_unchecked("Made-Up".to_owned()).is_known());
+    }
+
+    #[test]
+    fn later_set_classifications_are_known_and_the_registry_stays_sorted() {
+        for value in ["Hunny", "Madrigal", "Puppy", "Racer"] {
+            assert!(Classification::from_unchecked(value.to_owned()).is_known(), "{value}");
+        }
+        assert!(KNOWN_CLASSIFICATIONS.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]
