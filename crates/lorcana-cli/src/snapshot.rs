@@ -69,7 +69,7 @@ pub(crate) struct LorcastPrinting {
     pub(crate) text: Option<String>,
     /// Keyword names the printing lists; cross-checked against the
     /// structured keyword instances.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub(crate) keywords: Vec<String>,
     /// Collector number within the set.
     pub(crate) collector_number: String,
@@ -286,4 +286,13 @@ mod tests {
         assert!(error.contains("records set 1"), "{error}");
         std::fs::remove_dir_all(&research_dir).expect("cleanup");
     }
+}
+
+/// Deserializes a null collection as empty: later sets spell "no keywords"
+/// as `null` where earlier sets omit the field.
+fn null_as_empty<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<Vec<String>>::deserialize(deserializer)?.unwrap_or_default())
 }

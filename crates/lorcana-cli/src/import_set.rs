@@ -478,10 +478,20 @@ pub(crate) fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, Str
         groups.entry((printing.name.clone(), printing.version.clone())).or_default().push(printing);
     }
     let mut imported = Vec::new();
+    let mut errors = Vec::new();
     for ((name, version), printings) in &groups {
-        imported.push(map_card(name, version.as_deref(), printings, &lorcana)?);
+        match map_card(name, version.as_deref(), printings, &lorcana) {
+            Ok(card) => imported.push(card),
+            Err(error) => errors.push(error),
+        }
     }
-    Ok(imported)
+    if errors.is_empty() {
+        Ok(imported)
+    } else {
+        // Report every failing card at once so a whole set's blockers
+        // surface in one run instead of one per attempt.
+        Err(errors.join("\n"))
+    }
 }
 
 /// Indexes the `LorcanaJSON` cards by definition slug, keeping the first
@@ -524,12 +534,20 @@ fn mechanics_projection(card: &LorcanaCard) -> (Vec<ProjectionAbility>, Option<V
                     ability.keyword.clone(),
                     ability.keyword_value_number,
                     ability.name.clone(),
-                    ability.effect.clone(),
+                    ability.effect.as_deref().map(collapse_whitespace),
                 )
             })
             .collect(),
-        card.effects.clone(),
+        card.effects
+            .as_ref()
+            .map(|effects| effects.iter().map(|e| collapse_whitespace(e)).collect()),
     )
+}
+
+/// Collapses runs of whitespace (including printing-specific line wraps)
+/// to single spaces, so printings of one card compare on wording only.
+fn collapse_whitespace(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn map_card(

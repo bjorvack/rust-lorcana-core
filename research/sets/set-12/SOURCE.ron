@@ -1,0 +1,21 @@
+// Research snapshot for set 12, fetched with
+// scripts/fetch-set-snapshot.sh on 2026-12-22. Research sources, not
+// authorities: current official English card text wins (see
+// docs/references.md). import-set refuses a snapshot whose file hashes
+// no longer match.
+SnapshotSource(
+    set: 12,
+    fetched: "2026-12-22",
+    files: [
+        SnapshotFile(
+            name: "cards.json",
+            url: "https://api.lorcast.com/v0/sets/12/cards",
+            sha256: "22f40e03b601e9e7026732bc660e8497be94b378c1dc3f22e83d55fa5506fa8e",
+        ),
+        SnapshotFile(
+            name: "abilities.json",
+            url: "https://lorcanajson.org/files/current/en/sets/setdata.12.json",
+            sha256: "b3afe652f8683313a3b3e5adb89a265f63863f04d19d11749f4d524089f51e03",
+        ),
+    ],
+)
