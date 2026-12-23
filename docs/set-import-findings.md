@@ -21,6 +21,7 @@ duplicate-entry error and need a re-run after the fixes below):
 - Lorcast `keywords: null` (sets 12–14) is read as no keywords.
 - Duplicate-entry comparison ignores line-wrap whitespace (fixed sets 4–8).
 - `map_snapshot` reports every failing card at once instead of the first.
+- `Sing Together N` and `Vanish` are recognized keywords (typed `Keyword::SingTogether(u32)` and `Keyword::Vanish`). Only recognition and the data model exist; the multi-character singing payment and the Vanish trigger are not yet implemented in the engine (`add-later-set-keywords`).
 
 ## Next small steps
 

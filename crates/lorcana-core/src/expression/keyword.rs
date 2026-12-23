@@ -49,6 +49,13 @@ pub enum Keyword {
     Support,
     /// Your opponents can't choose this card when resolving an effect.
     Ward,
+    /// Any number of your or your teammates' characters with total cost at
+    /// least the valued amount may exert to sing this song for free. The
+    /// engine does not yet implement the multi-character payment.
+    SingTogether(u32),
+    /// When an opponent chooses this character for an action effect, banish
+    /// it. The engine does not yet implement the trigger.
+    Vanish,
 }
 
 /// The keyword family of an instance, ignoring parameters.
@@ -77,12 +84,16 @@ pub enum KeywordKind {
     Support,
     /// See [`Keyword::Ward`].
     Ward,
+    /// See [`Keyword::SingTogether`].
+    SingTogether,
+    /// See [`Keyword::Vanish`].
+    Vanish,
 }
 
 impl KeywordKind {
     /// Every keyword family, for snapshots that must preserve the complete
     /// effective keyword set before an object leaves play.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Bodyguard,
         Self::Challenger,
         Self::Evasive,
@@ -93,6 +104,8 @@ impl KeywordKind {
         Self::Singer,
         Self::Support,
         Self::Ward,
+        Self::SingTogether,
+        Self::Vanish,
     ];
 }
 
@@ -112,6 +125,8 @@ impl Keyword {
             Self::Singer(_) => KeywordKind::Singer,
             Self::Support => KeywordKind::Support,
             Self::Ward => KeywordKind::Ward,
+            Self::SingTogether(_) => KeywordKind::SingTogether,
+            Self::Vanish => KeywordKind::Vanish,
         }
     }
 
