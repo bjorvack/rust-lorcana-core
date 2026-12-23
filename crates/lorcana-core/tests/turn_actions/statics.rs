@@ -390,6 +390,7 @@ fn an_any_of_static_boosts_every_matching_classification_and_none_of_the_others(
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     };
     let duke = character(
         "grand-duke-advisor",

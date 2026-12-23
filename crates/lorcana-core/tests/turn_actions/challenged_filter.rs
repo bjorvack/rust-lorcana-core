@@ -45,6 +45,7 @@ fn last_stand_action() -> CardDefinition {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,

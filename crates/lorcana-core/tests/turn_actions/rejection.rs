@@ -69,55 +69,47 @@ fn rejected_actions_leave_state_events_and_triggers_unchanged() {
 }
 
 // ----------------------------------------------------------------------
-// Task 4.3: unsupported actions
+// Task 4.3: rejected move and play attempts
 // ----------------------------------------------------------------------
 
 #[test]
-fn moving_a_character_to_a_location_is_rejected_with_a_stable_diagnostic() {
+fn moving_an_unowned_character_or_foreign_location_is_rejected() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, character_object) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, location_object) = arrange_in_play(&mut machine, p2, &f.location);
+    let before = machine.state().clone();
+
+    // CR 4.7.1: only your locations can receive your characters.
+    let rejection = rejection(machine.submit(TurnCommand::MoveCharacterToLocation {
+        character: character_object,
+        location: location_object,
+    }));
+    assert!(matches!(rejection.kind, RejectionKind::InvalidObject { .. }));
+    assert_eq!(*machine.state(), before, "the rejected move changed nothing");
+}
+
+#[test]
+fn moving_a_character_with_unpayable_move_cost_is_rejected() {
     let (p1, _p2) = player_ids();
     let (mut machine, f) = machine();
     let (_, character_object) = arrange_in_play(&mut machine, p1, &f.quester);
     let (_, location_object) = arrange_in_play(&mut machine, p1, &f.location);
     let before = machine.state().clone();
 
+    // CR 4.7.3.4 with CR 4.1.4: an unpayable move cost rejects the whole
+    // action and pays nothing.
     let rejection = rejection(machine.submit(TurnCommand::MoveCharacterToLocation {
         character: character_object,
         location: location_object,
     }));
-    match rejection.kind {
-        RejectionKind::Unsupported { action } => {
-            assert_eq!(action, lorcana_core::turn::UnsupportedAction::CharacterMovement);
-            assert_eq!(
-                action.diagnostic(),
-                "moving a character to a location is not implemented",
-                "the diagnostic is stable"
-            );
-        }
-        other => panic!("expected an unsupported rejection, got {other:?}"),
-    }
-    assert_eq!(*machine.state(), before, "nothing moved");
-}
-
-#[test]
-fn playing_a_location_is_rejected_as_unsupported() {
-    let (p1, _p2) = player_ids();
-    let (mut machine, f) = machine();
-    let card = deal_to_hand(&mut machine, p1, &f.location.id, 1).remove(0);
-    let before = machine.state().clone();
-
-    let rejection = rejection(machine.submit(TurnCommand::PlayCard {
-        card,
-        option: None,
-        shift_target: None,
-        enter_exerted: false,
-    }));
-    match rejection.kind {
-        RejectionKind::Unsupported { action } => {
-            assert_eq!(action.diagnostic(), "playing a location is not implemented");
-        }
-        other => panic!("expected an unsupported rejection, got {other:?}"),
-    }
-    assert_eq!(*machine.state(), before, "the location never entered play");
+    assert!(matches!(rejection.kind, RejectionKind::UnpayableCost { .. }));
+    assert_eq!(*machine.state(), before, "the rejected move changed nothing");
+    assert_eq!(
+        machine.state().objects.get(&character_object).and_then(|o| o.at_location),
+        None,
+        "the character did not move"
+    );
 }
 
 #[test]
