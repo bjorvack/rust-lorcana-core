@@ -296,18 +296,15 @@ fn validate_kind(path: &Path, kind: &CardKind, diagnostics: &mut Vec<Diagnostic>
                 diagnostics,
             );
         }
-        CardKind::Location { version, willpower, lore, .. } => {
+        CardKind::Location { version, move_cost, willpower, lore } => {
             check_version(path, version, diagnostics);
-            check_stats(path, &[("willpower", *willpower), ("lore", *lore)], diagnostics);
+            check_stats(
+                path,
+                &[("move_cost", *move_cost), ("willpower", *willpower), ("lore", *lore)],
+                diagnostics,
+            );
         }
         CardKind::Action { .. } | CardKind::Item => {}
-    }
-    if matches!(kind, CardKind::Location { .. }) {
-        diagnostics.push(Diagnostic::at_file(
-            DiagnosticCode::UnsupportedCardKind,
-            path,
-            "location cards have no implemented runtime and must not be loaded yet",
-        ));
     }
 }
 
@@ -528,7 +525,7 @@ mod tests {
     }
 
     #[test]
-    fn location_kind_is_rejected_as_unsupported() {
+    fn location_kind_validates_and_checks_its_version_and_stats() {
         let path = Path::new("cards/parse-proof-concert-hall.ron");
         let mut definition = character_definition();
         // Locations carry a version that participates in the full name just
@@ -542,8 +539,17 @@ mod tests {
         };
         definition.id =
             CardDefinitionId::from_full_name("Parse Proof \u{2013} Concert Hall").expect("id");
-        let diagnostics = validate_card_file(path, &card_file(definition));
-        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnsupportedCardKind]);
+        assert_eq!(validate_card_file(path, &card_file(definition.clone())), Vec::new());
+        assert_eq!(definition.kind.version(), Some("Concert Hall"));
+
+        let CardKind::Location { move_cost, .. } = &mut definition.kind else {
+            panic!("expected location");
+        };
+        *move_cost = -1;
+        assert_eq!(
+            codes(&validate_card_file(path, &card_file(definition))),
+            vec![DiagnosticCode::NumericBound]
+        );
     }
 
     #[test]

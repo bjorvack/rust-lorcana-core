@@ -139,6 +139,7 @@ fn choose_query(owner: PlayerRef, kind: KindFilter) -> CardQuery {
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     }
 }
 

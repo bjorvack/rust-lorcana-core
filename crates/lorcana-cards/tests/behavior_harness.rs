@@ -81,7 +81,7 @@ fn behavior_event_watermark_excludes_arrangement_commands() {
     );
 }
 
-use lorcana_core::turn::{RejectionKind, TurnCommand, UnsupportedAction};
+use lorcana_core::turn::{RejectionKind, TurnCommand};
 use support::ChoiceScript;
 
 fn ursula_waiting_for_bag() -> BehaviorScenario {
@@ -138,12 +138,11 @@ fn unsupported_actions_fail_loudly_without_passing_vacuously() {
     let character = scenario.object("character");
     let location = scenario.object("location");
 
+    // Both instances are characters, so the move target is not a location
+    // and the engine rejects the action loudly instead of doing nothing.
     let rejection = scenario
         .expect_command_rejected(TurnCommand::MoveCharacterToLocation { character, location });
-    assert_eq!(
-        rejection.kind,
-        RejectionKind::Unsupported { action: UnsupportedAction::CharacterMovement }
-    );
+    assert!(matches!(rejection.kind, RejectionKind::InvalidObject { .. }));
 }
 
 #[test]
