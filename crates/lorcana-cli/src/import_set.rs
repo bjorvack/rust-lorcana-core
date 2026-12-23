@@ -472,13 +472,12 @@ impl RunReport<'_> {
 /// malformed, disagrees with itself, or carries an unknown keyword,
 /// ability type, ink, rarity, or card kind.
 pub(crate) fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, String> {
-    let lorcana = index_lorcana(&snapshot.lorcana)?;
+    let (lorcana, mut errors) = index_lorcana(&snapshot.lorcana);
     let mut groups: BTreeMap<(String, Option<String>), Vec<&LorcastPrinting>> = BTreeMap::new();
     for printing in &snapshot.printings {
         groups.entry((printing.name.clone(), printing.version.clone())).or_default().push(printing);
     }
     let mut imported = Vec::new();
-    let mut errors = Vec::new();
     for ((name, version), printings) in &groups {
         match map_card(name, version.as_deref(), printings, &lorcana) {
             Ok(card) => imported.push(card),
@@ -496,18 +495,25 @@ pub(crate) fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, Str
 
 /// Indexes the `LorcanaJSON` cards by definition slug, keeping the first
 /// entry of each gameplay card. Duplicate entries (base and enchanted
-/// printings of one card) must agree on mechanics.
-fn index_lorcana(set: &LorcanaSet) -> Result<BTreeMap<String, &LorcanaCard>, String> {
+/// printings of one card) must agree on mechanics. Disagreements are
+/// collected rather than aborting, so one run reports every card.
+fn index_lorcana(set: &LorcanaSet) -> (BTreeMap<String, &LorcanaCard>, Vec<String>) {
     let mut index: BTreeMap<String, &LorcanaCard> = BTreeMap::new();
+    let mut errors = Vec::new();
     for card in &set.cards {
         if card.rarity == "Special" {
             continue;
         }
-        let slug = slug_from_full_name(&card.full_name)
-            .map_err(|error| format!("{}: cannot derive an id: {error}", card.full_name))?;
+        let slug = match slug_from_full_name(&card.full_name) {
+            Ok(slug) => slug,
+            Err(error) => {
+                errors.push(format!("{}: cannot derive an id: {error}", card.full_name));
+                continue;
+            }
+        };
         if let Some(existing) = index.get(slug.as_str()) {
             if mechanics_projection(existing) != mechanics_projection(card) {
-                return Err(format!(
+                errors.push(format!(
                     "{}: duplicate research entries disagree on mechanics",
                     card.full_name
                 ));
@@ -516,32 +522,63 @@ fn index_lorcana(set: &LorcanaSet) -> Result<BTreeMap<String, &LorcanaCard>, Str
             index.insert(slug, card);
         }
     }
-    Ok(index)
+    (index, errors)
 }
 
 /// The mechanics-relevant projection of a `LorcanaJSON` card, ignoring
 /// display-only differences between printings of one gameplay card
 /// (line-wrapped `fullText` differs; the structured `effect` does not).
+/// Reminder text in parentheses is ignored, as is the unnamed "can sing
+/// this song for free" rule ability that only some printings of a song
+/// carry.
 type ProjectionAbility = (String, Option<String>, Option<i64>, Option<String>, Option<String>);
 
 fn mechanics_projection(card: &LorcanaCard) -> (Vec<ProjectionAbility>, Option<Vec<String>>) {
     (
         card.abilities
             .iter()
+            .filter(|ability| !is_sing_rule_ability(ability))
             .map(|ability| {
                 (
                     ability.ability_type.clone(),
                     ability.keyword.clone(),
                     ability.keyword_value_number,
                     ability.name.clone(),
-                    ability.effect.as_deref().map(collapse_whitespace),
+                    ability.effect.as_deref().map(strip_reminder_text),
                 )
             })
             .collect(),
         card.effects
             .as_ref()
-            .map(|effects| effects.iter().map(|e| collapse_whitespace(e)).collect()),
+            .map(|effects| effects.iter().map(|e| strip_reminder_text(e)).collect()),
     )
+}
+
+/// Whether the ability is the unnamed static "can ⟳ to sing this song for
+/// free" rule that some printings of a song omit.
+fn is_sing_rule_ability(ability: &LorcanaAbility) -> bool {
+    ability.ability_type == "static"
+        && ability.name.is_none()
+        && ability
+            .effect
+            .as_deref()
+            .is_some_and(|effect| effect.contains("to sing this song for free"))
+}
+
+/// Removes parenthesized reminder text, then collapses whitespace, so
+/// printings that differ only in reminder text compare equal.
+fn strip_reminder_text(text: &str) -> String {
+    let mut depth = 0_usize;
+    let mut kept = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            _ if depth == 0 => kept.push(ch),
+            _ => {}
+        }
+    }
+    collapse_whitespace(&kept)
 }
 
 /// Collapses runs of whitespace (including printing-specific line wraps)
@@ -1912,5 +1949,42 @@ mod tests {
         // The one known hand-corrected text (befuddle) is the only drift.
         assert!(outcome.report.contains("drift findings: 1"), "{}", outcome.report);
         assert!(outcome.report.contains("~ befuddle: text"), "{}", outcome.report);
+    }
+
+    fn lorcana_set(json: &str) -> crate::snapshot::LorcanaSet {
+        serde_json::from_str(json).expect("valid LorcanaJSON fixture")
+    }
+
+    #[test]
+    fn duplicate_entries_ignore_reminder_text_and_the_sing_rule() {
+        let set = lorcana_set(
+            r#"{"cards":[
+              {"fullName":"Song - One","rarity":"Rare","abilities":[
+                {"type":"static","effect":"A character with cost 3 or more can ⟳ to sing this song for free."},
+                {"type":"triggered","name":"X","effect":"Gain Evasive. (Only Evasive can challenge.)"}],
+               "effects":["Draw a card. (Reminder.)"]},
+              {"fullName":"Song - One","rarity":"Enchanted","abilities":[
+                {"type":"triggered","name":"X","effect":"Gain Evasive."}],
+               "effects":["Draw a card."]}
+            ]}"#,
+        );
+        let (index, errors) = super::index_lorcana(&set);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(index.len(), 1);
+    }
+
+    #[test]
+    fn duplicate_entries_with_different_wording_are_all_reported() {
+        let set = lorcana_set(
+            r#"{"cards":[
+              {"fullName":"A - One","rarity":"Rare","effects":["Draw a card."]},
+              {"fullName":"A - One","rarity":"Enchanted","effects":["Draw two cards."]},
+              {"fullName":"B - Two","rarity":"Rare","effects":["Banish chosen character."]},
+              {"fullName":"B - Two","rarity":"Enchanted","effects":["Exert chosen character."]}
+            ]}"#,
+        );
+        let (_, errors) = super::index_lorcana(&set);
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(errors.iter().all(|e| e.contains("disagree on mechanics")));
     }
 }
