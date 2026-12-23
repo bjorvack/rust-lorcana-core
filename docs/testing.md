@@ -21,6 +21,8 @@ The gate must pass:
 
 CI should run the same commands. Rust documentation links and public APIs are part of the contract, so broken docs are build failures.
 
+Without a local Rust toolchain, run the gate in the dev container: `scripts/docker-run.sh ./scripts/check.sh` ([docker.md](docker.md)).
+
 ## Dev profile
 
 The workspace dev profile uses `debug = "line-tables-only"` (root `Cargo.toml`). Backtraces keep file/line info, but per-CGU object files no longer carry full debuginfo — on macOS, incremental codegen objects accumulate under `target/debug/build/` and full debuginfo made that directory grow by hundreds of megabytes per rebuild generation. Run `cargo clean` if `target/` grows again; stale generations are never pruned automatically.

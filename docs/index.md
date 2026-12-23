@@ -27,6 +27,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | [`set-01-scope.md`](set-01-scope.md) | First Chapter inventory and implementation roadmap |
 | [`future-compatibility.md`](future-compatibility.md) | Later-set constraints without premature implementation |
 | [`testing.md`](testing.md) | Required tests, fixtures, linters, and CI |
+| [`docker.md`](docker.md) | Containerized development environment: image contents, caches, and usage |
 | [`ai-arena.md`](ai-arena.md) | The AI arena and training foundation: legality snapshots, episodes, telemetry, benchmark record, training stack, gate record, and the compute fleet |
 | [`rust-guidelines.md`](rust-guidelines.md) | Rust engineering guidelines: types, errors, determinism, lints, and the review checklist |
 | [`references.md`](references.md) | Official and research sources |
@@ -65,6 +66,7 @@ crates/lorcana-wasm   Engine + legality + arena facade compiled to wasm
 cards/                Flat RON card definitions (filename = definition ID); set manifests under cards/sets/
 fixtures/             Format snapshots (formats/) and generated vocabulary (vocab/)
 scripts/              Local quality gates
+docker/               Container entrypoint for the dev image (Dockerfile, docker-compose.yml)
 ```
 
 ## Legal note
