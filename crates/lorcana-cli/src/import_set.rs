@@ -778,7 +778,9 @@ fn map_keywords(
                 }
             }
             "Singer" => Keyword::Singer(keyword_value::<u32>(instance, label, name)?),
+            "Sing Together" => Keyword::SingTogether(keyword_value::<u32>(instance, label, name)?),
             "Support" => Keyword::Support,
+            "Vanish" => Keyword::Vanish,
             "Ward" => Keyword::Ward,
             other => return Err(format!("{label}: unknown keyword {other:?}")),
         };
@@ -1107,7 +1109,7 @@ fn imported_family(definition: &CardDefinition) -> Vec<Family> {
             KeywordKind::Singer => Family::Singer,
             KeywordKind::Support => Family::Support,
             KeywordKind::Ward => Family::Ward,
-            KeywordKind::Shift => continue,
+            KeywordKind::Shift | KeywordKind::SingTogether | KeywordKind::Vanish => continue,
         };
         if !families.contains(&family) {
             families.push(family);
@@ -1780,6 +1782,41 @@ mod tests {
         let abilities =
             RESIST_ABILITIES_JSON.replace("\"keywordValueNumber\":1", "\"keywordValueNumber\":2");
         assert_eq!(map("resist-two", &cards, &abilities), vec![Keyword::Resist(2)]);
+    }
+
+    #[test]
+    fn later_set_keywords_import() {
+        let map = |label: &str, cards: &str, abilities: &str| -> Vec<Keyword> {
+            let research_dir = fixture::temp_dir(label);
+            fixture::write_snapshot(&research_dir.join("set-2"), 2, cards, abilities)
+                .expect("fixture");
+            let imported = super::map_snapshot(
+                &crate::snapshot::load_snapshot(&research_dir, 2).expect("loads"),
+            )
+            .expect("maps");
+            let _ = std::fs::remove_dir_all(&research_dir);
+            imported[0].definition.keywords.clone()
+        };
+        let vanish_cards = RESIST_CARDS_JSON
+            .replace("Resist +1 (Damage dealt to this character is reduced by 1.)", "Vanish")
+            .replace("\"Resist\"", "\"Vanish\"");
+        let vanish_abilities = RESIST_ABILITIES_JSON
+            .replace("\"keyword\":\"Resist\",\"keywordValueNumber\":1", "\"keyword\":\"Vanish\"");
+        assert_eq!(map("vanish", &vanish_cards, &vanish_abilities), vec![Keyword::Vanish]);
+        let together_cards = RESIST_CARDS_JSON
+            .replace(
+                "Resist +1 (Damage dealt to this character is reduced by 1.)",
+                "Sing Together 6",
+            )
+            .replace("\"Resist\"", "\"Sing Together\"");
+        let together_abilities = RESIST_ABILITIES_JSON.replace(
+            "\"keyword\":\"Resist\",\"keywordValueNumber\":1",
+            "\"keyword\":\"Sing Together\",\"keywordValueNumber\":6",
+        );
+        assert_eq!(
+            map("sing-together", &together_cards, &together_abilities),
+            vec![Keyword::SingTogether(6)]
+        );
     }
 
     #[test]

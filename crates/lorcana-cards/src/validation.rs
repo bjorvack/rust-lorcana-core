@@ -371,6 +371,11 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
                 path,
                 "Singer parameter must be at least one",
             )),
+            Keyword::SingTogether(amount) if *amount == 0 => diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::InvalidKeywordParameter,
+                path,
+                "Sing Together parameter must be at least one",
+            )),
             Keyword::Resist(amount) if *amount <= 0 => diagnostics.push(Diagnostic::at_file(
                 DiagnosticCode::InvalidKeywordParameter,
                 path,
@@ -394,6 +399,8 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
             | Keyword::Shift { .. }
             | Keyword::Singer(_)
             | Keyword::Support
+            | Keyword::SingTogether(_)
+            | Keyword::Vanish
             | Keyword::Ward => {}
         }
     }

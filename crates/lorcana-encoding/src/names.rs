@@ -111,6 +111,8 @@ pub const fn keyword_kind_name(
         KeywordKind::Singer => "Singer",
         KeywordKind::Support => "Support",
         KeywordKind::Ward => "Ward",
+        KeywordKind::SingTogether => "Sing Together",
+        KeywordKind::Vanish => "Vanish",
     }
 }
 

@@ -507,6 +507,10 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
         Keyword::Ward => {
             "Ward (Opponents can't choose this character except to challenge.)".to_owned()
         }
+        Keyword::SingTogether(amount) => format!("Sing Together {amount} (Any number of your or your teammates' characters with total cost {amount} or more may {{E}} to sing this song for free.)"),
+        Keyword::Vanish => {
+            "Vanish (When an opponent chooses this character for an action effect, banish them.)".to_owned()
+        }
         Keyword::Challenger(amount) => {
             format!("Challenger +{amount} (While challenging, this character gets +{amount} {{S}}.)")
         }
@@ -569,6 +573,14 @@ mod ability_text_tests {
         assert_eq!(
             keyword_reminder_text(&Keyword::Singer(5), "Goofy"),
             "Singer 5 (This character counts as cost 5 to sing songs.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::SingTogether(9), "Song"),
+            "Sing Together 9 (Any number of your or your teammates' characters with total cost 9 or more may {E} to sing this song for free.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Vanish, "Mouse"),
+            "Vanish (When an opponent chooses this character for an action effect, banish them.)"
         );
         let shift = keyword_reminder_text(
             &Keyword::Shift {

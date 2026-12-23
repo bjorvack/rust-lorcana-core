@@ -905,6 +905,8 @@ fn keyword_kind(word: &str) -> Option<KeywordKind> {
         "rush" => Some(KeywordKind::Rush),
         "shift" => Some(KeywordKind::Shift),
         "singer" => Some(KeywordKind::Singer),
+        "sing together" => Some(KeywordKind::SingTogether),
+        "vanish" => Some(KeywordKind::Vanish),
         "support" => Some(KeywordKind::Support),
         "ward" => Some(KeywordKind::Ward),
         _ => None,
