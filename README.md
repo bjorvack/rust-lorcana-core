@@ -25,6 +25,14 @@ Run the full local gate with:
 
 The gate runs formatting, OpenSpec validation, Clippy, tests, and documentation builds with warnings denied.
 
+No local Rust toolchain? Run the same gate in the bundled dev container:
+
+```bash
+scripts/docker-run.sh ./scripts/check.sh
+```
+
+See [`docs/docker.md`](docs/docker.md) for everything the container provides (wasm suite, coverage, training).
+
 CI also runs a coverage job (`cargo llvm-cov`) and uploads the result to Codecov. Coverage is informational only — no thresholds are enforced.
 
 ## Legal note

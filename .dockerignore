@@ -1,0 +1,7 @@
+# The build context needs nothing from the repo: the image is generic and
+# the repo is bind-mounted at run time. Whitelist only what the Dockerfile
+# COPYs so the context stays tiny.
+*
+!Dockerfile
+!docker
+!docker/entrypoint.sh

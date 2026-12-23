@@ -1,0 +1,35 @@
+# Local development container for rust-lorcana-core (docs/docker.md).
+# Use scripts/docker-run.sh instead of invoking compose directly; it sets
+# HOST_UID/HOST_GID so the in-container user matches the host user.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lorcana-dev:latest
+    init: true
+    working_dir: /work
+    environment:
+      HOST_UID: ${HOST_UID:-1000}
+      HOST_GID: ${HOST_GID:-1000}
+      # Forwarded so `CHECK_WASM=1 scripts/docker-run.sh ./scripts/check.sh`
+      # reaches scripts/check.sh.
+      CHECK_WASM: ${CHECK_WASM:-0}
+    volumes:
+      # The repo itself: edits on the host are visible immediately and
+      # files the container writes land with host ownership.
+      - .:/work
+      # Build output in a named volume: fast container-local I/O and the
+      # host tree stays free of container artifacts (target/ is ignored).
+      - lorcana_target:/work/target
+      # Cargo registry/git caches: survive container and image rebuilds.
+      - lorcana_cargo_registry:/usr/local/cargo/registry
+      - lorcana_cargo_git:/usr/local/cargo/git
+    tty: true
+    stdin_open: true
+    command: ["bash"]
+
+volumes:
+  lorcana_target:
+  lorcana_cargo_registry:
+  lorcana_cargo_git:

@@ -34,6 +34,8 @@ Before finishing work, run:
 ./scripts/check.sh
 ```
 
+This machine has no Rust toolchain; run all cargo commands through the dev container instead: `scripts/docker-run.sh ./scripts/check.sh` (see [`docs/docker.md`](docs/docker.md)).
+
 That must pass:
 
 - `openspec validate --all --strict --no-interactive`
