@@ -44,8 +44,12 @@ lorcana-cli import-set --set N [--write] [--check]
 
 The import first verifies every recorded SHA-256 and refuses a snapshot
 whose bytes no longer match, naming the offending file, before doing
-anything. An unknown keyword, classification, or card kind also fails the
-import with the card named: research data must never be silently dropped.
+anything. An unknown keyword, classification, Shift wording, or card kind
+also fails the import: the dry run aggregates every vocabulary blocker
+across all cards and fields into one report naming each card and the
+OpenSpec change that unblocks it. Research data must never be silently
+dropped, and `--write` refuses to create a partial catalog while any
+blocker remains.
 
 After importing, crosscheck the committed catalog back against the snapshot:
 
@@ -62,8 +66,8 @@ the same data feeds).
 
 | Mode | Writes | Reports |
 | --- | --- | --- |
-| default (dry-run) | nothing | New definitions, printings, and matrix entries; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
-| `--write` | new files and entries only | The same findings; differences against existing files, reported but never applied |
+| default (dry-run) | nothing | New definitions, printings, and matrix entries; aggregated vocabulary blockers with card names and owning changes; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
+| `--write` | new files and entries only | The same findings; refuses all writes when any vocabulary blocker exists; differences against existing files, reported but never applied |
 | `--check` | nothing | Ability findings; exits non-zero on any `missing-ability` |
 
 ### What `--write` writes
