@@ -182,6 +182,7 @@ pub fn trigger_kind_name(trigger: &TriggerExpr) -> &'static str {
         TriggerExpr::EndOfTurn => "EndOfTurn",
         TriggerExpr::CardLeftPlay { .. } => "CardLeftPlay",
         TriggerExpr::CardMoved { .. } => "CardMoved",
+        TriggerExpr::CharacterMovedToLocation { .. } => "CharacterMovedToLocation",
     }
 }
 

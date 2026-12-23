@@ -307,6 +307,7 @@ fn iterated_hand_discard(count: u32) -> EffectExpr {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 },
                 quantity: Quantity::Exactly(count),
                 chooser: Chooser::Specific(PlayerRef::Iterated),
@@ -338,6 +339,7 @@ fn controller_hand_discard(count: u32) -> EffectExpr {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(count),
             chooser: Chooser::default(),
@@ -569,6 +571,7 @@ fn descriptor_query(words: ObjectWords, owner: PlayerRef) -> Option<CardQuery> {
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     })
 }
 
@@ -891,6 +894,7 @@ fn all_your_characters_query() -> CardQuery {
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     }
 }
 
@@ -1345,6 +1349,7 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::default(),
@@ -1596,6 +1601,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
