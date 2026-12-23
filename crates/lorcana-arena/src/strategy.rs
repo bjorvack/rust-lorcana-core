@@ -296,9 +296,10 @@ impl TunableAgent {
             TurnCommand::Challenge { challenger, defender } => {
                 self.score_challenge(view, knowledge, *challenger, *defender)
             }
-            // ActivateAbility is the only other command the enumeration
-            // can produce; MoveCharacterToLocation is engine-unsupported
-            // and never probe-accepted, so it never appears here.
+            // ActivateAbility and MoveCharacterToLocation are the two
+            // remaining commands; the enumeration produces neither yet
+            // (location moves are not AI-enumerated), so both score as a
+            // plain ability for exhaustiveness.
             TurnCommand::ActivateAbility { .. } | TurnCommand::MoveCharacterToLocation { .. } => {
                 weights.ability
             }
