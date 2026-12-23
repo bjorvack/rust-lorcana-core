@@ -1,21 +1,31 @@
 # Set expansion plan (sets 3 and later)
 
 Planning document for adding every released set after Set 2. Sets 1 and 2 are
-complete (204 and 204 cards Verified). Nothing here is implemented yet; each
-engine item is an OpenSpec change under `openspec/changes/`.
+complete (204 and 204 cards Verified). Pinned snapshots for sets 3–14 are
+committed under `research/sets/`, and the all-sets dry run is measured in
+[`set-import-findings.md`](set-import-findings.md). Each engine item is an
+OpenSpec change under `openspec/changes/`; the order below is the current
+recommendation.
 
 ## Order of work
 
 1. `add-importer-vocabulary-for-later-sets`: fetch every set snapshot
-   (`scripts/fetch-set-snapshot.sh N`), dry-run `import-set` for all, fix unknown
-   classifications and keywords, then `--write` all sets. Vanilla and
-   keyword-only cards need no encoding, so they are done at this point.
-2. `add-template-assisted-encoding`: apply the templates below mechanically.
-3. Engine specs, ordered by how many unencoded cards they unblock (re-rank
-   with real counts after step 1): `add-modal-limited-and-floating-effects`,
-   `add-dual-ink-and-dual-named-cards`, `add-shift-variants`,
-   `add-later-set-keywords`, `add-location-cards`, `add-boost-and-card-stacks`,
-   `add-end-turn-requirements-and-rule-modifiers`.
+   (`scripts/fetch-set-snapshot.sh N`), produce one aggregated dry-run blocker
+   report, add vocabulary and data-shape fixes, then `--write` all sets once
+   the dry run is clean. The dry-run report is complete; `--write` waits on the
+   mechanic changes below because `--write` must refuse unsupported kinds.
+2. `add-location-cards`: 99 Location findings across 10 sets — the largest
+   single blocker, introducing a new `CardKind` and its runtime zone.
+3. `add-dual-ink-and-dual-named-cards` (dual ink is already read from the
+   snapshots; dual-name identity and `CardName.also_named` remain) and
+   `add-shift-variants` (32 findings).
+4. `add-later-set-keywords` (runtime hooks for already-typed keywords such as
+   `SingTogether`, `Vanish`, `Alert`, `Adventurous`) and
+   `add-boost-and-card-stacks` (31 findings).
+5. `add-template-assisted-encoding`: apply the templates below mechanically,
+   together with `add-modal-limited-and-floating-effects` and
+   `add-end-turn-requirements-and-rule-modifiers` as the remaining ability
+   corpus requires.
 
 ## What can be converted without engine work
 
@@ -87,9 +97,9 @@ characters gain `KEYWORD`".
 
 ## Open items
 
-- Snapshot hosts (`api.lorcast.com`, `lorcanajson.org`) were not reachable from
-  the planning session, so no later-set numbers are included; every engine spec
-  must be scoped with real counts after the dry run.
+- Measure unencoded-ability counts per set once `--write` produces the later-set
+  catalogs; scope `add-template-assisted-encoding` and the remaining engine
+  specs from those counts.
 - The no-auto-write rule in `docs/set-workflow.md` and the "Set 1 first"
   invariant in `AGENTS.md` need an explicit update before the template applier
   and later-set mechanics land.

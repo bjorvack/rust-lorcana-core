@@ -167,6 +167,94 @@ impl AbilityFinding {
     }
 }
 
+/// One unsupported vocabulary item or research-source disagreement found
+/// while mapping a card. Findings are aggregated across every card and every
+/// field of a dry run instead of aborting on the first failure, so the report
+/// names all blockers and the change that unblocks each one.
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+struct VocabularyFinding {
+    card: String,
+    category: &'static str,
+    detail: String,
+    blocker: &'static str,
+}
+
+impl VocabularyFinding {
+    fn new(card: &str, category: &'static str, detail: String, blocker: &'static str) -> Self {
+        Self { card: card.to_owned(), category, detail, blocker }
+    }
+
+    fn render(&self) -> String {
+        format!("  ! {}: {} [blocked by {}]", self.card, self.detail, self.blocker)
+    }
+}
+
+/// The `OpenSpec` change that implements a keyword the typed schema does not
+/// yet carry. This classification is offline CLI tooling only; the engine
+/// never inspects card text.
+fn blocker_for_keyword(name: &str) -> &'static str {
+    if name == "Boost" {
+        "add-boost-and-card-stacks"
+    } else if name.contains("Shift") {
+        "add-shift-variants"
+    } else {
+        "add-later-set-keywords"
+    }
+}
+
+fn blocker_for_card_kind(types: &[String]) -> &'static str {
+    if types.iter().any(|kind| kind == "Location") {
+        "add-location-cards"
+    } else {
+        "research data"
+    }
+}
+
+/// Fallback label used when a card's kind cannot be mapped and therefore
+/// has no full name yet.
+fn fallback_label(name: &str, version: Option<&str>) -> String {
+    match version {
+        Some(version) => format!("{name} – {version}"),
+        None => name.to_owned(),
+    }
+}
+
+/// One field-level failure while mapping a card. Every helper returns these
+/// instead of aborting, so `map_card` can record all of a card's blockers
+/// and still report the rest of the set.
+#[derive(Debug, Eq, PartialEq)]
+struct CardError {
+    category: &'static str,
+    detail: String,
+    blocker: &'static str,
+}
+
+impl CardError {
+    fn new(category: &'static str, blocker: &'static str, detail: impl Into<String>) -> Self {
+        Self { category, detail: detail.into(), blocker }
+    }
+}
+
+type CardResult<T> = Result<T, CardError>;
+
+/// Records field-level errors against one card's display label, so helpers
+/// can report every blocker on a card rather than stopping at the first.
+struct FindingRecorder<'a> {
+    label: &'a str,
+    findings: &'a mut Vec<VocabularyFinding>,
+}
+
+impl FindingRecorder<'_> {
+    fn push(&mut self, error: CardError) {
+        self.findings.push(VocabularyFinding::new(
+            self.label,
+            error.category,
+            error.detail,
+            error.blocker,
+        ));
+    }
+}
+
 /// The committed catalog data the import compares against.
 struct Committed {
     definitions: BTreeMap<String, CardDefinition>,
@@ -247,7 +335,7 @@ fn run(
     check: bool,
 ) -> Result<ImportOutcome, String> {
     let snapshot = load_snapshot(research_root, set)?;
-    let imported = map_snapshot(&snapshot)?;
+    let (imported, blockers) = map_snapshot_with_findings(&snapshot);
     let committed = load_committed(cards_dir, set)?;
     let code = set_code(cards_dir, set)?;
     let snapshot_dir = research_root.join(format!("set-{set}"));
@@ -289,49 +377,7 @@ fn run(
     let matrix_additions: Vec<CoverageEntry> =
         new_cards.iter().map(|card| matrix_entry(card, &code)).collect();
 
-    let mut written_cards = 0usize;
-    if write {
-        std::fs::create_dir_all(cards_dir).map_err(|error| error.to_string())?;
-        let sets_dir = cards_dir.join("sets");
-        for card in &new_cards {
-            write_card_file(cards_dir, card)?;
-            written_cards += 1;
-        }
-        if !printing_additions.is_empty() || committed.printings.is_none() {
-            std::fs::create_dir_all(&sets_dir).map_err(|error| error.to_string())?;
-            write_printings(
-                &sets_dir.join(format!("set-{set}-printings.ron")),
-                committed.printings.as_ref(),
-                &printing_additions,
-            )?;
-        }
-        if !matrix_additions.is_empty() || committed.matrix.is_none() {
-            std::fs::create_dir_all(&sets_dir).map_err(|error| error.to_string())?;
-            let mut merged = match &committed.matrix {
-                Some(existing) => {
-                    let mut entries = existing.entries.clone();
-                    entries.extend(matrix_additions.iter().cloned());
-                    CoverageMatrix { entries }
-                }
-                None => CoverageMatrix { entries: matrix_additions.clone() },
-            };
-            merged.entries.sort_by(|a, b| a.id.cmp(&b.id));
-            write_matrix(
-                &sets_dir.join(format!("set-{set}-coverage.ron")),
-                committed.matrix_text.as_deref(),
-                &merged,
-            )?;
-        }
-    }
-
-    let mode = if check {
-        RunMode::Check
-    } else if write {
-        RunMode::Write
-    } else {
-        RunMode::DryRun
-    };
-    let report = RunReport {
+    let mut report = RunReport {
         set,
         snapshot_dir: &snapshot_dir,
         fetched: &snapshot.source.fetched,
@@ -342,15 +388,84 @@ fn run(
         new_cards,
         printing_additions: printing_additions.len(),
         matrix_additions: matrix_additions.len(),
-        written_cards,
+        written_cards: 0,
+        blockers,
         drift,
         missing,
         unknown,
-        mode,
+        mode: if check {
+            RunMode::Check
+        } else if write {
+            RunMode::Write
+        } else {
+            RunMode::DryRun
+        },
     };
+    let report_text = report.render();
+    // Any unsupported vocabulary item aborts the entire run: `--write` must
+    // never write a partial catalog, and a dry run must list every blocker
+    // with its card named.
+    if !report.blockers.is_empty() {
+        return Err(report_text);
+    }
+
+    if write {
+        report.written_cards = apply_writes(
+            cards_dir,
+            set,
+            &committed,
+            &report.new_cards,
+            &printing_additions,
+            &matrix_additions,
+        )?;
+    }
+
     let exit_code = i32::from(matches!(report.mode, RunMode::Check) && !report.missing.is_empty());
     let report_text = report.render();
     Ok(ImportOutcome { exit_code, report: report_text })
+}
+
+/// Writes new card files, printings, and matrix entries after the blocker
+/// check has passed. Returns the number of card files created.
+fn apply_writes(
+    cards_dir: &Path,
+    set: u16,
+    committed: &Committed,
+    new_cards: &[&ImportedCard],
+    printing_additions: &[PrintingEntry],
+    matrix_additions: &[CoverageEntry],
+) -> Result<usize, String> {
+    std::fs::create_dir_all(cards_dir).map_err(|error| error.to_string())?;
+    let sets_dir = cards_dir.join("sets");
+    for card in new_cards {
+        write_card_file(cards_dir, card)?;
+    }
+    if !printing_additions.is_empty() || committed.printings.is_none() {
+        std::fs::create_dir_all(&sets_dir).map_err(|error| error.to_string())?;
+        write_printings(
+            &sets_dir.join(format!("set-{set}-printings.ron")),
+            committed.printings.as_ref(),
+            printing_additions,
+        )?;
+    }
+    if !matrix_additions.is_empty() || committed.matrix.is_none() {
+        std::fs::create_dir_all(&sets_dir).map_err(|error| error.to_string())?;
+        let mut merged = match &committed.matrix {
+            Some(existing) => {
+                let mut entries = existing.entries.clone();
+                entries.extend(matrix_additions.iter().cloned());
+                CoverageMatrix { entries }
+            }
+            None => CoverageMatrix { entries: matrix_additions.to_vec() },
+        };
+        merged.entries.sort_by(|a, b| a.id.cmp(&b.id));
+        write_matrix(
+            &sets_dir.join(format!("set-{set}-coverage.ron")),
+            committed.matrix_text.as_deref(),
+            &merged,
+        )?;
+    }
+    Ok(new_cards.len())
 }
 
 /// What one import run produced: its exit code and the printed report.
@@ -385,6 +500,8 @@ struct RunReport<'a> {
     matrix_additions: usize,
     /// Card files created by this run; zero in dry-run and check mode.
     written_cards: usize,
+    /// Unsupported vocabulary items, aggregated across every card and field.
+    blockers: Vec<VocabularyFinding>,
     drift: Vec<Drift>,
     missing: Vec<AbilityFinding>,
     unknown: Vec<AbilityFinding>,
@@ -425,6 +542,17 @@ impl RunReport<'_> {
             self.printing_additions, self.committed_printings
         );
         let _ = writeln!(report, "new matrix entries: {}", self.matrix_additions);
+        let _ = writeln!(report, "vocabulary blockers: {}", self.blockers.len());
+        let mut by_category: BTreeMap<&'static str, usize> = BTreeMap::new();
+        for finding in &self.blockers {
+            *by_category.entry(finding.category).or_default() += 1;
+        }
+        for (category, count) in &by_category {
+            let _ = writeln!(report, "  {category}: {count}");
+        }
+        for finding in &self.blockers {
+            let _ = writeln!(report, "{}", finding.render());
+        }
         let _ = writeln!(report, "drift findings: {}", self.drift.len());
         for finding in &self.drift {
             let _ = writeln!(report, "{finding}");
@@ -468,29 +596,45 @@ impl RunReport<'_> {
 ///
 /// # Errors
 ///
-/// Returns an error message naming the card when the research data is
-/// malformed, disagrees with itself, or carries an unknown keyword,
-/// ability type, ink, rarity, or card kind.
+/// Returns every vocabulary blocker and research-source disagreement,
+/// each naming its card, when the snapshot cannot be mapped faithfully.
+#[cfg(test)]
 pub(crate) fn map_snapshot(snapshot: &Snapshot) -> Result<Vec<ImportedCard>, String> {
-    let (lorcana, mut errors) = index_lorcana(&snapshot.lorcana);
+    let (imported, blockers) = map_snapshot_with_findings(snapshot);
+    if blockers.is_empty() {
+        Ok(imported)
+    } else {
+        Err(blockers.iter().map(VocabularyFinding::render).collect::<Vec<_>>().join("\n"))
+    }
+}
+
+/// Maps a snapshot while aggregating every unsupported vocabulary item,
+/// Shift wording, and research-source disagreement into one deterministic
+/// report. Cards with any finding are omitted from `imported`.
+fn map_snapshot_with_findings(snapshot: &Snapshot) -> (Vec<ImportedCard>, Vec<VocabularyFinding>) {
+    let (lorcana, errors) = index_lorcana(&snapshot.lorcana);
+    let mut findings: Vec<VocabularyFinding> =
+        errors.iter().map(|error| research_error_finding(error)).collect();
     let mut groups: BTreeMap<(String, Option<String>), Vec<&LorcastPrinting>> = BTreeMap::new();
     for printing in &snapshot.printings {
         groups.entry((printing.name.clone(), printing.version.clone())).or_default().push(printing);
     }
     let mut imported = Vec::new();
     for ((name, version), printings) in &groups {
-        match map_card(name, version.as_deref(), printings, &lorcana) {
-            Ok(card) => imported.push(card),
-            Err(error) => errors.push(error),
+        if let Some(card) = map_card(name, version.as_deref(), printings, &lorcana, &mut findings) {
+            imported.push(card);
         }
     }
-    if errors.is_empty() {
-        Ok(imported)
-    } else {
-        // Report every failing card at once so a whole set's blockers
-        // surface in one run instead of one per attempt.
-        Err(errors.join("\n"))
-    }
+    findings.sort();
+    findings.dedup();
+    (imported, findings)
+}
+
+/// Turns an `index_lorcana` error string ("{card}: {detail}") into a finding
+/// attributed to the research data.
+fn research_error_finding(error: &str) -> VocabularyFinding {
+    let (card, detail) = error.split_once(": ").unwrap_or(("", error));
+    VocabularyFinding::new(card, "research data", detail.to_owned(), "research data")
 }
 
 /// Indexes the `LorcanaJSON` cards by definition slug, keeping the first
@@ -587,87 +731,103 @@ fn collapse_whitespace(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Maps one printing group into a typed card, recording every field-level
+/// blocker instead of returning on the first one. Returns `None` when the
+/// group has any finding, so no partial definition is imported.
 fn map_card(
     name: &str,
     version: Option<&str>,
     printings: &[&LorcastPrinting],
     lorcana: &BTreeMap<String, &LorcanaCard>,
-) -> Result<ImportedCard, String> {
+    findings: &mut Vec<VocabularyFinding>,
+) -> Option<ImportedCard> {
     let base = printings[0];
-    let name = official_name_override(name, version);
-    let (full_name, kind) = map_kind(name, version, base)?;
-    let id = CardDefinitionId::from_full_name(&full_name)
-        .map_err(|error| format!("{full_name}: cannot derive an id: {error}"))?;
-    let label = full_name.clone();
-    let inks = map_inks(base, &label)?;
-    let source = lorcana.get(id.as_str()).copied();
-    if source.is_none() {
-        if base.text.as_deref().is_some_and(|text| !text.trim().is_empty()) {
-            return Err(format!("{label}: no LorcanaJSON entry for a card with rules text"));
+    let (name, version) = official_name_override(name, version);
+    let label = fallback_label(name, version);
+    let mut recorder = FindingRecorder { label: &label, findings };
+    let before = recorder.findings.len();
+
+    let (full_name, kind) = match map_kind(name, version, base) {
+        Ok(value) => (Some(value.0), Some(value.1)),
+        Err(error) => {
+            recorder.push(error);
+            (None, None)
         }
-        if !base.keywords.is_empty() {
-            return Err(format!(
-                "{label}: no LorcanaJSON entry for listed keywords {:?}",
-                base.keywords
+    };
+    let id = full_name.and_then(|full_name| match CardDefinitionId::from_full_name(&full_name) {
+        Ok(id) => Some(id),
+        Err(error) => {
+            recorder.push(CardError::new(
+                "id",
+                "research data",
+                format!("cannot derive an id: {error}"),
             ));
+            None
         }
+    });
+    let inks = match map_inks(base) {
+        Ok(inks) => Some(inks),
+        Err(error) => {
+            recorder.push(error);
+            None
+        }
+    };
+    let source = id.as_ref().and_then(|id| lorcana.get(id.as_str()).copied());
+    // Without an ID (because the kind failed) there is no structured entry to
+    // look up, so reporting its absence would be a cascading duplicate.
+    if id.is_some() && source.is_none() {
+        record_missing_source(base, &mut recorder);
     }
 
-    let keywords = match source {
-        Some(card) => map_keywords(card, base, &label)?,
-        None => Vec::new(),
+    let keywords = source.map_or_else(Vec::new, |card| map_keywords(card, base, &mut recorder));
+    let abilities = source.map_or_else(Vec::new, |card| match map_abilities(card) {
+        Ok(abilities) => abilities,
+        Err(error) => {
+            recorder.push(error);
+            Vec::new()
+        }
+    });
+    let effects = match (source, &kind) {
+        (Some(card), Some(kind)) => match map_effects(card, kind) {
+            Ok(effects) => effects,
+            Err(error) => {
+                recorder.push(error);
+                Vec::new()
+            }
+        },
+        _ => Vec::new(),
     };
-    let abilities = match source {
-        Some(card) => map_abilities(card, &label)?,
-        None => Vec::new(),
-    };
-    let effects = match source {
-        Some(card) => map_effects(card, &kind, &label)?,
-        None => Vec::new(),
-    };
-    let source_ability_names = source
-        .map(|card| {
-            card.abilities
-                .iter()
-                .filter(|ability| !is_keyword(ability) && !is_sing_static(ability))
-                .filter_map(|ability| ability.name.clone())
-                .filter(|name| !name.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
+    let source_ability_names = source.map_or_else(Vec::new, source_ability_names);
 
-    let mut sorted: Vec<(u32, &LorcastPrinting)> = Vec::new();
-    for printing in printings {
-        let number: u32 = printing.collector_number.parse().map_err(|_| {
-            format!("{label}: collector number {:?} is not an integer", printing.collector_number)
-        })?;
-        sorted.push((number, printing));
+    let mapped_printings = map_printings(printings, &mut recorder);
+    let collectors = mapped_printings
+        .iter()
+        .map(|(number, suffix, _, _)| format!("{number:03}{suffix}"))
+        .collect();
+
+    let text = if matches!(kind, Some(CardKind::Action { .. })) {
+        action_text(base)
+    } else {
+        String::new()
+    };
+    let classifications = map_classifications(base, &mut recorder);
+
+    if recorder.findings.len() > before {
+        return None;
     }
-    sorted.sort_by_key(|(number, _)| *number);
-    let mut printings: Vec<PrintingEntry> = Vec::new();
-    for (number, printing) in &sorted {
-        printings.push(PrintingEntry {
+    let (Some(id), Some(inks), Some(kind)) = (id, inks, kind) else {
+        return None;
+    };
+    let printings = mapped_printings
+        .into_iter()
+        .map(|(number, suffix, _, rarity)| PrintingEntry {
             definition: id.clone(),
-            collector_number: format!("{number:03}"),
-            rarity: map_rarity(&printing.rarity, &label)?,
+            collector_number: format!("{number:03}{suffix}"),
+            rarity,
             language: "en".to_owned(),
-        });
-    }
-    let collectors = sorted.iter().map(|(number, _)| format!("{number:03}")).collect();
-
-    let text =
-        if matches!(kind, CardKind::Action { .. }) { action_text(base) } else { String::new() };
-
-    let mut classifications = Vec::new();
-    for value in base.classifications.as_deref().unwrap_or(&[]) {
-        let classification = Classification::from_unchecked(value.clone());
-        if !classification.is_known() {
-            return Err(format!("{label}: unknown classification {value:?}"));
-        }
-        classifications.push(classification);
-    }
-
-    Ok(ImportedCard {
+        })
+        .collect();
+    Some(ImportedCard {
         id: id.clone(),
         definition: CardDefinition {
             id,
@@ -689,13 +849,109 @@ fn map_card(
     })
 }
 
-/// Official capitalization corrections over the research source, applied
-/// to the printed name only (the slug is unaffected). Extended additively
-/// when a later set's source data misspells a printed name.
-fn official_name_override<'a>(name: &'a str, version: Option<&str>) -> &'a str {
+fn record_missing_source(base: &LorcastPrinting, recorder: &mut FindingRecorder<'_>) {
+    if base.text.as_deref().is_some_and(|text| !text.trim().is_empty()) {
+        recorder.push(CardError::new(
+            "research data",
+            "research data",
+            "no LorcanaJSON entry for a card with rules text",
+        ));
+    }
+    if !base.keywords.is_empty() {
+        recorder.push(CardError::new(
+            "research data",
+            "research data",
+            format!("no LorcanaJSON entry for listed keywords {:?}", base.keywords),
+        ));
+    }
+}
+
+fn source_ability_names(card: &LorcanaCard) -> Vec<String> {
+    card.abilities
+        .iter()
+        .filter(|ability| !is_keyword(ability) && !is_sing_static(ability))
+        .filter_map(|ability| ability.name.clone())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// A printing's parsed collector identity, source printing, and rarity.
+type MappedPrinting<'a> = (u32, &'a str, &'a LorcastPrinting, Rarity);
+
+/// Parses, sorts, and validates every printing of a card, recording all
+/// collector-number and rarity blockers.
+fn map_printings<'a>(
+    printings: &[&'a LorcastPrinting],
+    recorder: &mut FindingRecorder<'_>,
+) -> Vec<MappedPrinting<'a>> {
+    let mut sorted: Vec<(u32, &str, &'a LorcastPrinting)> = Vec::new();
+    for printing in printings {
+        match parse_collector_number(&printing.collector_number) {
+            Ok((number, suffix)) => sorted.push((number, suffix, *printing)),
+            Err(error) => recorder.push(error),
+        }
+    }
+    sorted.sort_by(|(a, sa, _), (b, sb, _)| (a, sa).cmp(&(b, sb)));
+    let mut mapped = Vec::new();
+    for (number, suffix, printing) in sorted {
+        match map_rarity(&printing.rarity) {
+            Ok(rarity) => mapped.push((number, suffix, printing, rarity)),
+            Err(error) => recorder.push(error),
+        }
+    }
+    mapped
+}
+
+fn map_classifications(
+    base: &LorcastPrinting,
+    recorder: &mut FindingRecorder<'_>,
+) -> Vec<Classification> {
+    let mut classifications = Vec::new();
+    for value in base.classifications.as_deref().unwrap_or(&[]) {
+        let classification = Classification::from_unchecked(value.clone());
+        if classification.is_known() {
+            classifications.push(classification);
+        } else {
+            recorder.push(CardError::new(
+                "classification",
+                "research data",
+                format!("unknown classification {value:?}"),
+            ));
+        }
+    }
+    classifications
+}
+
+/// Official capitalization and spelling corrections over the research
+/// source. Returning the official version as well when the slug changes
+/// keeps the derived definition ID aligned with `LorcanaJSON`; extended
+/// additively when a later set's source data misspells a printed name.
+fn official_name_override<'a>(
+    name: &'a str,
+    version: Option<&'a str>,
+) -> (&'a str, Option<&'a str>) {
     match (name, version) {
-        ("If it's Not Baroque", None) => "If It's Not Baroque",
-        _ => name,
+        ("If it's Not Baroque", None) => ("If It's Not Baroque", None),
+        ("Russel", Some("Finding Adventure")) => ("Russell", Some("Finding Adventure")),
+        _ => (name, version),
+    }
+}
+
+/// Parses an official collector number: a decimal prefix plus an optional
+/// lowercase alphabetic variant suffix (`4a`, `1f`). Suffixed printings are
+/// official print identities, so they are preserved rather than rejected.
+fn parse_collector_number(raw: &str) -> CardResult<(u32, &str)> {
+    let split = raw.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(raw.len());
+    let (digits, suffix) = raw.split_at(split);
+    let valid_suffix = suffix.is_empty()
+        || (suffix.len() == 1 && suffix.chars().all(|ch| ch.is_ascii_lowercase()));
+    match (digits.parse::<u32>(), valid_suffix) {
+        (Ok(number), true) => Ok((number, suffix)),
+        _ => Err(CardError::new(
+            "collector number",
+            "research data",
+            format!("collector number {raw:?} is not a valid number with optional suffix"),
+        )),
     }
 }
 
@@ -703,15 +959,21 @@ fn map_kind(
     name: &str,
     version: Option<&str>,
     base: &LorcastPrinting,
-) -> Result<(String, CardKind), String> {
+) -> CardResult<(String, CardKind)> {
     let types: BTreeSet<&str> = base.card_type.iter().map(String::as_str).collect();
     if types.contains("Character") {
-        let version = version.ok_or_else(|| format!("{name}: character without a version"))?;
-        let strength =
-            base.strength.ok_or_else(|| format!("{name}: character without strength"))?;
-        let willpower =
-            base.willpower.ok_or_else(|| format!("{name}: character without willpower"))?;
-        let lore = base.lore.ok_or_else(|| format!("{name}: character without lore"))?;
+        let version = version.ok_or_else(|| {
+            CardError::new("card kind", "research data", "character without a version".to_owned())
+        })?;
+        let strength = base.strength.ok_or_else(|| {
+            CardError::new("card kind", "research data", "character without strength".to_owned())
+        })?;
+        let willpower = base.willpower.ok_or_else(|| {
+            CardError::new("card kind", "research data", "character without willpower".to_owned())
+        })?;
+        let lore = base.lore.ok_or_else(|| {
+            CardError::new("card kind", "research data", "character without lore".to_owned())
+        })?;
         Ok((
             format!("{name} \u{2013} {version}"),
             CardKind::Character { version: version.to_owned(), strength, willpower, lore },
@@ -721,15 +983,22 @@ fn map_kind(
     } else if types == BTreeSet::from(["Item"]) {
         Ok((name.to_owned(), CardKind::Item))
     } else {
-        Err(format!("{name}: unsupported card kind {:?}", base.card_type))
+        Err(CardError::new(
+            "card kind",
+            blocker_for_card_kind(&base.card_type),
+            format!("unsupported card kind {:?}", base.card_type),
+        ))
     }
 }
 
-fn map_inks(base: &LorcastPrinting, label: &str) -> Result<InkSet, String> {
-    let names: Vec<&str> = if let Some(ink) = &base.ink {
-        vec![ink.as_str()]
+fn map_inks(base: &LorcastPrinting) -> CardResult<InkSet> {
+    // Later sets list every ink in `inks`, including dual-ink cards whose
+    // `ink` field only carries the primary ink. Sets 1-6 carry only `ink`.
+    let names: Vec<&str> = if let Some(inks) = base.inks.as_deref().filter(|inks| !inks.is_empty())
+    {
+        inks.iter().map(String::as_str).collect()
     } else {
-        base.inks.as_deref().unwrap_or(&[]).iter().map(String::as_str).collect()
+        base.ink.as_deref().into_iter().collect()
     };
     let mut inks = Vec::new();
     for name in names {
@@ -740,11 +1009,18 @@ fn map_inks(base: &LorcastPrinting, label: &str) -> Result<InkSet, String> {
             "Ruby" => Ink::Ruby,
             "Sapphire" => Ink::Sapphire,
             "Steel" => Ink::Steel,
-            other => return Err(format!("{label}: unknown ink {other:?}")),
+            other => {
+                return Err(CardError::new(
+                    "ink",
+                    "research data",
+                    format!("unknown ink {other:?}"),
+                ))
+            }
         };
         inks.push(ink);
     }
-    InkSet::from_vec(inks).map_err(|error| format!("{label}: invalid inks: {error}"))
+    InkSet::from_vec(inks)
+        .map_err(|error| CardError::new("ink", "research data", format!("invalid inks: {error}")))
 }
 
 /// The action's effect text: the source display text minus the generated
@@ -780,8 +1056,52 @@ fn is_sing_static(ability: &LorcanaAbility) -> bool {
 fn map_keywords(
     card: &LorcanaCard,
     base: &LorcastPrinting,
-    label: &str,
-) -> Result<Vec<Keyword>, String> {
+    recorder: &mut FindingRecorder<'_>,
+) -> Vec<Keyword> {
+    let mut keywords = Vec::new();
+    if let Err(error) = check_keyword_sources(card, base) {
+        recorder.push(error);
+        return keywords;
+    }
+    for instance in card.abilities.iter().filter(|ability| is_keyword(ability)) {
+        let name = instance.keyword.as_deref().unwrap_or("");
+        let mapped = match name {
+            "Bodyguard" => Ok(Keyword::Bodyguard),
+            "Challenger" => keyword_value::<i32>(instance, name).map(Keyword::Challenger),
+            "Evasive" => Ok(Keyword::Evasive),
+            "Reckless" => Ok(Keyword::Reckless),
+            "Resist" => keyword_value::<i32>(instance, name).map(Keyword::Resist),
+            "Rush" => Ok(Keyword::Rush),
+            "Shift" => keyword_value::<i32>(instance, name).and_then(|cost| {
+                Ok(Keyword::Shift {
+                    cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(cost))),
+                    target_requirement: shift_target_requirement(base)?,
+                })
+            }),
+            "Singer" => keyword_value::<u32>(instance, name).map(Keyword::Singer),
+            "Sing Together" => keyword_value::<u32>(instance, name).map(Keyword::SingTogether),
+            "Support" => Ok(Keyword::Support),
+            "Vanish" => Ok(Keyword::Vanish),
+            "Alert" => Ok(Keyword::Alert),
+            "Adventurous" => Ok(Keyword::Adventurous),
+            "Ward" => Ok(Keyword::Ward),
+            other => Err(CardError::new(
+                "keyword",
+                blocker_for_keyword(other),
+                format!("unknown keyword {other:?}"),
+            )),
+        };
+        match mapped {
+            Ok(keyword) => keywords.push(keyword),
+            Err(error) => recorder.push(error),
+        }
+    }
+    keywords
+}
+
+/// Checks that Lorcast's keyword list agrees with `LorcanaJSON`'s structured
+/// keyword abilities when the display text actually prints such a keyword.
+fn check_keyword_sources(card: &LorcanaCard, base: &LorcastPrinting) -> CardResult<()> {
     let instances: Vec<&LorcanaAbility> =
         card.abilities.iter().filter(|ability| is_keyword(ability)).collect();
     // LorcanaJSON's structured abilities are the source of truth. Lorcast's
@@ -821,43 +1141,15 @@ fn map_keywords(
         })
     };
     if !listed.iter().all(|name| covered(name) || !printed(name)) {
-        return Err(format!(
-            "{label}: research sources disagree on keywords (Lorcast {listed:?}, LorcanaJSON {structured:?})"
+        return Err(CardError::new(
+            "keyword",
+            "research data",
+            format!(
+                "research sources disagree on keywords (Lorcast {listed:?}, LorcanaJSON {structured:?})"
+            ),
         ));
     }
-    let mut keywords = Vec::new();
-    for instance in &instances {
-        let name = instance.keyword.as_deref().unwrap_or("");
-        let keyword = match name {
-            "Bodyguard" => Keyword::Bodyguard,
-            "Challenger" => Keyword::Challenger(keyword_value::<i32>(instance, label, name)?),
-            "Evasive" => Keyword::Evasive,
-            "Reckless" => Keyword::Reckless,
-            "Resist" => Keyword::Resist(keyword_value::<i32>(instance, label, name)?),
-            "Rush" => Keyword::Rush,
-            "Shift" => {
-                // The target requirement is stated by the display text's
-                // printed reminder; the structured source's reminder is
-                // never consulted, whatever it carries.
-                Keyword::Shift {
-                    cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(keyword_value::<i32>(
-                        instance, label, name,
-                    )?))),
-                    target_requirement: shift_target_requirement(base, label)?,
-                }
-            }
-            "Singer" => Keyword::Singer(keyword_value::<u32>(instance, label, name)?),
-            "Sing Together" => Keyword::SingTogether(keyword_value::<u32>(instance, label, name)?),
-            "Support" => Keyword::Support,
-            "Vanish" => Keyword::Vanish,
-            "Alert" => Keyword::Alert,
-            "Adventurous" => Keyword::Adventurous,
-            "Ward" => Keyword::Ward,
-            other => return Err(format!("{label}: unknown keyword {other:?}")),
-        };
-        keywords.push(keyword);
-    }
-    Ok(keywords)
+    Ok(())
 }
 
 /// The Shift target requirement stated by the display text's printed
@@ -866,10 +1158,7 @@ fn map_keywords(
 /// classification, and a bare "…on top of one of your characters" accepts
 /// any target. Anything else fails the import rather than guessing; the
 /// structured source's reminder is never consulted.
-fn shift_target_requirement(
-    base: &LorcastPrinting,
-    label: &str,
-) -> Result<ShiftTargetRequirement, String> {
+fn shift_target_requirement(base: &LorcastPrinting) -> CardResult<ShiftTargetRequirement> {
     let text = base.text.as_deref().unwrap_or("");
     let Some(reminder) = printed_shift_reminder(text) else {
         // Sets 9-14 often print the keyword alone ("Shift 5 {I}"). A bare
@@ -878,7 +1167,11 @@ fn shift_target_requirement(
         return if has_bare_shift_line(text) {
             Ok(ShiftTargetRequirement::SameName)
         } else {
-            Err(format!("{label}: Shift display text carries no printed reminder"))
+            Err(CardError::new(
+                "shift wording",
+                "add-shift-variants",
+                "Shift display text carries no printed reminder".to_owned(),
+            ))
         };
     };
     // Whitespace-normalized so a line-wrapped reminder still parses.
@@ -887,7 +1180,11 @@ fn shift_target_requirement(
         .split_once("on top of one of your ")
         .map(|(_, tail)| tail.trim_end_matches(['.', ' ']))
         .ok_or_else(|| {
-            format!("{label}: Shift reminder states no target requirement: ({reminder})")
+            CardError::new(
+                "shift wording",
+                "add-shift-variants",
+                format!("Shift reminder states no target requirement: ({reminder})"),
+            )
         })?;
     if let Some(named) = tail.strip_prefix("characters named ") {
         // The name itself is not carried: the requirement compares the
@@ -896,8 +1193,12 @@ fn shift_target_requirement(
         // and "named A, one named B, or one of each" are Shift variants
         // (`add-shift-variants`) and must not be read as plain same-name.
         if !same_card_name(named, &base.name) {
-            return Err(format!(
-                "{label}: Shift names a different target than the card (a Shift variant, not plain Shift N): ({reminder})"
+            return Err(CardError::new(
+                "shift wording",
+                "add-shift-variants",
+                format!(
+                    "Shift names a different target than the card (a Shift variant, not plain Shift N): ({reminder})"
+                ),
             ));
         }
         return Ok(ShiftTargetRequirement::SameName);
@@ -905,14 +1206,22 @@ fn shift_target_requirement(
     if let Some((value, "")) = tail.split_once(" characters") {
         let classification = Classification::from_unchecked(value.to_owned());
         if !classification.is_known() {
-            return Err(format!("{label}: unknown classification {value:?}"));
+            return Err(CardError::new(
+                "classification",
+                "research data",
+                format!("unknown classification {value:?}"),
+            ));
         }
         return Ok(ShiftTargetRequirement::Classification(classification));
     }
     if tail == "characters" {
         return Ok(ShiftTargetRequirement::Any);
     }
-    Err(format!("{label}: unrecognizable Shift target requirement: ({reminder})"))
+    Err(CardError::new(
+        "shift wording",
+        "add-shift-variants",
+        format!("unrecognizable Shift target requirement: ({reminder})"),
+    ))
 }
 
 /// Whether the display text has a line that is exactly `Shift N` or
@@ -973,21 +1282,34 @@ fn printed_shift_reminder(text: &str) -> Option<&str> {
 
 /// The printed value of a keyword instance; keyword parameters are
 /// positive by schema bounds.
-fn keyword_value<T>(instance: &LorcanaAbility, label: &str, keyword: &str) -> Result<T, String>
+fn keyword_value<T>(instance: &LorcanaAbility, keyword: &str) -> CardResult<T>
 where
     T: TryFrom<i64>,
     T::Error: fmt::Display,
 {
-    let value = instance
-        .keyword_value_number
-        .ok_or_else(|| format!("{label}: keyword {keyword} without a printed value"))?;
+    let value = instance.keyword_value_number.ok_or_else(|| {
+        // LorcanaJSON models alternative-cost Shift variants as `Shift` with
+        // no numeric value; they belong to `add-shift-variants`.
+        let blocker = if keyword == "Shift" { "add-shift-variants" } else { "research data" };
+        CardError::new("keyword", blocker, format!("keyword {keyword} without a printed value"))
+    })?;
     if value <= 0 {
-        return Err(format!("{label}: keyword {keyword} value {value} is not positive"));
+        return Err(CardError::new(
+            "keyword",
+            "research data",
+            format!("keyword {keyword} value {value} is not positive"),
+        ));
     }
-    T::try_from(value).map_err(|error| format!("{label}: keyword {keyword} value {value}: {error}"))
+    T::try_from(value).map_err(|error| {
+        CardError::new(
+            "keyword",
+            "research data",
+            format!("keyword {keyword} value {value}: {error}"),
+        )
+    })
 }
 
-fn map_abilities(card: &LorcanaCard, label: &str) -> Result<Vec<AbilityExpr>, String> {
+fn map_abilities(card: &LorcanaCard) -> CardResult<Vec<AbilityExpr>> {
     let mut abilities = Vec::new();
     for instance in &card.abilities {
         if is_keyword(instance) || is_sing_static(instance) {
@@ -998,7 +1320,13 @@ fn map_abilities(card: &LorcanaCard, label: &str) -> Result<Vec<AbilityExpr>, St
             "activated" => UnencodedAbilityKind::Activated,
             "static" => UnencodedAbilityKind::Static,
             "replacement" => UnencodedAbilityKind::Replacement,
-            other => return Err(format!("{label}: unknown ability type {other:?}")),
+            other => {
+                return Err(CardError::new(
+                    "ability type",
+                    "research data",
+                    format!("unknown ability type {other:?}"),
+                ))
+            }
         };
         abilities.push(AbilityExpr::Unencoded {
             name: instance.name.clone().unwrap_or_default(),
@@ -1014,22 +1342,22 @@ fn map_abilities(card: &LorcanaCard, label: &str) -> Result<Vec<AbilityExpr>, St
     Ok(abilities)
 }
 
-fn map_effects(
-    card: &LorcanaCard,
-    kind: &CardKind,
-    label: &str,
-) -> Result<Vec<EffectExpr>, String> {
+fn map_effects(card: &LorcanaCard, kind: &CardKind) -> CardResult<Vec<EffectExpr>> {
     let effects = card.effects.as_deref().unwrap_or(&[]);
     if effects.is_empty() {
         return Ok(Vec::new());
     }
     if !matches!(kind, CardKind::Action { .. }) {
-        return Err(format!("{label}: non-action research entry carries action effects"));
+        return Err(CardError::new(
+            "effects",
+            "research data",
+            "non-action research entry carries action effects".to_owned(),
+        ));
     }
     Ok(effects.iter().map(|text| EffectExpr::Unencoded { text: braced_symbols(text) }).collect())
 }
 
-fn map_rarity(source: &str, label: &str) -> Result<Rarity, String> {
+fn map_rarity(source: &str) -> CardResult<Rarity> {
     match source {
         "Common" => Ok(Rarity::Common),
         "Uncommon" => Ok(Rarity::Uncommon),
@@ -1039,7 +1367,9 @@ fn map_rarity(source: &str, label: &str) -> Result<Rarity, String> {
         "Enchanted" => Ok(Rarity::Enchanted),
         "Epic" => Ok(Rarity::Epic),
         "Iconic" => Ok(Rarity::Iconic),
-        other => Err(format!("{label}: unknown rarity {other:?}")),
+        other => {
+            Err(CardError::new("rarity", "research data", format!("unknown rarity {other:?}")))
+        }
     }
 }
 
@@ -1262,29 +1592,31 @@ fn write_printings(
     let mut entries: Vec<PrintingEntry> =
         existing.map(|file| file.printings.clone()).unwrap_or_default();
     entries.extend(additions.iter().cloned());
-    // The file is sorted by numeric collector number; a hand-authored
-    // non-numeric number would otherwise sort silently to the end.
-    let mut keyed: Vec<(u32, PrintingEntry)> = Vec::new();
+    // The file is sorted by numeric collector number then optional variant
+    // suffix; a hand-authored non-numeric number would otherwise sort
+    // silently to the end.
+    let mut keyed: Vec<(u32, String, PrintingEntry)> = Vec::new();
     for entry in entries {
-        let number = entry.collector_number.parse::<u32>().map_err(|_| {
-            format!(
-                "{}: printing {} of {} is not an integer",
-                path.display(),
-                entry.collector_number,
-                entry.definition
-            )
-        })?;
-        keyed.push((number, entry));
+        let (number, suffix) =
+            parse_collector_number(&entry.collector_number).map_err(|error| {
+                format!(
+                    "{}: printing {} of {}: {}",
+                    path.display(),
+                    entry.collector_number,
+                    entry.definition,
+                    error.detail
+                )
+            })?;
+        keyed.push((number, suffix.to_owned(), entry));
     }
-    keyed.sort_by(|(number_a, entry_a), (number_b, entry_b)| {
-        number_a
-            .cmp(number_b)
-            .then_with(|| entry_a.collector_number.cmp(&entry_b.collector_number))
+    keyed.sort_by(|(number_a, suffix_a, entry_a), (number_b, suffix_b, entry_b)| {
+        (number_a, suffix_a)
+            .cmp(&(number_b, suffix_b))
             .then_with(|| entry_a.definition.cmp(&entry_b.definition))
     });
     let file = PrintingsFile {
         schema_version: SchemaVersion::CURRENT,
-        printings: keyed.into_iter().map(|(_, entry)| entry).collect(),
+        printings: keyed.into_iter().map(|(_, _, entry)| entry).collect(),
     };
     let mut text = to_canonical_ron(&file)?;
     text.push('\n');
@@ -1333,7 +1665,7 @@ mod tests {
         AbilityExpr, ConditionTiming, CostExpr, EffectExpr, Keyword, PlayerRef,
         ShiftTargetRequirement, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr,
     };
-    use lorcana_core::schema::{Classification, Rarity};
+    use lorcana_core::schema::{Classification, Ink, Rarity};
 
     use super::{map_rarity, run};
     use crate::snapshot::fixture;
@@ -1486,10 +1818,10 @@ mod tests {
 
     #[test]
     fn map_rarity_accepts_epic_and_iconic_and_rejects_unknown_spellings() {
-        assert_eq!(map_rarity("Epic", "x"), Ok(Rarity::Epic));
-        assert_eq!(map_rarity("Iconic", "x"), Ok(Rarity::Iconic));
-        assert_eq!(map_rarity("Enchanted", "x"), Ok(Rarity::Enchanted));
-        assert!(map_rarity("Mythic", "x").unwrap_err().contains("unknown rarity"));
+        assert_eq!(map_rarity("Epic"), Ok(Rarity::Epic));
+        assert_eq!(map_rarity("Iconic"), Ok(Rarity::Iconic));
+        assert_eq!(map_rarity("Enchanted"), Ok(Rarity::Enchanted));
+        assert!(map_rarity("Mythic").unwrap_err().detail.contains("unknown rarity"));
     }
 
     #[test]
@@ -2203,5 +2535,132 @@ mod tests {
         let (_, errors) = super::index_lorcana(&set);
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(errors.iter().all(|e| e.contains("disagree on mechanics")));
+    }
+
+    #[test]
+    fn dry_run_lists_every_vocabulary_blocker_with_its_card_and_writes_nothing() {
+        let research_dir = fixture::temp_dir("aggregate-blockers");
+        let cards_dir = fixture::temp_dir("aggregate-blockers-cards");
+        let cards = r#"[
+            {"name":"The Tower","version":"Lookout","type":["Location"],"cost":3,"inkwell":true,
+             "ink":"Amber","classifications":[],"text":"",
+             "keywords":[],"collector_number":"1","rarity":"Rare"},
+            {"name":"Boosted Hero","version":"Strong","type":["Character"],"cost":4,"inkwell":true,
+             "ink":"Ruby","classifications":["Hero"],"strength":4,"willpower":4,"lore":1,
+             "text":"Boost","keywords":[],"collector_number":"2","rarity":"Rare"},
+            {"name":"Mixed Ink Hero","version":"Bold","type":["Character"],"cost":5,"inkwell":true,
+             "inks":["Amber","Steel"],"classifications":["Hero"],"strength":5,"willpower":5,"lore":2,
+             "text":"","keywords":[],"collector_number":"3a","rarity":"Uncommon"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Boosted Hero - Strong","rarity":"Rare","abilities":[
+                {"type":"keyword","keyword":"Boost"}]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        let error = run(&cards_dir, &research_dir, 1, false, false).expect_err("blocked");
+        assert!(error.contains("vocabulary blockers: 2"), "{error}");
+        assert!(error.contains("The Tower – Lookout: unsupported card kind"), "{error}");
+        assert!(error.contains("[blocked by add-location-cards]"), "{error}");
+        assert!(error.contains("Boosted Hero – Strong: unknown keyword \"Boost\""), "{error}");
+        assert!(error.contains("[blocked by add-boost-and-card-stacks]"), "{error}");
+        assert!(!cards_dir.exists(), "dry run must write no files");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn unknown_kind_blocks_write_without_writing_a_placeholder() {
+        let research_dir = fixture::temp_dir("location-blocks-write");
+        let cards_dir = fixture::temp_dir("location-blocks-write-cards");
+        let cards = CARDS_JSON
+            .replace("\"type\":[\"Character\"],\"cost\":2", "\"type\":[\"Location\"],\"cost\":2");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
+            .expect("fixture");
+        let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
+        assert!(error.contains("unsupported card kind"), "{error}");
+        assert!(error.contains("Test Character"), "{error}");
+        assert_eq!(
+            std::fs::read_dir(&cards_dir).map(Iterator::count).unwrap_or_default(),
+            0,
+            "--write must not leave a partial catalog"
+        );
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn suffixed_collector_numbers_and_dual_inks_import_faithfully() {
+        let research_dir = fixture::temp_dir("suffixed-number");
+        let cards_dir = fixture::temp_dir("suffixed-number-cards");
+        let cards = r#"[
+            {"name":"Dual Ink Hero","version":"Bold","type":["Character"],"cost":5,"inkwell":true,
+             "inks":["Amber","Steel"],"classifications":["Hero"],"strength":5,"willpower":5,"lore":2,
+             "text":"","keywords":[],"collector_number":"3a","rarity":"Uncommon"},
+            {"name":"Dual Ink Hero","version":"Bold","type":["Character"],"cost":5,"inkwell":true,
+             "inks":["Amber","Steel"],"classifications":["Hero"],"strength":5,"willpower":5,"lore":2,
+             "text":"","keywords":[],"collector_number":"3f","rarity":"Enchanted"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Dual Ink Hero - Bold","rarity":"Uncommon","abilities":[]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("imports");
+        let card =
+            loader::load_card_file(&cards_dir.join("dual-ink-hero-bold.ron")).expect("loads");
+        assert_eq!(card.definition.inks.as_slice(), &[Ink::Amber, Ink::Steel]);
+        let printings =
+            loader::load_printings_file(&cards_dir.join("sets").join("set-1-printings.ron"))
+                .expect("loads");
+        let numbers: Vec<&str> =
+            printings.printings.iter().map(|entry| entry.collector_number.as_str()).collect();
+        assert_eq!(numbers, vec!["003a", "003f"]);
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn official_name_override_aligns_misspelled_lorcana_name() {
+        let research_dir = fixture::temp_dir("russel-override");
+        let cards_dir = fixture::temp_dir("russel-override-cards");
+        let cards = r#"[
+            {"name":"Russel","version":"Finding Adventure","type":["Character"],"cost":3,
+             "inkwell":true,"ink":"Amber","classifications":["Dreamborn"],
+             "strength":2,"willpower":3,"lore":1,
+             "text":"HIDE AND SEEK","keywords":[],"collector_number":"20","rarity":"Rare"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Russell - Finding Adventure","rarity":"Rare","abilities":[
+                {"type":"triggered","name":"HIDE AND SEEK","effect":"Draw a card."}]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        let outcome = run(&cards_dir, &research_dir, 1, true, false).expect("imports");
+        assert!(outcome.report.contains("vocabulary blockers: 0"), "{}", outcome.report);
+        assert!(cards_dir.join("russell-finding-adventure.ron").exists());
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn pinned_set_8_dry_run_has_no_vocabulary_blockers() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let cards_dir = fixture::temp_dir("pinned-set-8-cards");
+        let outcome = run(&cards_dir, &workspace.join("research").join("sets"), 8, false, false)
+            .expect("Set 8 imports cleanly");
+        assert!(outcome.report.contains("vocabulary blockers: 0"), "{}", outcome.report);
+        assert!(!cards_dir.exists(), "dry run writes nothing");
+        cleanup(&[&cards_dir]);
+    }
+
+    #[test]
+    fn pinned_set_3_dry_run_lists_every_blocker_with_its_card() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let cards_dir = fixture::temp_dir("pinned-set-3-cards");
+        let error = run(&cards_dir, &workspace.join("research").join("sets"), 3, false, false)
+            .expect_err("Set 3 has Location blockers");
+        let lines: Vec<&str> = error.lines().filter(|line| line.starts_with("  ! ")).collect();
+        assert_eq!(lines.len(), 18, "{error}");
+        assert!(
+            lines.iter().all(|line| line.contains("unsupported card kind")
+                && line.contains("[blocked by add-location-cards]")),
+            "{error}"
+        );
+        assert!(!cards_dir.exists(), "dry run writes nothing");
+        cleanup(&[&cards_dir]);
     }
 }
