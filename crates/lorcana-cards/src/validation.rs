@@ -573,6 +573,18 @@ mod tests {
     }
 
     #[test]
+    fn sing_together_parameter_must_be_positive() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        definition.keywords = vec![Keyword::SingTogether(0)];
+        let diagnostics = validate_card_file(path, &card_file(definition.clone()));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
+
+        definition.keywords = vec![Keyword::SingTogether(6), Keyword::Vanish];
+        assert!(validate_card_file(path, &card_file(definition)).is_empty());
+    }
+
+    #[test]
     fn resist_parameters_must_be_positive() {
         let path = Path::new("cards/parse-proof-healer.ron");
         let mut definition = character_definition();
