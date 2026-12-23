@@ -178,7 +178,6 @@ enum CardKind {
         song: bool,
     },
     Item,
-    // Reserved for future compatibility; rejected by the first runtime.
     // Locations carry a version like characters: Atlantica - Concert Hall.
     Location {
         version: String,
@@ -189,7 +188,9 @@ enum CardKind {
 }
 ```
 
-The first runtime only supports `Character`, `Action`, and `Item`. The `Location` variant is a future-compatibility placeholder and must fail validation until location behavior is implemented.
+`Character`, `Action`, `Item`, and `Location` are all supported. A location
+validates its `move_cost`, `willpower`, and `lore` like a character
+validates its stats; validation rejects negative or malformed values.
 
 Classifications are validated string values or a validated newtype, not a closed Rust enum. Official classifications grow over time and should not force an engine change. Values are checked against an allowed-value registry derived from the implemented sets; unknown values fail validation, and the registry grows additively as later sets are implemented.
 

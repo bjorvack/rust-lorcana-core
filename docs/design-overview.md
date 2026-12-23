@@ -13,7 +13,7 @@ This document defines the project’s goals, layering, and non-negotiable invari
 ## Non-goals for the first milestone
 
 - No UI, networking, AI, or online matchmaking.
-- No multiplayer or locations in the first runtime milestone.
+- No multiplayer in the runtime milestone; locations landed later and are implemented (see [`engine-model.md`](engine-model.md)).
 - No later-set mechanics such as Boost, Sing Together, or multi-ink cards until their architecture is reached. Ink drop counters are represented as payment resources (see [`costs-and-payments.md`](costs-and-payments.md)); card effects that generate them wait for the effect layer.
 - No natural-language card parser.
 

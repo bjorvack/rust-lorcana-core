@@ -420,8 +420,8 @@ event only for objects that actually transition from exerted to ready
 start of your turn" triggers, ready triggers included, queue through a
 game-state check but do not resolve until the Set step's bag drain
 (CR 3.2.1.4, CR 3.2.2.3). The Set
-step ends drying for the active player's characters and gains location
-lore (an extension point until locations exist), after which the bag
+step ends drying for the active player's characters and gains the active
+player 1 lore per in-play location they control (CR 3.2.2.2), after which the bag
 drains (CR 3.2.2.3). The Draw step draws one card — skipped on the first
 turn of the game (CR 3.2.3.1) — and the Main Phase opens once the bag is
 empty. A game-state check ends each step (CR 1.8.1).
@@ -529,9 +529,19 @@ character has a legal opposing character to challenge (CR 8.7.3). Effect
 target choices exclude opponent-controlled characters with Ward
 (CR 8.15.1).
 
-Movement and locations have no runtime yet: playing a location and moving a
-character are rejected with stable unsupported-action diagnostics instead
-of silently doing nothing.
+Locations are implemented as their own card kind (CR 4.3.3.1, CR 4.6.8,
+CR 4.7): a location enters the Play zone and never dries, the Set step
+gains the controller lore per location (CR 3.2.2.2), and a challenge
+places damage on the location instead of trading strength (locations have
+no Strength and deal no damage back, CR 4.6.8.3). A character moved to a
+location records the relation on the character object
+(`Object.at_location`); every object-removal path clears it, so a banished
+location leaves its characters in play but unlocated (CR 5.6.6). The move
+turn action quotes the location's move cost through the payment planner
+and only accepts the active player's own locations (CR 4.7.1); alternate
+or free move costs are not implemented and fail loudly. The Bodyguard
+limiter names characters only (CR 8.3.3), so it is skipped when the
+defender is a location.
 
 Two trigger-scoping gaps are deliberate milestones, not silent gaps:
 
