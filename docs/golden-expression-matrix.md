@@ -454,7 +454,7 @@ A node-scoped partial replacement primitive (rewriting one effect node) remains 
 
 ```text
 TriggeredAbility {
-    trigger: OnEvent(CharacterMovedTo { location: Source }),
+    trigger: CharacterMovedToLocation { location: Source, player: None },
     usage_policy: OncePerPeriod { period: ControllerTurn },
     effect: ForEachPlayer { players: All, effect: Sequence([
         GainInkDrop(Fixed(1)),
@@ -462,6 +462,11 @@ TriggeredAbility {
     ]) },
 }
 ```
+
+The trigger vocabulary exists (`TriggerExpr::CharacterMovedToLocation`,
+matching the movement event's destination and player scope); the ink-drop
+clause still waits for the effect layer, and the once-per-turn receipt
+needs its usage-policy work.
 
 The usage receipt is consumed only by a successful full resolution; queueing does not consume it, and an exhausted receipt produces an explicit no-effect resolution.
 

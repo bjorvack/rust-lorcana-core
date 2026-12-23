@@ -55,7 +55,9 @@ A `CardQuery` should support:
 - state,
 - stack position,
 - stat comparison,
-- bound-group membership.
+- bound-group membership,
+- the character-to-location relation (`at_location`: any in-play location,
+  no location, the source location, or a bound location).
 
 ### Quantities
 
@@ -262,6 +264,13 @@ Two predicates read resolution-time context rather than persistent state:
   challenging"). Without an active challenge, or when the source is not
   the recorded participant, it is false; this is what lets a static
   ability's condition follow the challenge window.
+
+A state predicate of its own, `Predicate::SourceAtLocation(filter)`, reads
+the evaluating source's character-to-location relation: "while here" on a
+location is `Source` (the source must be a location), and a character's
+"while at a location" is `Any`. A filter whose relation it cannot
+establish — no source object, a non-location source, or a binding that is
+not a location — fails loudly instead of matching nothing.
 
 ## Effects
 
@@ -655,6 +664,15 @@ play" is `from: Play, to: Hand`, other-than-source, owner `You`, kind
 `Character`. Trigger scopes never see resolution bindings or per-player
 iteration, so `OwnerOf` and `Iterated` player references are validation
 errors in every trigger scope.
+
+Moves between locations are watchable too:
+`TriggerExpr::CharacterMovedToLocation { location, player }` matches a
+`CharacterMovedToLocation` event (CR 4.7.4), which the move turn action
+records once per successful move with the destination object as
+provenance. `location: Source` encodes a location's "whenever a character
+moves here" and `None` matches any destination; any other location
+reference fails loudly. The `player` scope resolves against the player who
+made the move.
 
 Discards are watchable too: `TriggerExpr::CardDiscarded { filter, player
 }` matches a `CardDiscarded` event, one per discarded card, so a batch

@@ -179,19 +179,21 @@ Later work, deliberately not built yet:
 
 ## Locations
 
-The first runtime does not implement locations, but the schema should have a clear extension point.
+Locations are implemented (openspec change `add-location-cards`, CR 4.6.8
+and CR 4.7): the `Location` kind carries move cost, willpower, and lore;
+damage tracks against willpower and banishes at it; characters record
+their location relation and lose it when either object leaves play; and
+the move turn action pays the location's move cost through the payment
+planner. Locations are not shoehorned into the character model.
 
-A future `Location` kind needs:
+Still open for location cards, and each failing loudly rather than
+degrading:
 
-- move cost,
-- willpower,
-- lore,
-- damage tracking,
-- characters located there,
-- movement,
-- location-only static and triggered abilities.
-
-It must not be shoehorned into a character model.
+- granted or location-only ability wordings that need vocabulary beyond
+  the relation (activated abilities granted to characters, cards under a
+  location, ink-drop generation, once-per-turn receipts),
+- alternate and free move costs,
+- multiplayer.
 
 ## Multiplayer
 
