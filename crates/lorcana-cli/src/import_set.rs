@@ -869,8 +869,16 @@ fn shift_target_requirement(
     label: &str,
 ) -> Result<ShiftTargetRequirement, String> {
     let text = base.text.as_deref().unwrap_or("");
-    let reminder = printed_shift_reminder(text)
-        .ok_or_else(|| format!("{label}: Shift display text carries no printed reminder"))?;
+    let Some(reminder) = printed_shift_reminder(text) else {
+        // Sets 9-14 often print the keyword alone ("Shift 5 {I}"). A bare
+        // `Shift N` line is plain Shift, whose rule is the same-name target;
+        // anything else without a reminder cannot be derived and fails.
+        return if has_bare_shift_line(text) {
+            Ok(ShiftTargetRequirement::SameName)
+        } else {
+            Err(format!("{label}: Shift display text carries no printed reminder"))
+        };
+    };
     // Whitespace-normalized so a line-wrapped reminder still parses.
     let reminder = reminder.split_whitespace().collect::<Vec<_>>().join(" ");
     let tail = reminder
@@ -879,9 +887,17 @@ fn shift_target_requirement(
         .ok_or_else(|| {
             format!("{label}: Shift reminder states no target requirement: ({reminder})")
         })?;
-    if tail.strip_prefix("characters named ").is_some() {
+    if let Some(named) = tail.strip_prefix("characters named ") {
         // The name itself is not carried: the requirement compares the
-        // target against the shifted card's name at play time.
+        // target against the shifted card's name at play time. That is only
+        // faithful when the reminder names this very card; "named A or B"
+        // and "named A, one named B, or one of each" are Shift variants
+        // (`add-shift-variants`) and must not be read as plain same-name.
+        if !same_card_name(named, &base.name) {
+            return Err(format!(
+                "{label}: Shift names a different target than the card (a Shift variant, not plain Shift N): ({reminder})"
+            ));
+        }
         return Ok(ShiftTargetRequirement::SameName);
     }
     if let Some((value, "")) = tail.split_once(" characters") {
@@ -895,6 +911,29 @@ fn shift_target_requirement(
         return Ok(ShiftTargetRequirement::Any);
     }
     Err(format!("{label}: unrecognizable Shift target requirement: ({reminder})"))
+}
+
+/// Whether the display text has a line that is exactly `Shift N` or
+/// `Shift N {I}`: the plain keyword with no reminder and nothing else on it.
+fn has_bare_shift_line(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim();
+        let Some(rest) = line.strip_prefix("Shift ") else { return false };
+        let rest = rest.trim_end_matches("{I}").trim_end();
+        !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())
+    })
+}
+
+/// Whether a name printed in a reminder is the card's own name, ignoring
+/// case and punctuation ("Fix-It Felix, Jr." vs "Fix-It Felix Jr.").
+fn same_card_name(printed: &str, card: &str) -> bool {
+    let key = |name: &str| {
+        name.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    key(printed) == key(card)
 }
 
 /// The printed `Shift N (…)` reminder: the parenthesized span following
@@ -913,7 +952,10 @@ fn printed_shift_reminder(text: &str) -> Option<&str> {
         let is_keyword_token = value_end > 0
             && !rest[..offset].ends_with(|character: char| character.is_alphanumeric());
         if is_keyword_token {
-            if let Some(reminder) = after[value_end..].strip_prefix(" (") {
+            // Later sets print the ink symbol after the value
+            // ("Shift 4 {I} (…)"); sets 1-2 omit it ("Shift 4 (…)").
+            let after_value = after[value_end..].trim_start_matches(" {I}");
+            if let Some(reminder) = after_value.strip_prefix(" (") {
                 // A malformed first candidate (no closing parenthesis)
                 // must not abort the scan: a later, well-formed reminder
                 // still wins.
@@ -1861,6 +1903,31 @@ mod tests {
     }
 
     #[test]
+    fn shift_with_ink_symbol_before_the_reminder_is_accepted() {
+        // Sets 9-14 print "Shift 2 {I} (…)" with the ink symbol after the value.
+        let cards = SHIFT_CARDS_JSON.replace("Shift 2 (You", "Shift 2 {I} (You");
+        let imported = map_shift_card("shift-ink-symbol", &cards).expect("maps");
+        assert_eq!(
+            imported[0].definition.keywords,
+            vec![Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                target_requirement: ShiftTargetRequirement::SameName,
+            }]
+        );
+    }
+
+    #[test]
+    fn shift_naming_a_different_target_is_a_variant_and_fails() {
+        let cards = SHIFT_CARDS_JSON.replace("Shift 2 (You", "Shift 2 {I} (You").replace(
+            "one of your characters named Test Shift.",
+            "one of your characters named Other Card or Test Shift.",
+        );
+        let error = map_shift_card("shift-duo", &cards).err().expect("refused");
+        assert!(error.contains("Shift variant"), "{error}");
+        assert!(error.contains("Test Shift"), "{error}");
+    }
+
+    #[test]
     fn unrecognizable_shift_text_fails_naming_the_card() {
         // The template marker is kept but the restriction is not
         // recognizable.
@@ -1881,14 +1948,34 @@ mod tests {
         assert!(error.contains("Shift reminder states no target requirement"), "{error}");
         assert!(error.contains("Test Shift"), "{error}");
 
-        // No printed reminder at all is equally unrecognizable.
+        // A reminder-less Shift whose line carries anything beyond the
+        // value is not plain Shift and cannot be derived.
         let cards = SHIFT_CARDS_JSON.replace(
-            " (You may pay 2 {I} to play this on top of one of your characters named Test Shift.)",
-            "",
+            "Shift 2 (You may pay 2 {I} to play this on top of one of your characters named Test Shift.)",
+            "Shift Remove 2 ink drops",
         );
         let error = map_shift_card("shift-no-reminder", &cards).err().expect("refused");
         assert!(error.contains("carries no printed reminder"), "{error}");
         assert!(error.contains("Test Shift"), "{error}");
+    }
+
+    #[test]
+    fn bare_shift_line_without_reminder_is_plain_same_name_shift() {
+        for text in ["Shift 2", "Shift 2 {I}", "Shift 2 {I} "] {
+            let cards = SHIFT_CARDS_JSON.replace(
+                "Shift 2 (You may pay 2 {I} to play this on top of one of your characters named Test Shift.)",
+                text,
+            );
+            let imported = map_shift_card("shift-bare-ok", &cards).expect("maps");
+            assert_eq!(
+                imported[0].definition.keywords,
+                vec![Keyword::Shift {
+                    cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                    target_requirement: ShiftTargetRequirement::SameName,
+                }],
+                "{text:?}"
+            );
+        }
     }
 
     #[test]
