@@ -20,6 +20,7 @@ second table below.
 - Lorcast `keywords: null` (sets 12–14) is read as no keywords.
 - Duplicate-entry comparison ignores line-wrap whitespace (fixed sets 4–8).
 - `map_snapshot` reports every failing card at once instead of the first.
+- `Alert` and `Adventurous` are recognized keywords with the same scope.
 - `Sing Together N` and `Vanish` are recognized keywords (typed `Keyword::SingTogether(u32)` and `Keyword::Vanish`). Only recognition and the data model exist; the multi-character singing payment and the Vanish trigger are not yet implemented in the engine (`add-later-set-keywords`).
 - Duplicate-entry comparison also ignores parenthesized reminder text and the
   unnamed "can ⟳ to sing this song for free" rule ability that only some
@@ -38,11 +39,11 @@ Each count is one failing card line from `import-set --set N` (nothing written).
 | `Shift` keyword without a printed value (`Shift Remove 2 ink drops`) | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | Card kind `Location` unsupported | 6 | 9 | 7 | 8 | 7 | 8 | 45 |
 | Unknown keyword `Boost` | 0 | 18 | 13 | 0 | 0 | 0 | 31 |
-| Unknown keyword `Alert` | 0 | 2 | 3 | 2 | 2 | 3 | 12 |
-| Unknown keyword `Adventurous` | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| Unknown keyword `Alert` (now recognized) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Unknown keyword `Adventurous` (now recognized) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Duplicate entries genuinely disagree on wording | 0 | 1 | 2 | 0 | 0 | 0 | 3 |
 | No LorcanaJSON entry for a card with rules text | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| **Failing card lines** | 6 | 30 | 25 | 10 | 31 | 14 | 116 |
+| **Failing card lines** | 6 | 28 | 22 | 8 | 29 | 10 | 103 |
 
 Notes:
 
@@ -64,6 +65,11 @@ Notes:
   (`Next Stop, Olympus` "another character" vs "a character", `Anna - Soothing
   Sister` "this card" vs "this character", `Colors of the Wind` "ink type" vs
   "ink symbol"); they need a human decision on which printing is authoritative.
+- `Alert` (12 lines) and `Adventurous` (1) are now recognized keywords, typed
+  `Keyword::Alert` and `Keyword::Adventurous` (no value). Only recognition and
+  the data model exist; the Evasive-style challenge override and the
+  can't-challenge/must-quest restriction are not yet implemented in the
+  engine. The failing-line total drops from 116 to 103.
 - Sets 3–8 still total 69 failing lines.
 
 ## Keyword cross-check (relaxed)

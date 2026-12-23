@@ -401,6 +401,8 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
             | Keyword::Support
             | Keyword::SingTogether(_)
             | Keyword::Vanish
+            | Keyword::Alert
+            | Keyword::Adventurous
             | Keyword::Ward => {}
         }
     }
@@ -580,7 +582,8 @@ mod tests {
         let diagnostics = validate_card_file(path, &card_file(definition.clone()));
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
 
-        definition.keywords = vec![Keyword::SingTogether(6), Keyword::Vanish];
+        definition.keywords =
+            vec![Keyword::SingTogether(6), Keyword::Vanish, Keyword::Alert, Keyword::Adventurous];
         assert_eq!(codes(&validate_card_file(path, &card_file(definition))), vec![]);
     }
 

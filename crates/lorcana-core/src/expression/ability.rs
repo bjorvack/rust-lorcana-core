@@ -511,6 +511,11 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
         Keyword::Vanish => {
             "Vanish (When an opponent chooses this character for an action effect, banish them.)".to_owned()
         }
+        Keyword::Alert => "Alert (This character can challenge as if they had Evasive.)".to_owned(),
+        Keyword::Adventurous => {
+            "Adventurous (This character can't challenge and must quest each turn if able.)"
+                .to_owned()
+        }
         Keyword::Challenger(amount) => {
             format!("Challenger +{amount} (While challenging, this character gets +{amount} {{S}}.)")
         }
@@ -581,6 +586,14 @@ mod ability_text_tests {
         assert_eq!(
             keyword_reminder_text(&Keyword::Vanish, "Mouse"),
             "Vanish (When an opponent chooses this character for an action effect, banish them.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Alert, "Mouse"),
+            "Alert (This character can challenge as if they had Evasive.)"
+        );
+        assert_eq!(
+            keyword_reminder_text(&Keyword::Adventurous, "Mouse"),
+            "Adventurous (This character can't challenge and must quest each turn if able.)"
         );
         let shift = keyword_reminder_text(
             &Keyword::Shift {

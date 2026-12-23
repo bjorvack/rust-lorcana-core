@@ -850,6 +850,8 @@ fn map_keywords(
             "Sing Together" => Keyword::SingTogether(keyword_value::<u32>(instance, label, name)?),
             "Support" => Keyword::Support,
             "Vanish" => Keyword::Vanish,
+            "Alert" => Keyword::Alert,
+            "Adventurous" => Keyword::Adventurous,
             "Ward" => Keyword::Ward,
             other => return Err(format!("{label}: unknown keyword {other:?}")),
         };
@@ -1222,7 +1224,11 @@ fn imported_family(definition: &CardDefinition) -> Vec<Family> {
             KeywordKind::Singer => Family::Singer,
             KeywordKind::Support => Family::Support,
             KeywordKind::Ward => Family::Ward,
-            KeywordKind::Shift | KeywordKind::SingTogether | KeywordKind::Vanish => continue,
+            KeywordKind::Shift
+            | KeywordKind::SingTogether
+            | KeywordKind::Vanish
+            | KeywordKind::Alert
+            | KeywordKind::Adventurous => continue,
         };
         if !families.contains(&family) {
             families.push(family);
@@ -2046,6 +2052,25 @@ mod tests {
             map("sing-together", &together_cards, &together_abilities),
             vec![Keyword::SingTogether(6)]
         );
+        // Alert and Adventurous carry no value; Alert prints its reminder,
+        // Adventurous may print none at all (Set 14).
+        for (name, keyword, printed) in [
+            (
+                "Alert",
+                Keyword::Alert,
+                "Alert (This character can challenge as if they had Evasive.)",
+            ),
+            ("Adventurous", Keyword::Adventurous, "Adventurous"),
+        ] {
+            let cards = RESIST_CARDS_JSON
+                .replace("Resist +1 (Damage dealt to this character is reduced by 1.)", printed)
+                .replace("\"Resist\"", &format!("\"{name}\""));
+            let abilities = RESIST_ABILITIES_JSON.replace(
+                "\"keyword\":\"Resist\",\"keywordValueNumber\":1",
+                &format!("\"keyword\":\"{name}\""),
+            );
+            assert_eq!(map(&name.to_lowercase(), &cards, &abilities), vec![keyword]);
+        }
     }
 
     #[test]

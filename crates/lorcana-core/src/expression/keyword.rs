@@ -56,6 +56,12 @@ pub enum Keyword {
     /// When an opponent chooses this character for an action effect, banish
     /// it. The engine does not yet implement the trigger.
     Vanish,
+    /// This character can challenge as if it had Evasive. The engine does not
+    /// yet implement the challenge-eligibility override.
+    Alert,
+    /// This character can't challenge and must quest each turn if able. The
+    /// engine does not yet implement the restriction.
+    Adventurous,
 }
 
 /// The keyword family of an instance, ignoring parameters.
@@ -88,12 +94,16 @@ pub enum KeywordKind {
     SingTogether,
     /// See [`Keyword::Vanish`].
     Vanish,
+    /// See [`Keyword::Alert`].
+    Alert,
+    /// See [`Keyword::Adventurous`].
+    Adventurous,
 }
 
 impl KeywordKind {
     /// Every keyword family, for snapshots that must preserve the complete
     /// effective keyword set before an object leaves play.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::Bodyguard,
         Self::Challenger,
         Self::Evasive,
@@ -106,6 +116,8 @@ impl KeywordKind {
         Self::Ward,
         Self::SingTogether,
         Self::Vanish,
+        Self::Alert,
+        Self::Adventurous,
     ];
 }
 
@@ -127,6 +139,8 @@ impl Keyword {
             Self::Ward => KeywordKind::Ward,
             Self::SingTogether(_) => KeywordKind::SingTogether,
             Self::Vanish => KeywordKind::Vanish,
+            Self::Alert => KeywordKind::Alert,
+            Self::Adventurous => KeywordKind::Adventurous,
         }
     }
 
