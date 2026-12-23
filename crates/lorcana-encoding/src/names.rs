@@ -212,3 +212,16 @@ pub fn play_option_name(kind: &lorcana_core::expression::cost::PlayOptionKind) -
         PlayOptionKind::Free => "Free",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use lorcana_core::expression::keyword::KeywordKind;
+
+    use super::keyword_kind_name;
+
+    #[test]
+    fn later_set_keyword_names_use_printed_spelling() {
+        assert_eq!(keyword_kind_name(KeywordKind::SingTogether), "Sing Together");
+        assert_eq!(keyword_kind_name(KeywordKind::Vanish), "Vanish");
+    }
+}

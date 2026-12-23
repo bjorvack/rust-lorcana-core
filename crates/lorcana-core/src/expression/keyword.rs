@@ -230,6 +230,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn later_set_keywords_have_kinds_and_do_not_stack() {
+        assert_eq!(Keyword::SingTogether(6).kind(), KeywordKind::SingTogether);
+        assert_eq!(Keyword::Vanish.kind(), KeywordKind::Vanish);
+        assert!(!Keyword::SingTogether(6).is_valued());
+        assert!(!Keyword::Vanish.is_valued());
+        assert!(KeywordKind::ALL.contains(&KeywordKind::SingTogether));
+        assert!(KeywordKind::ALL.contains(&KeywordKind::Vanish));
+    }
+
+    #[test]
     fn support_detection_reads_the_origin_marker_not_the_field_set() {
         let synthesized = support_triggered_ability().expect("support ability");
         assert!(is_support_trigger(&synthesized));
