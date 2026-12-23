@@ -788,7 +788,7 @@ fn map_keywords(
     // keyword list is often incomplete (it omits Boost, Alert, Shift variants
     // and more), so a keyword only LorcanaJSON carries is accepted. A keyword
     // Lorcast lists that LorcanaJSON does not carry is contradictory data and
-    // fails loudly.
+    // fails loudly when the display text prints it as a keyword.
     let listed: BTreeSet<&str> = base.keywords.iter().map(String::as_str).collect();
     let structured: BTreeSet<&str> =
         instances.iter().filter_map(|ability| ability.keyword.as_deref()).collect();
@@ -801,7 +801,26 @@ fn map_keywords(
             candidate == name || (name == "shift" && candidate.ends_with(" shift"))
         })
     };
-    if !listed.iter().all(|name| covered(name)) {
+    // Lorcast also over-lists keywords a card only mentions (a named ability
+    // "SUPPORT ...", "gains Evasive", "Shift a character ..."). Those are
+    // tolerated only while the display text prints no such keyword line.
+    let printed = |name: &str| {
+        base.text.as_deref().unwrap_or("").lines().any(|line| {
+            let line = line.trim();
+            let lower = line.to_lowercase();
+            let name = name.to_lowercase();
+            lower.strip_prefix(name.as_str()).is_some_and(|rest| {
+                // Only a title-case keyword line counts; "SUPPORT" is a name.
+                let keyword_case = line[..name.len()] != line[..name.len()].to_uppercase();
+                let rest = rest.trim_start();
+                keyword_case
+                    && (rest.is_empty()
+                        || rest.starts_with('(')
+                        || rest.starts_with(|c: char| c.is_ascii_digit() || c == '+'))
+            })
+        })
+    };
+    if !listed.iter().all(|name| covered(name) || !printed(name)) {
         return Err(format!(
             "{label}: research sources disagree on keywords (Lorcast {listed:?}, LorcanaJSON {structured:?})"
         ));
@@ -1685,7 +1704,11 @@ mod tests {
         let research_dir = fixture::temp_dir("keyword-mismatch");
         let cards_dir = fixture::temp_dir("keyword-mismatch-cards");
         // Lorcast lists Rush where LorcanaJSON structures Challenger.
-        let cards = CARDS_JSON.replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Rush\"]");
+        let cards =
+            CARDS_JSON.replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Rush\"]").replace(
+                "\"text\":\"TEST TRIGGER",
+                "\"text\":\"Rush (They can challenge the turn they're played.)\\nTEST TRIGGER",
+            );
         fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
             .expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
@@ -1712,7 +1735,11 @@ mod tests {
         let cards_dir = fixture::temp_dir("keyword-extra-cards");
         // Lorcast lists Rush in addition to Challenger; LorcanaJSON has no Rush.
         let cards = CARDS_JSON
-            .replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Challenger\",\"Rush\"]");
+            .replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Challenger\",\"Rush\"]")
+            .replace(
+                "\"text\":\"TEST TRIGGER",
+                "\"text\":\"Rush (They can challenge the turn they're played.)\\nTEST TRIGGER",
+            );
         fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
             .expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
@@ -1729,6 +1756,22 @@ mod tests {
         fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
             .expect("fixture");
         run(&cards_dir, &research_dir, 1, true, false).expect("imports");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn lorcast_keyword_only_mentioned_in_text_is_ignored() {
+        let research_dir = fixture::temp_dir("keyword-mention");
+        let cards_dir = fixture::temp_dir("keyword-mention-cards");
+        // Lorcast also lists Rush, which the text only mentions in a name.
+        let cards = CARDS_JSON
+            .replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Challenger\",\"Rush\"]");
+        let cards = cards
+            .replace("\"text\":\"TEST TRIGGER", "\"text\":\"RUSH HOUR gains Rush.\\nTEST TRIGGER");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
+            .expect("fixture");
+        let result = run(&cards_dir, &research_dir, 1, true, false);
+        assert!(!format!("{result:?}").contains("disagree on keywords"), "{result:?}");
         cleanup(&[&research_dir, &cards_dir]);
     }
 
