@@ -974,7 +974,8 @@ fn read_condition_inner(
             | lorcana_core::expression::values::Predicate::ControllerIsActive
             | lorcana_core::expression::values::Predicate::PlayedVia(_)
             | lorcana_core::expression::values::Predicate::InChallenge(_)
-            | lorcana_core::expression::values::Predicate::SourceState(_) => {}
+            | lorcana_core::expression::values::Predicate::SourceState(_)
+            | lorcana_core::expression::values::Predicate::SourceAtLocation(_) => {}
         },
     }
 }
@@ -1822,6 +1823,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::default(),
@@ -2100,6 +2102,7 @@ mod tests {
                             group: None,
                             filter_group: None,
                             exclude: None,
+                            at_location: None,
                         },
                         quantity: Quantity::Exactly(1),
                         chooser: Chooser::default(),
@@ -2216,6 +2219,7 @@ mod tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),
@@ -2626,6 +2630,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -2715,6 +2720,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::default(),
@@ -2813,6 +2819,7 @@ mod tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),
@@ -3004,6 +3011,7 @@ mod tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 })),
                 player: Some(PlayerRef::You),
             },
@@ -3263,6 +3271,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             })))));
         assert!(
             validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
@@ -3375,6 +3384,7 @@ mod tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 })),
             }),
             effect: EffectExpr::Sequence(vec![]),
@@ -3413,6 +3423,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     })),
                 }),
                 ConditionExpr::Predicate(Predicate::ProposedEventChallenge {
@@ -3432,6 +3443,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     }),
                 }),
             ]),
@@ -3473,6 +3485,7 @@ mod tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 }),
             })),
             condition_timing: ConditionTiming::AtTrigger,
@@ -3590,6 +3603,7 @@ mod tests {
             exclude: Some(Box::new(ReferenceExpr::Binding(
                 BindingId::new("missing").expect("valid"),
             ))),
+            at_location: None,
         };
         definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
@@ -3747,6 +3761,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 

@@ -58,6 +58,7 @@ fn valid_fixtures_produce_no_structural_diagnostics() {
         "cards/parse-bolt.ron",
         "cards/parse-anthem.ron",
         "cards/parse-lens.ron",
+        "cards/valid-location-kind.ron",
     ] {
         let card: CardFile = loader::load_card_file(&fixture_path(rel)).unwrap();
         let diagnostics = validation::validate_card_file(&fixture_path(rel), &card);
@@ -72,12 +73,12 @@ fn valid_fixtures_produce_no_structural_diagnostics() {
 }
 
 #[test]
-fn location_kind_is_rejected_with_a_stable_code() {
+fn invalid_location_stats_are_rejected_with_a_stable_code() {
     let path = fixture_path("cards/invalid-location-kind.ron");
     let card: CardFile = loader::load_card_file(&path).unwrap();
     let diagnostics = validation::validate_card_file(&path, &card);
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(diagnostics[0].code.as_str(), "unsupported-card-kind");
+    assert_eq!(diagnostics[0].code.as_str(), "numeric-bound");
 }
 
 #[test]

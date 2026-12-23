@@ -1,0 +1,13 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "valid-location-kind",
+        name: CardName(name: "Valid Location", also_named: []),
+        inks: [Sapphire],
+        cost: 3,
+        inkable: true,
+        kind: Location(version: "Kind", move_cost: 2, willpower: 4, lore: 1),
+        classifications: [],
+        text: "",
+    ),
+)
