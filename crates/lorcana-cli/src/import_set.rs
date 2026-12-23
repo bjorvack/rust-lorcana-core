@@ -961,6 +961,8 @@ fn map_rarity(source: &str, label: &str) -> Result<Rarity, String> {
         "Super_rare" => Ok(Rarity::SuperRare),
         "Legendary" => Ok(Rarity::Legendary),
         "Enchanted" => Ok(Rarity::Enchanted),
+        "Epic" => Ok(Rarity::Epic),
+        "Iconic" => Ok(Rarity::Iconic),
         other => Err(format!("{label}: unknown rarity {other:?}")),
     }
 }
@@ -1251,9 +1253,9 @@ mod tests {
         AbilityExpr, ConditionTiming, CostExpr, EffectExpr, Keyword, PlayerRef,
         ShiftTargetRequirement, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr,
     };
-    use lorcana_core::schema::Classification;
+    use lorcana_core::schema::{Classification, Rarity};
 
-    use super::run;
+    use super::{map_rarity, run};
     use crate::snapshot::fixture;
 
     /// One action (effect placeholder), one keyworded character with two
@@ -1400,6 +1402,14 @@ mod tests {
         for dir in dirs {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[test]
+    fn map_rarity_accepts_epic_and_iconic_and_rejects_unknown_spellings() {
+        assert_eq!(map_rarity("Epic", "x"), Ok(Rarity::Epic));
+        assert_eq!(map_rarity("Iconic", "x"), Ok(Rarity::Iconic));
+        assert_eq!(map_rarity("Enchanted", "x"), Ok(Rarity::Enchanted));
+        assert!(map_rarity("Mythic", "x").unwrap_err().contains("unknown rarity"));
     }
 
     #[test]

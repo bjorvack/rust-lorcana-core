@@ -26,28 +26,27 @@ second table below.
   printings of a song carry. Remaining disagreements no longer abort the run:
   they are collected per card with the other errors.
 
-## Sets 9–14 dry run (after the duplicate-comparison fix and the `Sing Together`/`Vanish` keywords)
+## Sets 9–14 dry run (after the duplicate-comparison fix and the `Sing Together`/`Vanish` keywords and the `Epic`/`Iconic` rarities)
 
 Each count is one failing card line from `import-set --set N` (nothing written).
 
 | Blocker | 9 | 10 | 11 | 12 | 13 | 14 | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Unknown rarity `Epic` | 18 | 12 | 14 | 16 | 16 | 17 | 93 |
 | Shift display text carries no printed reminder | 14 | 10 | 11 | 14 | 16 | 15 | 80 |
 | Lorcast/LorcanaJSON keyword cross-check disagreement | 2 | 23 | 3 | 3 | 12 | 5 | 48 |
 | Card kind `Location` unsupported | 6 | 9 | 7 | 8 | 7 | 8 | 45 |
 | Unknown keyword `Boost` | 0 | 0 | 13 | 0 | 0 | 0 | 13 |
-| Unknown rarity `Iconic` | 1 | 1 | 1 | 1 | 0 | 0 | 4 |
 | Duplicate entries genuinely disagree on wording | 0 | 1 | 2 | 0 | 0 | 0 | 3 |
 | No LorcanaJSON entry for a card with rules text | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | `Shift` keyword without a printed value | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| **Failing card lines** | 41 | 56 | 51 | 42 | 51 | 47 | 288 |
+| **Failing card lines** | 22 | 43 | 36 | 25 | 35 | 30 | 191 |
 
 Notes:
 
-- New blockers revealed once the duplicate error stopped masking them: rarities
-  `Epic` and `Iconic`, the `Boost` keyword (set 11), and many Shift cards whose
-  display text has no reminder.
+- New blockers revealed once the duplicate error stopped masking them: the
+  `Boost` keyword (set 11) and many Shift cards whose display text has no
+  reminder. The rarities `Epic` (93 lines) and `Iconic` (4 lines) were also
+  revealed and are now supported; the failing-line totals dropped from 288 to 191.
 - The keyword cross-check rows are mostly Lorcast omitting `Boost`, `Alert`, or
   a Shift variant that LorcanaJSON lists.
 - The 3 genuine duplicate disagreements are real printing wording differences
@@ -57,6 +56,5 @@ Notes:
 
 ## Next small steps
 
-1. Add `Epic` and `Iconic` rarities, then re-survey sets 9–14.
-2. Add the three classifications.
-3. Decide how the keyword cross-check should treat Lorcast omissions.
+1. Add the three classifications.
+2. Decide how the keyword cross-check should treat Lorcast omissions.

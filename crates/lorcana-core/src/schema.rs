@@ -608,6 +608,10 @@ pub enum Rarity {
     Legendary,
     /// Enchanted alternate-art printing.
     Enchanted,
+    /// Epic printing.
+    Epic,
+    /// Iconic printing.
+    Iconic,
 }
 
 /// Physical printing metadata, separate from gameplay mechanics.

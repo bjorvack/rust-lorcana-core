@@ -250,3 +250,9 @@ fn exit_codes_follow_strictness() {
     let findings = compare(&registry, 99, &gameplay);
     assert_eq!(super::report(&findings, false), 1);
 }
+
+#[test]
+fn epic_and_iconic_snapshot_rarities_are_representable() {
+    assert_eq!(super::map_rarity("Epic"), Some(Rarity::Epic));
+    assert_eq!(super::map_rarity("Iconic"), Some(Rarity::Iconic));
+}
