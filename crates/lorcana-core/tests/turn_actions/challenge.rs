@@ -137,6 +137,7 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::TriggeringPlayer,
@@ -312,14 +313,8 @@ fn challenge_legality_rejects_illegal_participants_with_stable_diagnostics() {
         }
     ));
 
-    // Locations are not legal challenge targets yet.
-    let (_, location) = arrange_in_play(&mut machine, p2, &f.location);
-    let rejected =
-        rejection(machine.submit(TurnCommand::Challenge { challenger, defender: location }));
-    assert!(matches!(
-        rejected.kind,
-        RejectionKind::IllegalTarget { reason: "challenging a location is not implemented" }
-    ));
+    // Locations are legal challenge targets (CR 4.6.8); the success path
+    // is covered by the location tests in `locations.rs`.
 
     // The challenger must be a character the acting player controls.
     let (_, foreign) = arrange_in_play(&mut machine, p2, &f.quester);

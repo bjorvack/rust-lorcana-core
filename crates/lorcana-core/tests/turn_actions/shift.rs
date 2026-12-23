@@ -82,6 +82,7 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),

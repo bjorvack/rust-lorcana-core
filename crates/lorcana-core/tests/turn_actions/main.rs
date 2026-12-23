@@ -12,6 +12,7 @@ mod effect_plays;
 mod granted_triggers;
 mod ink;
 mod keywords;
+mod locations;
 mod payment;
 mod permission_grants;
 mod play;

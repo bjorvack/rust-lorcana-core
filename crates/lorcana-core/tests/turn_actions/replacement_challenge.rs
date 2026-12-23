@@ -38,6 +38,7 @@ fn yours_query() -> CardQuery {
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     }
 }
 
