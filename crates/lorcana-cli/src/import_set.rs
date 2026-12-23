@@ -784,11 +784,24 @@ fn map_keywords(
 ) -> Result<Vec<Keyword>, String> {
     let instances: Vec<&LorcanaAbility> =
         card.abilities.iter().filter(|ability| is_keyword(ability)).collect();
-    // The two research sources must agree on which keywords exist.
+    // LorcanaJSON's structured abilities are the source of truth. Lorcast's
+    // keyword list is often incomplete (it omits Boost, Alert, Shift variants
+    // and more), so a keyword only LorcanaJSON carries is accepted. A keyword
+    // Lorcast lists that LorcanaJSON does not carry is contradictory data and
+    // fails loudly.
     let listed: BTreeSet<&str> = base.keywords.iter().map(String::as_str).collect();
     let structured: BTreeSet<&str> =
         instances.iter().filter_map(|ability| ability.keyword.as_deref()).collect();
-    if listed != structured {
+    // Lorcast sometimes lowercases names and calls every Shift variant
+    // ("Puppy Shift", "Universal Shift", ...) plain "shift".
+    let covered = |name: &str| {
+        let name = name.to_lowercase();
+        structured.iter().any(|candidate| {
+            let candidate = candidate.to_lowercase();
+            candidate == name || (name == "shift" && candidate.ends_with(" shift"))
+        })
+    };
+    if !listed.iter().all(|name| covered(name)) {
         return Err(format!(
             "{label}: research sources disagree on keywords (Lorcast {listed:?}, LorcanaJSON {structured:?})"
         ));
@@ -1677,6 +1690,45 @@ mod tests {
             .expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
         assert!(error.contains("disagree on keywords"), "{error}");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn keyword_missing_from_lorcast_is_accepted() {
+        let research_dir = fixture::temp_dir("keyword-omitted");
+        let cards_dir = fixture::temp_dir("keyword-omitted-cards");
+        // Lorcast omits Challenger entirely; LorcanaJSON structures it.
+        let cards = CARDS_JSON.replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[]");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
+            .expect("fixture");
+        let outcome = run(&cards_dir, &research_dir, 1, true, false).expect("imports");
+        assert!(!outcome.report.contains("disagree"), "{}", outcome.report);
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn lorcast_keyword_absent_from_lorcana_json_still_fails() {
+        let research_dir = fixture::temp_dir("keyword-extra");
+        let cards_dir = fixture::temp_dir("keyword-extra-cards");
+        // Lorcast lists Rush in addition to Challenger; LorcanaJSON has no Rush.
+        let cards = CARDS_JSON
+            .replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"Challenger\",\"Rush\"]");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
+            .expect("fixture");
+        let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
+        assert!(error.contains("disagree on keywords"), "{error}");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn lorcast_lowercase_and_shift_variant_names_are_accepted() {
+        let research_dir = fixture::temp_dir("keyword-case");
+        let cards_dir = fixture::temp_dir("keyword-case-cards");
+        let cards =
+            CARDS_JSON.replace("\"keywords\":[\"Challenger\"]", "\"keywords\":[\"challenger\"]");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
+            .expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("imports");
         cleanup(&[&research_dir, &cards_dir]);
     }
 
