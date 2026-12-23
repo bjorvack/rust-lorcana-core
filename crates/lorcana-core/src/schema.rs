@@ -377,8 +377,8 @@ impl IntoIterator for InkSet {
 
 /// A card's kind with its kind-specific required statistics.
 ///
-/// `Location` is a future-compatibility placeholder; validation rejects it
-/// until location behavior is implemented.
+/// `Location` carries its printed move cost, willpower, and lore value
+/// (CR 5.6).
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum CardKind {
@@ -400,7 +400,7 @@ pub enum CardKind {
     },
     /// An item card.
     Item,
-    /// Future-compatibility placeholder, rejected by validation for now.
+    /// A location with its version and printed statistics (CR 5.6).
     Location {
         /// Version distinguishing same-name locations.
         version: String,
@@ -408,18 +408,18 @@ pub enum CardKind {
         move_cost: i32,
         /// Printed willpower of the location.
         willpower: i32,
-        /// Lore gained when characters are here.
+        /// Lore gained by its controller at the start of their turn (CR 3.2.2.2).
         lore: i32,
     },
 }
 
 impl CardKind {
-    /// The character version, when the kind is a character.
+    /// The card's version, when the kind is a character or location.
     #[must_use]
     pub fn version(&self) -> Option<&str> {
         match self {
-            Self::Character { version, .. } => Some(version),
-            Self::Action { .. } | Self::Item | Self::Location { .. } => None,
+            Self::Character { version, .. } | Self::Location { version, .. } => Some(version),
+            Self::Action { .. } | Self::Item => None,
         }
     }
 }

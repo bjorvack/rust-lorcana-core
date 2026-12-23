@@ -1338,6 +1338,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
@@ -2521,6 +2522,7 @@ mod tests {
             play_option: None,
             challenge: None,
             subject_keywords: Vec::new(),
+            location: None,
             turn_number: 1,
             sequence: 1,
         });
@@ -2546,6 +2548,7 @@ mod tests {
             play_option: None,
             challenge: None,
             subject_keywords: Vec::new(),
+            location: None,
             turn_number: 1,
             sequence: 2,
         });

@@ -403,6 +403,12 @@ impl GameState {
             Predicate::ProposedEventChallenge { role, other } => {
                 self.proposed_challenge_matches(*role, other, scope)
             }
+            Predicate::SourceAtLocation(filter) => {
+                let source = scope.source.ok_or(GameStateError::UnsupportedValue(
+                    "source-at-location predicate without a source object",
+                ))?;
+                self.at_location_matches(source, filter, scope)
+            }
             Predicate::InChallenge(role) => {
                 // The turn machine records the window from the challenge's
                 // declaration to its end step (CR 4.6.4-4.6.7); the source
@@ -766,9 +772,9 @@ impl GameState {
             }
         }
 
-        if query.state.is_some() || query.stat.is_some() {
+        if query.state.is_some() || query.stat.is_some() || query.at_location.is_some() {
             let object_id = object.ok_or(GameStateError::UnsupportedValue(
-                "state and stat filters require cards in play",
+                "state, stat, and location filters require cards in play",
             ))?;
             if !self.state_and_stat_filters_match(object_id, query, scope)? {
                 return Ok(false);
@@ -776,6 +782,79 @@ impl GameState {
         }
 
         Ok(true)
+    }
+
+    /// Whether `object_id`'s character-to-location relation satisfies `filter`
+    /// (CR 4.7, CR 5.6.6).
+    fn at_location_matches(
+        &self,
+        object_id: ObjectInstanceId,
+        filter: &crate::expression::values::AtLocationFilter,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        use crate::expression::values::AtLocationFilter;
+        let character =
+            self.objects.get(&object_id).ok_or(GameStateError::UnknownObject(object_id))?;
+        let at = character.at_location.filter(|loc| {
+            self.objects.get(loc).is_some_and(crate::state::stack::Object::is_in_play)
+        });
+        match filter {
+            AtLocationFilter::Any => Ok(at.is_some()),
+            AtLocationFilter::None => Ok(at.is_none()),
+            AtLocationFilter::Source => {
+                let source = scope.source.ok_or(GameStateError::UnsupportedValue(
+                    "at-location source filter without a source object",
+                ))?;
+                let location =
+                    self.objects.get(&source).ok_or(GameStateError::UnknownObject(source))?;
+                if !self.object_kind_is(location, |kind| matches!(kind, CardKind::Location { .. }))
+                {
+                    return Err(GameStateError::UnsupportedValue(
+                        "at-location source filter requires a location source",
+                    ));
+                }
+                Ok(at == Some(source))
+            }
+            AtLocationFilter::Bound(binding) => {
+                let context = scope.resolution_ctx()?;
+                let Some(Binding::Cards(cards)) = context.binding(binding) else {
+                    return Err(GameStateError::UnsupportedValue(
+                        "at-location bound filter requires a bound location",
+                    ));
+                };
+                let cards = cards.clone();
+                for card in &cards {
+                    let Some(object_id) = self.object_for_instance(*card) else { continue };
+                    let object = self
+                        .objects
+                        .get(&object_id)
+                        .ok_or(GameStateError::UnknownObject(object_id))?;
+                    if !self
+                        .object_kind_is(object, |kind| matches!(kind, CardKind::Location { .. }))
+                    {
+                        return Err(GameStateError::UnsupportedValue(
+                            "at-location bound filter requires a bound location",
+                        ));
+                    }
+                    if at == Some(object_id) {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+        }
+    }
+
+    fn object_kind_is(
+        &self,
+        object: &crate::state::Object,
+        predicate: impl FnOnce(&CardKind) -> bool,
+    ) -> bool {
+        object
+            .top_instance()
+            .and_then(|id| self.instances.get(&id))
+            .and_then(|instance| self.definitions.get(&instance.definition_id))
+            .is_some_and(|definition| predicate(&definition.kind))
     }
 
     /// Whether an in-play candidate satisfies the query's state and stat
@@ -799,6 +878,11 @@ impl GameState {
                 }
             };
             if !holds {
+                return Ok(false);
+            }
+        }
+        if let Some(filter) = &query.at_location {
+            if !self.at_location_matches(object_id, filter, scope)? {
                 return Ok(false);
             }
         }
@@ -924,6 +1008,7 @@ impl GameState {
             KindFilter::Action => matches!(definition.kind, CardKind::Action { .. }),
             KindFilter::Song => matches!(definition.kind, CardKind::Action { song: true }),
             KindFilter::Item => matches!(definition.kind, CardKind::Item),
+            KindFilter::Location => matches!(definition.kind, CardKind::Location { .. }),
         }
     }
 
@@ -1035,6 +1120,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         };
         filters(&mut query);
         query

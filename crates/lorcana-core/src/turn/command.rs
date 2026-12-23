@@ -64,8 +64,9 @@ pub enum TurnCommand {
         /// The player declaring the end of the turn.
         player: PlayerId,
     },
-    /// Move a character to a location (CR 4.7). Always rejected with a
-    /// stable unsupported-action diagnostic in this milestone.
+    /// Move a character to a location (CR 4.7). Choosing the character's
+    /// current location does nothing; otherwise the location's move cost is
+    /// paid and the character moves.
     MoveCharacterToLocation {
         /// The character to move.
         character: ObjectInstanceId,
@@ -98,8 +99,6 @@ pub enum TurnOutcome {
 /// An action whose runtime is not implemented in this milestone.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UnsupportedAction {
-    /// Moving a character to a location (CR 4.7).
-    CharacterMovement,
     /// Playing a card kind with no implemented play process.
     CardPlay {
         /// The stable name of the unsupported kind.
@@ -112,11 +111,7 @@ impl UnsupportedAction {
     #[must_use]
     pub fn diagnostic(self) -> &'static str {
         match self {
-            Self::CharacterMovement => "moving a character to a location is not implemented",
-            Self::CardPlay { kind } => match kind {
-                "location" => "playing a location is not implemented",
-                _ => "playing this card kind is not implemented",
-            },
+            Self::CardPlay { .. } => "playing this card kind is not implemented",
         }
     }
 }

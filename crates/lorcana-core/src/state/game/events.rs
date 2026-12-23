@@ -170,6 +170,7 @@ impl GameState {
                     effective_cost,
                     printed_keywords,
                     granted_keywords,
+                    at_location: object.at_location,
                 },
             );
         }
@@ -515,6 +516,7 @@ impl GameState {
             None,
             None,
             Vec::new(),
+            None,
         )
     }
 
@@ -547,6 +549,7 @@ impl GameState {
             None,
             play_option,
             Vec::new(),
+            None,
         )
     }
 
@@ -577,6 +580,39 @@ impl GameState {
             challenge,
             None,
             subject_keywords,
+            None,
+        )
+    }
+
+    /// Records a character's move to a location, carrying the destination
+    /// object as provenance (CR 4.7.4).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_location_move_event(
+        &mut self,
+        character: ObjectInstanceId,
+        location: ObjectInstanceId,
+        cause: EventCause,
+        controller: PlayerId,
+        character_card: CardInstanceId,
+        location_card: CardInstanceId,
+        payment: Option<PaymentProvenance>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            EventKind::CharacterMovedToLocation,
+            Some(character),
+            cause,
+            controller,
+            vec![character_card, location_card],
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            payment,
+            None,
+            None,
+            Vec::new(),
+            Some(location),
         )
     }
 
@@ -597,6 +633,7 @@ impl GameState {
         challenge: Option<crate::state::events::ChallengeDamageMark>,
         play_option: Option<PlayOptionKind>,
         subject_keywords: Vec<KeywordKind>,
+        location: Option<ObjectInstanceId>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.events.sequence += 1;
@@ -616,6 +653,7 @@ impl GameState {
             play_option,
             challenge,
             subject_keywords,
+            location,
             turn_number: self.turn.number,
             sequence: self.events.sequence,
         };

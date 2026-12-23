@@ -921,6 +921,9 @@ impl Resolver {
                 crate::expression::values::KindFilter::Item => {
                     matches!(definition.kind, crate::schema::CardKind::Item)
                 }
+                crate::expression::values::KindFilter::Location => {
+                    matches!(definition.kind, crate::schema::CardKind::Location { .. })
+                }
             };
             if !matches {
                 return Err(ResolutionError::PlayRestrictionViolation {

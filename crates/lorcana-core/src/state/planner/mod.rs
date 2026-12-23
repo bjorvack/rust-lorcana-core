@@ -102,6 +102,28 @@ impl PaymentContext {
         }
     }
 
+    /// Builds the context for a cost paid on a card that is not being
+    /// played, such as a location's move cost (CR 4.7.3.3): the payment
+    /// quotes against the card's definition so payment modifiers on that
+    /// card apply, while the paying context is an ordinary turn action.
+    #[must_use]
+    pub fn card_cost(
+        purpose: PaymentPurpose,
+        controller: PlayerId,
+        instance: CardInstanceId,
+        source_object: Option<ObjectInstanceId>,
+        cause: EventCause,
+    ) -> Self {
+        Self {
+            purpose,
+            controller,
+            source_instance: Some(instance),
+            source_object,
+            exert_eligibility: ExertEligibility::AnyReady,
+            cause,
+        }
+    }
+
     /// Builder override for the exert eligibility, for contexts that mix
     /// ability-style and effect-style payments.
     #[must_use]

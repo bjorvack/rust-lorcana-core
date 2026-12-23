@@ -633,6 +633,13 @@ impl GameState {
                 Characteristic::Willpower => Ok(i64::from(*willpower)),
                 Characteristic::Lore => Ok(i64::from(*lore)),
             },
+            // Locations have Willpower and Lore but no Strength (CR 5.6.5,
+            // CR 4.6.8.3); a Strength read yields zero.
+            CardKind::Location { willpower, lore, .. } => match characteristic {
+                Characteristic::Strength => Ok(0),
+                Characteristic::Willpower => Ok(i64::from(*willpower)),
+                Characteristic::Lore => Ok(i64::from(*lore)),
+            },
             _ => Ok(0),
         }
     }

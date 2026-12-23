@@ -20,7 +20,7 @@ use crate::state::{
     TurnPhase, Visibility, ZoneError,
 };
 
-use super::command::{ActionRejection, RejectionKind, TurnCommand, TurnOutcome, UnsupportedAction};
+use super::command::{ActionRejection, RejectionKind, TurnCommand, TurnOutcome};
 
 mod actions;
 mod steps;
@@ -346,9 +346,8 @@ impl TurnMachine {
             TurnCommand::Quest { object } => self.quest(object),
             TurnCommand::Challenge { challenger, defender } => self.challenge(challenger, defender),
             TurnCommand::EndTurn { player } => self.end_turn(player),
-            TurnCommand::MoveCharacterToLocation { .. } => {
-                Err(RejectionKind::Unsupported { action: UnsupportedAction::CharacterMovement }
-                    .into())
+            TurnCommand::MoveCharacterToLocation { character, location } => {
+                self.move_character_to_location(character, location)
             }
         }
     }
