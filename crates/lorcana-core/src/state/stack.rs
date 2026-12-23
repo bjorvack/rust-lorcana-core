@@ -159,6 +159,10 @@ pub struct Object {
     /// Ability instances currently on this object. Removed when the object
     /// leaves play; generated effects outlive the object.
     pub abilities: Vec<AbilityInstanceId>,
+    /// The in-play location this character is at (CR 4.7, CR 5.6.6). Always
+    /// `None` for non-character objects and cleared when either the character
+    /// or the location leaves play.
+    pub at_location: Option<ObjectInstanceId>,
 }
 
 impl Object {
@@ -174,6 +178,7 @@ impl Object {
             damage: 0,
             challenge_damage: None,
             abilities: Vec::new(),
+            at_location: None,
         }
     }
 

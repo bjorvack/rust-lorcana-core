@@ -291,6 +291,7 @@ mod query_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         };
         filters(&mut query);
         ValueExpr::Count(Box::new(CountSource::Query(Box::new(query))))
@@ -750,6 +751,7 @@ mod query_tests {
                 group: None,
                 filter_group: Some(BindingId::new("looked_at").expect("valid")),
                 exclude: None,
+                at_location: None,
             }))))
         };
 
@@ -1518,6 +1520,7 @@ mod state_primitive_tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     })),
                     keywords: vec![Keyword::Resist(1), Keyword::Ward],
                 },
@@ -1665,6 +1668,7 @@ mod state_primitive_tests {
             group: None,
             filter_group: None,
             exclude: Some(Box::new(ReferenceExpr::Source)),
+            at_location: None,
         };
         let scope = EvalScope::state_only(Some(gone), None, PlayerId::new(1));
         let matched = state.matching_cards(&query, &scope).expect("no error");
@@ -1816,6 +1820,7 @@ mod player_value_and_state_filter_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         };
         let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
         let matched = state.matching_cards(&challenged_query, &scope).expect("match");
@@ -1846,5 +1851,190 @@ mod player_value_and_state_filter_tests {
         state.advance_turn().expect("turn 2");
         let matched = state.matching_cards(&challenged_query, &scope).expect("match");
         assert!(matched.is_empty(), "the turn boundary clears the challenged-this-turn record");
+    }
+}
+
+#[cfg(test)]
+mod location_relation_tests {
+    //! The character-to-location relation in queries and conditions
+    //! (CR 4.7, CR 5.6.6): `at_location` query filters, the
+    //! `SourceAtLocation` predicate, and `KindFilter::Location`.
+
+    use super::*;
+    use crate::expression::values::{AtLocationFilter, BindingId, ConditionExpr, Predicate};
+    use crate::schema::{CardDefinition, CardName, Ink, InkSet};
+    use crate::state::player::Player;
+    use crate::state::Visibility;
+
+    fn definition(kind: CardKind, id: &str) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: true,
+            kind,
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        }
+    }
+
+    fn visitor() -> CardDefinition {
+        definition(
+            CardKind::Character { version: "1".to_string(), strength: 2, willpower: 3, lore: 1 },
+            "test-visitor",
+        )
+    }
+
+    fn haven() -> CardDefinition {
+        definition(
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 },
+            "test-haven",
+        )
+    }
+
+    /// A state with one character and one location in play, the character
+    /// at the location. Returns the state, both objects, and both cards.
+    fn arranged() -> (GameState, ObjectInstanceId, ObjectInstanceId, CardInstanceId, CardInstanceId)
+    {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let visitor_def = visitor();
+        let haven_def = haven();
+        state.add_definition(visitor_def.clone());
+        state.add_definition(haven_def.clone());
+        let visitor_card =
+            state.create_instance(visitor_def.id.clone(), PlayerId::new(1)).expect("create");
+        let haven_card =
+            state.create_instance(haven_def.id.clone(), PlayerId::new(1)).expect("create");
+        for card in [visitor_card, haven_card] {
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+        }
+        let visitor_object = state.object_for_instance(visitor_card).expect("visitor object");
+        let haven_object = state.object_for_instance(haven_card).expect("haven object");
+        state.set_character_location(visitor_object, haven_object).expect("arrange");
+        (state, visitor_object, haven_object, visitor_card, haven_card)
+    }
+
+    fn character_query(at_location: Option<AtLocationFilter>) -> CardQuery {
+        CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location,
+        }
+    }
+
+    fn card_of(state: &GameState, object: ObjectInstanceId) -> CardInstanceId {
+        state
+            .objects
+            .get(&object)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("top card")
+    }
+
+    #[test]
+    fn at_location_any_and_none_filters_partition_characters() {
+        let (state, visitor, _haven, _visitor_card, _haven_card) = arranged();
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
+
+        let located = state
+            .matching_cards(&character_query(Some(AtLocationFilter::Any)), &scope)
+            .expect("match");
+        assert_eq!(located, vec![card_of(&state, visitor)], "the character at the haven matches");
+
+        let unlocated = state
+            .matching_cards(&character_query(Some(AtLocationFilter::None)), &scope)
+            .expect("match");
+        assert!(unlocated.is_empty(), "the only character in play is at the haven");
+    }
+
+    #[test]
+    fn at_location_source_filter_reads_the_source_location() {
+        let (state, visitor, haven, _visitor_card, _haven_card) = arranged();
+        let here = crate::state::EvalScope::state_only(Some(haven), None, PlayerId::new(1));
+        let matched = state
+            .matching_cards(&character_query(Some(AtLocationFilter::Source)), &here)
+            .expect("match");
+        assert_eq!(
+            matched,
+            vec![card_of(&state, visitor)],
+            "the character at the source location matches"
+        );
+
+        // A source filter without a source object fails loudly instead of
+        // silently matching nothing.
+        let bare = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
+        assert!(matches!(
+            state.matching_cards(&character_query(Some(AtLocationFilter::Source)), &bare),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn at_location_bound_filter_matches_the_bound_location() {
+        let (state, visitor, _haven, _visitor_card, haven_card) = arranged();
+        let binding = BindingId::new("chosen_haven").expect("binding");
+        let mut context = ResolutionContext::new();
+        context.bind_cards(binding.clone(), [haven_card]);
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1))
+            .with_resolution(&context);
+        let matched = state
+            .matching_cards(&character_query(Some(AtLocationFilter::Bound(binding))), &scope)
+            .expect("match");
+        assert_eq!(
+            matched,
+            vec![card_of(&state, visitor)],
+            "the character at the bound location matches"
+        );
+    }
+
+    #[test]
+    fn kind_filter_location_matches_locations_only() {
+        let (state, _visitor, _haven, _visitor_card, haven_card) = arranged();
+        let query = CardQuery { card_type: KindFilter::Location, ..character_query(None) };
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
+        let matched = state.matching_cards(&query, &scope).expect("match");
+        assert_eq!(matched, vec![haven_card], "only the location matches a location query");
+    }
+
+    #[test]
+    fn source_at_location_predicate_reads_the_source_relation() {
+        let (state, visitor, haven, _visitor_card, _haven_card) = arranged();
+        let anywhere = ConditionExpr::Predicate(Predicate::SourceAtLocation(AtLocationFilter::Any));
+        let visitor_scope =
+            crate::state::EvalScope::state_only(Some(visitor), None, PlayerId::new(1));
+        assert!(
+            state.evaluate_condition_with(&anywhere, &visitor_scope).expect("condition"),
+            "a character at a location satisfies 'at a location'"
+        );
+        let haven_scope = crate::state::EvalScope::state_only(Some(haven), None, PlayerId::new(1));
+        assert!(
+            !state.evaluate_condition_with(&anywhere, &haven_scope).expect("condition"),
+            "a location is not at a location"
+        );
     }
 }

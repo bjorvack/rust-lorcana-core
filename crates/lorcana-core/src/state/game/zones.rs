@@ -75,6 +75,7 @@ impl GameState {
             let object = self.take_object_for_instance(instance_id)?;
             self.cleanup_object_abilities(&object);
             self.cleanup_object_gained_effects(object.id);
+            self.cleanup_object_location_relations(&object);
         } else {
             self.zones.remove_card_from_zone(instance_id, current.zone, current.owner)?;
             if current.zone == Zone::Inkwell {
@@ -147,6 +148,7 @@ impl GameState {
         self.zones.remove_from_play(object_id)?;
         self.cleanup_object_abilities(&object);
         self.cleanup_object_gained_effects(object_id);
+        self.cleanup_object_location_relations(&object);
 
         for entry in object.stack.entries() {
             let instance_id = entry.instance_id;
@@ -215,6 +217,7 @@ impl GameState {
             self.zones.remove_from_play(object_id)?;
             self.cleanup_object_abilities(&removed);
             self.cleanup_object_gained_effects(object_id);
+            self.cleanup_object_location_relations(&removed);
         } else {
             self.refresh_printed_replacements(object_id)?;
         }

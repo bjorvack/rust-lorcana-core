@@ -482,6 +482,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 

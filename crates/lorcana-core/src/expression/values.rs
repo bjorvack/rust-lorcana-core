@@ -372,6 +372,22 @@ pub enum KindFilter {
     Song,
     /// Items.
     Item,
+    /// Locations.
+    Location,
+}
+
+/// How a character relates to a location (CR 4.7, CR 5.6.6).
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum AtLocationFilter {
+    /// At any in-play location.
+    Any,
+    /// At no location.
+    None,
+    /// At the ability or effect's source object, which must be a location:
+    /// the "while here" wording on a location.
+    Source,
+    /// At the location bound to the given binding: "chosen location".
+    Bound(BindingId),
 }
 
 /// The kind of a recorded event, from event provenance.
@@ -427,6 +443,9 @@ pub enum EventKind {
     /// Cards were revealed; private looks are not reveals and record no
     /// such event (CR 1.9).
     CardRevealed,
+    /// A character moved to a location (CR 4.7.4); `location` in the event
+    /// record identifies the destination.
+    CharacterMovedToLocation,
 }
 
 /// The kind of resource used for a payment.
@@ -641,6 +660,10 @@ pub enum Predicate {
     /// scope; without an in-progress challenge or a source it does not
     /// hold.
     InChallenge(ChallengeRole),
+    /// The source object's own character-to-location relation, encoding
+    /// "while at a location" / "at this location" on a character source
+    /// (CR 4.7, CR 5.6.6).
+    SourceAtLocation(AtLocationFilter),
 }
 
 /// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
@@ -700,6 +723,9 @@ pub struct CardQuery {
     /// Objects matching this reference are excluded, encoding words such as
     /// "another" in queries.
     pub exclude: Option<Box<ReferenceExpr>>,
+    /// A required character-to-location relation (CR 4.7, CR 5.6.6), such as
+    /// "characters here" or "at a location".
+    pub at_location: Option<AtLocationFilter>,
 }
 
 /// The closed set of named reusable query shapes (design decision 1 of
@@ -789,6 +815,8 @@ enum ExplicitQueryForm<'a> {
         filter_group: Option<&'a BindingId>,
         #[serde(skip_serializing_if = "Option::is_none")]
         exclude: Option<&'a ReferenceExpr>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at_location: Option<&'a AtLocationFilter>,
     },
 }
 
@@ -819,6 +847,7 @@ impl Serialize for CardQuery {
             group: self.group.as_ref(),
             filter_group: self.filter_group.as_ref(),
             exclude: self.exclude.as_deref(),
+            at_location: self.at_location.as_ref(),
         }
         .serialize(serializer)
     }
@@ -856,6 +885,7 @@ pub fn selector_query(name: &str) -> Result<CardQuery, String> {
         group: None,
         filter_group: None,
         exclude: None,
+        at_location: None,
     })
 }
 
@@ -878,6 +908,7 @@ struct ExplicitQueryFields {
     group: Option<GroupFilter>,
     filter_group: Option<BindingId>,
     exclude: Option<Box<ReferenceExpr>>,
+    at_location: Option<AtLocationFilter>,
 }
 
 struct ExplicitQueryFieldsVisitor(ExplicitQueryFields);
@@ -908,6 +939,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
             "group",
             "filter_group",
             "exclude",
+            "at_location",
         ];
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
@@ -925,6 +957,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
                 "group" => self.0.group = map.next_value()?,
                 "filter_group" => self.0.filter_group = map.next_value()?,
                 "exclude" => self.0.exclude = map.next_value()?,
+                "at_location" => self.0.at_location = map.next_value()?,
                 other => return Err(serde::de::Error::unknown_field(other, FIELDS)),
             }
         }
@@ -953,6 +986,7 @@ fn explicit_query_from_fields(fields: ExplicitQueryFields) -> Result<CardQuery, 
         group: fields.group,
         filter_group: fields.filter_group,
         exclude: fields.exclude,
+        at_location: fields.at_location,
     })
 }
 
@@ -1007,6 +1041,7 @@ impl<'de> Deserialize<'de> for CardQuery {
                     "group",
                     "filter_group",
                     "exclude",
+                    "at_location",
                 ];
                 let (VariantTag(name), variant) = access.variant::<VariantTag>()?;
                 match name.as_str() {
@@ -1596,6 +1631,19 @@ pub enum TriggerExpr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter: Option<MovedCardFilter>,
     },
+    /// A character moved to a location (CR 4.7.4), encoding "whenever a
+    /// character moves here" and "whenever you move a character here".
+    CharacterMovedToLocation {
+        /// Which destination location counts, relative to the watching
+        /// ability's source. Only [`ReferenceExpr::Source`] is supported on a
+        /// location source, or `None` for any location.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        location: Option<Box<ReferenceExpr>>,
+        /// Whose move counts, resolved against the moving character's
+        /// controller. `None` matches any player.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+    },
 }
 
 #[cfg(test)]
@@ -1711,6 +1759,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::UpTo(2),
             chooser: Chooser::default(),

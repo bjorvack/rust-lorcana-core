@@ -443,8 +443,49 @@ pub(super) fn event_matches_trigger(
             }
             banished_filter_matches(state, event, Some(filter), source, controller)
         }
+        TriggerExpr::CharacterMovedToLocation { location, player } => {
+            location_move_trigger_matches(
+                event,
+                location.as_deref(),
+                player.as_ref(),
+                source,
+                controller,
+                state,
+            )
+        }
         TriggerExpr::StartOfTurn => Ok(event.kind == EventKind::StartOfTurnStarted),
         TriggerExpr::EndOfTurn => Ok(event.kind == EventKind::EndOfTurnStarted),
+    }
+}
+
+/// Whether a movement event satisfies a `CharacterMovedToLocation` trigger's
+/// location reference and player scope (CR 4.7.4). Only the source reference
+/// (or none) is supported, mirroring the card-reference shapes of the other
+/// location triggers; anything else fails loudly.
+fn location_move_trigger_matches(
+    event: &crate::state::events::EventRecord,
+    location: Option<&ReferenceExpr>,
+    player: Option<&PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+    state: &GameState,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::CharacterMovedToLocation {
+        return Ok(false);
+    }
+    if let Some(player) = player {
+        if !trigger_player_matches(state, event.controller, controller, player)? {
+            return Ok(false);
+        }
+    }
+    match location {
+        None => Ok(true),
+        Some(ReferenceExpr::Source | ReferenceExpr::ThisCard) => {
+            Ok(source.is_some() && event.location == source)
+        }
+        Some(_) => Err(ResolutionError::Unsupported(
+            "location-move trigger only supports the source or no location reference",
+        )),
     }
 }
 

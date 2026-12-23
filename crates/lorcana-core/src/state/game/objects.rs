@@ -3,7 +3,7 @@
 
 use crate::expression::ability::AbilityId;
 use crate::expression::values::{Duration, Zone};
-use crate::schema::CardDefinitionId;
+use crate::schema::{CardDefinitionId, CardKind};
 
 use crate::state::id::{
     AbilityInstanceId, CardInstanceId, EffectInstanceId, ObjectInstanceId, PlayerId,
@@ -155,6 +155,79 @@ impl GameState {
         }
 
         Ok(object)
+    }
+
+    /// Clears the character-to-location relation when an object leaves play:
+    /// the departing character is no longer at any location, and characters
+    /// at a departing location remain in play but are no longer at a location
+    /// (CR 5.6.6).
+    pub(super) fn cleanup_object_location_relations(&mut self, object: &Object) {
+        let leaving = object.id;
+        if let Some(character) = self.objects.get_mut(&leaving) {
+            character.at_location = None;
+        }
+        for candidate in self.objects.values_mut() {
+            if candidate.at_location == Some(leaving) {
+                candidate.at_location = None;
+            }
+        }
+    }
+
+    /// Records that `character` is at `location` (CR 4.7.4). Both objects
+    /// must be in play with the printed kinds, and the relation is only ever
+    /// stored on character objects.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when an object is unknown or the relation
+    /// does not describe a character at a location.
+    pub fn set_character_location(
+        &mut self,
+        character: ObjectInstanceId,
+        location: ObjectInstanceId,
+    ) -> Result<(), GameStateError> {
+        let character_object =
+            self.objects.get(&character).ok_or(GameStateError::UnknownObject(character))?;
+        let location_object =
+            self.objects.get(&location).ok_or(GameStateError::UnknownObject(location))?;
+        if !self.object_is_kind(character_object, |kind| matches!(kind, CardKind::Character { .. }))
+        {
+            return Err(GameStateError::InvalidMove("only characters can be at a location"));
+        }
+        if !location_object.is_in_play()
+            || !self
+                .object_is_kind(location_object, |kind| matches!(kind, CardKind::Location { .. }))
+        {
+            return Err(GameStateError::InvalidMove("characters can be at in-play locations only"));
+        }
+        // The checks above proved the object exists, but the borrow
+        // checker still needs an explicit lookup for the mutation.
+        match self.objects.get_mut(&character) {
+            Some(object) => {
+                object.at_location = Some(location);
+                Ok(())
+            }
+            None => Err(GameStateError::UnknownObject(character)),
+        }
+    }
+
+    fn object_is_kind(&self, object: &Object, predicate: impl FnOnce(&CardKind) -> bool) -> bool {
+        object
+            .top_instance()
+            .and_then(|id| self.instances.get(&id))
+            .and_then(|instance| self.definitions.get(&instance.definition_id))
+            .is_some_and(|definition| predicate(&definition.kind))
+    }
+
+    /// The in-play character objects currently at `location`, in object-ID
+    /// order (CR 5.6.6).
+    #[must_use]
+    pub fn characters_at_location(&self, location: ObjectInstanceId) -> Vec<ObjectInstanceId> {
+        self.objects
+            .iter()
+            .filter(|(_, object)| object.at_location == Some(location))
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Removes all ability instances tied to an object, except granted

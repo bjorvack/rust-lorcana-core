@@ -1001,6 +1001,7 @@ mod tests {
                                 group: None,
                                 filter_group: None,
                                 exclude: None,
+                                at_location: None,
                             },
                             quantity: Quantity::Exactly(1),
                             chooser: Chooser::Controller,
@@ -1110,6 +1111,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -1189,6 +1191,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(2),
                     chooser: Chooser::Controller,
@@ -1330,6 +1333,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         };
         let select_chosen = EffectExpr::Select {
             selection: Box::new(CardSelection {
@@ -1408,6 +1412,7 @@ mod tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::default(),
@@ -1710,6 +1715,7 @@ mod tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
@@ -2180,6 +2186,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             }))))
         };
         let effect = EffectExpr::ApplyModifier {
@@ -2331,6 +2338,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::Controller,
@@ -2519,6 +2527,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::AllMatching,
             chooser: Chooser::Controller,
@@ -2552,6 +2561,7 @@ mod tests {
                 group: None,
                 filter_group: None,
                 exclude: None,
+                at_location: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::Controller,
@@ -3067,6 +3077,7 @@ mod choice_validation_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
@@ -3086,6 +3097,7 @@ mod choice_validation_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
@@ -4897,6 +4909,7 @@ mod trigger_and_bag_tests {
                             group: None,
                             filter_group: None,
                             exclude: None,
+                            at_location: None,
                         },
                         quantity: Quantity::Exactly(1),
                         chooser: Chooser::Controller,
@@ -5338,6 +5351,7 @@ mod trigger_and_bag_tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(u32::try_from(count).expect("count")),
                     chooser: Chooser::Specific(owner.clone()),
@@ -5743,6 +5757,7 @@ mod trigger_and_bag_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 
@@ -5843,6 +5858,139 @@ mod trigger_and_bag_tests {
             1,
             "the watcher's own return does not match an other-than-source scope"
         );
+    }
+
+    /// A location-watcher setup: two of p1's locations and a mover are in
+    /// play, p1 moves their own character to their own location, and the
+    /// move is recorded. Returns the state, the home location, the other
+    /// location, and the recorded move event.
+    fn recorded_move_to_home(
+    ) -> (GameState, ObjectInstanceId, ObjectInstanceId, crate::state::events::EventRecord) {
+        let (mut state, _held, _bear) = hand_state(plain_character("test-anchor"));
+        let mut home = plain_character("test-home");
+        home.kind =
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 };
+        home.abilities.clear();
+        let mut other = plain_character("test-other-home");
+        other.kind =
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 };
+        other.abilities.clear();
+        let home = in_play(&mut state, &home, PlayerId::new(1));
+        let other = in_play(&mut state, &other, PlayerId::new(1));
+        let mover = in_play(&mut state, &plain_character("test-mover"), PlayerId::new(1));
+
+        state.set_character_location(mover, home).expect("arrange");
+        let character_card = state
+            .objects
+            .get(&mover)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("mover card");
+        let home_card = state
+            .objects
+            .get(&home)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("home card");
+        state
+            .record_location_move_event(
+                mover,
+                home,
+                EventCause::Command,
+                PlayerId::new(1),
+                character_card,
+                home_card,
+                None,
+            )
+            .expect("record the move");
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::CharacterMovedToLocation)
+            .expect("move event")
+            .clone();
+        (state, home, other, event)
+    }
+
+    #[test]
+    fn character_moved_to_location_triggers_scope_to_their_destination() {
+        // A location watcher's shape: "Whenever a character is moved here"
+        // and "Whenever you move a character here." The watcher source is
+        // the location; only moves whose destination is the source location
+        // (or any location, with no reference) count, narrowed by the player
+        // reference (CR 4.7.4).
+        let (state, home, other, event) = recorded_move_to_home();
+
+        let here = TriggerExpr::CharacterMovedToLocation {
+            location: Some(Box::new(ReferenceExpr::Source)),
+            player: None,
+        };
+        assert!(
+            matching::event_matches_trigger(&state, &event, &here, Some(home), PlayerId::new(1))
+                .expect("match check"),
+            "a move to the watching location matches"
+        );
+        assert!(
+            !matching::event_matches_trigger(&state, &event, &here, Some(other), PlayerId::new(1))
+                .expect("match check"),
+            "a move to another location does not match"
+        );
+
+        let any_where = TriggerExpr::CharacterMovedToLocation { location: None, player: None };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &event,
+                &any_where,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a reference-less trigger matches any move"
+        );
+
+        let your_moves = TriggerExpr::CharacterMovedToLocation {
+            location: Some(Box::new(ReferenceExpr::Source)),
+            player: Some(PlayerRef::You),
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &event,
+                &your_moves,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "p1's own move matches p1's 'whenever you move' watcher"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &event,
+                &your_moves,
+                Some(home),
+                PlayerId::new(2)
+            )
+            .expect("match check"),
+            "p1's move does not match p2's 'whenever you move' watcher"
+        );
+    }
+
+    #[test]
+    fn a_character_moved_to_location_trigger_with_an_unsupported_reference_fails_loudly() {
+        // Anything other than the source reference (or none) fails loudly
+        // instead of silently matching nothing.
+        let (state, home, _other, event) = recorded_move_to_home();
+        let bound = TriggerExpr::CharacterMovedToLocation {
+            location: Some(Box::new(ReferenceExpr::Binding(
+                BindingId::new("chosen_location").expect("binding"),
+            ))),
+            player: None,
+        };
+        assert!(matches!(
+            matching::event_matches_trigger(&state, &event, &bound, Some(home), PlayerId::new(1)),
+            Err(ResolutionError::Unsupported(_))
+        ));
     }
 
     #[test]
@@ -6063,6 +6211,7 @@ mod trigger_and_bag_tests {
                         group: None,
                         filter_group: None,
                         exclude: None,
+                        at_location: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -6435,6 +6584,7 @@ mod trigger_and_bag_tests {
                     group: None,
                     filter_group: None,
                     exclude: None,
+                    at_location: None,
                 })),
                 player: Some(PlayerRef::You),
             },
@@ -6986,6 +7136,7 @@ mod duration_and_replacement_tests {
             group: None,
             filter_group: None,
             exclude: None,
+            at_location: None,
         }
     }
 }

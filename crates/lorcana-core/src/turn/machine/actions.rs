@@ -14,7 +14,7 @@ use crate::state::{
     CardInstanceId, EventCause, GameState, GameStateError, ObjectInstanceId, PlayerId, TurnPhase,
     Visibility,
 };
-use crate::turn::command::{ActionRejection, RejectionKind, UnsupportedAction};
+use crate::turn::command::{ActionRejection, RejectionKind, TurnOutcome};
 
 use super::{
     ChallengeStep, PendingChallengeRewrite, PlayDeclaration, Stage, TurnError, TurnFlow,
@@ -230,16 +230,10 @@ impl TurnMachine {
             return Err(RejectionKind::PlayPrevented.into());
         }
         match &definition.kind {
-            // CR 5.6: locations have no implemented play process in this
-            // milestone; playing one must fail loudly instead of entering
-            // play without behavior.
-            CardKind::Location { .. } => {
-                return Err(RejectionKind::Unsupported {
-                    action: UnsupportedAction::CardPlay { kind: "location" },
-                }
-                .into());
-            }
-            CardKind::Character { .. } | CardKind::Action { .. } | CardKind::Item => {}
+            CardKind::Character { .. }
+            | CardKind::Action { .. }
+            | CardKind::Item
+            | CardKind::Location { .. } => {}
         }
         // Bodyguard's entry rides on PlayCard like Shift's target: pending
         // choices resume effect cursors, while this input must stay atomic
@@ -686,12 +680,92 @@ impl TurnMachine {
     }
 
     // ------------------------------------------------------------------
+    // Move a character (CR 4.7)
+    // ------------------------------------------------------------------
+
+    /// Moves one of `player`'s characters to one of their locations (CR
+    /// 4.7.1–4.7.5). Choosing the character's current location is a legal
+    /// no-op that pays nothing (CR 4.7.2); otherwise the location's move cost
+    /// is determined, paid in full, and the character moves.
+    pub(super) fn move_character_to_location(
+        &mut self,
+        character: ObjectInstanceId,
+        location: ObjectInstanceId,
+    ) -> TurnResult {
+        let player = self.state.players.active();
+        self.ensure_actionable(Some(player))?;
+
+        // CR 4.7.1: only the active player's characters move, and only to
+        // their locations.
+        let character_top =
+            self.object_top_of(character, Some(player), "not a character you control in play")?;
+        let location_top =
+            self.object_top_of(location, Some(player), "not a location you control in play")?;
+        let character_definition = self.definition_of_object(character)?;
+        if !matches!(character_definition.kind, CardKind::Character { .. }) {
+            return Err(RejectionKind::InvalidObject {
+                object: character,
+                reason: "only characters can move",
+            }
+            .into());
+        }
+        let location_definition = self.definition_of_object(location)?;
+        let CardKind::Location { move_cost, .. } = &location_definition.kind else {
+            return Err(RejectionKind::InvalidObject {
+                object: location,
+                reason: "characters move to locations only",
+            }
+            .into());
+        };
+
+        let mut candidate = self.state.clone();
+        // CR 4.7.2: moving to the location the character is already at does
+        // nothing; no cost is paid and no event is recorded.
+        if candidate.objects.get(&character).and_then(|object| object.at_location) == Some(location)
+        {
+            return Ok(TurnOutcome::AwaitingAction);
+        }
+
+        // CR 4.7.3.2–4.7.3.4: determine the total move cost from the
+        // location's move cost plus payment modifiers, then pay it in full.
+        let ctx = PaymentContext::card_cost(
+            PaymentPurpose::TurnAction,
+            player,
+            location_top,
+            Some(location),
+            EventCause::Command,
+        );
+        let cost = CostExpr::Ink(crate::expression::values::ValueExpr::Fixed(*move_cost));
+        let plan = planner::plan_payment(&self.state, &cost, &ctx, &mut DeterministicChoices)
+            .map_err(plan_failure)?;
+        planner::commit_payment(&mut candidate, &plan, &ctx).map_err(TurnError::from)?;
+
+        // CR 4.7.4: the character moves to the location.
+        candidate.set_character_location(character, location)?;
+        candidate.record_location_move_event(
+            character,
+            location,
+            EventCause::Command,
+            player,
+            character_top,
+            location_top,
+            None,
+        )?;
+
+        self.state = candidate;
+        let watermark = self.watermark();
+        self.seed_checkpoints(watermark);
+        self.drive()
+    }
+
+    // ------------------------------------------------------------------
     // Challenge (CR 4.6)
     // ------------------------------------------------------------------
 
     /// Validates the challenged target (CR 4.6.4.2): an exerted opposing
-    /// character. Locations have no runtime in this milestone and are
-    /// rejected; the returned pair is the target's top card and controller.
+    /// character, or an opposing location, which can be challenged at any
+    /// time and is never ready or exerted (CR 4.6.8). The returned pair is the
+    /// target's top card and controller.
     fn validate_defender(
         &self,
         player: PlayerId,
@@ -717,35 +791,40 @@ impl TurnMachine {
                 reason: "not an opposing object in play",
             })
         })?;
-        if !matches!(definition.kind, CardKind::Character { .. }) {
+        let location_defender = matches!(definition.kind, CardKind::Location { .. });
+        if !location_defender && !matches!(definition.kind, CardKind::Character { .. }) {
             return Err(RejectionKind::IllegalTarget {
-                reason: "challenging a location is not implemented",
+                reason: "only characters and locations can be challenged",
             }
             .into());
         }
         // CR 4.6.4.2 with the challenger's permission grants: a
         // challenge-ready-characters grant waives the exerted-defender
-        // requirement for this challenger while it is active.
-        let may_challenge_ready = self
-            .state
-            .permission_grant_active(
-                challenger,
-                crate::expression::ability::PermissionGrant::ChallengeReadyCharacters,
-            )
-            .map_err(|error| {
-                ActionRejection::new(RejectionKind::InvalidObject {
-                    object: challenger,
-                    reason: match error {
-                        GameStateError::UnsupportedValue(reason) => reason,
-                        _ => "permission grant could not be evaluated",
-                    },
-                })
-            })?;
-        if object.ready && !may_challenge_ready {
-            return Err(RejectionKind::IllegalTarget {
-                reason: "the challenged character must be exerted",
+        // requirement for this challenger while it is active. Locations are
+        // never ready or exerted and can be challenged at any time (CR
+        // 4.6.8.2), so the requirement does not apply to them.
+        if !location_defender {
+            let may_challenge_ready = self
+                .state
+                .permission_grant_active(
+                    challenger,
+                    crate::expression::ability::PermissionGrant::ChallengeReadyCharacters,
+                )
+                .map_err(|error| {
+                    ActionRejection::new(RejectionKind::InvalidObject {
+                        object: challenger,
+                        reason: match error {
+                            GameStateError::UnsupportedValue(reason) => reason,
+                            _ => "permission grant could not be evaluated",
+                        },
+                    })
+                })?;
+            if object.ready && !may_challenge_ready {
+                return Err(RejectionKind::IllegalTarget {
+                    reason: "the challenged character must be exerted",
+                }
+                .into());
             }
-            .into());
         }
         Ok((defender_top, object.controller))
     }
@@ -959,6 +1038,10 @@ impl TurnMachine {
         let challenger_top = self.validate_challenger(player, challenger)?;
         let (defender_top, defender_controller) =
             self.validate_defender(player, challenger, defender)?;
+        let location_defender = self
+            .state
+            .definition_of_object(defender)
+            .is_some_and(|definition| matches!(definition.kind, CardKind::Location { .. }));
         if self.state.relational_challenge_prevention_applies(challenger, defender)? {
             return Err(RejectionKind::IllegalTarget {
                 reason: "a prevention effect keeps this character from challenging that target",
@@ -977,8 +1060,11 @@ impl TurnMachine {
             .into());
         }
         // CR 8.3.3: the challenger must choose a Bodyguard character of the
-        // challenged player if one is able to be challenged.
-        if !self.state.has_keyword(defender, KeywordKind::Bodyguard)?
+        // challenged player if one is able to be challenged. The limiter
+        // applies only when a character is being challenged (CR 8.3.3 names
+        // characters), so challenging a location never triggers it.
+        if !location_defender
+            && !self.state.has_keyword(defender, KeywordKind::Bodyguard)?
             && self.other_bodyguard_available(player, challenger, defender)?
         {
             return Err(RejectionKind::IllegalTarget {

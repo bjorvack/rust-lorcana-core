@@ -92,6 +92,9 @@ pub struct EventRecord {
     /// The subject object's effective keyword families immediately before
     /// a banishment; empty for non-banishment events.
     pub subject_keywords: Vec<KeywordKind>,
+    /// The destination location for [`EventKind::CharacterMovedToLocation`]
+    /// (CR 4.7.4); `None` for every other event kind.
+    pub location: Option<ObjectInstanceId>,
     /// The turn number when the event happened.
     pub turn_number: u32,
     /// The sequence number within the turn.
@@ -214,6 +217,9 @@ pub struct ObjectView {
     /// instances and continuous statics — distinct from the printed set;
     /// empty when the face is hidden.
     pub granted_keywords: Vec<KeywordKind>,
+    /// The in-play location this character is at (CR 4.7, CR 5.6.6); `None`
+    /// for non-characters and for characters not at a location.
+    pub at_location: Option<ObjectInstanceId>,
 }
 
 /// A redacted view of an active modifier.

@@ -1,8 +1,9 @@
 //! Turn-structure steps: the Start-of-Turn and End-of-Turn phase steps and
 //! the end-turn declaration that opens them.
 
-use crate::expression::values::{Duration, EventKind, Zone};
+use crate::expression::values::{Characteristic, Duration, EventKind, Zone};
 use crate::resolution::Resolver;
+use crate::schema::CardKind;
 use crate::state::player::PlayerOrderError;
 use crate::state::stack::Object;
 use crate::state::{
@@ -208,9 +209,7 @@ impl TurnMachine {
                         object.drying = false;
                     }
                 }
-                // CR 3.2.2.2: locations with a Lore value gain lore for
-                // their controller. Locations have no runtime in this
-                // milestone; the step is the extension point.
+                self.gain_location_lore(active)?;
                 // CR 3.2.2.3: triggers queued during Ready and Set resolve
                 // now, through the checkpoint's check and bag pass.
                 let watermark = self.watermark();
@@ -228,5 +227,49 @@ impl TurnMachine {
                 Ok(None)
             }
         }
+    }
+
+    /// CR 3.2.2.2: the active player gains lore from their in-play
+    /// locations with a Lore value. This is not a triggered ability and
+    /// does not use the bag; one event is recorded per location in
+    /// object-ID order so the log stays deterministic.
+    fn gain_location_lore(&mut self, active: PlayerId) -> Result<(), TurnError> {
+        let location_ids: Vec<ObjectInstanceId> = self
+            .state
+            .objects
+            .iter()
+            .filter(|(id, object)| {
+                object.controller == active
+                    && object.is_in_play()
+                    && self.state.definition_of_object(**id).is_some_and(|definition| {
+                        matches!(definition.kind, CardKind::Location { .. })
+                    })
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for object_id in location_ids {
+            let lore = self.state.effective_characteristic(object_id, Characteristic::Lore)?;
+            let Some(top) = self.state.objects.get(&object_id).and_then(Object::top_instance)
+            else {
+                continue;
+            };
+            if lore > 0 {
+                self.state.gain_lore(active, u32::try_from(lore).unwrap_or(u32::MAX))?;
+                self.state.record_event(
+                    EventKind::LoreGained,
+                    Some(object_id),
+                    EventCause::Rule,
+                    active,
+                    vec![top],
+                    vec![active],
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )?;
+            }
+        }
+        Ok(())
     }
 }
