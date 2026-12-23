@@ -581,7 +581,7 @@ mod tests {
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidKeywordParameter]);
 
         definition.keywords = vec![Keyword::SingTogether(6), Keyword::Vanish];
-        assert!(validate_card_file(path, &card_file(definition)).is_empty());
+        assert_eq!(codes(&validate_card_file(path, &card_file(definition))), vec![]);
     }
 
     #[test]
