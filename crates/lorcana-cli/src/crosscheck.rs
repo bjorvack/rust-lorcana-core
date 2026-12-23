@@ -436,6 +436,8 @@ fn map_rarity(rarity: &str) -> Option<Rarity> {
         "Super_rare" => Some(Rarity::SuperRare),
         "Legendary" => Some(Rarity::Legendary),
         "Enchanted" => Some(Rarity::Enchanted),
+        "Epic" => Some(Rarity::Epic),
+        "Iconic" => Some(Rarity::Iconic),
         _ => None,
     }
 }

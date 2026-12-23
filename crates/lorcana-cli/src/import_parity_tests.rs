@@ -492,6 +492,8 @@ fn map_rarity(source: &str, label: &str) -> Rarity {
         "Super_rare" => Rarity::SuperRare,
         "Legendary" => Rarity::Legendary,
         "Enchanted" => Rarity::Enchanted,
+        "Epic" => Rarity::Epic,
+        "Iconic" => Rarity::Iconic,
         other => panic!("{label}: unknown rarity {other:?}"),
     }
 }
