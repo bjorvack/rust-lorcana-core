@@ -58,10 +58,12 @@ pub(crate) struct LorcastPrinting {
     pub(crate) inks: Option<Vec<String>>,
     /// Printed strength (characters).
     pub(crate) strength: Option<i32>,
-    /// Printed willpower (characters).
+    /// Printed willpower (characters and locations).
     pub(crate) willpower: Option<i32>,
-    /// Printed lore (characters).
+    /// Printed lore (characters and locations).
     pub(crate) lore: Option<i32>,
+    /// Printed move cost (locations).
+    pub(crate) move_cost: Option<i32>,
     /// Story classifications; the source spells none as null.
     pub(crate) classifications: Option<Vec<String>>,
     /// Display rules text, including the generated sing reminder the
