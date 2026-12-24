@@ -95,8 +95,14 @@
 - 2026-12-24: Templates REFUSE corpus-split shapes and stay manual: discard-return destination_owner (CardOwner set 1 vs EffectController set 2), your-other-characters stat exclude (dopey omits, mulan keeps), multi-clause object effects (hand-picked binding names).
 - 2026-12-24: "Leaves play" templates expand to TWO triggers (CharacterBanished + CardLeftPlay) — the merlin-crab shape the card-schema doc mandates.
 - 2026-12-24: Reminder clauses (fully parenthesized) are never encoded; trigger prefixes end at comma boundaries (strip_prefix_word accepts space/comma); optional ("you may") mixed with mandatory refuses.
-- 2026-12-24: Set 3 imported (manifest `cards/sets/set-3.ron`, code `iti`, hand-written): 204 definitions, 36 cards template-applied, 77 Encoded / 127 Pending; worklist = `lorcana-cli draft --set 3`.
+
+## Set 3 (Into the Inklands)
+
+- 2026-12-24: Set 3 imported (manifest `cards/sets/set-3.ron`, code `iti`, hand-written): 204 definitions, 36 cards template-applied; worklist = `lorcana-cli draft --set 3`.
 - 2026-12-24: Harness loaders (decksearch main+tests, lorcana-nn train/eval/tests/example, lorcana-encoding test) now scope card files to their declared sets' printings — importing a later set never leaks into them; extending a set list is deliberate.
+- 2026-12-24: Verification round: 74 cards Verified via `set_three_behavior.rs` (registered in both evidence lists); 1 Encoded (has-set-my-heaaaaaaart — no seated item to exercise its select); 129 Pending.
+- 2026-12-24: Verification caught two lossy encodings — minnie-mouse-musical-artist's "with Bodyguard" qualifier (PlayedCardFilter has no keyword field) and 99-puppies' floating trigger (no CreateTrigger template) — both reverted to placeholders; templates now refuse trigger-led effect clauses and unconsumed play-trigger qualifiers.
+- 2026-12-24: Behavior-test gotchas: bag triggers always need a `bag_from_source`/`FirstBag` script even when choiceless; only exerted characters are challengeable; the Bodyguard limiter needs an exerted guard; UpTo removal takes the full amount with no amount choice.
 - 2026-12-24: Canonical card files end WITHOUT trailing newline; writers must not append one (fmt --check enforces).
 - 2026-12-24: Gotcha: `git clean -f cards/` deletes untracked set-3 files including the hand-written set-3.ron manifest — recreate before re-importing.
 
