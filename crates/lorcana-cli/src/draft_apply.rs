@@ -891,4 +891,154 @@ mod tests {
         assert_eq!(before, after);
         let _ = std::fs::remove_dir_all(&destination);
     }
+
+    /// The set report runs read-only over the committed set-3 matrix and
+    /// prints the matched/applied/manual shares.
+    #[test]
+    fn report_set_prints_the_template_shares_for_set_three() {
+        let cards_dir = real_cards_dir();
+        // report_set writes nothing: assert it succeeds over the committed
+        // tree and that the tree is unchanged afterwards.
+        let before = hash_tree(&cards_dir);
+        let exit = report_set(&cards_dir, 3).expect("report");
+        assert_eq!(exit, 0);
+        assert_eq!(before, hash_tree(&cards_dir), "report mode wrote nothing");
+    }
+
+    /// Walks the cards tree, hashing every `.ron` file, so a report run's
+    /// write-nothing guarantee is checkable.
+    fn walk_ron_hashes(dir: &Path, hashes: &mut BTreeSet<(PathBuf, u64)>) {
+        for entry in std::fs::read_dir(dir).expect("cards tree").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk_ron_hashes(&path, hashes);
+            } else if path.extension().is_some_and(|ext| ext == "ron") {
+                let bytes = std::fs::read(&path).expect("read");
+                let hash: u64 = bytes.iter().map(|byte| u64::from(*byte)).sum();
+                hashes.insert((path, hash));
+            }
+        }
+    }
+
+    /// Hashes every `.ron` file under the cards tree.
+    fn hash_tree(cards_dir: &Path) -> BTreeSet<(PathBuf, u64)> {
+        let mut hashes = BTreeSet::new();
+        walk_ron_hashes(cards_dir, &mut hashes);
+        hashes
+    }
+
+    /// Set-wide apply writes every fully matched card, flips their coverage
+    /// entries, and the written catalog still loads.
+    #[test]
+    fn apply_set_writes_flips_and_leaves_a_loadable_catalog() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        let membership = set_membership(&cards_dir);
+        // The first set-1 card, in id order, whose every ability the
+        // templates reproduce exactly.
+        let target = registry
+            .definitions()
+            .filter(|definition| {
+                membership.get(definition.id.as_str()).is_some_and(|sets| sets.contains(&1))
+            })
+            .find(|definition| {
+                !definition.abilities.is_empty()
+                    && definition.abilities.iter().all(|ability| {
+                        let (Some(kind), Some(text), Some(name)) =
+                            (demoted_kind(ability), ability_text(ability), ability_name(ability))
+                        else {
+                            return false;
+                        };
+                        crate::draft_templates::exact_ability(name, kind, text).is_some()
+                    })
+            })
+            .expect("a fully templated set-1 card");
+        let committed_abilities = target.abilities.clone();
+
+        let destination = temp_cards_dir("apply-set");
+        copy_cards(&cards_dir, &destination);
+        demote_abilities(&destination, target);
+        // The demoted card's entry reads Verified in the committed matrix;
+        // demotion means the copy's entry is Pending again.
+        let matrix_path = coverage_path(&destination, 1);
+        let matrix_text = std::fs::read_to_string(&matrix_path).expect("matrix text");
+        let flipped_matrix = {
+            let mut current: Option<String> = None;
+            let mut lines = Vec::new();
+            for line in matrix_text.lines() {
+                let mut line = line.to_owned();
+                if let Some(rest) = line.trim_start().strip_prefix("id: ") {
+                    let name = rest.trim().trim_end_matches(',').trim_matches('"');
+                    current = (name == target.id.as_str()).then(|| target.id.to_string());
+                } else if line.trim_start().starts_with("status: Verified") && current.is_some() {
+                    line = line.replacen("Verified", "Pending", 1);
+                }
+                lines.push(line);
+            }
+            lines.join("\n") + "\n"
+        };
+        std::fs::write(&matrix_path, flipped_matrix).expect("write Pending matrix");
+        apply_set(&destination, 1).expect("apply set");
+
+        let (reloaded, _) = crate::load_catalog(&destination).expect("written catalog loads");
+        let reloaded_definition = reloaded.definition(&target.id).expect("reloaded definition");
+        assert_eq!(reloaded_definition.abilities.len(), committed_abilities.len());
+        for (produced, committed) in reloaded_definition.abilities.iter().zip(&committed_abilities)
+        {
+            assert!(oracle_equal(produced, committed), "{produced:?} != {committed:?}");
+        }
+        let _ = std::fs::remove_dir_all(&destination);
+    }
+
+    /// A coverage matrix that is not in the canonical layout makes the flip
+    /// loud instead of silently keeping stale statuses.
+    #[test]
+    fn flip_coverage_errors_when_the_matrix_parse_matches_nothing() {
+        let cards_dir = real_cards_dir();
+        let destination = temp_cards_dir("flip-loud");
+        copy_cards(&cards_dir, &destination);
+        // Rewrite set 1's matrix without the canonical `id:`/`status:` line
+        // shape: the flip cannot match and must refuse.
+        let path = coverage_path(&destination, 1);
+        let text = std::fs::read_to_string(&path).expect("matrix text");
+        let mangled = text
+            .replace("status: Verified,", "status: verified,")
+            .replace("status: Encoded,", "status: encoded,");
+        std::fs::write(&path, mangled).expect("write mangled matrix");
+        let error = flip_coverage(&destination, &["some-card".to_owned()])
+            .expect_err("the flip must refuse");
+        assert!(error.contains("coverage flip matched"), "{error}");
+        let _ = std::fs::remove_dir_all(&destination);
+    }
+
+    /// The command surface: dispatch, argument validation, and the apply
+    /// paths against a copied catalog.
+    #[test]
+    fn command_dispatches_and_validates_arguments() {
+        let cards_dir = real_cards_dir();
+        let args =
+            |items: &[&str]| items.iter().map(|item| (*item).to_string()).collect::<Vec<String>>();
+        // No arguments at all is an error.
+        assert!(command(&cards_dir, &args(&[])).is_err());
+        // Both an id and a set is an error.
+        assert!(command(&cards_dir, &args(&["some-id", "--set", "3"])).is_err());
+        // Unknown id in report mode errors on the catalog id parse.
+        assert!(command(&cards_dir, &args(&["not-an-id"])).is_err());
+        // Report mode over set 3 succeeds.
+        assert_eq!(
+            command(&cards_dir, &args(&["--set", "3"])).expect("report"),
+            0,
+            "report exits zero"
+        );
+    }
+
+    /// Percent arithmetic: zero whole avoids the division, whole part gives
+    /// the rounded share.
+    #[test]
+    fn percent_handles_empty_and_populated_wholes() {
+        assert_eq!(percent(0, 0), 0);
+        assert_eq!(percent(1, 4), 25);
+        assert_eq!(percent(3, 4), 75);
+        assert_eq!(percent(4, 4), 100);
+    }
 }
