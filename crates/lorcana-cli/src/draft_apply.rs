@@ -74,6 +74,9 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
                         for name in names {
                             println!("  + {name}");
                         }
+                        if placeholders_left(cards_dir, &id)? == 0 {
+                            flip_coverage(cards_dir, &[id])?;
+                        }
                     }
                 }
             } else {
@@ -132,25 +135,28 @@ fn report_set(cards_dir: &Path, set: u16) -> Result<i32, String> {
         percent(fully_matched_cards, cards_with_placeholders)
     );
     println!("  unmatched wordings (occurrences):");
-    for (text, count) in unmatched.iter().rev() {
+    let mut rows: Vec<(&String, &usize)> = unmatched.iter().collect();
+    rows.sort_by(|left, right| right.1.cmp(left.1).then(left.0.cmp(right.0)));
+    for (text, count) in rows {
         println!("    {count:3} × {text}");
     }
     Ok(0)
 }
 
-/// Applies the exact template matches to every set card in id order: card
-/// files first (all rendered before anything is written), then the coverage
-/// entries of cards left without placeholders.
+/// Applies the exact template matches to every set card in id order: one
+/// catalog build for the whole run, card files rendered before anything is
+/// written, then the coverage entries of cards left without placeholders.
 fn apply_set(cards_dir: &Path, set: u16) -> Result<i32, String> {
     let matrix = crate::load_matrix(&coverage_path(cards_dir, set))?;
-    let mut ids: Vec<&str> = matrix.entries.iter().map(|entry| entry.id.as_str()).collect();
-    ids.sort_unstable();
+    let mut ids: Vec<String> = matrix.entries.iter().map(|entry| entry.id.clone()).collect();
+    ids.sort();
+    let (registry, _) = crate::load_catalog(cards_dir)?;
     let mut applied_cards = 0usize;
     let mut applied_abilities = 0usize;
     let mut manual_cards = 0usize;
     let mut encoded_ids = Vec::new();
-    for id in ids {
-        let applied = apply_card(cards_dir, id)?;
+    for id in &ids {
+        let applied = apply_registry_card(&registry, cards_dir, id)?;
         match applied {
             Applied::Nothing => manual_cards += 1,
             Applied::Written(names) => {
@@ -158,12 +164,14 @@ fn apply_set(cards_dir: &Path, set: u16) -> Result<i32, String> {
                 applied_abilities += names.len();
                 println!("{id}: {} applied", names.len());
                 if placeholders_left(cards_dir, id)? == 0 {
-                    encoded_ids.push(id.to_owned());
+                    encoded_ids.push(id.clone());
                 }
             }
         }
     }
-    flip_coverage(cards_dir, set, &encoded_ids)?;
+    // One reload proves the whole written catalog still parses together.
+    crate::load_catalog(cards_dir)?;
+    flip_coverage(cards_dir, &encoded_ids)?;
     println!(
         "set {set}: {applied_cards} cards updated ({applied_abilities} abilities), \
          {manual_cards} cards left manual"
@@ -180,9 +188,19 @@ fn apply_set(cards_dir: &Path, set: u16) -> Result<i32, String> {
 /// Returns an error message when the catalog fails to load, the id is
 /// unknown, or rendering or writing fails.
 pub(crate) fn apply_card(cards_dir: &Path, id: &str) -> Result<Applied, String> {
+    let (registry, _) = crate::load_catalog(cards_dir)?;
+    apply_registry_card(&registry, cards_dir, id)
+}
+
+/// The transform behind [`apply_card`], over a caller-held registry so a
+/// set-wide apply builds the catalog once.
+fn apply_registry_card(
+    registry: &lorcana_cards::registry::CardRegistry,
+    cards_dir: &Path,
+    id: &str,
+) -> Result<Applied, String> {
     let definition_id =
         id.parse::<CardDefinitionId>().map_err(|_| format!("invalid card id: {id}"))?;
-    let (registry, _) = crate::load_catalog(cards_dir)?;
     let definition =
         registry.definition(&definition_id).ok_or_else(|| format!("unknown card id: {id}"))?;
     let mut abilities = Vec::new();
@@ -248,36 +266,64 @@ fn placeholders_left(cards_dir: &Path, id: &str) -> Result<usize, String> {
         .count())
 }
 
-/// Moves a card's `Pending` coverage entries to `Encoded`. The matrix files
-/// carry a hand-written header comment, so the status field is edited in
-/// place instead of re-rendering the file; the canonical entry layout is
-/// one field per line.
-fn flip_coverage(cards_dir: &Path, set: u16, ids: &[String]) -> Result<(), String> {
+/// Moves `Pending` coverage entries for `ids` to `Encoded` across every
+/// per-set matrix. The matrices carry a hand-written header comment, so the
+/// status field is edited in place instead of re-rendering the file; the
+/// canonical entry layout is one field per line. A card that just lost its
+/// last placeholder has at least one `Pending` entry, so fewer flips than
+/// ids means the parse matched nothing — a reformatted matrix, say — and
+/// the error makes that loud instead of silently keeping stale statuses.
+fn flip_coverage(cards_dir: &Path, ids: &[String]) -> Result<(), String> {
     if ids.is_empty() {
         return Ok(());
     }
-    let path = coverage_path(cards_dir, set);
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let mut current: Option<&str> = None;
-    let mut lines = Vec::new();
-    let mut flipped = 0usize;
-    for line in text.lines() {
-        let mut line = line.to_owned();
-        if let Some(rest) = line.trim_start().strip_prefix("id: ") {
-            let name = rest.trim().trim_end_matches(',').trim_matches('"');
-            current = ids.iter().find(|id| id.as_str() == name).map(String::as_str);
-        } else if line.trim_start().starts_with("status: Pending") && current.is_some() {
-            line = line.replacen("Pending", "Encoded", 1);
-            flipped += 1;
+    let sets_dir = cards_dir.join("sets");
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)
+        .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("-coverage.ron"))
+        })
+        .collect();
+    paths.sort();
+    let mut total_flipped = 0usize;
+    for path in paths {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let mut current: Option<String> = None;
+        let mut lines = Vec::new();
+        let mut flipped = 0usize;
+        for line in text.lines() {
+            let mut line = line.to_owned();
+            if let Some(rest) = line.trim_start().strip_prefix("id: ") {
+                let name = rest.trim().trim_end_matches(',').trim_matches('"');
+                current = ids.iter().find(|id| id.as_str() == name).cloned();
+            } else if line.trim_start().starts_with("status: Pending") && current.is_some() {
+                line = line.replacen("Pending", "Encoded", 1);
+                flipped += 1;
+            }
+            lines.push(line);
         }
-        lines.push(line);
+        if flipped == 0 {
+            continue;
+        }
+        total_flipped += flipped;
+        let mut text = lines.join("\n");
+        text.push('\n');
+        std::fs::write(&path, text)
+            .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     }
-    let mut text = lines.join("\n");
-    text.push('\n');
-    std::fs::write(&path, text)
-        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
-    println!("coverage: {flipped} entr(ies) moved to Encoded");
+    if total_flipped < ids.len() {
+        return Err(format!(
+            "coverage flip matched {} of {} expected Pending entries under {} — \
+             a matrix may not be in the canonical one-field-per-line layout",
+            total_flipped,
+            ids.len(),
+            sets_dir.display()
+        ));
+    }
+    println!("coverage: {total_flipped} entr(ies) moved to Encoded");
     Ok(())
 }
 
