@@ -103,6 +103,9 @@
 - 2026-12-24: Verification round: 74 cards Verified via `set_three_behavior.rs` (registered in both evidence lists); 1 Encoded (has-set-my-heaaaaaaart — no seated item to exercise its select); 129 Pending.
 - 2026-12-24: Verification caught two lossy encodings — minnie-mouse-musical-artist's "with Bodyguard" qualifier (PlayedCardFilter has no keyword field) and 99-puppies' floating trigger (no CreateTrigger template) — both reverted to placeholders; templates now refuse trigger-led effect clauses and unconsumed play-trigger qualifiers.
 - 2026-12-24: Behavior-test gotchas: bag triggers always need a `bag_from_source`/`FirstBag` script even when choiceless; only exerted characters are challengeable; the Bodyguard limiter needs an exerted guard; UpTo removal takes the full amount with no amount choice.
+- 2026-12-24: CI green on e2ee7e8 — all 5 checks pass (check, wasm, coverage, codecov patch + project).
+- 2026-12-24: CI stable moved to Rust 1.101.0 (2026-12-16): new `needless_borrows_for_generic_args` clippy and `redundant-explicit-links` rustdoc lints fire on pre-existing code; the docker container pins 1.100.1 — reproduce CI lints by installing a fresh stable toolchain under /tmp inside the container.
+- 2026-12-24: codecov patch floor is 80% of the diff; draft_apply's command/report/apply_set/flip paths needed direct unit tests to clear it.
 - 2026-12-24: Canonical card files end WITHOUT trailing newline; writers must not append one (fmt --check enforces).
 - 2026-12-24: Gotcha: `git clean -f cards/` deletes untracked set-3 files including the hand-written set-3.ron manifest — recreate before re-importing.
 
