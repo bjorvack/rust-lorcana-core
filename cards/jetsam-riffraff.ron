@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jetsam-riffraff",
+        name: CardName(
+            name: "Jetsam",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Riffraff",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "EERIE PAIR",
+                kind: Static,
+                text: "Your characters named Flotsam gain Ward.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fang-river-city",
+        name: CardName(
+            name: "Fang",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Location(
+            version: "River City",
+            move_cost: 2,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SURROUNDED BY WATER",
+                kind: Static,
+                text: "Characters gain Ward and Evasive while here. (Opponents can\'t choose them except to challenge. Only characters with Evasive can challenge them.)",
+            ),
+        ],
+    ),
+)

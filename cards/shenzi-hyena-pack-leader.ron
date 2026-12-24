@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "shenzi-hyena-pack-leader",
+        name: CardName(
+            name: "Shenzi",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Hyena Pack Leader",
+            strength: 0,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Hyena",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("I\'LL HANDLE THIS"),
+                text: Some("While this character is at a location, she gets +3 {S}."),
+                condition: Some(Predicate(SourceAtLocation(Any))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(3),
+                ),
+            )),
+            Unencoded(
+                name: "WHAT\'S THE HURRY?",
+                kind: Triggered,
+                text: "While this character is at a location, whenever she challenges another character, you may draw a card.",
+            ),
+        ],
+    ),
+)

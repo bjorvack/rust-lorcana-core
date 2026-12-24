@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-bare-necessities",
+        name: CardName(
+            name: "The Bare Necessities",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen opponent reveals their hand and discards a non-character card of your choice.",
+        effects: [
+            Unencoded(
+                text: "Chosen opponent reveals their hand and discards a\nnon-character card of your choice.",
+            ),
+        ],
+    ),
+)

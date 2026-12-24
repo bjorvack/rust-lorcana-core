@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pan-pirates-bane",
+        name: CardName(
+            name: "Peter Pan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Pirate\'s Bane",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU\'RE NEXT!",
+                kind: Triggered,
+                text: "Whenever he challenges a Pirate character, this character takes no damage from the challenge.",
+            ),
+        ],
+    ),
+)

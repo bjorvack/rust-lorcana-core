@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jafar-striking-illusionist",
+        name: CardName(
+            name: "Jafar",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Striking Illusionist",
+            strength: 4,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "POWER BEYOND MEASURE",
+                kind: Triggered,
+                text: "During your turn, while this character is exerted, whenever you draw a card, gain 1 lore.",
+            ),
+        ],
+    ),
+)

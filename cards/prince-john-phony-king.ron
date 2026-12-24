@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-john-phony-king",
+        name: CardName(
+            name: "Prince John",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Phony King",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Prince",
+        ],
+        abilities: [
+            Unencoded(
+                name: "COLLECT TAXES",
+                kind: Triggered,
+                text: "Whenever this character quests, each opponent with more lore than you loses 2 lore.",
+            ),
+        ],
+    ),
+)

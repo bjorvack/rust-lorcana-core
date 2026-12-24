@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gramma-tala-spirit-of-the-ocean",
+        name: CardName(
+            name: "Gramma Tala",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Spirit of the Ocean",
+            strength: 4,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Mentor",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "DO YOU KNOW WHO YOU ARE?",
+                kind: Triggered,
+                text: "Whenever a card is put into your inkwell, gain 1 lore.",
+            ),
+        ],
+    ),
+)

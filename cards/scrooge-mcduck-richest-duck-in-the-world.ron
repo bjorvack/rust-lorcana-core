@@ -1,0 +1,42 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "scrooge-mcduck-richest-duck-in-the-world",
+        name: CardName(
+            name: "Scrooge McDuck",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Richest Duck in the World",
+            strength: 3,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("I\'M GOING HOME!"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
+            Unencoded(
+                name: "I DIDN\'T GET RICH BY BEING STUPID",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, you may play an item for free.",
+            ),
+        ],
+    ),
+)

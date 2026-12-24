@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pluto-determined-defender",
+        name: CardName(
+            name: "Pluto",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Determined Defender",
+            strength: 3,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+            Bodyguard,
+        ],
+        abilities: [
+            Unencoded(
+                name: "GUARD DOG",
+                kind: Triggered,
+                text: "At the start of your turn, remove up to 3 damage from this character.",
+            ),
+        ],
+    ),
+)

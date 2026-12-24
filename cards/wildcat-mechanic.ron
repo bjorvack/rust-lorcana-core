@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "wildcat-mechanic",
+        name: CardName(
+            name: "Wildcat",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Mechanic",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "DISASSEMBLE",
+                kind: Activated,
+                text: "Banish chosen item.",
+            ),
+        ],
+    ),
+)

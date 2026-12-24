@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "stitch-little-rocket",
+        name: CardName(
+            name: "Stitch",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Little Rocket",
+            strength: 3,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Alien",
+        ],
+        keywords: [
+            Rush,
+        ],
+    ),
+)

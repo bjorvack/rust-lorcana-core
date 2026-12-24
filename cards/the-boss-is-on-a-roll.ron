@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-boss-is-on-a-roll",
+        name: CardName(
+            name: "The Boss is on a Roll",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Look at the top 5 cards of your deck. Put any number of them on the top or the bottom of your deck in any order. Gain 1 lore.",
+        effects: [
+            Unencoded(
+                text: "Look at the top 5 cards of your deck. Put any number of them\non the top or the bottom of your deck in any order. Gain 1 lore.",
+            ),
+        ],
+    ),
+)

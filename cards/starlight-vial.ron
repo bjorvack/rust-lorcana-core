@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "starlight-vial",
+        name: CardName(
+            name: "Starlight Vial",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "EFFICIENT ENERGY",
+                kind: Activated,
+                text: "You pay 2 {I} less for the next action you play this turn.",
+            ),
+            Unencoded(
+                name: "TRAP",
+                kind: Activated,
+                text: "Draw 2 cards, then choose and discard a card.",
+            ),
+        ],
+    ),
+)

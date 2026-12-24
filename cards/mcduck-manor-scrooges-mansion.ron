@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mcduck-manor-scrooges-mansion",
+        name: CardName(
+            name: "McDuck Manor",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Location(
+            version: "Scrooge\'s Mansion",
+            move_cost: 1,
+            willpower: 9,
+            lore: 2,
+        ),
+        classifications: [],
+    ),
+)

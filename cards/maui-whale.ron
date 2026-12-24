@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "maui-whale",
+        name: CardName(
+            name: "Maui",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Whale",
+            strength: 8,
+            willpower: 8,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THIS MISSION IS CURSED",
+                kind: Static,
+                text: "This character can\'t ready at the start of your turn.",
+            ),
+            Unencoded(
+                name: "I GOT YOUR BACK",
+                kind: Activated,
+                text: "Ready this character. He can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

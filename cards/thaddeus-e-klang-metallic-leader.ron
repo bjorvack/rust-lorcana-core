@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "thaddeus-e-klang-metallic-leader",
+        name: CardName(
+            name: "Thaddeus E. Klang",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Metallic Leader",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("MY TEETH ARE SHARPER"),
+                text: Some("Whenever this character quests while at a location, you may deal 1 damage to chosen character."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition: Some(Predicate(SourceAtLocation(Any))),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: DealDamage(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(1)),
+                        source: None,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

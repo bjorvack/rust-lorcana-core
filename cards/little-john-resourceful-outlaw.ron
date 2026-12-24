@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "little-john-resourceful-outlaw",
+        name: CardName(
+            name: "Little John",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Resourceful Outlaw",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "OKAY, BIG SHOT",
+                kind: Static,
+                text: "While this character is exerted, your characters with Bodyguard gain Resist +1 and get +1 {L}. (Damage dealt to them is reduced by 1.)",
+            ),
+        ],
+    ),
+)

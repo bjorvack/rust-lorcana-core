@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "zazu-steward-of-the-pride-lands",
+        name: CardName(
+            name: "Zazu",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Steward of the Pride Lands",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("IT\'S TIME TO GO!"),
+                text: Some("While this character is at a location, he gets +1 {L}."),
+                condition: Some(Predicate(SourceAtLocation(Any))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
+        ],
+    ),
+)

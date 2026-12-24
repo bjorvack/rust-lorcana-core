@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "slightly-lost-boy",
+        name: CardName(
+            name: "Slightly",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Lost Boy",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE FOX",
+                kind: Static,
+                text: "If you have a character named Peter Pan in play, you pay 1 {I} less to play this character.",
+            ),
+        ],
+    ),
+)

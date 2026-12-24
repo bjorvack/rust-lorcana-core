@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "and-then-along-came-zeus",
+        name: CardName(
+            name: "And Then Along Came Zeus",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Deal 5 damage to chosen character or location.",
+        effects: [
+            Unencoded(
+                text: "Deal 5 damage to chosen character or location.",
+            ),
+        ],
+    ),
+)

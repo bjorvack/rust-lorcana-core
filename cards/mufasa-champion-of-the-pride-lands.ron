@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mufasa-champion-of-the-pride-lands",
+        name: CardName(
+            name: "Mufasa",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Champion of the Pride Lands",
+            strength: 3,
+            willpower: 10,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "King",
+        ],
+    ),
+)

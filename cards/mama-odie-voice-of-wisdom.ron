@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mama-odie-voice-of-wisdom",
+        name: CardName(
+            name: "Mama Odie",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Voice of Wisdom",
+            strength: 3,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "LISTEN TO YOUR MAMA NOW",
+                kind: Triggered,
+                text: "Whenever this character quests, you may move up to 2 damage counters from chosen character to chosen opposing character.",
+            ),
+        ],
+    ),
+)

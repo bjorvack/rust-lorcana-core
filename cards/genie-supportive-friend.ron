@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "genie-supportive-friend",
+        name: CardName(
+            name: "Genie",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Supportive Friend",
+            strength: 3,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THREE WISHES",
+                kind: Triggered,
+                text: "Whenever this character quests, you may shuffle this card into your deck to draw 3 cards.",
+            ),
+        ],
+    ),
+)

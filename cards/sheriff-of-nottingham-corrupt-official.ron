@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sheriff-of-nottingham-corrupt-official",
+        name: CardName(
+            name: "Sheriff of Nottingham",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Corrupt Official",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TAXES SHOULD HURT",
+                kind: Triggered,
+                text: "Whenever you discard a card, you may deal 1 damage to chosen opposing character.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,31 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "treasure-guardian-protector-of-the-cave",
+        name: CardName(
+            name: "Treasure Guardian",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Protector of the Cave",
+            strength: 6,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WHO DISTURBS MY SLUMBER?",
+                kind: Static,
+                text: "This character can\'t challenge or quest unless it is at a location.",
+            ),
+        ],
+    ),
+)

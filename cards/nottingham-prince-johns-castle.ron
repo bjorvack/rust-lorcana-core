@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "nottingham-prince-johns-castle",
+        name: CardName(
+            name: "Nottingham",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Location(
+            version: "Prince John\'s Castle",
+            move_cost: 1,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [],
+    ),
+)

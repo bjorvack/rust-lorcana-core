@@ -1,0 +1,53 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "last-ditch-effort",
+        name: CardName(
+            name: "Last-Ditch Effort",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Exert chosen opposing character. Then chosen character of yours gains Challenger +2 this turn. (They get +2 {S} while challenging.)",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                Exert(
+                    target: Binding("chosen"),
+                    bind: None,
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen_2",
+                ),
+                GrantKeyword(
+                    target: Binding("chosen_2"),
+                    keyword: Challenger(2),
+                    duration: ThisTurn,
+                ),
+            ]),
+        ],
+    ),
+)

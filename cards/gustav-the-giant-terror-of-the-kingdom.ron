@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gustav-the-giant-terror-of-the-kingdom",
+        name: CardName(
+            name: "Gustav the Giant",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Terror of the Kingdom",
+            strength: 6,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ALL TIED UP",
+                kind: Static,
+                text: "This character enters play exerted and can\'t ready at the start of your turn.",
+            ),
+            Unencoded(
+                name: "BREAK FREE",
+                kind: Triggered,
+                text: "During your turn, whenever one of your other characters banishes another character in a challenge, you may ready this character.",
+            ),
+        ],
+    ),
+)

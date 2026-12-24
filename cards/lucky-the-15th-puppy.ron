@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lucky-the-15th-puppy",
+        name: CardName(
+            name: "Lucky",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "The 15th Puppy",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Puppy",
+        ],
+        abilities: [
+            Unencoded(
+                name: "GOOD AS NEW",
+                kind: Activated,
+                text: "Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order.",
+            ),
+            Unencoded(
+                name: "PUPPY LOVE",
+                kind: Triggered,
+                text: "Whenever this character quests, if you have 4 or more other characters in play, your other characters get +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

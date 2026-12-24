@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "vault-door",
+        name: CardName(
+            name: "Vault Door",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SEALED AWAY",
+                kind: Static,
+                text: "Your locations and characters at locations gain Resist +1. (Damage dealt to them is reduced by 1.)",
+            ),
+        ],
+    ),
+)

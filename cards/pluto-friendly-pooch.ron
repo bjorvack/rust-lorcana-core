@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pluto-friendly-pooch",
+        name: CardName(
+            name: "Pluto",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: false,
+        kind: Character(
+            version: "Friendly Pooch",
+            strength: 0,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "GOOD DOG",
+                kind: Activated,
+                text: "You pay 1 {I} less for the next character you play this turn.",
+            ),
+        ],
+    ),
+)

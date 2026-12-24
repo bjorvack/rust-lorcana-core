@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "trigger-not-so-sharp-shooter",
+        name: CardName(
+            name: "Trigger",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Not-So-Sharp Shooter",
+            strength: 3,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "OLD BETSY",
+                kind: Static,
+                text: "Your characters named Nutsy get +1 {L}.",
+            ),
+        ],
+    ),
+)

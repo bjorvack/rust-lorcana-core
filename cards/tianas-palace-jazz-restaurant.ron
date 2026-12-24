@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tianas-palace-jazz-restaurant",
+        name: CardName(
+            name: "Tiana\'s Palace",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Location(
+            version: "Jazz Restaurant",
+            move_cost: 2,
+            willpower: 8,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("NIGHT OUT"),
+                text: Some("Characters can\'t be challenged while here."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventChallenge(
+                    challenger: AnyCharacter,
+                    protected: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                ),
+            )),
+        ],
+    ),
+)

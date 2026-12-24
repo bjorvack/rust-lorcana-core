@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mr-snoops-inept-businessman",
+        name: CardName(
+            name: "Mr. Snoops",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Inept Businessman",
+            strength: 4,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+    ),
+)

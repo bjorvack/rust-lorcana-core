@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pan-never-land-hero",
+        name: CardName(
+            name: "Peter Pan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Never Land Hero",
+            strength: 1,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        keywords: [
+            Rush,
+        ],
+        abilities: [
+            Unencoded(
+                name: "OVER HERE, TINK",
+                kind: Static,
+                text: "While you have a character named Tinker Bell in play, this character gets +2 {S}.",
+            ),
+        ],
+    ),
+)

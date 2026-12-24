@@ -1,0 +1,45 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-sorcerers-tower-wondrous-workspace",
+        name: CardName(
+            name: "The Sorcerer\'s Tower",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Location(
+            version: "Wondrous Workspace",
+            move_cost: 2,
+            willpower: 7,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "BROOM CLOSET",
+                kind: Static,
+                text: "Your characters named Magic Broom may move here for free.",
+            ),
+            Static(StaticAbility(
+                name: Some("MAGICAL POWER"),
+                text: Some("Characters get +1 {L} while here."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
+        ],
+    ),
+)

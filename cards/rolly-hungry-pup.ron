@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rolly-hungry-pup",
+        name: CardName(
+            name: "Rolly",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Hungry Pup",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Puppy",
+        ],
+        keywords: [
+            Support,
+        ],
+    ),
+)

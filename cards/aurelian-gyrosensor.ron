@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "aurelian-gyrosensor",
+        name: CardName(
+            name: "Aurelian Gyrosensor",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SEEKING KNOWLEDGE",
+                kind: Triggered,
+                text: "Whenever one of your characters quests, you may look at the top card of your deck. Put it on either the top or the bottom of your deck.",
+            ),
+        ],
+    ),
+)

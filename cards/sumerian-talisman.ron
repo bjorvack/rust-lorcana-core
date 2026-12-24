@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sumerian-talisman",
+        name: CardName(
+            name: "Sumerian Talisman",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SOURCE OF MAGIC",
+                kind: Triggered,
+                text: "During your turn, whenever one of your characters is banished in a challenge, you may draw a card.",
+            ),
+        ],
+    ),
+)

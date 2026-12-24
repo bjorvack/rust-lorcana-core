@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "on-your-feet-now",
+        name: CardName(
+            name: "On Your Feet! Now!",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Ready all your characters and deal 1 damage to each of them. They can\'t quest for the rest of this turn.",
+        effects: [
+            Unencoded(
+                text: "Ready all your characters and deal 1 damage to each of\nthem. They can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

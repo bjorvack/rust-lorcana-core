@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magica-de-spell-thieving-sorceress",
+        name: CardName(
+            name: "Magica De Spell",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Thieving Sorceress",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TELEKINESIS",
+                kind: Activated,
+                text: "Return chosen item with cost equal to or less than this character\'s {S} to its player\'s hand.",
+            ),
+        ],
+    ),
+)

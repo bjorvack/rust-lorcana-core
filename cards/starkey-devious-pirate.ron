@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "starkey-devious-pirate",
+        name: CardName(
+            name: "Starkey",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "Devious Pirate",
+            strength: 6,
+            willpower: 6,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Pirate",
+        ],
+    ),
+)

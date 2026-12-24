@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "simba-scrappy-cub",
+        name: CardName(
+            name: "Simba",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Character(
+            version: "Scrappy Cub",
+            strength: 1,
+            willpower: 1,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+    ),
+)

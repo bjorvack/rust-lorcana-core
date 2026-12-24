@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rise-of-the-titans",
+        name: CardName(
+            name: "Rise of the Titans",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen location or item.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen location or item.",
+            ),
+        ],
+    ),
+)

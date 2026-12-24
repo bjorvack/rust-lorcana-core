@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SETS = {
     1: "The First Chapter",
     2: "Rise of the Floodborn",
+    3: "Into the Inklands",
 }
 
 # Cards handed to the batch currently in flight, so the doc can name them

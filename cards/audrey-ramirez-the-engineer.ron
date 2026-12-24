@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "audrey-ramirez-the-engineer",
+        name: CardName(
+            name: "Audrey Ramirez",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "The Engineer",
+            strength: 2,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "SPARE PARTS",
+                kind: Triggered,
+                text: "Whenever this character quests, ready one of your items.",
+            ),
+        ],
+    ),
+)

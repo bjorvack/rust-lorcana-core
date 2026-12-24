@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-bayou-mysterious-swamp",
+        name: CardName(
+            name: "The Bayou",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "Mysterious Swamp",
+            move_cost: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SHOW ME THE WAY",
+                kind: Triggered,
+                text: "Whenever a character quests while here, you may draw a card, then choose and discard a card.",
+            ),
+        ],
+    ),
+)

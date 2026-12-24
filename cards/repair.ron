@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "repair",
+        name: CardName(
+            name: "Repair",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Remove up to 3 damage from one of your locations or characters.",
+        effects: [
+            Unencoded(
+                text: "Remove up to 3 damage from one of your locations or\ncharacters.",
+            ),
+        ],
+    ),
+)

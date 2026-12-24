@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hydros-ice-titan",
+        name: CardName(
+            name: "Hydros",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Ice Titan",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Titan",
+        ],
+        abilities: [
+            Unencoded(
+                name: "BLIZZARD",
+                kind: Activated,
+                text: "Exert chosen character.",
+            ),
+        ],
+    ),
+)

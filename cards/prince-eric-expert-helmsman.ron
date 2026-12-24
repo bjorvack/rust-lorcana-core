@@ -1,0 +1,52 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-eric-expert-helmsman",
+        name: CardName(
+            name: "Prince Eric",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Expert Helmsman",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Prince",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("SURPRISE MANEUVER"),
+                text: Some("When this character is banished, you may banish chosen character."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

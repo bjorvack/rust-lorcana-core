@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ive-got-a-dream",
+        name: CardName(
+            name: "I\'ve Got a Dream",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Ready chosen character of yours at a location. They can\'t quest for the rest of this turn. Gain lore equal to that location\'s {L}.",
+        effects: [
+            Unencoded(
+                text: "Ready chosen character of yours at a location. They can\'t quest\nfor the rest of this turn. Gain lore equal to that location\'s {L}.",
+            ),
+        ],
+    ),
+)

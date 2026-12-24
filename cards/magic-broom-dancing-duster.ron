@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-dancing-duster",
+        name: CardName(
+            name: "Magic Broom",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Dancing Duster",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        abilities: [
+            Unencoded(
+                name: "POWER CLEAN",
+                kind: Triggered,
+                text: "When you play this character, if you have a Sorcerer character in play, you may exert chosen opposing character. They can\'t ready at the start of their next turn.",
+            ),
+        ],
+    ),
+)

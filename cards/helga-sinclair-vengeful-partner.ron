@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "helga-sinclair-vengeful-partner",
+        name: CardName(
+            name: "Helga Sinclair",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Vengeful Partner",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NOTHING PERSONAL",
+                kind: Triggered,
+                text: "When this character is challenged and banished, banish the challenging character.",
+            ),
+        ],
+    ),
+)

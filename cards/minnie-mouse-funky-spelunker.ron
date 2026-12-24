@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-funky-spelunker",
+        name: CardName(
+            name: "Minnie Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Funky Spelunker",
+            strength: 0,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("JOURNEY"),
+                text: Some("While this character is at a location, she gets +2 {S}."),
+                condition: Some(Predicate(SourceAtLocation(Any))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,65 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "robin-hood-champion-of-sherwood",
+        name: CardName(
+            name: "Robin Hood",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Champion of Sherwood",
+            strength: 3,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("SKILLED COMBATANT"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, gain 2 lore."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(2),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Triggered(TriggeredAbility(
+                name: Some("THE GOOD OF OTHERS"),
+                text: Some("When this character is banished in a challenge, you may draw a card."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Victim,
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

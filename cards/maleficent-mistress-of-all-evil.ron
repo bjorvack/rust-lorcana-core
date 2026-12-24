@@ -1,0 +1,50 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "maleficent-mistress-of-all-evil",
+        name: CardName(
+            name: "Maleficent",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Mistress of All Evil",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("DARK KNOWLEDGE"),
+                text: Some("Whenever this character quests, you may draw a card."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+            Unencoded(
+                name: "DIVINATION",
+                kind: Triggered,
+                text: "During your turn, whenever you draw a card, you may move 1 damage counter from chosen character to chosen opposing character.",
+            ),
+        ],
+    ),
+)

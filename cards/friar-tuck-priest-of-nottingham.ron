@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "friar-tuck-priest-of-nottingham",
+        name: CardName(
+            name: "Friar Tuck",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Priest of Nottingham",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU THIEVING SCOUNDREL",
+                kind: Triggered,
+                text: "When you play this character, the player or players with the most cards in their hand chooses and discards a card.",
+            ),
+        ],
+    ),
+)

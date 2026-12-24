@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "kakamora-menacing-sailor",
+        name: CardName(
+            name: "Kakamora",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Menacing Sailor",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Pirate",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("PLUNDER"),
+                text: Some("When you play this character, each opponent loses 1 lore."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: LoseLore(
+                        player: Iterated,
+                        amount: Fixed(1),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

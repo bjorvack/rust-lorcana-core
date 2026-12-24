@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mickey-mouse-trumpeter",
+        name: CardName(
+            name: "Mickey Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Trumpeter",
+            strength: 0,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SOUND THE CALL",
+                kind: Activated,
+                text: "Play a character for free.",
+            ),
+        ],
+    ),
+)

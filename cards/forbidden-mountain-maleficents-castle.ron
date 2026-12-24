@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "forbidden-mountain-maleficents-castle",
+        name: CardName(
+            name: "Forbidden Mountain",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Location(
+            version: "Maleficent\'s Castle",
+            move_cost: 1,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [],
+    ),
+)

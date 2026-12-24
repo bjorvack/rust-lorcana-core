@@ -1,0 +1,8 @@
+SetDef(
+    schema_version: 2,
+    number: 3,
+    code: Some("iti"),
+    name: "Into the Inklands",
+    release_date: "2024-03-08",
+    expected_gameplay_cards: Some(204),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dalmatian-puppy-tail-wagger",
+        name: CardName(
+            name: "Dalmatian Puppy",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Tail Wagger",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Puppy",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WHERE DID THEY ALL COME FROM?",
+                kind: Static,
+                text: "You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck.",
+            ),
+        ],
+    ),
+)

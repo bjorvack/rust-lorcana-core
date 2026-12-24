@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "divebomb",
+        name: CardName(
+            name: "Divebomb",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish one of your characters with Reckless to banish chosen character with less {S} than that character.",
+        effects: [
+            Unencoded(
+                text: "Banish one of your characters with Reckless to banish\nchosen character with less {S} than that character.",
+            ),
+        ],
+    ),
+)

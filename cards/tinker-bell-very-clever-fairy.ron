@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tinker-bell-very-clever-fairy",
+        name: CardName(
+            name: "Tinker Bell",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Very Clever Fairy",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+            "Fairy",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I CAN USE THAT",
+                kind: Triggered,
+                text: "Whenever one of your items is banished, you may put that card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

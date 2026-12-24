@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "moana-born-leader",
+        name: CardName(
+            name: "Moana",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Born Leader",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+            "Captain",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "WELCOME TO MY BOAT",
+                kind: Triggered,
+                text: "Whenever this character quests while at a location, ready all other characters here. They can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

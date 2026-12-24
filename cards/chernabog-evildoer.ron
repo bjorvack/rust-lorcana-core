@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "chernabog-evildoer",
+        name: CardName(
+            name: "Chernabog",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 10,
+        inkable: false,
+        kind: Character(
+            version: "Evildoer",
+            strength: 9,
+            willpower: 9,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE POWER OF EVIL",
+                kind: Static,
+                text: "For each character card in your discard, you pay 1 {I} less to play this character.",
+            ),
+            Unencoded(
+                name: "SUMMON THE SPIRITS",
+                kind: Triggered,
+                text: "When you play this character, shuffle all character cards from your discard into your deck.",
+            ),
+        ],
+    ),
+)

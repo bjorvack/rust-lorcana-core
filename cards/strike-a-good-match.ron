@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "strike-a-good-match",
+        name: CardName(
+            name: "Strike a Good Match",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Draw 2 cards, then choose and discard a card.",
+        effects: [
+            Sequence([
+                Draw(
+                    player: You,
+                    count: Fixed(2),
+                    bind: None,
+                ),
+                Discard(
+                    selection: CardSelection(
+                        query: YourHand,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jim-hawkins-space-traveler",
+        name: CardName(
+            name: "Jim Hawkins",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Space Traveler",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THIS IS IT!",
+                kind: Triggered,
+                text: "When you play this character, you may play a location with cost 4 or less for free.",
+            ),
+            Unencoded(
+                name: "TAKE THE HELM",
+                kind: Triggered,
+                text: "Whenever you play a location, this character may move there for free.",
+            ),
+        ],
+    ),
+)

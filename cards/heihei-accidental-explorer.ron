@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "heihei-accidental-explorer",
+        name: CardName(
+            name: "HeiHei",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Accidental Explorer",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MINDLESS WANDERING",
+                kind: Triggered,
+                text: "Once per turn, when this character moves to a location, each opponent loses 1 lore.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mauis-place-of-exile-hidden-island",
+        name: CardName(
+            name: "Maui\'s Place of Exile",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Location(
+            version: "Hidden Island",
+            move_cost: 1,
+            willpower: 5,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("ISOLATED"),
+                text: Some("Characters gain Resist +1 while here. (Damage dealt to them is reduced by 1.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    keyword: Resist(1),
+                ),
+            )),
+        ],
+    ),
+)
