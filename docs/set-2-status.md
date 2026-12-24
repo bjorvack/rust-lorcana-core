@@ -1,6 +1,6 @@
 # Set 2 — Rise of the Floodborn: encoding status
 
-Last updated: 2026-12-17.
+Last updated: 2026-12-24.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the

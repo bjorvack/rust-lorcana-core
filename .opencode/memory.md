@@ -4,7 +4,7 @@
 - 2026-12-15: Sets bootstrap from pinned snapshots in `research/sets/set-N/` (cards.json=Lorcast, abilities.json=LorcanaJSON, SOURCE.ron with per-file SHA-256); `import-set` verifies hashes before anything else.
 - 2026-12-15: Import is append-only and typed-only: new-ID card files with `Unencoded` placeholders, Pending matrix entries, field-level drift reported never applied; `--check` fails CI on `missing-ability` (one CI line per completed set).
 - 2026-12-15: `befuddle` text is the one committed edit that differs from the pinned snapshot ("chosen character" wording) — its drift finding is expected, not a defect.
-- 2026-12-15: `lorcana-cli draft <id>` is output-only by spec; no command may write drafts into card files (the Anna defect motivated this).
+- 2026-12-15: `lorcana-cli draft <id>` was output-only by spec (the Anna defect motivated this); superseded 2026-12-24 by `draft --apply` — see Template-assisted encoding below.
 - 2026-12-15: SHA-256 is hand-rolled in lorcana-cli (NIST-vector pinned) to keep deps at serde/ron/serde_json; `many_single_char_names` expect sits on `sha256_hex` (spec's a..h working variables).
 - 2026-12-15: Coverage matrix types carry Serialize/Clone/PartialEq so import can rewrite the matrix canonically while preserving its comment header.
 - 2026-12-16: Shift target requirements derive from Lorcast display text (named/classification/any templates; unrecognizable text fails the import), never from LorcanaJSON reminderText; `LorcanaAbility.reminder_text` was removed as dead code.
@@ -88,6 +88,17 @@
 - 2026-12-17: Challenge-damage proposals carry the challenge participants (`ProposedEventFacts.challenge`) and evaluate against the pre-damage state — CR 4.6.6.2 simultaneity: one side's placed damage must not flip the other side's gate mid-loop.
 - 2026-12-17: "Enters play exerted" is `StaticModifier::EntersPlayExerted`, an entry state both play paths consume after Shift inheritance (no exert event); validated to unconditional + while-source-in-play + character-only (`invalid-entry-marker`).
 - 2026-12-17: Round-5 engine gaps closed (raya's defender-gated rewrite, sleepy's own-play exerted entry) — intended as the final engine round of the Set 2 campaign; uncommitted, gate green.
+
+## Template-assisted encoding (add-template-assisted-encoding, 2026-12-24)
+- 2026-12-24: `draft --apply` (id or `--set N`) supersedes output-only drafting: writes exact template matches only — trigger prefix plus effect/static clauses where EVERY clause matches; one refusal keeps the placeholder.
+- 2026-12-24: Oracle gate (tests in draft_apply.rs): wherever templates match, output must equal the committed set-1/2 hand encoding SEMANTICALLY — canonical form expands inline Select↔Select+binding pairs, unifies Source↔ThisCard, collapses whitespace; both sides normalized.
+- 2026-12-24: Templates REFUSE corpus-split shapes and stay manual: discard-return destination_owner (CardOwner set 1 vs EffectController set 2), your-other-characters stat exclude (dopey omits, mulan keeps), multi-clause object effects (hand-picked binding names).
+- 2026-12-24: "Leaves play" templates expand to TWO triggers (CharacterBanished + CardLeftPlay) — the merlin-crab shape the card-schema doc mandates.
+- 2026-12-24: Reminder clauses (fully parenthesized) are never encoded; trigger prefixes end at comma boundaries (strip_prefix_word accepts space/comma); optional ("you may") mixed with mandatory refuses.
+- 2026-12-24: Set 3 imported (manifest `cards/sets/set-3.ron`, code `iti`, hand-written): 204 definitions, 36 cards template-applied, 77 Encoded / 127 Pending; worklist = `lorcana-cli draft --set 3`.
+- 2026-12-24: Harness loaders (decksearch main+tests, lorcana-nn train/eval/tests/example, lorcana-encoding test) now scope card files to their declared sets' printings — importing a later set never leaks into them; extending a set list is deliberate.
+- 2026-12-24: Canonical card files end WITHOUT trailing newline; writers must not append one (fmt --check enforces).
+- 2026-12-24: Gotcha: `git clean -f cards/` deletes untracked set-3 files including the hand-written set-3.ron manifest — recreate before re-importing.
 
 ## Set-2 encoding batch 11 (2026-12-17)
 - 2026-12-17: Empty-named `ActivatedAbility` is a grant payload (design D9): direct activation rejects with `AbilityUnknown` unless a static `GrantAbility` covers the object; an unnamed printed self-activated ability cannot be encoded (sword-in-the-stone, Unsure).
