@@ -451,7 +451,7 @@ fn place_text(path: &Path, definition: &mut CardDefinition) -> Result<bool, Diag
             )));
         }
         let assigned =
-            match_lines(&definition.abilities, &abilities, &parsed, &printed).map_err(&fail)?;
+            match_lines(&definition.abilities, &abilities, &parsed, &printed).map_err(fail)?;
         for (ability_index, line) in abilities.into_iter().zip(assigned) {
             used[line] = true;
             line_of[ability_index] = Some(line);
@@ -461,7 +461,7 @@ fn place_text(path: &Path, definition: &mut CardDefinition) -> Result<bool, Diag
     for (ability, line) in definition.abilities.iter_mut().zip(&line_of) {
         let Some(line) = line else { continue };
         let (name, text, _) = &parsed[*line];
-        set_printed(ability, name, text).map_err(&fail)?;
+        set_printed(ability, name, text).map_err(fail)?;
     }
     // Abilities follow the printed order; the equality gate compares them
     // independently of order and the report lists every reordered card.
