@@ -26,14 +26,17 @@ See `proposal.md` for motivation. The current state that shapes the approach:
   sources are not authorities: current official English card text wins
   (`docs/set-workflow.md`).
 
-The aggregated dry run over the pinned sets 3–14 snapshots measures the
-remaining blockers: 99 Location definitions, 32 Shift-variant findings, 31
-Boost keyword findings, and 3 duplicate research entries with genuinely
-different wording (165 findings total; Set 8 is already clean). Data-shape
-fixes absorbed 10 collector numbers with alphabetic suffixes (`4a`–`4e`,
-`1f`), 169 dual-ink printings, and 1 research-source name misspelling
-(`Russel` → `Russell`). See `docs/set-import-findings.md` for the full
-per-set inventory.
+The initial aggregated dry run over the pinned sets 3–14 snapshots measured
+99 Location definitions, 32 Shift-variant findings, 31 Boost keyword
+findings, and 3 duplicate research entries with genuinely different wording
+(165 findings total; Set 8 was already clean). After `add-location-cards`
+landed and the importer learned the `Location` mapping, the same dry run
+measures 67 findings (32 Shift-variant, 32 Boost — one of them on a location
+that previously aborted at its card kind — and the same 3 research-data
+duplicates; sets 3, 5, 9, and 12 are now clean). Data-shape fixes absorbed 10
+collector numbers with alphabetic suffixes (`4a`–`4e`, `1f`), 169 dual-ink
+printings, and 1 research-source name misspelling (`Russel` → `Russell`).
+See `docs/set-import-findings.md` for the full per-set inventory.
 
 ## Goals / Non-Goals
 
@@ -82,12 +85,13 @@ scenario already asks for the complete list.
 ### D2. Blocker attribution in offline tooling
 
 Each finding carries the name of the OpenSpec change that unblocks it:
-`add-location-cards` for Location kinds, `add-boost-and-card-stacks` for Boost,
-`add-shift-variants` for Shift variants and non-plain Shift wordings,
-`add-later-set-keywords` for other unknown keywords, and `research data` for
-source disagreements or missing structured entries. Classification is done
-only in `lorcana-cli`, never in the engine; the engine continues to fail loudly
-on unsupported data.
+`add-boost-and-card-stacks` for Boost, `add-shift-variants` for Shift variants
+and non-plain Shift wordings, `add-later-set-keywords` for other unknown
+keywords, and `research data` for source disagreements, missing structured
+entries, or unsupported card kinds. Location kinds stopped being blockers when
+`add-location-cards` landed and the importer grew the `Location` mapping
+branch. Classification is done only in `lorcana-cli`, never in the engine; the
+engine continues to fail loudly on unsupported data.
 
 ### D3. Alphabetic collector number suffixes
 

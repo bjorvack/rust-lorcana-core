@@ -12,16 +12,18 @@ recommendation.
 1. `add-importer-vocabulary-for-later-sets`: fetch every set snapshot
    (`scripts/fetch-set-snapshot.sh N`), produce one aggregated dry-run blocker
    report, add vocabulary and data-shape fixes, then `--write` all sets once
-   the dry run is clean. The dry-run report is complete; `--write` waits on the
-   mechanic changes below because `--write` must refuse unsupported kinds.
-2. `add-location-cards`: 99 Location findings across 10 sets — the largest
-   single blocker, introducing a new `CardKind` and its runtime zone.
-3. `add-dual-ink-and-dual-named-cards` (dual ink is already read from the
-   snapshots; dual-name identity and `CardName.also_named` remain) and
-   `add-shift-variants` (32 findings).
-4. `add-later-set-keywords` (runtime hooks for already-typed keywords such as
-   `SingTogether`, `Vanish`, `Alert`, `Adventurous`) and
-   `add-boost-and-card-stacks` (31 findings).
+   the dry run is clean. The dry-run report is measured in
+   [`set-import-findings.md`](set-import-findings.md); location cards import
+   (`add-location-cards` landed the runtime and the importer's `Location`
+   mapping), and `--write` waits on the remaining shift-variant and Boost
+   blockers because `--write` must refuse unsupported vocabulary.
+2. `add-shift-variants` (32 findings, concentrated in sets 13 and 4) and
+   `add-boost-and-card-stacks` (32 findings in sets 10 and 11) — the last two
+   mechanic blockers in the dry-run report.
+3. `add-dual-ink-and-dual-named-cards`: dual ink is already read from the
+   snapshots; dual-name identity and `CardName.also_named` remain.
+4. `add-later-set-keywords`: runtime hooks for already-typed keywords such as
+   `SingTogether`, `Vanish`, `Alert`, and `Adventurous`.
 5. `add-template-assisted-encoding`: apply the templates below mechanically,
    together with `add-modal-limited-and-floating-effects` and
    `add-end-turn-requirements-and-rule-modifiers` as the remaining ability

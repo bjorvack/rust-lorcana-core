@@ -113,6 +113,7 @@ fn snapshot() -> Vec<LorcastPrinting> {
             strength: Some(2),
             willpower: Some(3),
             lore: Some(1),
+            move_cost: None,
             classifications: Some(vec!["Floodborn".to_owned(), "Hero".to_owned()]),
             text: None,
             keywords: vec![],
@@ -130,6 +131,7 @@ fn snapshot() -> Vec<LorcastPrinting> {
             strength: None,
             willpower: None,
             lore: None,
+            move_cost: None,
             classifications: None,
             text: Some(
                 "(A character with cost 2 or more can {E} to sing this song for free.) Deal 1 damage to chosen character."
@@ -211,6 +213,7 @@ fn a_snapshot_print_without_a_registry_printing_is_a_collector_number_finding() 
         strength: Some(2),
         willpower: Some(3),
         lore: Some(1),
+        move_cost: None,
         classifications: Some(vec!["Hero".to_owned(), "Floodborn".to_owned()]),
         text: Some("Evasive".to_owned()),
         keywords: vec![],

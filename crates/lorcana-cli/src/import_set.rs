@@ -202,14 +202,6 @@ fn blocker_for_keyword(name: &str) -> &'static str {
     }
 }
 
-fn blocker_for_card_kind(types: &[String]) -> &'static str {
-    if types.iter().any(|kind| kind == "Location") {
-        "add-location-cards"
-    } else {
-        "research data"
-    }
-}
-
 /// Fallback label used when a card's kind cannot be mapped and therefore
 /// has no full name yet.
 fn fallback_label(name: &str, version: Option<&str>) -> String {
@@ -982,10 +974,28 @@ fn map_kind(
         Ok((name.to_owned(), CardKind::Action { song: types.contains("Song") }))
     } else if types == BTreeSet::from(["Item"]) {
         Ok((name.to_owned(), CardKind::Item))
+    } else if types == BTreeSet::from(["Location"]) {
+        let version = version.ok_or_else(|| {
+            CardError::new("card kind", "research data", "location without a version".to_owned())
+        })?;
+        let move_cost = base.move_cost.ok_or_else(|| {
+            CardError::new("card kind", "research data", "location without a move cost".to_owned())
+        })?;
+        let willpower = base.willpower.ok_or_else(|| {
+            CardError::new("card kind", "research data", "location without willpower".to_owned())
+        })?;
+        // A location's Lore part is optional (CR 5.6.5.4): a location
+        // without one prints no Lore and gains none at the Set step
+        // (CR 3.2.2.2), which the zero encodes.
+        let lore = base.lore.unwrap_or(0);
+        Ok((
+            format!("{name} \u{2013} {version}"),
+            CardKind::Location { version: version.to_owned(), move_cost, willpower, lore },
+        ))
     } else {
         Err(CardError::new(
             "card kind",
-            blocker_for_card_kind(&base.card_type),
+            "research data",
             format!("unsupported card kind {:?}", base.card_type),
         ))
     }
@@ -1665,7 +1675,7 @@ mod tests {
         AbilityExpr, ConditionTiming, CostExpr, EffectExpr, Keyword, PlayerRef,
         ShiftTargetRequirement, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr,
     };
-    use lorcana_core::schema::{Classification, Ink, Rarity};
+    use lorcana_core::schema::{CardKind, Classification, Ink, Rarity};
 
     use super::{map_rarity, run};
     use crate::snapshot::fixture;
@@ -2159,8 +2169,10 @@ mod tests {
     fn unknown_kind_fails_naming_the_card() {
         let research_dir = fixture::temp_dir("unknown-kind");
         let cards_dir = fixture::temp_dir("unknown-kind-cards");
-        let cards = CARDS_JSON
-            .replace("\"type\":[\"Character\"],\"cost\":2", "\"type\":[\"Location\"],\"cost\":2");
+        let cards = CARDS_JSON.replace(
+            "\"type\":[\"Character\"],\"cost\":2",
+            "\"type\":[\"Battlefield\"],\"cost\":2",
+        );
         fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
             .expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
@@ -2559,8 +2571,8 @@ mod tests {
         fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, false, false).expect_err("blocked");
         assert!(error.contains("vocabulary blockers: 2"), "{error}");
-        assert!(error.contains("The Tower – Lookout: unsupported card kind"), "{error}");
-        assert!(error.contains("[blocked by add-location-cards]"), "{error}");
+        assert!(error.contains("The Tower – Lookout: location without a move cost"), "{error}");
+        assert!(error.contains("[blocked by research data]"), "{error}");
         assert!(error.contains("Boosted Hero – Strong: unknown keyword \"Boost\""), "{error}");
         assert!(error.contains("[blocked by add-boost-and-card-stacks]"), "{error}");
         assert!(!cards_dir.exists(), "dry run must write no files");
@@ -2571,8 +2583,10 @@ mod tests {
     fn unknown_kind_blocks_write_without_writing_a_placeholder() {
         let research_dir = fixture::temp_dir("location-blocks-write");
         let cards_dir = fixture::temp_dir("location-blocks-write-cards");
-        let cards = CARDS_JSON
-            .replace("\"type\":[\"Character\"],\"cost\":2", "\"type\":[\"Location\"],\"cost\":2");
+        let cards = CARDS_JSON.replace(
+            "\"type\":[\"Character\"],\"cost\":2",
+            "\"type\":[\"Battlefield\"],\"cost\":2",
+        );
         fixture::write_snapshot(&research_dir.join("set-1"), 1, &cards, ABILITIES_JSON)
             .expect("fixture");
         let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
@@ -2648,19 +2662,63 @@ mod tests {
     }
 
     #[test]
-    fn pinned_set_3_dry_run_lists_every_blocker_with_its_card() {
+    fn pinned_set_3_dry_run_has_no_vocabulary_blockers() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let cards_dir = fixture::temp_dir("pinned-set-3-cards");
-        let error = run(&cards_dir, &workspace.join("research").join("sets"), 3, false, false)
-            .expect_err("Set 3 has Location blockers");
-        let lines: Vec<&str> = error.lines().filter(|line| line.starts_with("  ! ")).collect();
-        assert_eq!(lines.len(), 18, "{error}");
-        assert!(
-            lines.iter().all(|line| line.contains("unsupported card kind")
-                && line.contains("[blocked by add-location-cards]")),
-            "{error}"
-        );
+        let outcome = run(&cards_dir, &workspace.join("research").join("sets"), 3, false, false)
+            .expect("Set 3 imports cleanly (locations map)");
+        assert!(outcome.report.contains("vocabulary blockers: 0"), "{}", outcome.report);
         assert!(!cards_dir.exists(), "dry run writes nothing");
         cleanup(&[&cards_dir]);
+    }
+
+    #[test]
+    fn location_cards_import_with_their_statistics_and_unencoded_abilities() {
+        let research_dir = fixture::temp_dir("location-import");
+        let cards_dir = fixture::temp_dir("location-import-cards");
+        let cards = r#"[
+            {"name":"Never Land","version":"Mermaid Lagoon","type":["Location"],"cost":1,
+             "inkwell":true,"ink":"Amber","classifications":[],"text":"",
+             "keywords":[],"move_cost":1,"willpower":4,"lore":1,
+             "collector_number":"32","rarity":"Common"},
+            {"name":"Atlantica","version":"Concert Hall","type":["Location"],"cost":2,
+             "inkwell":true,"ink":"Sapphire","classifications":[],"text":"UNDERWATER ACOUSTICS",
+             "keywords":[],"move_cost":2,"willpower":6,
+             "collector_number":"45","rarity":"Rare"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Never Land - Mermaid Lagoon","rarity":"Common","abilities":[]},
+            {"fullName":"Atlantica - Concert Hall","rarity":"Rare","abilities":[
+                {"type":"static","name":"UNDERWATER ACOUSTICS",
+                 "effect":"Characters count as having +2 cost to sing songs while here."}]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("locations import");
+        let card = loader::load_card_file(&cards_dir.join("never-land-mermaid-lagoon.ron"))
+            .expect("loads");
+        assert_eq!(
+            card.definition.kind,
+            CardKind::Location {
+                version: "Mermaid Lagoon".to_owned(),
+                move_cost: 1,
+                willpower: 4,
+                lore: 1,
+            },
+            "the location kind carries its printed statistics"
+        );
+        // CR 5.6.5.4: a location without a Lore part maps to lore 0 and
+        // gains none at the Set step (CR 3.2.2.2).
+        let concert =
+            loader::load_card_file(&cards_dir.join("atlantica-concert-hall.ron")).expect("loads");
+        let CardKind::Location { lore, .. } = &concert.definition.kind else {
+            panic!("expected a location");
+        };
+        assert_eq!(*lore, 0, "a lore-less location maps to lore 0");
+        assert_eq!(
+            concert.definition.abilities.len(),
+            1,
+            "the location's static imports as an unencoded ability"
+        );
+        cleanup(&[&research_dir, &cards_dir]);
     }
 }
