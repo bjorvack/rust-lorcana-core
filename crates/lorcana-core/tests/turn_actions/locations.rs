@@ -33,6 +33,17 @@ fn sturdy_location(f: &crate::support::Fixtures) -> CardDefinition {
     definition
 }
 
+/// A location with no Lore part: the Set step gains nothing (CR 5.6.5.4).
+#[expect(clippy::expect_used, reason = "test helper")]
+fn quiet_location(f: &crate::support::Fixtures) -> CardDefinition {
+    let mut definition = f.location.clone();
+    definition.id = "star-haven-quiet".parse::<CardDefinitionId>().expect("valid id");
+    definition.name = CardName { name: "Star Haven".to_owned(), also_named: vec![] };
+    definition.kind =
+        CardKind::Location { version: "Quiet".to_owned(), move_cost: 1, willpower: 4, lore: 0 };
+    definition
+}
+
 /// Puts a character at a location the way the move turn action would,
 /// without going through the payment path.
 #[expect(clippy::expect_used, reason = "test helper")]
@@ -286,4 +297,42 @@ fn location_lore_is_gained_only_for_its_controller() {
 
     assert_eq!(machine.state().lore_of(p1).expect("lore"), 1);
     assert_eq!(machine.state().lore_of(p2).expect("lore"), 0);
+}
+
+#[test]
+fn moving_a_location_object_as_the_character_is_rejected() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, first) = arrange_in_play(&mut machine, p1, &f.location);
+    let (_, second) = arrange_in_play(&mut machine, p1, &f.location);
+    let before = machine.state().clone();
+
+    // CR 4.7.1: only characters move; a location object is not a mover.
+    let rejection = rejection(
+        machine.submit(TurnCommand::MoveCharacterToLocation { character: first, location: second }),
+    );
+    assert!(matches!(rejection.kind, RejectionKind::InvalidObject { .. }));
+    assert_eq!(*machine.state(), before, "the rejected move changed nothing");
+}
+
+#[test]
+fn a_loreless_location_gains_no_set_step_lore() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let quiet = quiet_location(&f);
+    machine.state_mut().add_definition(quiet.clone());
+    let (_, location) = arrange_in_play(&mut machine, p1, &quiet);
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end the second turn");
+
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 0, "no lore without a Lore part");
+    let lore_events: Vec<_> = machine
+        .state()
+        .events
+        .log
+        .iter()
+        .filter(|event| event.kind == EventKind::LoreGained && event.source == Some(location))
+        .collect();
+    assert!(lore_events.is_empty(), "a lore-less location records no LoreGained event");
 }

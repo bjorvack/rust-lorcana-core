@@ -158,14 +158,11 @@ impl GameState {
     }
 
     /// Clears the character-to-location relation when an object leaves play:
-    /// the departing character is no longer at any location, and characters
-    /// at a departing location remain in play but are no longer at a location
-    /// (CR 5.6.6).
+    /// every character at the departing location remains in play but is no
+    /// longer at a location (CR 5.6.6). Callers remove the departing object
+    /// from `objects` first, so only the remaining characters need clearing.
     pub(super) fn cleanup_object_location_relations(&mut self, object: &Object) {
         let leaving = object.id;
-        if let Some(character) = self.objects.get_mut(&leaving) {
-            character.at_location = None;
-        }
         for candidate in self.objects.values_mut() {
             if candidate.at_location == Some(leaving) {
                 candidate.at_location = None;

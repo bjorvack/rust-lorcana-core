@@ -250,3 +250,33 @@ fn measures_deal_with_a_zero_copy_deck() {
     assert_eq!(measures.pace.to_bits(), 0.0_f64.to_bits());
     assert_eq!(classify(&measures, None), StrategyLabel::Midrange);
 }
+
+#[test]
+fn definition_families_surface_the_location_move_trigger() {
+    use lorcana_core::expression::ability::{AbilityId, ConditionTiming, TriggeredAbility};
+    use lorcana_core::expression::values::TriggerExpr;
+    use lorcana_core::expression::values::UsagePolicy;
+
+    let mut definition = character("Mover Watcher", 2, 1);
+    definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("move_watcher").expect("ability id")),
+        trigger: TriggerExpr::CharacterMovedToLocation { location: None, player: None },
+        triggers: Vec::new(),
+        origin: None,
+        name: None,
+        text: None,
+        condition: None,
+        condition_timing: ConditionTiming::AtTrigger,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::Sequence(vec![]),
+        usage_policy: UsagePolicy::Unlimited,
+    }))];
+
+    let families = lorcana_encoding::definition_families(&definition);
+    assert!(
+        families.trigger_kinds.iter().any(|kind| kind == "CharacterMovedToLocation"),
+        "{:?}",
+        families.trigger_kinds
+    );
+}

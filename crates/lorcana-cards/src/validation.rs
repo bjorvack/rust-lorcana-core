@@ -542,10 +542,12 @@ mod tests {
         assert_eq!(validate_card_file(path, &card_file(definition.clone())), Vec::new());
         assert_eq!(definition.kind.version(), Some("Concert Hall"));
 
-        let CardKind::Location { move_cost, .. } = &mut definition.kind else {
-            panic!("expected location");
+        definition.kind = CardKind::Location {
+            version: "Concert Hall".to_owned(),
+            move_cost: -1,
+            willpower: 4,
+            lore: 1,
         };
-        *move_cost = -1;
         assert_eq!(
             codes(&validate_card_file(path, &card_file(definition))),
             vec![DiagnosticCode::NumericBound]

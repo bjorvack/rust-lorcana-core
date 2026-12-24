@@ -5948,6 +5948,22 @@ mod trigger_and_bag_tests {
             "a reference-less trigger matches any move"
         );
 
+        // A non-move event never satisfies the move trigger, whatever its
+        // location reference (CR 4.7.4).
+        let lore_event =
+            crate::state::events::EventRecord { kind: EventKind::LoreGained, ..event.clone() };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &lore_event,
+                &any_where,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a lore event is not a character move"
+        );
+
         let your_moves = TriggerExpr::CharacterMovedToLocation {
             location: Some(Box::new(ReferenceExpr::Source)),
             player: Some(PlayerRef::You),

@@ -2013,6 +2013,48 @@ mod location_relation_tests {
     }
 
     #[test]
+    fn at_location_bound_filter_requires_a_resolution_context() {
+        let (state, _visitor, _haven, _visitor_card, _haven_card) = arranged();
+        let binding = BindingId::new("chosen_haven").expect("binding");
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
+        assert!(matches!(
+            state.matching_cards(&character_query(Some(AtLocationFilter::Bound(binding))), &scope,),
+            Err(GameStateError::UnsupportedValue(_)),
+        ));
+    }
+
+    #[test]
+    fn at_location_bound_filter_requires_the_binding_to_exist() {
+        let (state, _visitor, _haven, _visitor_card, _haven_card) = arranged();
+        let binding = BindingId::new("unbound_location").expect("binding");
+        // A resolution context without the binding fails loudly instead of
+        // silently matching nothing.
+        let context = ResolutionContext::new();
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1))
+            .with_resolution(&context);
+        assert!(matches!(
+            state.matching_cards(&character_query(Some(AtLocationFilter::Bound(binding))), &scope,),
+            Err(GameStateError::UnsupportedValue(_)),
+        ));
+    }
+
+    #[test]
+    fn at_location_bound_filter_requires_a_bound_location() {
+        let (state, _visitor, _haven, visitor_card, _haven_card) = arranged();
+        let binding = BindingId::new("chosen_character").expect("binding");
+        let mut context = ResolutionContext::new();
+        // A character bound instead of a location fails loudly rather than
+        // silently matching nothing.
+        context.bind_cards(binding.clone(), [visitor_card]);
+        let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1))
+            .with_resolution(&context);
+        assert!(matches!(
+            state.matching_cards(&character_query(Some(AtLocationFilter::Bound(binding))), &scope,),
+            Err(GameStateError::UnsupportedValue(_)),
+        ));
+    }
+
+    #[test]
     fn kind_filter_location_matches_locations_only() {
         let (state, _visitor, _haven, _visitor_card, haven_card) = arranged();
         let query = CardQuery { card_type: KindFilter::Location, ..character_query(None) };
