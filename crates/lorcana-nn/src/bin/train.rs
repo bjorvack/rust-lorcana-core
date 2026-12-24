@@ -167,6 +167,16 @@ fn registry() -> Result<CardRegistry, String> {
             printings_files.push((printings_path, printings));
         }
     }
+    // The catalog the harness declares is Sets 1-2: card files beyond the
+    // loaded printings (a later set imported into cards/) are not part of
+    // this registry, so their definitions cannot strand the strict build
+    // with a missing printing.
+    let printable: std::collections::BTreeSet<CardDefinitionId> = printings_files
+        .iter()
+        .flat_map(|(_, printings)| printings.printings.iter())
+        .map(|printing| printing.definition.clone())
+        .collect();
+    files.retain(|(_, file)| printable.contains(&file.definition.id));
     CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict).map_err(
         |diagnostics| diagnostics.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
     )

@@ -6,7 +6,7 @@
 
 #![expect(clippy::expect_used, reason = "test fixtures unwrap setup values")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use lorcana_cards::legality::{FormatRules, FormatSnapshot, LegalityStatus};
@@ -60,6 +60,16 @@ fn registry() -> CardRegistry {
             printings_files.push((printings_path, printings));
         }
     }
+    // The catalog the harness declares is Sets 1-2: card files beyond the
+    // loaded printings (a later set imported into cards/) are not part of
+    // this registry, so their definitions cannot strand the strict build
+    // with a missing printing.
+    let printable: BTreeSet<CardDefinitionId> = printings_files
+        .iter()
+        .flat_map(|(_, printings)| printings.printings.iter())
+        .map(|printing| printing.definition.clone())
+        .collect();
+    files.retain(|(_, file)| printable.contains(&file.definition.id));
     CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict)
         .expect("catalog builds")
 }
