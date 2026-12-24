@@ -1,0 +1,1249 @@
+//! Exact template matching for unencoded ability placeholders.
+//!
+//! The applier-grade half of [`crate::draft`]: a placeholder's printed text
+//! either decomposes completely into a trigger prefix plus effect or static
+//! clauses that all match a pattern, or the template refuses. Refusal is the
+//! default outcome — a partial match never produces an ability, because a
+//! written partial encoding would silently drop printed behavior. Every
+//! shape here is pinned to the committed set 1 and 2 hand encodings by the
+//! oracle tests in [`crate::draft_apply`]; wordings the committed corpus
+//! encodes with bindings or recorded interpretations simply refuse and stay
+//! placeholders for hand rounds.
+
+use lorcana_core::expression::{
+    AbilityExpr, AtLocationFilter, BanishedCardFilter, BanishedCardSource, CardQuery,
+    ChallengeDeclarationParticipation, ChallengeParticipation, ChallengeRole, ComparisonOp,
+    ConditionExpr, ConditionTiming, Duration, EffectExpr, EventQuery, KindFilter, NameFilter,
+    NameMatchMode, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate,
+    PrintedCostFilter, ReferenceExpr, StateFilter, StaticAbility, StaticModifier, StaticTarget,
+    TriggerExpr, TriggeredAbility, UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
+};
+use lorcana_core::schema::Classification;
+
+use crate::draft::{
+    after_any_word, classification_at, clauses, find_ci, is_reminder_clause, keyword_at_with_rest,
+    signed_stat, strip_ci, strip_prefix_word, strip_suffix_ci, strip_word,
+};
+
+/// A fully parsed trigger prefix: the typed trigger occurrences, their
+/// condition, when it is evaluated, and the effect text after the prefix.
+struct ParsedTrigger {
+    trigger: TriggerExpr,
+    extra: Vec<TriggerExpr>,
+    condition: Option<ConditionExpr>,
+    condition_timing: ConditionTiming,
+    usage_policy: UsagePolicy,
+    rest: String,
+}
+
+/// The exact typed ability a placeholder drafts as, when its whole printed
+/// text matches the templates: a complete triggered or static ability.
+/// Activated and replacement placeholders refuse — an activation cost or a
+/// replacement scope is never inferable from printed text alone.
+pub(crate) fn exact_ability(
+    name: &str,
+    kind: UnencodedAbilityKind,
+    text: &str,
+) -> Option<AbilityExpr> {
+    // A placeholder without a printed name is a grant payload the corpus
+    // references by explicit id — never templated.
+    if name.trim().is_empty() {
+        return None;
+    }
+    match kind {
+        UnencodedAbilityKind::Triggered => exact_triggered(name, text),
+        UnencodedAbilityKind::Static => exact_static(name, text),
+        UnencodedAbilityKind::Activated | UnencodedAbilityKind::Replacement => None,
+    }
+}
+
+/// The exact effect an action-effect placeholder drafts as, when every
+/// clause of its printed text matches a pattern.
+pub(crate) fn exact_effect(text: &str) -> Option<EffectExpr> {
+    strict_effect(text)
+}
+
+/// The triggered ability a placeholder drafts as: a recognized trigger
+/// prefix (or two, joined by "and") plus an effect whose every clause
+/// matches. Under a banishment trigger, "this card" references the
+/// triggering card: the source object dissolved with the banishment
+/// (CR 7.1.6).
+fn exact_triggered(name: &str, text: &str) -> Option<AbilityExpr> {
+    let collapsed = collapse(text);
+    let parsed = parse_trigger(&collapsed)?;
+    let effect = strict_effect(&parsed.rest)?;
+    let effect = if matches!(
+        parsed.trigger,
+        TriggerExpr::CharacterBanished { .. } | TriggerExpr::CharacterBanishedInChallenge { .. }
+    ) {
+        retarget_this_card_to_triggering(effect)
+    } else {
+        effect
+    };
+    Some(AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: None,
+        name: Some(name.to_owned()),
+        text: Some(text.to_owned()),
+        trigger: parsed.trigger,
+        triggers: parsed.extra,
+        origin: None,
+        condition: parsed.condition,
+        condition_timing: parsed.condition_timing,
+        guard: None,
+        resolution_condition: None,
+        effect,
+        usage_policy: parsed.usage_policy,
+    })))
+}
+
+/// Rewrites every `return this card` reference in a banishment trigger's
+/// effect to the triggering card, which the event provenance still names.
+fn retarget_this_card_to_triggering(effect: EffectExpr) -> EffectExpr {
+    match effect {
+        EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::ThisCard,
+            expected_zone,
+            destination,
+            placement,
+            destination_owner,
+            reveal,
+            enter_exerted,
+            bind,
+        } => EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::TriggeringCard,
+            expected_zone,
+            destination,
+            placement,
+            destination_owner,
+            reveal,
+            enter_exerted,
+            bind,
+        },
+        EffectExpr::Sequence(steps) => {
+            EffectExpr::Sequence(steps.into_iter().map(retarget_this_card_to_triggering).collect())
+        }
+        EffectExpr::Optional { effect: inner, bind_outcome } => EffectExpr::Optional {
+            effect: Box::new(retarget_this_card_to_triggering(*inner)),
+            bind_outcome,
+        },
+        other => other,
+    }
+}
+
+/// The static ability a placeholder drafts as: one non-reminder clause with
+/// a known subject, verb, and value, an optional leading condition, and an
+/// optional printed duration.
+fn exact_static(name: &str, text: &str) -> Option<AbilityExpr> {
+    let collapsed = collapse(text);
+    // Reminder clauses are generated from typed data and never encoded; a
+    // second non-reminder clause would be a second behavior, which one
+    // static ability cannot carry.
+    let mut body: Option<String> = None;
+    for clause in clauses(&collapsed) {
+        if is_reminder_clause(&clause) {
+            continue;
+        }
+        if body.replace(clause).is_some() {
+            return None;
+        }
+    }
+    let body = body?;
+    let (condition, body) = static_condition(&body)?;
+    let (subject, rest) = static_subject(&body)?;
+    let (duration, modifier) = static_modifier_parts(&rest, subject)?;
+    Some(AbilityExpr::Static(Box::new(StaticAbility {
+        id: None,
+        name: Some(name.to_owned()),
+        text: Some(text.to_owned()),
+        condition,
+        duration,
+        modifier,
+    })))
+}
+
+/// The static's subject: the typed target its wording names.
+#[derive(Clone)]
+enum Subject {
+    /// "this character" (or a pronoun for it).
+    Source,
+    /// A continuous query: an owner scope, optional "other" exclusion, and
+    /// optional classification.
+    Query { owner: PlayerRef, other: bool, classification: Option<Classification> },
+    /// A printed-name query over one owner's characters ("your characters
+    /// named Jetsam").
+    Named { owner: PlayerRef, name: String },
+}
+
+/// The condition a static's leading clause states, refusing unknown
+/// conditional shapes instead of dropping them.
+fn static_condition(body: &str) -> Option<(Option<ConditionExpr>, String)> {
+    let conditional_prefixes: [(&str, ConditionExpr); 5] = [
+        ("during your turn, ", ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+        (
+            "while being challenged, ",
+            ConditionExpr::Predicate(Predicate::InChallenge(ChallengeRole::Defender)),
+        ),
+        (
+            "while challenging, ",
+            ConditionExpr::Predicate(Predicate::InChallenge(ChallengeRole::Challenger)),
+        ),
+        (
+            "while this character is exerted, ",
+            ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted)),
+        ),
+        // A character's "while at a location" reads the any-location
+        // relation (the location change's sanctioned form).
+        (
+            "while this character is at a location, ",
+            ConditionExpr::Predicate(Predicate::SourceAtLocation(AtLocationFilter::Any)),
+        ),
+    ];
+    for (prefix, condition) in conditional_prefixes {
+        if let Some(rest) = strip_ci(body, prefix) {
+            return Some((Some(condition), rest.trim_start().to_owned()));
+        }
+    }
+    // Any other conditional shape is not templated: refuse rather than
+    // encode an unconditional modifier for a conditional wording. Only a
+    // leading conditional counts — a trailing "while here" is target
+    // scoping, not a condition.
+    let trimmed = body.trim_start();
+    if strip_ci(trimmed, "while ").is_some() || strip_ci(trimmed, "as long as ").is_some() {
+        return None;
+    }
+    Some((None, body.to_owned()))
+}
+
+/// The subject a static's text opens with, and the text after it.
+fn static_subject(body: &str) -> Option<(Subject, String)> {
+    // The possessive prefixes carry their trailing space, so plain prefix
+    // stripping is the boundary check.
+    for (prefix, other) in [("your other ", true), ("your ", false)] {
+        if let Some(rest) = strip_ci(body, prefix) {
+            let rest = rest.trim_start();
+            // "your other Puppy characters" — a classified subject.
+            if let Some((classification, rest)) = classification_at(rest) {
+                let rest = strip_word(rest.trim_start(), "characters")?;
+                return Some((
+                    Subject::Query {
+                        owner: PlayerRef::You,
+                        other,
+                        classification: Some(classification),
+                    },
+                    rest.to_owned(),
+                ));
+            }
+            let rest = strip_word(rest, "characters")?;
+            return Some((
+                Subject::Query { owner: PlayerRef::You, other, classification: None },
+                rest.to_owned(),
+            ));
+        }
+    }
+    if let Some(rest) = strip_word(body, "characters") {
+        return Some((
+            Subject::Query { owner: PlayerRef::Any, other: false, classification: None },
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_any_word_local(body, &["this character", "he", "she", "they"]) {
+        return Some((Subject::Source, rest.to_owned()));
+    }
+    if let Some((subject, rest)) = named_subject(body) {
+        return Some((subject, rest));
+    }
+    None
+}
+
+/// A named-character static subject: "your characters named `<name>` get/gain
+/// ..." (the corpus's Flotsam - Ursula's Spy shape).
+fn named_subject(rest: &str) -> Option<(Subject, String)> {
+    let after_named = strip_prefix_word(rest.trim_start(), "characters named")
+        .or_else(|| strip_prefix_word(rest.trim_start(), "character named"))?;
+    let tail = after_named.trim_start();
+    let end = find_ci(tail, " get")
+        .into_iter()
+        .chain(find_ci(tail, " gains"))
+        .chain(find_ci(tail, " gain"))
+        .min()?;
+    let candidate = tail[..end].trim();
+    if candidate.is_empty()
+        || !candidate.chars().all(|ch: char| {
+            ch.is_alphanumeric() || ch == ' ' || ch == '\'' || ch == '\u{2019}' || ch == '-'
+        })
+    {
+        return None;
+    }
+    Some((
+        Subject::Named { owner: PlayerRef::You, name: candidate.to_owned() },
+        tail[end..].to_owned(),
+    ))
+}
+
+/// The verb, value, and duration a static's remaining text states: a stat
+/// modifier, a keyword grant (single or "and"-joined pair), or a challenge
+/// prevention. A "while here" tail scopes a query target onto the source
+/// location instead of becoming a condition.
+fn static_modifier_parts(rest: &str, subject: Subject) -> Option<(Duration, StaticModifier)> {
+    let rest = rest.trim();
+    let rest = rest.strip_suffix('.').unwrap_or(rest).trim_end();
+    if let Some(after_verb) = strip_any_word_local(rest, &["gets", "get"]) {
+        let (amount, characteristic, operation, remainder) = signed_stat(after_verb)?;
+        let (remainder, at_location) = while_here_tail(remainder);
+        let (duration, remainder) = duration_tail(&remainder)?;
+        if !remainder.trim().is_empty() {
+            return None;
+        }
+        return Some((
+            duration,
+            StaticModifier::Characteristic {
+                target: static_target(subject, at_location)?,
+                characteristic,
+                operation,
+                amount: Box::new(ValueExpr::Fixed(amount)),
+            },
+        ));
+    }
+    if let Some(after_verb) = strip_any_word_local(rest, &["gains", "gain"]) {
+        let (first, remainder) = keyword_at_with_rest(after_verb)?;
+        let mut keywords = vec![first];
+        // "gains Ward and Evasive while here": the keyword chain comes
+        // first; the tail scopes the whole grant.
+        let mut remainder = remainder.to_owned();
+        while let Some(after_and) =
+            strip_word(remainder.trim_start(), "and").map(str::trim_start).map(str::to_owned)
+        {
+            let (next, tail) = keyword_at_with_rest(&after_and)?;
+            keywords.push(next);
+            remainder.clone_from(&tail.trim_start().to_owned());
+        }
+        let (remainder, at_location) = while_here_tail(&remainder);
+        let (duration, remainder) = duration_tail(&remainder)?;
+        if !remainder.trim().is_empty() {
+            return None;
+        }
+        let target = static_target(subject, at_location)?;
+        let modifier = if keywords.len() == 1 {
+            StaticModifier::GrantKeyword { target, keyword: keywords[0].clone() }
+        } else {
+            StaticModifier::GrantKeywords { target, keywords }
+        };
+        return Some((duration, modifier));
+    }
+    if let Some(rest) = strip_word(rest, "can't be challenged") {
+        let (remainder, at_location) = while_here_tail(rest);
+        let (duration, remainder) = duration_tail(&remainder)?;
+        if !remainder.trim().is_empty() {
+            return None;
+        }
+        return Some((
+            duration,
+            StaticModifier::PreventChallenge {
+                challenger: Box::new(any_characters_query()),
+                protected: static_target(subject, at_location)?,
+            },
+        ));
+    }
+    None
+}
+
+/// The static target the subject names, with the optional source-location
+/// scoping a "while here" tail produced. A source subject cannot be
+/// location-scoped: the source is the location.
+fn static_target(subject: Subject, at_location: bool) -> Option<StaticTarget> {
+    match subject {
+        Subject::Source => {
+            if at_location {
+                None
+            } else {
+                Some(StaticTarget::Source)
+            }
+        }
+        Subject::Query { owner, other, classification } => {
+            Some(StaticTarget::Query(Box::new(CardQuery {
+                zone: Zone::Play,
+                owner,
+                card_type: KindFilter::Character,
+                classifications: classification.map(|value| vec![value]),
+                name: None,
+                inks: None,
+                cost: None,
+                keyword: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: other.then(|| Box::new(ReferenceExpr::Source)),
+                at_location: at_location.then_some(AtLocationFilter::Source),
+            })))
+        }
+        Subject::Named { owner, name } => Some(StaticTarget::Query(Box::new(CardQuery {
+            zone: Zone::Play,
+            owner,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: Some(NameFilter { name, mode: NameMatchMode::PrintedName }),
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: at_location.then_some(AtLocationFilter::Source),
+        }))),
+    }
+}
+
+/// A "while here" tail: consumed as source-location target scoping. The
+/// leading space may have been consumed by upstream trimming. Returns the
+/// remaining text and whether the tail was present.
+fn while_here_tail(text: &str) -> (String, bool) {
+    let trimmed = text.trim_end();
+    if let Some(head) = strip_suffix_ci(trimmed, " while here") {
+        return ((head.trim_end()).to_owned(), true);
+    }
+    if strip_suffix_ci(trimmed, "while here").is_some() {
+        return (String::new(), true);
+    }
+    (trimmed.to_owned(), false)
+}
+
+/// The printed duration a static's tail states, returning the remaining
+/// text. An empty tail is an indefinite static.
+fn duration_tail(text: &str) -> Option<(Duration, String)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Some((Duration::IndefiniteWhileSourceInPlay, String::new()));
+    }
+    if let Some(head) = strip_ci(text, "this turn") {
+        if head.trim().is_empty() {
+            return Some((Duration::ThisTurn, String::new()));
+        }
+    }
+    if let Some(head) = strip_ci(text, "until the start of your next turn") {
+        if head.trim().is_empty() {
+            return Some((Duration::UntilStartOfNextTurn(PlayerRef::You), String::new()));
+        }
+    }
+    None
+}
+
+/// One trigger occurrence at the text's start, with any prefix-internal
+/// condition and the timing the banish wording carries.
+#[allow(clippy::too_many_lines)] // one arm per trigger prefix family
+fn one_trigger_prefix(
+    text: &str,
+) -> Option<(Vec<TriggerExpr>, Option<ConditionExpr>, ConditionTiming, String)> {
+    // "this character or another <class> character": the watcher's own play
+    // or a classified one (Sneezy - Very Allergic). Before the plain
+    // play-this-character prefix, which would strand the qualifier.
+    if let Some(rest) = strip_prefix_word(text, "whenever you play this character or another")
+        .or_else(|| strip_prefix_word(text, "when you play this character or another"))
+    {
+        let (classification, rest) = classification_at(rest.trim_start())?;
+        let rest = strip_prefix_word(rest.trim_start(), "character")?;
+        return Some((
+            vec![TriggerExpr::CardPlayed {
+                kind: KindFilter::Character,
+                player: PlayerRef::You,
+                filter: Some(PlayedCardFilter {
+                    source: PlayedCardSource::Any,
+                    classifications: Some(vec![classification]),
+                    name: None,
+                    cost: None,
+                    stat: None,
+                    play: None,
+                }),
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    // Longest prefixes first so a shorter one cannot strand a tail.
+    if let Some(rest) =
+        strip_prefix_word(text, "whenever this character banishes another character in a challenge")
+    {
+        return Some((
+            vec![TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::Banisher,
+                filter: None,
+            }],
+            None,
+            ConditionTiming::Intervening,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) =
+        strip_prefix_word(text, "whenever one of your other characters is banished in a challenge")
+    {
+        return Some((
+            vec![TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::AnotherControlledVictim,
+                filter: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "when this character is banished in a challenge") {
+        return Some((
+            vec![TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::Victim,
+                filter: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "when this character is challenged and banished") {
+        return Some((
+            vec![TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::DefenderVictim,
+                filter: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "when this character challenges and is banished") {
+        return Some((
+            vec![TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::ChallengerVictim,
+                filter: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "when this character is banished") {
+        return Some((
+            vec![TriggerExpr::CharacterBanished {
+                filter: BanishedCardFilter {
+                    source: BanishedCardSource::Source,
+                    owner: None,
+                    keyword: None,
+                    classifications: None,
+                    name: None,
+                },
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word_any(
+        text,
+        &[
+            "when this character leaves play",
+            "whenever this character leaves play",
+            "when he leaves play",
+            "when she leaves play",
+            "when it leaves play",
+            "whenever he leaves play",
+            "whenever she leaves play",
+        ],
+    ) {
+        // The corpus encodes "leaves play" as two independent occurrences —
+        // banishment plus the departure — so both spellings of the event
+        // queue the ability (CR 7.1.6; the merlin-crab shape).
+        return Some((
+            vec![
+                TriggerExpr::CharacterBanished {
+                    filter: BanishedCardFilter {
+                        source: BanishedCardSource::Source,
+                        owner: None,
+                        keyword: None,
+                        classifications: None,
+                        name: None,
+                    },
+                },
+                TriggerExpr::CardLeftPlay {
+                    card: Some(Box::new(ReferenceExpr::Source)),
+                    player: None,
+                },
+            ],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever this character is challenged") {
+        return Some((
+            vec![TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Defender,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) =
+        strip_prefix_word(text, "whenever this character quests while at a location")
+    {
+        return Some((
+            vec![TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            }],
+            Some(ConditionExpr::Predicate(Predicate::SourceAtLocation(AtLocationFilter::Any))),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever this character quests") {
+        return Some((
+            vec![TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word_any(
+        text,
+        &["whenever he quests", "whenever she quests", "when he quests", "when she quests"],
+    ) {
+        return Some((
+            vec![TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "at the start of your turn") {
+        return Some((
+            vec![TriggerExpr::StartOfTurn],
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "at the end of your turn") {
+        return Some((
+            vec![TriggerExpr::EndOfTurn],
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever you play a second action in a turn") {
+        return Some((
+            vec![TriggerExpr::CardPlayed {
+                kind: KindFilter::Action,
+                player: PlayerRef::You,
+                filter: None,
+            }],
+            Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+                left: Box::new(ValueExpr::EventCount(EventQuery::CountKindPlayedThisTurn {
+                    kind: KindFilter::Action,
+                })),
+                op: ComparisonOp::GreaterOrEqual,
+                right: Box::new(ValueExpr::Fixed(2)),
+            })),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = after_any_word(text, &["whenever you remove "]) {
+        let digits_end = rest.find(|ch: char| !ch.is_ascii_digit())?;
+        // The event only records actual removals, so "1 or more" is implied;
+        // a higher threshold has no typed amount filter and refuses.
+        if &rest[..digits_end] != "1" {
+            return None;
+        }
+        let rest = strip_prefix_word(
+            rest[digits_end..].trim_start(),
+            "or more damage from one of your characters",
+        )?;
+        return Some((
+            // The healed card query stays unset: the committed corpus reads
+            // any removal by this player's characters through the player
+            // scope alone.
+            vec![TriggerExpr::DamageRemoved { card: None, player: Some(PlayerRef::You) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_any_word_local(
+        text,
+        &["when you play this character", "whenever you play this character"],
+    ) {
+        return Some((
+            vec![TriggerExpr::ThisCardPlayed],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "if you used shift to play this character") {
+        return Some((
+            vec![TriggerExpr::ThisCardPlayed],
+            Some(ConditionExpr::Predicate(Predicate::PlayedVia(PlayOptionFilter::Shift))),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    play_trigger_prefix(text)
+}
+
+/// The "whenever you play a/an ..." family: a kind, or a classified,
+/// cost-narrowed, or named character.
+#[allow(clippy::too_many_lines)] // one arm per play-wording family
+fn play_trigger_prefix(
+    text: &str,
+) -> Option<(Vec<TriggerExpr>, Option<ConditionExpr>, ConditionTiming, String)> {
+    let rest = strip_any_word_local(text, &["whenever you play a ", "whenever you play an "])?;
+    let rest = rest.trim_start();
+    let played = |kind: KindFilter, filter: Option<PlayedCardFilter>| {
+        vec![TriggerExpr::CardPlayed { kind, player: PlayerRef::You, filter }]
+    };
+    if let Some(rest) = strip_prefix_word(rest, "song") {
+        return Some((
+            played(KindFilter::Song, None),
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "action") {
+        return Some((
+            played(KindFilter::Action, None),
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "item") {
+        return Some((
+            played(KindFilter::Item, None),
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    let filtered = |filter: PlayedCardFilter, rest: String| {
+        (played(KindFilter::Character, Some(filter)), None, ConditionTiming::AtTrigger, rest)
+    };
+    // "this character or another <class> character": the watcher's own play
+    // or a classified one (Sneezy - Very Allergic).
+    if let Some(rest) = strip_prefix_word(rest, "this character or another") {
+        let (classification, rest) = classification_at(rest.trim_start())?;
+        let rest = strip_prefix_word(rest.trim_start(), "character")?;
+        return Some((
+            played(
+                KindFilter::Character,
+                Some(PlayedCardFilter {
+                    source: PlayedCardSource::Any,
+                    classifications: Some(vec![classification]),
+                    name: None,
+                    cost: None,
+                    stat: None,
+                    play: None,
+                }),
+            ),
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some((classification, rest)) = classification_at(rest) {
+        let rest = strip_prefix_word(rest.trim_start(), "character")?;
+        return Some(filtered(
+            PlayedCardFilter {
+                source: PlayedCardSource::Any,
+                classifications: Some(vec![classification]),
+                name: None,
+                cost: None,
+                stat: None,
+                play: None,
+            },
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "character with cost") {
+        let rest = rest.trim_start();
+        let digits_end = rest.find(|ch: char| !ch.is_ascii_digit())?;
+        let value = rest[..digits_end].parse::<u8>().ok()?;
+        let rest = strip_prefix_word(rest[digits_end..].trim_start(), "or less")?;
+        return Some(filtered(
+            PlayedCardFilter {
+                source: PlayedCardSource::Any,
+                classifications: None,
+                name: None,
+                cost: Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value }),
+                stat: None,
+                play: None,
+            },
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "character named") {
+        let rest = rest.trim_start();
+        let end = find_ci(rest, ",")?;
+        let candidate = rest[..end].trim();
+        if candidate.is_empty()
+            || !candidate.chars().all(|ch: char| {
+                ch.is_alphanumeric() || ch == ' ' || ch == '\'' || ch == '\u{2019}' || ch == '-'
+            })
+        {
+            return None;
+        }
+        return Some(filtered(
+            PlayedCardFilter {
+                source: PlayedCardSource::Any,
+                classifications: None,
+                name: Some(NameFilter {
+                    name: candidate.to_owned(),
+                    mode: NameMatchMode::PrintedName,
+                }),
+                cost: None,
+                stat: None,
+                play: None,
+            },
+            rest[end..].to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "character") {
+        return Some((
+            played(KindFilter::Character, None),
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    None
+}
+
+/// The trigger prefix (or prefixes, joined by "and") an ability text starts
+/// with, plus the effect text after the final comma. "During your turn"
+/// becomes the controller-active condition; the banish-in-challenge wording
+/// the committed corpus encodes keeps its intervening evaluation.
+#[allow(clippy::too_many_lines)] // prefix loop, continuation, and suffix handling
+fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
+    let mut occurrences: Vec<TriggerExpr> = Vec::new();
+    let mut condition: Option<ConditionExpr> = None;
+    let mut condition_timing = ConditionTiming::AtTrigger;
+    // Owned text: the prefix parsers return owned remainders, so loop state
+    // must not borrow from a previous iteration's locals.
+    let mut rest = text.to_owned();
+    loop {
+        let stripped =
+            strip_ci(&rest, "during your turn, ").map(str::trim_start).map(str::to_owned);
+        let turn_scoped = stripped.is_some();
+        if let Some(after) = stripped {
+            rest = after;
+        }
+        let (trigger, prefix_condition, prefix_timing, after) = one_trigger_prefix(&rest)?;
+        rest.clone_from(&after.trim_start().to_owned());
+        if let Some(prefix_condition) = prefix_condition {
+            condition = Some(prefix_condition);
+        }
+        if turn_scoped {
+            condition = Some(ConditionExpr::Predicate(Predicate::ControllerIsActive));
+            condition_timing = if prefix_timing == ConditionTiming::Intervening {
+                ConditionTiming::Intervening
+            } else {
+                ConditionTiming::AtTrigger
+            };
+        }
+        occurrences.extend(trigger);
+        match strip_word(&rest, "and").map(str::trim_start).map(str::to_owned) {
+            Some(after_and) => rest = after_and,
+            None => break,
+        }
+    }
+    if occurrences.len() > 3 {
+        return None;
+    }
+    let trimmed = rest.trim_start();
+    let trimmed = trimmed.strip_prefix(',').unwrap_or(trimmed).trim_start();
+    // The Shift continuation is optional: a play trigger without one passes
+    // through untouched.
+    let has_shift_continuation = [
+        "if you used shift to play them",
+        "if you used shift to play it",
+        "if you used shift to play him",
+        "if you used shift to play her",
+    ]
+    .iter()
+    .any(|phrase| strip_prefix_word(trimmed, phrase).is_some());
+    let (trimmed, mut occurrences) = if has_shift_continuation {
+        played_via_continuation(trimmed, occurrences)?
+    } else {
+        (trimmed.to_owned(), occurrences)
+    };
+    let (usage_policy, rest) = usage_policy_suffix(&trimmed);
+    let trigger = occurrences.remove(0);
+    Some(ParsedTrigger {
+        trigger,
+        extra: occurrences,
+        condition,
+        condition_timing,
+        usage_policy,
+        rest,
+    })
+}
+
+/// A play trigger's "if you used Shift to play them" continuation moves the
+/// condition into the played-card filter (the event-provenance form the
+/// committed corpus uses), never into the effect.
+fn played_via_continuation(
+    rest: &str,
+    mut occurrences: Vec<TriggerExpr>,
+) -> Option<(String, Vec<TriggerExpr>)> {
+    let after = strip_prefix_word(rest, "if you used shift to play them")
+        .or_else(|| strip_prefix_word(rest, "if you used shift to play it"))
+        .or_else(|| strip_prefix_word(rest, "if you used shift to play him"))
+        .or_else(|| strip_prefix_word(rest, "if you used shift to play her"))?;
+    let trigger = occurrences.last_mut()?;
+    let TriggerExpr::CardPlayed { filter, .. } = trigger else { return None };
+    let mut played_filter = filter.take().unwrap_or(PlayedCardFilter {
+        source: PlayedCardSource::Any,
+        classifications: None,
+        name: None,
+        cost: None,
+        stat: None,
+        play: None,
+    });
+    played_filter.play = Some(PlayOptionFilter::Shift);
+    *filter = Some(played_filter);
+    let rest = after.trim_start().strip_prefix(',').unwrap_or(after.trim_start()).trim_start();
+    Some((rest.to_owned(), occurrences))
+}
+
+/// The usage policy a trailing "once per turn" clause states.
+fn usage_policy_suffix(rest: &str) -> (UsagePolicy, String) {
+    if let Some(position) = find_ci(rest, "once per turn") {
+        let head = rest[..position].trim_end();
+        let tail = rest[position + "once per turn".len()..].trim();
+        if tail.is_empty() {
+            let head = head.strip_suffix(',').unwrap_or(head).trim_end();
+            return (UsagePolicy::OncePerTurn, head.to_owned());
+        }
+    }
+    (UsagePolicy::default(), rest.to_owned())
+}
+
+/// The effect text's strict composition: every non-reminder clause must
+/// match a pattern, in printed order, through the shared composer's strict
+/// mode. Conditional ("if ...") clauses refuse: the committed corpus reads
+/// their conditions through intervening timing and bindings no template
+/// synthesizes.
+fn strict_effect(text: &str) -> Option<EffectExpr> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let steps = crate::draft::compose_effect(text, true)?;
+    match steps.len() {
+        0 => None,
+        1 => steps.into_iter().next(),
+        _ => Some(EffectExpr::Sequence(steps)),
+    }
+}
+
+/// Whitespace-collapsed text: the research sources wrap lines mid-wording,
+/// and every matcher works on single-spaced text.
+fn collapse(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The any-character query a challenge prevention's challenger side names.
+fn any_characters_query() -> CardQuery {
+    CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::Any,
+        card_type: KindFilter::Character,
+        classifications: None,
+        name: None,
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location: None,
+    }
+}
+
+/// The first of `words` whose whole word starts the text, trimmed. Both
+/// word-shaped entries and phrases with a trailing space work: the phrase's
+/// own space is its boundary.
+fn strip_any_word_local<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
+    words.iter().find_map(|word| {
+        if word.ends_with(' ') {
+            strip_ci(text, word).map(str::trim_start)
+        } else {
+            strip_prefix_word(text, word).map(str::trim_start)
+        }
+    })
+}
+
+/// The first of `words` (comma-terminated prefixes) that starts the text.
+fn strip_prefix_word_any<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
+    words.iter().find_map(|word| strip_prefix_word(text, word).map(str::trim_start))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lorcana_core::expression::{BindingId, ObjectRef};
+
+    fn triggered_text(name: &str, text: &str) -> Option<TriggeredAbility> {
+        match exact_ability(name, UnencodedAbilityKind::Triggered, text) {
+            Some(AbilityExpr::Triggered(ability)) => Some(*ability),
+            _ => None,
+        }
+    }
+
+    fn static_text(name: &str, text: &str) -> Option<StaticAbility> {
+        match exact_ability(name, UnencodedAbilityKind::Static, text) {
+            Some(AbilityExpr::Static(ability)) => Some(*ability),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_play_trigger_with_a_draw_composes_a_triggered_ability() {
+        let ability =
+            triggered_text("DRAW", "When you play this character, draw a card.").expect("match");
+        assert_eq!(ability.trigger, TriggerExpr::ThisCardPlayed);
+        assert_eq!(ability.condition, None);
+        assert_eq!(ability.condition_timing, ConditionTiming::AtTrigger);
+        assert!(matches!(ability.effect, EffectExpr::Draw { .. }));
+        assert_eq!(ability.usage_policy, UsagePolicy::Unlimited);
+    }
+
+    #[test]
+    fn an_optional_effect_wraps_in_optional() {
+        let ability = triggered_text(
+            "CHANCE",
+            "If you used Shift to play this character, you may draw 2 cards.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::PlayedVia(PlayOptionFilter::Shift)))
+        );
+        assert!(matches!(ability.effect, EffectExpr::Optional { .. }));
+    }
+
+    #[test]
+    fn the_banish_in_challenge_prefix_sets_the_intervening_turn_condition() {
+        let ability = triggered_text(
+            "PIRATE",
+            "During your turn, whenever this character banishes another character in a challenge, you gain 2 lore.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::Banisher,
+                filter: None,
+            }
+        );
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive))
+        );
+        assert_eq!(ability.condition_timing, ConditionTiming::Intervening);
+    }
+
+    #[test]
+    fn a_dual_trigger_prefix_yields_two_occurrences() {
+        let ability = triggered_text(
+            "DOUBLE",
+            "When you play this character and when he leaves play, gain 2 lore.",
+        )
+        .expect("match");
+        assert_eq!(ability.trigger, TriggerExpr::ThisCardPlayed);
+        // "Leaves play" queues on banishment and on departure, the corpus's
+        // two-occurrence shape.
+        assert_eq!(
+            ability.triggers,
+            vec![
+                TriggerExpr::CharacterBanished {
+                    filter: BanishedCardFilter {
+                        source: BanishedCardSource::Source,
+                        owner: None,
+                        keyword: None,
+                        classifications: None,
+                        name: None,
+                    },
+                },
+                TriggerExpr::CardLeftPlay {
+                    card: Some(Box::new(ReferenceExpr::Source)),
+                    player: None,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_partial_effect_refuses() {
+        // The second sentence has no pattern; a partial encoding would drop
+        // printed behavior.
+        assert!(triggered_text(
+            "PARTIAL",
+            "When you play this character, draw a card. Put one into your hand."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_second_action_trigger_carries_the_event_count_condition() {
+        let ability = triggered_text(
+            "SECOND",
+            "Whenever you play a second action in a turn, this character gets +2 {L} this turn.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+                left: Box::new(ValueExpr::EventCount(EventQuery::CountKindPlayedThisTurn {
+                    kind: KindFilter::Action,
+                })),
+                op: ComparisonOp::GreaterOrEqual,
+                right: Box::new(ValueExpr::Fixed(2)),
+            }))
+        );
+        assert!(matches!(
+            ability.effect,
+            EffectExpr::ApplyModifier { target: ObjectRef::ThisCard, .. }
+        ));
+    }
+
+    #[test]
+    fn a_location_while_here_stat_static_scopes_the_query_to_the_source() {
+        let ability = static_text("PRIDE", "Characters get +2 {W} while here.").expect("match");
+        let StaticModifier::Characteristic { target, .. } = &ability.modifier else {
+            panic!("characteristic expected");
+        };
+        let StaticTarget::Query(query) = target else { panic!("query target expected") };
+        assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+        assert_eq!(query.owner, PlayerRef::Any);
+    }
+
+    #[test]
+    fn a_your_other_characters_keyword_grant_excludes_the_source() {
+        let ability = static_text("ADVICE", "Your other characters gain Support.").expect("match");
+        let StaticModifier::GrantKeyword { target, .. } = &ability.modifier else {
+            panic!("keyword grant expected");
+        };
+        let StaticTarget::Query(query) = target else { panic!("query target expected") };
+        assert_eq!(query.exclude, Some(Box::new(ReferenceExpr::Source)));
+        assert_eq!(query.owner, PlayerRef::You);
+    }
+
+    #[test]
+    fn a_multi_keyword_grant_composes_one_static() {
+        let ability =
+            static_text("MIST", "Characters gain Ward and Evasive while here.").expect("match");
+        let StaticModifier::GrantKeywords { target, keywords } = &ability.modifier else {
+            panic!("multi keyword grant expected");
+        };
+        assert_eq!(keywords.len(), 2);
+        let StaticTarget::Query(query) = target else { panic!("query target expected") };
+        assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+    }
+
+    #[test]
+    fn a_conditional_static_refuses_unknown_while_shapes() {
+        // "While this character has 10 {S} or more" is a value condition the
+        // templates do not synthesize.
+        assert!(static_text("WHAT", "While this character has 10 {S} or more, she gets +4 {L}.")
+            .is_none());
+    }
+
+    #[test]
+    fn a_during_your_turn_static_carries_the_controller_condition() {
+        let ability =
+            static_text("NOW GET GOING", "During your turn, this character gains Evasive.")
+                .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive))
+        );
+    }
+
+    #[test]
+    fn a_purpose_clause_refuses() {
+        assert!(triggered_text(
+            "PRICED",
+            "When you play this character, exert chosen character to deal 2 damage to it."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_counted_draw_refuses_without_a_committed_shape() {
+        // "for each card discarded" needs a bound-group count; no template
+        // may guess it.
+        assert!(triggered_text(
+            "GREED",
+            "Whenever your opponent discards 1 or more cards, you may draw a card for each card discarded."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn an_activated_placeholder_refuses() {
+        assert!(exact_ability(
+            "COSTLY",
+            UnencodedAbilityKind::Activated,
+            "{E}, 2 {I}: Draw a card."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_named_character_play_trigger_carries_the_name_filter() {
+        let ability =
+            triggered_text("FAMILY", "Whenever you play a character named Anna, gain 1 lore.")
+                .expect("match");
+        let TriggerExpr::CardPlayed { filter, .. } = &ability.trigger else {
+            panic!("card played trigger expected");
+        };
+        let filter = filter.as_ref().expect("name filter expected");
+        assert_eq!(filter.name.as_ref().map(|name| name.name.as_str()), Some("Anna"));
+    }
+
+    #[test]
+    fn a_challenged_trigger_declares_the_defender_role() {
+        let ability = triggered_text(
+            "THORNY",
+            "Whenever this character is challenged, each opponent discards a card.",
+        )
+        .or_else(|| triggered_text("THORNY", "Whenever this character is challenged, draw a card."))
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Defender,
+            }
+        );
+    }
+
+    #[test]
+    fn a_binding_id_stays_constructible_for_composed_selections() {
+        assert!(BindingId::new("chosen").is_ok());
+    }
+}

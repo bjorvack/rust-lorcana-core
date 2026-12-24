@@ -21,8 +21,10 @@
 //! - `import-set --set N [--write] [--check]`: import a pinned research
 //!   snapshot (`research/sets/set-N/`) non-destructively; dry-run by
 //!   default, `--check` exits nonzero on missing abilities.
-//! - `draft <id>`: print suggested typed clauses for the card's unencoded
-//!   placeholders. Output only; no command writes drafts into card files.
+//! - `draft [<id> | --set N] [--apply]`: print suggested typed clauses for
+//!   the card's unencoded placeholders, report a set's template coverage,
+//!   or — with `--apply` — write exactly the template matches into card
+//!   files (coverage moves to `Encoded`; refusals stay placeholders).
 //! - `export-catalog <out.json>`: write every committed definition as the
 //!   wasm facade's JSON payload, sorted by definition id; byte-identical
 //!   for identical input so downstream builds can hash-pin it. Consumed by
@@ -57,6 +59,8 @@ mod cache_scan;
 mod compare_cmd;
 mod crosscheck;
 mod draft;
+mod draft_apply;
+mod draft_templates;
 mod import_anchors;
 mod import_set;
 mod mine_synergy;
@@ -80,7 +84,7 @@ commands:
                                      import a pinned research snapshot (dry-run default; --check fails on missing abilities)
   crosscheck --set N [--strict] [--snapshot PATH] [--refresh]
                                      diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
-  draft <id>                         print suggested clauses for a card's placeholders
+  draft [<id> | --set N] [--apply]   suggest clauses; report set coverage; --apply writes exact matches
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
    mine-synergy [--cache-dir PATH] [--top K] [--min-count N] [--out DIR]
@@ -149,11 +153,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             let research_root = import_set::default_research_dir();
             crosscheck::command(&registry, &research_root, &rest[1..])
         }
-        "draft" => {
-            let id = rest.get(1).ok_or("draft requires a card id")?;
-            println!("{}", draft::draft(&cards_dir, id)?);
-            Ok(0)
-        }
+        "draft" => draft_apply::command(&cards_dir, &rest[1..]),
         "import-anchors" => import_anchors::command(&cards_dir, &rest[1..]),
         "mine-synergy" => mine_synergy::command(&cards_dir, &rest[1..]),
         "compare" => compare_cmd::command(&cards_dir, &rest[1..]),
@@ -179,7 +179,7 @@ pub(crate) fn default_cards_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
 }
 
-fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), String> {
+pub(crate) fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), String> {
     let (files, manifests, printings_files) = load_corpus(cards_dir)?;
     let unencoded = files
         .iter()
@@ -206,7 +206,7 @@ type Corpus = (
     Vec<(PathBuf, lorcana_core::schema::PrintingsFile)>,
 );
 
-fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
+pub(crate) fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
     let mut files = Vec::new();
     let entries = std::fs::read_dir(cards_dir)
         .map_err(|error| format!("cannot read {}: {error}", cards_dir.display()))?;
@@ -1426,7 +1426,7 @@ fn quantity_samples() -> Vec<(&'static str, Quantity)> {
     ]
 }
 
-fn load_matrix(path: &Path) -> Result<CoverageMatrix, String> {
+pub(crate) fn load_matrix(path: &Path) -> Result<CoverageMatrix, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     ron::from_str(&text).map_err(|error| format!("cannot parse {}: {error}", path.display()))

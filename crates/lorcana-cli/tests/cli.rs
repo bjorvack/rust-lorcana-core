@@ -826,9 +826,10 @@ fn draft_suggests_a_chosen_character_clause_for_an_action_effect() {
         "{}",
         run.stdout
     );
-    assert!(run.stdout.contains("Select("), "{}", run.stdout);
-    assert!(run.stdout.contains("Binding("), "{}", run.stdout);
     assert!(run.stdout.contains("ApplyModifier("), "{}", run.stdout);
+    // One-shot object effects target an inline selection, the committed
+    // corpus's shape — no separate binding step.
+    assert!(run.stdout.contains("target: Select(CardSelection("), "{}", run.stdout);
     assert!(run.stdout.contains("characteristic: Willpower"), "{}", run.stdout);
 }
 
