@@ -701,6 +701,19 @@ fn one_trigger_prefix(
     play_trigger_prefix(text)
 }
 
+/// A trigger prefix's remainder must end at its comma: the effect follows
+/// the boundary, so anything else is a qualifier the trigger vocabulary
+/// cannot express ("a character with Bodyguard") and refuses rather than
+/// widening the trigger.
+fn at_trigger_boundary(rest: &str) -> Option<String> {
+    let rest = rest.trim_start();
+    if rest.is_empty() || rest.starts_with(',') {
+        Some(rest.to_owned())
+    } else {
+        None
+    }
+}
+
 /// The "whenever you play a/an ..." family: a kind, or a classified,
 /// cost-narrowed, or named character.
 #[allow(clippy::too_many_lines)] // one arm per play-wording family
@@ -717,7 +730,7 @@ fn play_trigger_prefix(
             played(KindFilter::Song, None),
             None,
             ConditionTiming::AtTrigger,
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "action") {
@@ -725,7 +738,7 @@ fn play_trigger_prefix(
             played(KindFilter::Action, None),
             None,
             ConditionTiming::AtTrigger,
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "item") {
@@ -733,7 +746,7 @@ fn play_trigger_prefix(
             played(KindFilter::Item, None),
             None,
             ConditionTiming::AtTrigger,
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     let filtered = |filter: PlayedCardFilter, rest: String| {
@@ -758,7 +771,7 @@ fn play_trigger_prefix(
             ),
             None,
             ConditionTiming::AtTrigger,
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some((classification, rest)) = classification_at(rest) {
@@ -772,7 +785,7 @@ fn play_trigger_prefix(
                 stat: None,
                 play: None,
             },
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "character with cost") {
@@ -789,7 +802,7 @@ fn play_trigger_prefix(
                 stat: None,
                 play: None,
             },
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "character named") {
@@ -815,7 +828,7 @@ fn play_trigger_prefix(
                 stat: None,
                 play: None,
             },
-            rest[end..].to_owned(),
+            at_trigger_boundary(&rest[end..])?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "character") {
@@ -823,7 +836,7 @@ fn play_trigger_prefix(
             played(KindFilter::Character, None),
             None,
             ConditionTiming::AtTrigger,
-            rest.to_owned(),
+            at_trigger_boundary(rest)?,
         ));
     }
     None
@@ -1019,6 +1032,26 @@ mod tests {
             Some(AbilityExpr::Static(ability)) => Some(*ability),
             _ => None,
         }
+    }
+
+    #[test]
+    fn a_play_trigger_qualifier_refuses_instead_of_widening() {
+        // Regression: "a character with Bodyguard" used to draft as a bare
+        // character-play trigger, silently dropping the qualifier the play
+        // vocabulary cannot express (minnie-mouse-musical-artist).
+        assert!(triggered_text(
+            "ENTOURAGE",
+            "Whenever you play a character with Bodyguard, you may remove up to 2 damage from chosen character.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_trigger_led_action_effect_refuses_instead_of_dropping_the_trigger() {
+        // Regression: the action's floating-trigger wording used to draft as
+        // a bare lore gain on resolution (99-puppies).
+        assert!(exact_effect("Whenever one of your characters quests this turn,\ngain 1 lore.",)
+            .is_none());
     }
 
     #[test]

@@ -12,7 +12,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Pending,
             reference: "SET3 024",
             interpretation: None,
             tests: [],
@@ -22,10 +22,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 134",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "airfoil",
@@ -62,10 +62,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 103",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::ariel_adventurous_collector_grants_evasive_when_a_song_is_played"],
         ),
         CoverageEntry(
             id: "audrey-ramirez-the-engineer",
@@ -102,10 +102,10 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 001",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::baloo_von_bruinwald_gains_lore_when_banished"],
         ),
         CoverageEntry(
             id: "belles-house-maurices-workshop",
@@ -142,30 +142,30 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 104",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary", "set_three_behavior::vanilla_character_representatives_challenge_exerted_defenders"],
         ),
         CoverageEntry(
             id: "bosss-orders",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 025",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::bosss_orders_grants_support_to_a_chosen_character"],
         ),
         CoverageEntry(
             id: "captain-amelia-first-in-command",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 138",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn"],
         ),
         CoverageEntry(
             id: "captain-hook-master-swordsman",
@@ -212,10 +212,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 171",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "cleansing-rainwater",
@@ -242,10 +242,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 070",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::cursed_merfolk_makes_the_challengers_player_discard_when_challenged"],
         ),
         CoverageEntry(
             id: "dalmatian-puppy-tail-wagger",
@@ -262,30 +262,30 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 100",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "della-duck-unstoppable-mom",
             family: [
                 Reckless,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 106",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::reckless_representative_cannot_quest"],
         ),
         CoverageEntry(
             id: "dewey-showy-nephew",
             family: [
                 Support,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 139",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::support_representatives_add_strength_to_another_character_on_quest"],
         ),
         CoverageEntry(
             id: "diablo-faithful-pet",
@@ -302,10 +302,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 159",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::distract_softens_a_character_and_draws"],
         ),
         CoverageEntry(
             id: "divebomb",
@@ -322,20 +322,20 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 071",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::evasive_representatives_challenge_evasive_defenders"],
         ),
         CoverageEntry(
             id: "eeyore-overstuffed-donkey",
             family: [
                 Resist,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 172",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::resist_representative_reduces_dealt_damage"],
         ),
         CoverageEntry(
             id: "fang-river-city",
@@ -352,10 +352,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 140",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn"],
         ),
         CoverageEntry(
             id: "flotsam-riffraff",
@@ -372,10 +372,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 066",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "friar-tuck-priest-of-nottingham",
@@ -402,10 +402,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 141",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "genie-supportive-friend",
@@ -492,10 +492,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 026",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws"],
         ),
         CoverageEntry(
             id: "heart-of-atlantis",
@@ -532,20 +532,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 074",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character"],
         ),
         CoverageEntry(
             id: "helga-sinclair-right-hand-woman",
             family: [
                 Challenger,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 175",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::challenger_representative_adds_challenge_damage"],
         ),
         CoverageEntry(
             id: "helga-sinclair-vengeful-partner",
@@ -612,10 +612,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 040",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::evasive_representatives_challenge_evasive_defenders"],
         ),
         CoverageEntry(
             id: "it-calls-me",
@@ -682,10 +682,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 110",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "john-silver-greedy-treasure-seeker",
@@ -712,30 +712,30 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 005",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::bodyguard_representatives_gate_the_opposing_challenge"],
         ),
         CoverageEntry(
             id: "kakamora-menacing-sailor",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 111",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::kakamora_menacing_sailor_steals_lore_when_played"],
         ),
         CoverageEntry(
             id: "kida-atlantean",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 006",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "kida-protector-of-atlantis",
@@ -752,50 +752,50 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 177",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::bodyguard_representatives_gate_the_opposing_challenge"],
         ),
         CoverageEntry(
             id: "king-louie-bandleader",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 146",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "kit-cloudkicker-navigator",
             family: [
                 Ward,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 147",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords"],
         ),
         CoverageEntry(
             id: "kit-cloudkicker-spunky-bear-cub",
             family: [
                 Ward,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 148",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords"],
         ),
         CoverageEntry(
             id: "kit-cloudkicker-tough-guy",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 077",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::kit_cloudkicker_tough_guy_returns_a_small_opposing_character_when_played"],
         ),
         CoverageEntry(
             id: "kuzcos-palace-home-of-the-emperor",
@@ -812,20 +812,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 062",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::last_ditch_effort_exerts_an_opponent_and_arms_a_challenger"],
         ),
         CoverageEntry(
             id: "lena-sabrewing-rebellious-teenager",
             family: [
                 Rush,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 043",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::rush_representatives_challenge_the_turn_they_are_played"],
         ),
         CoverageEntry(
             id: "little-john-resourceful-outlaw",
@@ -842,20 +842,20 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 179",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn"],
         ),
         CoverageEntry(
             id: "louie-chill-nephew",
             family: [
                 Support,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 149",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::support_representatives_add_strength_to_another_character_on_quest"],
         ),
         CoverageEntry(
             id: "lucky-dime",
@@ -902,10 +902,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 112",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played"],
         ),
         CoverageEntry(
             id: "magic-broom-dancing-duster",
@@ -952,10 +952,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 048",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "magica-de-spell-the-midas-touch",
@@ -982,10 +982,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 150",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::maid_marian_softens_a_chosen_character_when_played"],
         ),
         CoverageEntry(
             id: "maleficent-mistress-of-all-evil",
@@ -1062,20 +1062,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 202",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::mauis_place_of_exile_grants_resist_while_here"],
         ),
         CoverageEntry(
             id: "mcduck-manor-scrooges-mansion",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 169",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "mickey-mouse-stalwart-explorer",
@@ -1102,10 +1102,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 079",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "milo-thatch-king-of-atlantis",
@@ -1122,27 +1122,27 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 115",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location"],
         ),
         CoverageEntry(
             id: "minnie-mouse-funky-spelunker",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 183",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location"],
         ),
         CoverageEntry(
             id: "minnie-mouse-musical-artist",
             family: [
                 Singer,
             ],
-            status: Encoded,
+            status: Pending,
             reference: "SET3 009",
             interpretation: None,
             tests: [],
@@ -1152,10 +1152,10 @@ CoverageMatrix(
             family: [
                 Singer,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 010",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords"],
         ),
         CoverageEntry(
             id: "moana-born-leader",
@@ -1172,10 +1172,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 117",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::evasive_representatives_challenge_evasive_defenders"],
         ),
         CoverageEntry(
             id: "morph-space-goo",
@@ -1212,70 +1212,70 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 011",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "mufasa-champion-of-the-pride-lands",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 185",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary", "set_three_behavior::vanilla_character_representatives_challenge_exerted_defenders"],
         ),
         CoverageEntry(
             id: "nala-fierce-friend",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 186",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "nani-protective-sister",
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 012",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::bodyguard_representatives_gate_the_opposing_challenge"],
         ),
         CoverageEntry(
             id: "never-land-mermaid-lagoon",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 032",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "nottingham-prince-johns-castle",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 203",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters"],
         ),
         CoverageEntry(
             id: "nutsy-vulture-henchman",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 118",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "olympus-would-be-that-way",
@@ -1302,10 +1302,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 013",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "patch-intimidating-pup",
@@ -1392,10 +1392,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 152",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "pongo-determined-father",
@@ -1422,10 +1422,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 121",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::prince_eric_banishes_a_chosen_character_when_banished"],
         ),
         CoverageEntry(
             id: "prince-john-phony-king",
@@ -1452,10 +1452,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 187",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::pyros_lava_titan_readies_a_chosen_character_after_a_banishing_challenge"],
         ),
         CoverageEntry(
             id: "queen-of-hearts-wonderland-empress",
@@ -1532,30 +1532,30 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 189",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "robin-hood-champion-of-sherwood",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 190, 221",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::robin_hood_champion_of_sherwood_gains_lore_after_a_banishing_challenge"],
         ),
         CoverageEntry(
             id: "robin-hood-daydreamer",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 084",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "robins-bow",
@@ -1572,10 +1572,10 @@ CoverageMatrix(
             family: [
                 Support,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 021",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::support_representatives_add_strength_to_another_character_on_quest"],
         ),
         CoverageEntry(
             id: "rufus-orphanage-cat",
@@ -1672,30 +1672,30 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 123",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "sir-hiss-aggravating-asp",
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 086",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::evasive_representatives_challenge_evasive_defenders"],
         ),
         CoverageEntry(
             id: "skippy-energetic-rabbit",
             family: [
                 Ward,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 087",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords"],
         ),
         CoverageEntry(
             id: "slightly-lost-boy",
@@ -1712,10 +1712,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 088",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "starlight-vial",
@@ -1732,20 +1732,20 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 089",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::stitch_covert_agent_gains_ward_while_at_a_location"],
         ),
         CoverageEntry(
             id: "stitch-little-rocket",
             family: [
                 Rush,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 125",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords", "set_three_behavior::rush_representatives_challenge_the_turn_they_are_played"],
         ),
         CoverageEntry(
             id: "stratos-tornado-titan",
@@ -1762,10 +1762,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 096",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::strike_a_good_match_draws_then_discards"],
         ),
         CoverageEntry(
             id: "sumerian-talisman",
@@ -1782,10 +1782,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 194",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::thaddeus_quests_for_damage_only_while_at_a_location"],
         ),
         CoverageEntry(
             id: "the-bare-necessities",
@@ -1822,10 +1822,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 056",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "the-lamp",
@@ -1842,10 +1842,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 057",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary", "set_three_behavior::vanilla_character_representatives_challenge_exerted_defenders"],
         ),
         CoverageEntry(
             id: "the-queen-mirror-seeker",
@@ -1892,10 +1892,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 034",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::tianas_palace_protects_characters_here_from_challenges"],
         ),
         CoverageEntry(
             id: "tinker-bell-generous-fairy",
@@ -1992,10 +1992,10 @@ CoverageMatrix(
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 127",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary"],
         ),
         CoverageEntry(
             id: "wendy-darling-authority-on-peter-pan",
@@ -2003,20 +2003,20 @@ CoverageMatrix(
                 Ward,
                 Support,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 158",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::keyword_representatives_carry_their_keywords"],
         ),
         CoverageEntry(
             id: "wendy-darling-talented-sailor",
             family: [
                 Vanilla,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 023",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary", "set_three_behavior::vanilla_character_representatives_challenge_exerted_defenders"],
         ),
         CoverageEntry(
             id: "wildcat-mechanic",
@@ -2043,10 +2043,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 093",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::zazu_gains_lore_while_at_a_location"],
         ),
     ],
 )
