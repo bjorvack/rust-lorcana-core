@@ -177,7 +177,7 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
             optional_clauses += 1;
         }
         let matched = clause_effect(&clause, selections, strict)
-            .or_else(|| and_split_player_clauses(&clause, &mut selections));
+            .or_else(|| and_split_player_clauses(&clause));
         let Some(clause_steps) = matched else {
             if strict {
                 return None;
@@ -215,7 +215,7 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
 /// effects (no selections): the corpus's "you gain 2 lore and each opponent
 /// loses 2 lore" shape. Object-level halves keep the whole-clause path so
 /// selection bookkeeping stays simple.
-fn and_split_player_clauses(clause: &str, selections: &mut usize) -> Option<Vec<EffectExpr>> {
+fn and_split_player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
     let position = find_word_ci(clause, " and ")?;
     let (left, right) = (&clause[..position], clause[position + " and ".len()..].trim_start());
     let left_steps = player_clauses(left.trim(), true)?;
@@ -227,7 +227,6 @@ fn and_split_player_clauses(clause: &str, selections: &mut usize) -> Option<Vec<
     {
         return None;
     }
-    let _ = &mut *selections;
     Some(left_steps.into_iter().chain(right_steps).collect())
 }
 
@@ -259,23 +258,15 @@ fn inline_single_selection(steps: Vec<EffectExpr>) -> Vec<EffectExpr> {
         |target: &ObjectRef| matches!(target, ObjectRef::Binding(name) if name == bind);
     let referenced_target = |target: &ObjectTarget| matches!(target, ObjectTarget::Referenced(reference) if referenced(reference));
     let inlined = match second {
-        EffectExpr::ApplyModifier { target, .. } if referenced(target) => {
-            let EffectExpr::ApplyModifier {
-                target: _,
-                characteristic,
-                amount,
-                operation,
-                duration,
-            } = second.clone()
-            else {
-                unreachable!("variant matched above")
-            };
+        EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration }
+            if referenced(target) =>
+        {
             Some(EffectExpr::ApplyModifier {
                 target: ObjectRef::Select(selection.clone()),
-                characteristic,
-                amount,
-                operation,
-                duration,
+                characteristic: *characteristic,
+                amount: amount.clone(),
+                operation: *operation,
+                duration: duration.clone(),
             })
         }
         EffectExpr::DealDamage { target, amount, source, bind } if referenced_target(target) => {
