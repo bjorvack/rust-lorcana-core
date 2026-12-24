@@ -18,7 +18,7 @@ use lorcana_core::expression::{
     KeywordKind, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter, NameMatchMode,
     ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayerRef, PrintedCostFilter, Quantity,
     ReferenceExpr, RevealSource, SelectionVisibility, StatFilter, StateFilter, StaticAbility,
-    StaticModifier, StaticTarget, ValueExpr, ValueTiming, Zone,
+    StaticModifier, StaticTarget, UnencodedAbilityKind, ValueExpr, ValueTiming, Zone,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, Classification};
 
@@ -83,7 +83,7 @@ fn suggestions(definition: &CardDefinition) -> Vec<Suggestion> {
             drafts.push(Suggestion {
                 source: format!("ability {name} (declared kind: {kind:?})"),
                 text: braced_symbols(text),
-                clause: ability_clause(name, text),
+                clause: ability_clause(name, *kind, text),
             });
         }
     }
@@ -99,15 +99,20 @@ fn suggestions(definition: &CardDefinition) -> Vec<Suggestion> {
     drafts
 }
 
-/// The suggested ability for an `AbilityExpr::Unencoded` placeholder. A
-/// wording that parses as a static modifier drafts a static ability; the
-/// declared kind is named in the report so a triggered or activated
-/// placeholder's mismatch stays visible and the human adapts it. Otherwise
-/// the effect patterns run: an effect wording is inferable from the printed
-/// text even when the trigger or activation cost is not, so the parsed
-/// effect clauses arrive unwrapped for the human to place inside the
-/// declared kind.
-fn ability_clause(name: &str, text: &str) -> Option<SuggestedClause> {
+/// The suggested ability for an `AbilityExpr::Unencoded` placeholder. An
+/// exact template match (trigger prefix plus fully matching effect, or a
+/// complete static) comes first: it is the shape the applier writes and the
+/// oracle pins. Otherwise a wording that parses as a static modifier drafts
+/// a static ability; the declared kind is named in the report so a triggered
+/// or activated placeholder's mismatch stays visible and the human adapts
+/// it. Otherwise the effect patterns run: an effect wording is inferable
+/// from the printed text even when the trigger or activation cost is not, so
+/// the parsed effect clauses arrive unwrapped for the human to place inside
+/// the declared kind.
+fn ability_clause(name: &str, kind: UnencodedAbilityKind, text: &str) -> Option<SuggestedClause> {
+    if let Some(ability) = crate::draft_templates::exact_ability(name, kind, text) {
+        return Some(SuggestedClause::Ability(ability));
+    }
     if let Some(modifier) = static_modifier(text) {
         return Some(SuggestedClause::Ability(AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
@@ -139,19 +144,180 @@ pub(crate) fn braced_symbols(text: &str) -> String {
 /// whose wording matches a pattern composes, in printed order, into one
 /// suggestion.
 fn effect_clause(text: &str) -> Option<SuggestedClause> {
+    let steps = compose_effect(text, false)?;
+    match steps.len() {
+        0 => None,
+        1 => steps.into_iter().last().map(SuggestedClause::Effect),
+        _ => Some(SuggestedClause::Effect(EffectExpr::Sequence(steps))),
+    }
+}
+
+/// The composed steps for a printed effect text. `strict` is the applier's
+/// mode: every non-reminder clause must match, and conditional clauses
+/// refuse. Both modes share the shape rules the committed corpus pins:
+/// single-clause object effects target an inline selection (no binding
+/// step), a wholly optional wording wraps in `Optional`, and "X and Y"
+/// splits when both halves are player-level effects.
+pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>> {
     let mut steps = Vec::new();
     let mut selections = 0usize;
+    let mut optional_clauses = 0usize;
+    let mut total_clauses = 0usize;
     for clause in clauses(text) {
-        let Some(clause_steps) = clause_effect(&clause, selections) else { continue };
+        if is_reminder_clause(&clause) {
+            continue;
+        }
+        total_clauses += 1;
+        if strict && strip_ci(clause.trim_start(), "if ").is_some() {
+            // Conditional effects read their condition through bindings and
+            // intervening timing no template synthesizes.
+            return None;
+        }
+        if starts_with_you_may(&clause) {
+            optional_clauses += 1;
+        }
+        let matched = clause_effect(&clause, selections, strict)
+            .or_else(|| and_split_player_clauses(&clause, &mut selections));
+        let Some(clause_steps) = matched else {
+            if strict {
+                return None;
+            }
+            continue;
+        };
         if matches!(clause_steps.first(), Some(EffectExpr::Select { .. })) {
             selections += 1;
         }
         steps.extend(clause_steps);
     }
-    match steps.len() {
-        0 => None,
-        1 => steps.pop().map(SuggestedClause::Effect),
-        _ => Some(SuggestedClause::Effect(EffectExpr::Sequence(steps))),
+    if steps.is_empty() {
+        return None;
+    }
+    if strict && optional_clauses > 0 && optional_clauses != total_clauses {
+        // An optional clause beside mandatory ones reads its outcome
+        // through bindings no template synthesizes.
+        return None;
+    }
+    // The suggestion path keeps partial compositions visible: an optional
+    // clause beside unmatched ones wraps nothing.
+    let wrapping = optional_clauses > 0 && optional_clauses == total_clauses;
+    let mut steps = inline_single_selection(steps);
+    if wrapping {
+        let effect = match steps.len() {
+            1 => steps.remove(0),
+            _ => EffectExpr::Sequence(steps),
+        };
+        steps = vec![EffectExpr::Optional { effect: Box::new(effect), bind_outcome: None }];
+    }
+    Some(steps)
+}
+
+/// The steps of a "X and Y" clause whose halves are both player-level
+/// effects (no selections): the corpus's "you gain 2 lore and each opponent
+/// loses 2 lore" shape. Object-level halves keep the whole-clause path so
+/// selection bookkeeping stays simple.
+fn and_split_player_clauses(clause: &str, selections: &mut usize) -> Option<Vec<EffectExpr>> {
+    let position = find_word_ci(clause, " and ")?;
+    let (left, right) = (&clause[..position], clause[position + " and ".len()..].trim_start());
+    let left_steps = player_clauses(left.trim(), true)?;
+    let right_steps = player_clauses(right, true)?;
+    if left_steps
+        .iter()
+        .chain(right_steps.iter())
+        .any(|step| matches!(step, EffectExpr::Select { .. }))
+    {
+        return None;
+    }
+    let _ = &mut *selections;
+    Some(left_steps.into_iter().chain(right_steps).collect())
+}
+
+/// The offset of a word-bounded case-insensitive needle.
+fn find_word_ci(haystack: &str, needle: &str) -> Option<usize> {
+    let mut offset = 0;
+    while let Some(position) = find_ci(&haystack[offset..], needle) {
+        let absolute = offset + position;
+        let before_ok =
+            absolute == 0 || !haystack[..absolute].ends_with(|ch: char| ch.is_ascii_alphanumeric());
+        let after = absolute + needle.len();
+        let after_ok = after == haystack.len()
+            || !haystack[after..].starts_with(|ch: char| ch.is_ascii_alphanumeric());
+        if before_ok && after_ok {
+            return Some(absolute);
+        }
+        offset = absolute + 1;
+    }
+    None
+}
+
+/// A two-step `Select` + single-effect composition collapses into the
+/// effect targeting an inline selection: the committed corpus's shape for
+/// one-shot object effects. Multi-clause effects keep explicit bindings.
+fn inline_single_selection(steps: Vec<EffectExpr>) -> Vec<EffectExpr> {
+    let [first, second] = steps.as_slice() else { return steps };
+    let EffectExpr::Select { selection, bind } = first else { return steps.clone() };
+    let referenced =
+        |target: &ObjectRef| matches!(target, ObjectRef::Binding(name) if name == bind);
+    let referenced_target = |target: &ObjectTarget| matches!(target, ObjectTarget::Referenced(reference) if referenced(reference));
+    let inlined = match second {
+        EffectExpr::ApplyModifier { target, .. } if referenced(target) => {
+            let EffectExpr::ApplyModifier {
+                target: _,
+                characteristic,
+                amount,
+                operation,
+                duration,
+            } = second.clone()
+            else {
+                unreachable!("variant matched above")
+            };
+            Some(EffectExpr::ApplyModifier {
+                target: ObjectRef::Select(selection.clone()),
+                characteristic,
+                amount,
+                operation,
+                duration,
+            })
+        }
+        EffectExpr::DealDamage { target, amount, source, bind } if referenced_target(target) => {
+            Some(EffectExpr::DealDamage {
+                target: ObjectTarget::Select(selection.clone()),
+                amount: amount.clone(),
+                source: source.clone(),
+                bind: bind.clone(),
+            })
+        }
+        EffectExpr::RemoveDamage { target, amount, bind } if referenced_target(target) => {
+            Some(EffectExpr::RemoveDamage {
+                target: ObjectTarget::Select(selection.clone()),
+                amount: amount.clone(),
+                bind: bind.clone(),
+            })
+        }
+        EffectExpr::Banish { target, bind } if referenced_target(target) => {
+            Some(EffectExpr::Banish {
+                target: ObjectTarget::Select(selection.clone()),
+                bind: bind.clone(),
+            })
+        }
+        EffectExpr::Exert { target, bind } if referenced(target) => Some(EffectExpr::Exert {
+            target: ObjectRef::Select(selection.clone()),
+            bind: bind.clone(),
+        }),
+        EffectExpr::Ready { target } if referenced(target) => {
+            Some(EffectExpr::Ready { target: ObjectRef::Select(selection.clone()) })
+        }
+        EffectExpr::GrantKeyword { target, keyword, duration } if referenced(target) => {
+            Some(EffectExpr::GrantKeyword {
+                target: ObjectRef::Select(selection.clone()),
+                keyword: keyword.clone(),
+                duration: duration.clone(),
+            })
+        }
+        _ => None,
+    };
+    match inlined {
+        Some(effect) => vec![effect],
+        None => steps,
     }
 }
 
@@ -161,7 +327,7 @@ fn effect_clause(text: &str) -> Option<SuggestedClause> {
 /// whitespace-collapsed because the research sources wrap lines mid-wording,
 /// and parenthetical reminders become their own clauses that simply match
 /// nothing.
-fn clauses(text: &str) -> Vec<String> {
+pub(crate) fn clauses(text: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut rest = text;
     while let Some(position) = find_ci(rest, ", then") {
@@ -203,18 +369,61 @@ fn push_clause(out: &mut Vec<String>, clause: &str) {
     }
 }
 
-/// One clause's suggested steps: player-level effects stand alone; effects
-/// on game objects select first and reference the binding, because inline
+/// One clause's suggested steps: player-level effects stand alone; the
+/// source's own modifiers target the source directly; effects on game
+/// objects select first and reference the binding, because inline
 /// selections inside damage effects do not resolve yet. `selection_index`
 /// numbers the selections already composed, so a second object clause binds
 /// a distinct name instead of overwriting the first.
-fn clause_effect(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr>> {
-    player_clauses(clause).or_else(|| object_clauses(clause, selection_index))
+pub(crate) fn clause_effect(
+    clause: &str,
+    selection_index: usize,
+    strict: bool,
+) -> Option<Vec<EffectExpr>> {
+    player_clauses(clause, strict)
+        .or_else(|| self_modifier_clause(clause))
+        .or_else(|| object_clauses(clause, selection_index))
+}
+
+/// The self-modifier clause: `this character gets ±N <symbol>` or `this
+/// character gains <keyword>` — the source itself is the target, so no
+/// selection is composed (the corpus's Donald Duck – Sleepwalker and Minnie
+/// Mouse – Wide-Eyed Diver shape).
+fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
+    let after_subject = strip_any_word(
+        clause.trim_start(),
+        &["this character", "this location", "he", "she", "it"],
+    )?
+    .trim_start()
+    .to_owned();
+    let after_verb =
+        strip_any_word(&after_subject, &["gets", "get", "gains", "gain"])?.trim_start().to_owned();
+    if let Some((amount, characteristic, operation, remainder)) = signed_stat(&after_verb) {
+        if find_ci(remainder, "for each").is_some() {
+            return None;
+        }
+        return Some(vec![EffectExpr::ApplyModifier {
+            target: ObjectRef::ThisCard,
+            characteristic,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(amount))),
+            operation,
+            duration: duration_for(clause),
+        }]);
+    }
+    let (keyword, remainder) = keyword_at_with_rest(&after_verb)?;
+    if !remainder.trim().is_empty() && find_ci(remainder, "while").is_none() {
+        return None;
+    }
+    Some(vec![EffectExpr::GrantKeyword {
+        target: ObjectRef::ThisCard,
+        keyword,
+        duration: duration_for(clause),
+    }])
 }
 
 /// The player-level clauses: effects that need no game-object selection.
 #[allow(clippy::too_many_lines)] // one arm per pattern family, all alike
-fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
+fn player_clauses(clause: &str, strict: bool) -> Option<Vec<EffectExpr>> {
     if let Some(amount) = gain_lore_fixed(clause) {
         return Some(vec![EffectExpr::GainLore {
             player: PlayerRef::You,
@@ -269,7 +478,7 @@ fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
             bind: BindingId::new(LOOKED).ok()?,
         }]);
     }
-    if let Some(keyword) = your_characters_keyword(clause) {
+    if let Some((keyword, duration)) = your_characters_keyword(clause) {
         return Some(vec![EffectExpr::GrantKeyword {
             target: ObjectRef::Select(Box::new(CardSelection {
                 query: all_your_characters_query(),
@@ -279,10 +488,10 @@ fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
                 distinct_by: Distinctness::default(),
             })),
             keyword,
-            duration: duration_for(clause),
+            duration,
         }]);
     }
-    return_pattern(clause).map(|effect| vec![effect])
+    return_pattern(clause, strict).map(|effect| vec![effect])
 }
 
 /// The per-opponent discard the corpus's Sudden Chill carries: each
@@ -354,6 +563,7 @@ fn controller_hand_discard(count: u32) -> EffectExpr {
 fn object_clauses(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr>> {
     let bind = bind_name(selection_index)?;
     if let Some((chosen, amount, characteristic, operation)) = chosen_stat_pattern(clause) {
+        let _ = &chosen;
         return Some(vec![
             select_step(chosen, &bind),
             EffectExpr::ApplyModifier {
@@ -697,7 +907,7 @@ fn less_or_more(text: &str) -> Option<(ComparisonOp, &str)> {
 
 /// The registered classification at the text's start, trying the two-word
 /// form ("Seven Dwarfs") before the single word.
-fn classification_at(text: &str) -> Option<(Classification, &str)> {
+pub(crate) fn classification_at(text: &str) -> Option<(Classification, &str)> {
     let mut words = text.splitn(3, ' ');
     let first = words.next().unwrap_or_default();
     let second = words.next();
@@ -754,9 +964,7 @@ fn chosen_stat_pattern(
     let trimmed = rest.trim_start();
     if let Some(after_verb) = strip_any_word(trimmed, &["gets", "get", "gives", "give"]) {
         let (amount, characteristic, operation, remainder) = signed_stat(after_verb)?;
-        if find_ci(remainder, "for each").is_some() {
-            return None;
-        }
+        stat_tail(remainder)?;
         return Some((chosen, amount, characteristic, operation));
     }
     let before_end = before.trim_end();
@@ -764,15 +972,36 @@ fn chosen_stat_pattern(
         return None;
     }
     let (amount, characteristic, operation, remainder) = signed_stat(trimmed)?;
+    stat_tail(remainder)?;
+    Some((chosen, amount, characteristic, operation))
+}
+
+/// The tail a chosen-object stat wording may carry after its amount: a
+/// duration phrase or nothing. Anything else — a second clause, a counted
+/// amount — refuses instead of being silently dropped.
+fn stat_tail(remainder: &str) -> Option<()> {
     if find_ci(remainder, "for each").is_some() {
         return None;
     }
-    Some((chosen, amount, characteristic, operation))
+    let remainder = remainder.trim();
+    for phrase in ["this turn", "until the start of your next turn", "during their next turn"] {
+        if let Some(rest) = strip_ci(remainder, phrase) {
+            if rest.trim().is_empty() {
+                return Some(());
+            }
+        }
+    }
+    if remainder.is_empty() {
+        return Some(());
+    }
+    None
 }
 
 /// The signed stat amount a `±N <symbol>` tail carries, returned with the
 /// text after the symbol.
-fn signed_stat(text: &str) -> Option<(i32, ModifierCharacteristic, ModifierOperation, &str)> {
+pub(crate) fn signed_stat(
+    text: &str,
+) -> Option<(i32, ModifierCharacteristic, ModifierOperation, &str)> {
     let signed = text.trim_start();
     let operation =
         if signed.starts_with('-') { ModifierOperation::Subtract } else { ModifierOperation::Add };
@@ -818,21 +1047,37 @@ fn keyword_pattern(text: &str) -> Option<Keyword> {
 /// The keyword a `gains ...` tail names. Challenger and Resist require
 /// their printed `+N` value, so an unparsed bonus never suggests a
 /// zero-valued keyword.
-fn keyword_at(after_gains: &str) -> Option<Keyword> {
+pub(crate) fn keyword_at(after_gains: &str) -> Option<Keyword> {
+    keyword_at_with_rest(after_gains).map(|(keyword, _)| keyword)
+}
+
+/// The keyword a `gains ...` tail names, with the text after it: a valued
+/// keyword consumes its printed `+N` bonus.
+pub(crate) fn keyword_at_with_rest(after_gains: &str) -> Option<(Keyword, &str)> {
     let word_end =
         after_gains.find(|ch: char| !ch.is_ascii_alphabetic()).unwrap_or(after_gains.len());
     let word = after_gains[..word_end].to_ascii_lowercase();
-    match word.as_str() {
-        "rush" => Some(Keyword::Rush),
-        "evasive" => Some(Keyword::Evasive),
-        "ward" => Some(Keyword::Ward),
-        "bodyguard" => Some(Keyword::Bodyguard),
-        "reckless" => Some(Keyword::Reckless),
-        "support" => Some(Keyword::Support),
-        "challenger" => challenger_bonus(&after_gains[word_end..]),
-        "resist" => resist_bonus(&after_gains[word_end..]),
-        _ => None,
-    }
+    let rest = &after_gains[word_end..];
+    let keyword = match word.as_str() {
+        "rush" => Keyword::Rush,
+        "evasive" => Keyword::Evasive,
+        "ward" => Keyword::Ward,
+        "bodyguard" => Keyword::Bodyguard,
+        "reckless" => Keyword::Reckless,
+        "support" => Keyword::Support,
+        "challenger" => challenger_bonus(rest)?,
+        "resist" => resist_bonus(rest)?,
+        _ => return None,
+    };
+    let rest = match keyword {
+        Keyword::Challenger(_) | Keyword::Resist(_) => {
+            let digits = rest.trim_start().strip_prefix('+')?;
+            let digits_end = digits.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(digits.len());
+            &digits[digits_end..]
+        }
+        _ => rest,
+    };
+    Some((keyword, rest))
 }
 
 /// Challenger's printed `+N` bonus; a Challenger grant only suggests with
@@ -857,10 +1102,10 @@ fn resist_bonus(rest: &str) -> Option<Keyword> {
     }
 }
 
-/// The `+N` a keyword grant's tail carries.
+/// The `+N` a keyword grant's tail carries; the number may end the clause.
 fn valued_keyword_bonus(rest: &str) -> Option<i32> {
     let digits = rest.trim_start().strip_prefix('+')?;
-    let digits_end = digits.find(|ch: char| !ch.is_ascii_digit())?;
+    let digits_end = digits.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(digits.len());
     if digits_end == 0 {
         return None;
     }
@@ -869,16 +1114,32 @@ fn valued_keyword_bonus(rest: &str) -> Option<i32> {
 
 /// The `your characters gain <keyword>` wording: a grant to all of the
 /// controller's characters at once, targeted through an inline selection.
-/// "Your other characters" refuses — the exclusion is not parsed here.
-fn your_characters_keyword(text: &str) -> Option<Keyword> {
+/// The keyword tail must end the clause or state a duration — a second
+/// keyword or a quoted granted ability ("gain X and Y") has no effect-level
+/// template and refuses. "Your other characters" refuses — the exclusion is
+/// not parsed here.
+fn your_characters_keyword(text: &str) -> Option<(Keyword, Duration)> {
     let after_subject = strip_any_word(text.trim_start(), &["your characters"])?.trim_start();
     let after_gain = strip_any_word(after_subject, &["gains", "gain"])?.trim_start();
-    keyword_at(after_gain)
+    let (keyword, remainder) = keyword_at_with_rest(after_gain)?;
+    let remainder = remainder.trim();
+    let duration = if remainder.is_empty() {
+        Duration::IndefiniteWhileSourceInPlay
+    } else if strip_ci(remainder, "this turn").is_some_and(|rest| rest.trim().is_empty()) {
+        Duration::ThisTurn
+    } else if strip_ci(remainder, "until the start of your next turn")
+        .is_some_and(|rest| rest.trim().is_empty())
+    {
+        Duration::UntilStartOfNextTurn(PlayerRef::You)
+    } else {
+        return None;
+    };
+    Some((keyword, duration))
 }
 
 /// The all-characters query a `your characters` grant targets, which
 /// serializes as the corpus's `YourCharacter` named selector.
-fn all_your_characters_query() -> CardQuery {
+pub(crate) fn all_your_characters_query() -> CardQuery {
     CardQuery {
         zone: Zone::Play,
         owner: PlayerRef::You,
@@ -924,6 +1185,9 @@ fn gain_lore_fixed(text: &str) -> Option<i32> {
     if find_ci(text, " to gain ").is_some() {
         return None;
     }
+    if starts_with_for_each(text) {
+        return None;
+    }
     let after_gain = after_any_word(text, &["gain "])?;
     let digits_end = after_gain.find(|ch: char| !ch.is_ascii_digit())?;
     if digits_end == 0 {
@@ -938,6 +1202,11 @@ fn gain_lore_fixed(text: &str) -> Option<i32> {
         return None;
     }
     Some(amount)
+}
+
+/// Whether the clause opens with a counted quantifier.
+fn starts_with_for_each(text: &str) -> bool {
+    strip_ci(text.trim_start(), "for each").is_some()
 }
 
 /// The counted lore gain a `gain 1 lore for each <description>` clause
@@ -1098,6 +1367,11 @@ fn draw_pattern(text: &str) -> Option<i32> {
     if find_ci(text, " to draw ").is_some() {
         return None;
     }
+    // A counted quantifier ("for each character you have here, you may draw
+    // a card") is not a fixed draw; the count has no template.
+    if starts_with_for_each(text) {
+        return None;
+    }
     let position = find_ci(text, "draw ")?;
     // The verb must stand alone: "draws a card" carries no "draw " needle.
     if position != 0 && !text[..position].ends_with(' ') {
@@ -1140,12 +1414,14 @@ fn card_count(text: &str) -> Option<u32> {
 
 /// The lose-lore pattern: `each opponent loses `n` lore`, resolved once per
 /// opponent because a bare opponent reference only ever reaches the first.
+/// The wording must open the clause, so a compound clause never drops its
+/// first half.
 fn lose_lore_pattern(text: &str) -> Option<i32> {
-    let position = find_ci(text, " loses ")?;
-    let after = &text[position + " loses ".len()..];
-    if !ends_with_word_ci(text[..position].trim_end(), "each opponent") {
-        return None;
-    }
+    let text = text.trim_start();
+    // "each opponent" must open the clause: a compound clause ("you gain 2
+    // lore and each opponent loses 2 lore") drops its first half here, which
+    // the and-split path handles instead.
+    let after = strip_ci(text, "each opponent loses ")?.trim_start();
     let digits_end = after.find(|ch: char| !ch.is_ascii_digit())?;
     if digits_end == 0 {
         return None;
@@ -1235,7 +1511,7 @@ fn top_of_deck(text: &str) -> Option<(u32, &str)> {
 /// carrying card, and `return [a] <kind> card [named N] [with K] from your
 /// discard` reads the discard pile (Do It Again, Part of Your World). A
 /// purpose clause ("... to return ...") prices another effect and refuses.
-fn return_pattern(text: &str) -> Option<EffectExpr> {
+fn return_pattern(text: &str, strict: bool) -> Option<EffectExpr> {
     if find_ci(text, " to return ").is_some() {
         return None;
     }
@@ -1275,6 +1551,12 @@ fn return_pattern(text: &str) -> Option<EffectExpr> {
             enter_exerted: false,
             bind: None,
         });
+    }
+    // The discard-to-hand return's destination owner is spelled two ways in
+    // the committed corpus (CardOwner in set 1, EffectController in set 2);
+    // the applier never guesses between them.
+    if strict {
+        return None;
     }
     discard_return(after_return)
 }
@@ -1366,13 +1648,16 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
 
 /// The duration a suggestion gets: turn-scoped when the wording says
 /// "this turn", until the start of the controller's next turn for that
-/// printed duration, and continuous while the source stays in play
+/// printed duration, the affected object's controller's next turn for
+/// "during their next turn", and continuous while the source stays in play
 /// otherwise.
 fn duration_for(text: &str) -> Duration {
     if find_ci(text, "this turn").is_some() {
         Duration::ThisTurn
     } else if find_ci(text, "until the start of your next turn").is_some() {
         Duration::UntilStartOfNextTurn(PlayerRef::You)
+    } else if find_ci(text, "during their next turn").is_some() {
+        Duration::DuringNextTurnOfTargetController
     } else {
         Duration::IndefiniteWhileSourceInPlay
     }
@@ -1384,7 +1669,7 @@ fn duration_for(text: &str) -> Duration {
 
 /// The first offset where `needle` occurs, comparing ASCII letters
 /// case-insensitively.
-fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
+pub(crate) fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
     if needle.is_empty() || needle.len() > haystack.len() {
         return None;
     }
@@ -1403,7 +1688,7 @@ fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
 }
 
 /// The text with a case-insensitive `prefix` removed, if it starts there.
-fn strip_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+pub(crate) fn strip_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     if text.len() < prefix.len() {
         return None;
     }
@@ -1418,13 +1703,38 @@ fn strip_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
 /// The text with a case-insensitive whole `word` removed, if it starts
 /// there: the remainder must be empty or start with a space, so
 /// "characters" never matches the "character" token.
-fn strip_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+pub(crate) fn strip_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     let after = strip_ci(text, word)?;
     if after.is_empty() || after.starts_with(' ') {
         Some(after)
     } else {
         None
     }
+}
+
+/// The text with a case-insensitive whole `word` removed from its start,
+/// accepting a following space, comma, or end of text: trigger prefixes end
+/// at their comma boundary, so "whenever you play a song, ..." strips the
+/// kind word before the comma.
+pub(crate) fn strip_prefix_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    let after = strip_ci(text, word)?;
+    if after.is_empty() || after.starts_with([' ', ',']) {
+        Some(after)
+    } else {
+        None
+    }
+}
+
+/// Whether a clause is a fully parenthetical reminder, which both paths
+/// ignore: the engine generates reminder text from typed data.
+pub(crate) fn is_reminder_clause(clause: &str) -> bool {
+    let trimmed = clause.trim();
+    trimmed.starts_with('(') && trimmed.ends_with(')')
+}
+
+/// Whether a clause opens with the printed optional marker.
+pub(crate) fn starts_with_you_may(clause: &str) -> bool {
+    strip_word(clause.trim_start(), "you may").is_some()
 }
 
 /// The first of `words` whose whole word starts the text, trimmed.
@@ -1436,7 +1746,7 @@ fn strip_any_word<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
 /// including its trailing space), at the start of the text or after a
 /// space, so mid-word matches such as "targets" or "forgets" never fire.
 /// Listing both inflections covers plural subjects ("gains"/"gain").
-fn after_any_word<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
+pub(crate) fn after_any_word<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
     words.iter().find_map(|word| {
         if let Some(rest) = strip_ci(text, word) {
             return Some(rest);
@@ -1449,7 +1759,7 @@ fn after_any_word<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
 
 /// The text with a case-insensitive ASCII `suffix` removed, if it ends
 /// there.
-fn strip_suffix_ci<'a>(text: &'a str, suffix: &str) -> Option<&'a str> {
+pub(crate) fn strip_suffix_ci<'a>(text: &'a str, suffix: &str) -> Option<&'a str> {
     let head_len = text.len().checked_sub(suffix.len())?;
     if !text.is_char_boundary(head_len) {
         return None;
@@ -1545,7 +1855,7 @@ mod tests {
 
     use lorcana_core::expression::UnencodedAbilityKind;
     use lorcana_core::expression::{
-        AmountSpec, BindingId, KindFilter, ObjectRef, ObjectTarget, PlayerRef, ValueTiming,
+        AmountSpec, KindFilter, ObjectRef, ObjectTarget, PlayerRef, ValueTiming,
     };
     use lorcana_core::schema::{CardKind, CardName, Ink, InkSet};
 
@@ -1603,6 +1913,40 @@ mod tests {
             exclude: None,
             at_location: None,
         }
+    }
+
+    /// The query target a "your other characters" static grants to: the
+    /// committed corpus's owner-scoped, source-excluded shape.
+    fn other_characters_target() -> StaticTarget {
+        StaticTarget::Query(Box::new(CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: Some(Box::new(ReferenceExpr::Source)),
+            at_location: None,
+        }))
+    }
+
+    /// The inline selection a one-shot object effect targets after the
+    /// Select+binding collapse.
+    fn inline_selection(kind: KindFilter) -> Box<CardSelection> {
+        Box::new(CardSelection {
+            query: chosen_query(kind),
+            quantity: Quantity::Exactly(1),
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        })
     }
 
     #[test]
@@ -1704,7 +2048,7 @@ mod tests {
             vec![ability_placeholder(
                 "TOUGH",
                 UnencodedAbilityKind::Static,
-                "Your other characters gain Resist +1 (Damage dealt to them is reduced by 1.)",
+                "Your other characters gain Resist +1. (Damage dealt to them is reduced by 1.)",
             )],
             vec![],
         );
@@ -1715,7 +2059,7 @@ mod tests {
         assert_eq!(
             ability.modifier,
             StaticModifier::GrantKeyword {
-                target: StaticTarget::Source,
+                target: other_characters_target(),
                 keyword: Keyword::Resist(1),
             }
         );
@@ -1750,7 +2094,7 @@ mod tests {
         assert_eq!(
             ability.modifier,
             StaticModifier::GrantKeyword {
-                target: StaticTarget::Source,
+                target: other_characters_target(),
                 keyword: Keyword::Support
             }
         );
@@ -1774,7 +2118,7 @@ mod tests {
         assert_eq!(
             ability.modifier,
             StaticModifier::Characteristic {
-                target: StaticTarget::Source,
+                target: other_characters_target(),
                 characteristic: ModifierCharacteristic::Strength,
                 operation: ModifierOperation::Add,
                 amount: Box::new(ValueExpr::Fixed(2)),
@@ -1808,26 +2152,13 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::ApplyModifier {
-                target: ObjectRef::Binding(chosen),
-                characteristic: ModifierCharacteristic::Lore,
-                amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(3))),
-                operation: ModifierOperation::Add,
-                duration: Duration::ThisTurn,
-            },
-        ]);
+        let expected = EffectExpr::ApplyModifier {
+            target: ObjectRef::Select(inline_selection(KindFilter::Character)),
+            characteristic: ModifierCharacteristic::Lore,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(3))),
+            operation: ModifierOperation::Add,
+            duration: Duration::ThisTurn,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -1835,15 +2166,15 @@ mod tests {
     fn a_chosen_damaged_stat_wording_narrows_the_selection() {
         let card = definition(
             vec![],
-            vec![effect_placeholder("Chosen damaged character gets +3 ¤ this turn.")],
+            vec![effect_placeholder("Chosen damaged character gets +3 \u{a4} this turn.")],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::ApplyModifier { target, .. })) =
+            &drafts[0].clause
+        else {
+            panic!("apply modifier expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectRef::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.state, Some(StateFilter::Damaged));
     }
 
@@ -1851,14 +2182,14 @@ mod tests {
     fn a_give_wording_suggests_a_chosen_modifier() {
         let card = definition(
             vec![],
-            vec![effect_placeholder("you may give chosen character -1 ¤ this turn")],
+            vec![effect_placeholder("you may give chosen character -1 \u{a4} this turn")],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
-        };
-        let Some(EffectExpr::ApplyModifier { characteristic, operation, .. }) = clauses.get(1)
+        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
         else {
+            panic!("optional modifier expected");
+        };
+        let EffectExpr::ApplyModifier { characteristic, operation, .. } = effect.as_ref() else {
             panic!("apply modifier expected");
         };
         assert_eq!(
@@ -1871,12 +2202,16 @@ mod tests {
     fn an_up_to_quantity_wording_suggests_an_up_to_selection() {
         let card = definition(
             vec![],
-            vec![effect_placeholder("Up to 2 chosen characters get -1 ¤ this turn. Draw a card.")],
+            vec![effect_placeholder(
+                "Up to 2 chosen characters get -1 \u{a4} this turn. Draw a card.",
+            )],
         );
         let drafts = suggestions(&card);
         let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
             panic!("sequence effect expected");
         };
+        // A multi-clause composition keeps its binding: two clauses select
+        // and act in printed order.
         let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
             panic!("select first expected");
         };
@@ -1895,24 +2230,11 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::GrantKeyword {
-                target: ObjectRef::Binding(chosen),
-                keyword: Keyword::Ward,
-                duration: Duration::ThisTurn,
-            },
-        ]);
+        let expected = EffectExpr::GrantKeyword {
+            target: ObjectRef::Select(inline_selection(KindFilter::Character)),
+            keyword: Keyword::Ward,
+            duration: Duration::ThisTurn,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -1925,12 +2247,13 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
-        };
-        let Some(EffectExpr::GrantKeyword { keyword, duration, .. }) = clauses.get(1) else {
+        let Some(SuggestedClause::Effect(EffectExpr::GrantKeyword { target, keyword, duration })) =
+            &drafts[0].clause
+        else {
             panic!("grant expected");
         };
+        let ObjectRef::Select(selection) = target else { panic!("inline selection expected") };
+        assert_eq!(selection.query.card_type, KindFilter::Character);
         assert_eq!(keyword, &Keyword::Resist(1));
         assert_eq!(duration, &Duration::UntilStartOfNextTurn(PlayerRef::You));
     }
@@ -1968,25 +2291,12 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::DealDamage {
-                target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(chosen))),
-                amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(1))),
-                source: None,
-                bind: None,
-            },
-        ]);
+        let expected = EffectExpr::DealDamage {
+            target: ObjectTarget::Select(inline_selection(KindFilter::Character)),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(1))),
+            source: None,
+            bind: None,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -1999,12 +2309,12 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::DealDamage { target, .. })) =
+            &drafts[0].clause
+        else {
+            panic!("deal expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.owner, PlayerRef::Opponent);
         assert_eq!(selection.query.state, Some(StateFilter::Damaged));
     }
@@ -2018,10 +2328,9 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
-        };
-        let Some(EffectExpr::DealDamage { amount, .. }) = clauses.get(1) else {
+        let Some(SuggestedClause::Effect(EffectExpr::DealDamage { amount, .. })) =
+            &drafts[0].clause
+        else {
             panic!("deal expected");
         };
         let AmountSpec::Exactly(value) = amount else {
@@ -2048,24 +2357,11 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::RemoveDamage {
-                target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(chosen))),
-                amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
-                bind: None,
-            },
-        ]);
+        let expected = EffectExpr::RemoveDamage {
+            target: ObjectTarget::Select(inline_selection(KindFilter::Character)),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+            bind: None,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -2078,12 +2374,12 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::RemoveDamage { target, .. })) =
+            &drafts[0].clause
+        else {
+            panic!("remove expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.owner, PlayerRef::You);
     }
 
@@ -2094,23 +2390,10 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::Banish {
-                target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(chosen))),
-                bind: None,
-            },
-        ]);
+        let expected = EffectExpr::Banish {
+            target: ObjectTarget::Select(inline_selection(KindFilter::Character)),
+            bind: None,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -2118,12 +2401,14 @@ mod tests {
     fn an_item_banish_wording_selects_items() {
         let card = definition(vec![], vec![effect_placeholder("you may banish chosen item")]);
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
+        else {
+            panic!("optional banish expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
+        let EffectExpr::Banish { target, .. } = effect.as_ref() else {
+            panic!("banish expected");
         };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.card_type, KindFilter::Item);
     }
 
@@ -2131,12 +2416,11 @@ mod tests {
     fn a_classification_banish_wording_parses_the_classification() {
         let card = definition(vec![], vec![effect_placeholder("Banish chosen Dragon character.")]);
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::Banish { target, .. })) = &drafts[0].clause
+        else {
+            panic!("banish expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         let Some(classifications) = &selection.query.classifications else {
             panic!("classification filter expected");
         };
@@ -2148,15 +2432,14 @@ mod tests {
     fn a_stat_qualifier_banish_wording_parses_the_strength_filter() {
         let card = definition(
             vec![],
-            vec![effect_placeholder("Banish chosen character with 5 ¤ or more.")],
+            vec![effect_placeholder("Banish chosen character with 5 \u{a4} or more.")],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::Banish { target, .. })) = &drafts[0].clause
+        else {
+            panic!("banish expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         let Some(stat) = &selection.query.stat else {
             panic!("strength filter expected");
         };
@@ -2169,12 +2452,11 @@ mod tests {
     fn a_state_narrowed_banish_wording_parses_the_state_filter() {
         let card = definition(vec![], vec![effect_placeholder("Banish chosen damaged character.")]);
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::Banish { target, .. })) = &drafts[0].clause
+        else {
+            panic!("banish expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.state, Some(StateFilter::Damaged));
     }
 
@@ -2185,20 +2467,10 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::Exert { target: ObjectRef::Binding(chosen), bind: None },
-        ]);
+        let expected = EffectExpr::Exert {
+            target: ObjectRef::Select(inline_selection(KindFilter::Character)),
+            bind: None,
+        };
         assert_eq!(effect, &expected);
     }
 
@@ -2207,16 +2479,15 @@ mod tests {
         let card = definition(
             vec![],
             vec![effect_placeholder(
-                "When you play this character, exert chosen opposing character with 3 ¤ or less.",
+                "When you play this character, exert chosen opposing character with 3 \u{a4} or less.",
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
+        let Some(SuggestedClause::Effect(EffectExpr::Exert { target, .. })) = &drafts[0].clause
+        else {
+            panic!("exert expected");
         };
-        let Some(EffectExpr::Select { selection, .. }) = clauses.first() else {
-            panic!("select first expected");
-        };
+        let ObjectRef::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.owner, PlayerRef::Opponent);
         let Some(stat) = &selection.query.stat else {
             panic!("strength filter expected");
@@ -2231,32 +2502,31 @@ mod tests {
         let Some(SuggestedClause::Effect(effect)) = &drafts[0].clause else {
             panic!("effect expected");
         };
-        let chosen = BindingId::new(CHOSEN).expect("valid binding");
-        let expected = EffectExpr::Sequence(vec![
-            EffectExpr::Select {
-                selection: Box::new(CardSelection {
-                    query: chosen_query(KindFilter::Character),
-                    quantity: Quantity::Exactly(1),
-                    chooser: Chooser::default(),
-                    visibility: SelectionVisibility::default(),
-                    distinct_by: Distinctness::default(),
-                }),
-                bind: chosen.clone(),
-            },
-            EffectExpr::Ready { target: ObjectRef::Binding(chosen) },
-        ]);
+        let expected = EffectExpr::Ready {
+            target: ObjectRef::Select(inline_selection(KindFilter::Character)),
+        };
         assert_eq!(effect, &expected);
     }
 
     #[test]
     fn a_draw_wording_suggests_a_player_draw() {
-        for (text, count) in [("Draw a card.", 1), ("Draw 2 cards.", 2), ("you may draw a card", 1)]
-        {
+        for (text, count, optional) in [
+            ("Draw a card.", 1, false),
+            ("Draw 2 cards.", 2, false),
+            ("you may draw a card", 1, true),
+        ] {
             let card = definition(vec![], vec![effect_placeholder(text)]);
             let drafts = suggestions(&card);
-            let Some(SuggestedClause::Effect(EffectExpr::Draw { player, count: value, .. })) =
-                &drafts[0].clause
-            else {
+            // A wholly optional wording wraps in Optional, the committed
+            // corpus's shape; a plain imperative does not.
+            let inner = match &drafts[0].clause {
+                Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) if optional => {
+                    Some(effect.as_ref())
+                }
+                Some(SuggestedClause::Effect(effect)) if !optional => Some(effect),
+                _ => None,
+            };
+            let Some(EffectExpr::Draw { player, count: value, .. }) = inner else {
                 panic!("draw expected for {text:?}");
             };
             assert_eq!(*player, PlayerRef::You);
@@ -2319,9 +2589,11 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::MoveCards { selection, .. })) =
-            &drafts[0].clause
+        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
         else {
+            panic!("optional move expected");
+        };
+        let EffectExpr::MoveCards { selection, .. } = effect.as_ref() else {
             panic!("move expected");
         };
         assert_eq!(selection.query.card_type, KindFilter::Any);
@@ -2573,8 +2845,9 @@ mod tests {
         let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
             panic!("sequence effect expected");
         };
-        // Each selection keeps its own binding name, so the second one
-        // cannot overwrite the first before its effect runs.
+        // Multi-clause compositions keep explicit bindings, and each
+        // selection gets its own name so the second cannot overwrite the
+        // first before its effect runs.
         let Some(EffectExpr::Select { bind: first, .. }) = clauses.first() else {
             panic!("first select expected");
         };
@@ -2677,13 +2950,16 @@ mod tests {
 
     #[test]
     fn a_snapshot_lore_symbol_stat_wording_suggests_the_modifier() {
-        let card =
-            definition(vec![], vec![effect_placeholder("chosen character gets +1 ◊ this turn")]);
+        let card = definition(
+            vec![],
+            vec![effect_placeholder("chosen character gets +1 \u{25ca} this turn")],
+        );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Sequence(clauses))) = &drafts[0].clause else {
-            panic!("sequence effect expected");
-        };
-        let Some(EffectExpr::ApplyModifier { characteristic, operation, .. }) = clauses.get(1)
+        let Some(SuggestedClause::Effect(EffectExpr::ApplyModifier {
+            characteristic,
+            operation,
+            ..
+        })) = &drafts[0].clause
         else {
             panic!("apply modifier expected");
         };
@@ -2763,9 +3039,9 @@ mod tests {
         let mut matched = 0usize;
         for card in &imported {
             for ability in &card.definition.abilities {
-                if let AbilityExpr::Unencoded { text, .. } = ability {
+                if let AbilityExpr::Unencoded { kind, text, .. } = ability {
                     total += 1;
-                    if ability_clause("X", text.as_str()).is_some() {
+                    if ability_clause("X", *kind, text.as_str()).is_some() {
                         matched += 1;
                     } else {
                         println!("unmatched ability text: {text}");
