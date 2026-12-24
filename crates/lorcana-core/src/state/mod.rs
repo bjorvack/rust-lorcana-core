@@ -1,7 +1,7 @@
 //! Deterministic runtime state for the Lorcana engine.
 //!
 //! This module owns identity generation, players, zones, stacks, modifiers,
-//! events, and the [`GameState`](crate::state::GameState) container.
+//! events, and the [`GameState`] container.
 
 mod context;
 mod eval;
