@@ -30,7 +30,9 @@ fn model_bytes() -> Vec<u8> {
         .expect("the committed trained weights are present")
 }
 
-/// The game definitions, loaded from the committed catalog.
+/// The game definitions, loaded from the committed catalog. The trained
+/// model's vocabulary covers Sets 1-2 only, so definitions beyond that
+/// (a later set imported with placeholders) are out of the agent's scope.
 fn definitions() -> BTreeMap<CardDefinitionId, CardDefinition> {
     let dir = repo_root().join("cards");
     let mut files = Vec::new();
@@ -41,11 +43,15 @@ fn definitions() -> BTreeMap<CardDefinitionId, CardDefinition> {
         }
     }
     files.sort();
+    let vocabulary: lorcana_encoding::CardVocabulary =
+        ron::from_str(VOCAB_RON).expect("vocabulary parses");
     let mut definitions = BTreeMap::new();
     for path in files {
         let file = lorcana_cards::loader::load_card_file(&path)
             .unwrap_or_else(|diagnostic| panic!("{}: {diagnostic}", path.display()));
-        definitions.insert(file.definition.id.clone(), file.definition);
+        if vocabulary.definitions.iter().any(|entry| entry == file.definition.id.as_str()) {
+            definitions.insert(file.definition.id.clone(), file.definition);
+        }
     }
     definitions
 }
@@ -53,13 +59,7 @@ fn definitions() -> BTreeMap<CardDefinitionId, CardDefinition> {
 /// Two mirrored decks over vocabulary-covered Set-1 characters.
 fn decks() -> (Vec<CardDefinitionId>, Vec<CardDefinitionId>) {
     let all = definitions();
-    let vocabulary: lorcana_encoding::CardVocabulary =
-        ron::from_str(VOCAB_RON).expect("vocabulary parses");
-    let covered: Vec<CardDefinitionId> = all
-        .keys()
-        .filter(|id| vocabulary.definitions.iter().any(|entry| entry == id.as_str()))
-        .cloned()
-        .collect();
+    let covered: Vec<CardDefinitionId> = all.keys().cloned().collect();
     let deck: Vec<CardDefinitionId> =
         covered.iter().take(15).flat_map(|id| std::iter::repeat(id.clone()).take(4)).collect();
     (deck.clone(), deck)
