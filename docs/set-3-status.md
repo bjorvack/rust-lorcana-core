@@ -11,101 +11,101 @@ Last updated: 2026-12-24.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 0 |
-| Encoded | typed abilities, no test yet | 77 |
-| Pending | `Unencoded` placeholder remains | 127 |
+| Verified | encoded and exercised by a behavior test | 74 |
+| Encoded | typed abilities, no test yet | 1 |
+| Pending | `Unencoded` placeholder remains | 129 |
 | Total | | 204 |
 
 ## Done — verified
 
-_None yet._
+| Card | Behavior test |
+| --- | --- |
+| `agrabah-marketplace` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `ariel-adventurous-collector` | `set_three_behavior::ariel_adventurous_collector_grants_evasive_when_a_song_is_played` |
+| `baloo-von-bruinwald-xiii` | `set_three_behavior::baloo_von_bruinwald_gains_lore_when_banished` |
+| `billy-bones-keeper-of-the-map` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `bosss-orders` | `set_three_behavior::bosss_orders_grants_support_to_a_chosen_character` |
+| `captain-amelia-first-in-command` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
+| `chief-tui-proud-of-motunui` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `cursed-merfolk-ursulas-handiwork` | `set_three_behavior::cursed_merfolk_makes_the_challengers_player_discard_when_challenged` |
+| `de-vil-manor-cruellas-estate` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `della-duck-unstoppable-mom` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `dewey-showy-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `distract` | `set_three_behavior::distract_softens_a_character_and_draws` |
+| `don-karnage-prince-of-pirates` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `eeyore-overstuffed-donkey` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `flintheart-glomgold-lone-cheater` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
+| `forbidden-mountain-maleficents-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `heal-what-has-been-hurt` | `set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws` |
+| `helga-sinclair-femme-fatale` | `set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character` |
+| `helga-sinclair-right-hand-woman` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `iago-pretty-polly` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `jim-hawkins-thrill-seeker` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `joshua-sweet-the-doctor` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `kakamora-menacing-sailor` | `set_three_behavior::kakamora_menacing_sailor_steals_lore_when_played` |
+| `kida-atlantean` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `kida-royal-warrior` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `king-louie-bandleader` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `kit-cloudkicker-navigator` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `kit-cloudkicker-spunky-bear-cub` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `kit-cloudkicker-tough-guy` | `set_three_behavior::kit_cloudkicker_tough_guy_returns_a_small_opposing_character_when_played` |
+| `last-ditch-effort` | `set_three_behavior::last_ditch_effort_exerts_an_opponent_and_arms_a_challenger` |
+| `lena-sabrewing-rebellious-teenager` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `little-john-robins-pal` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
+| `louie-chill-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `madame-medusa-the-boss` | `set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played` |
+| `magica-de-spell-ambitious-witch` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `maid-marian-delightful-dreamer` | `set_three_behavior::maid_marian_softens_a_chosen_character_when_played` |
+| `mauis-place-of-exile-hidden-island` | `set_three_behavior::mauis_place_of_exile_grants_resist_while_here` |
+| `mcduck-manor-scrooges-mansion` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `milo-thatch-clever-cartographer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `milo-thatch-spirited-scholar` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
+| `minnie-mouse-funky-spelunker` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
+| `miss-bianca-rescue-aid-society-agent` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `moana-undeterred-voyager` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `mr-snoops-inept-businessman` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `mufasa-champion-of-the-pride-lands` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `nala-fierce-friend` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `nani-protective-sister` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `never-land-mermaid-lagoon` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `nottingham-prince-johns-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `nutsy-vulture-henchman` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `orville-ace-pilot` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `pluto-mickeys-clever-friend` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `prince-eric-expert-helmsman` | `set_three_behavior::prince_eric_banishes_a_chosen_character_when_banished` |
+| `pyros-lava-titan` | `set_three_behavior::pyros_lava_titan_readies_a_chosen_character_after_a_banishing_challenge` |
+| `robin-hood-beloved-outlaw` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `robin-hood-champion-of-sherwood` | `set_three_behavior::robin_hood_champion_of_sherwood_gains_lore_after_a_banishing_challenge` |
+| `robin-hood-daydreamer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `rolly-hungry-pup` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `simba-scrappy-cub` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `sir-hiss-aggravating-asp` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `skippy-energetic-rabbit` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `starkey-devious-pirate` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `stitch-covert-agent` | `set_three_behavior::stitch_covert_agent_gains_ward_while_at_a_location` |
+| `stitch-little-rocket` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `strike-a-good-match` | `set_three_behavior::strike_a_good_match_draws_then_discards` |
+| `thaddeus-e-klang-metallic-leader` | `set_three_behavior::thaddeus_quests_for_damage_only_while_at_a_location` |
+| `the-firebird-force-of-destruction` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `the-queen-hateful-rival` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `tianas-palace-jazz-restaurant` | `set_three_behavior::tianas_palace_protects_characters_here_from_challenges` |
+| `webby-vanderquack-enthusiastic-duck` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `wendy-darling-authority-on-peter-pan` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `wendy-darling-talented-sailor` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `zazu-steward-of-the-pride-lands` | `set_three_behavior::zazu_gains_lore_while_at_a_location` |
 
 ## Encoded, awaiting a behavior test
 
 | Card |
 | --- |
-| `99-puppies` |
-| `agrabah-marketplace` |
-| `ariel-adventurous-collector` |
-| `baloo-von-bruinwald-xiii` |
-| `billy-bones-keeper-of-the-map` |
-| `bosss-orders` |
-| `captain-amelia-first-in-command` |
-| `chief-tui-proud-of-motunui` |
-| `cursed-merfolk-ursulas-handiwork` |
-| `de-vil-manor-cruellas-estate` |
-| `della-duck-unstoppable-mom` |
-| `dewey-showy-nephew` |
-| `distract` |
-| `don-karnage-prince-of-pirates` |
-| `eeyore-overstuffed-donkey` |
-| `flintheart-glomgold-lone-cheater` |
-| `forbidden-mountain-maleficents-castle` |
-| `genie-cramped-in-the-lamp` |
 | `has-set-my-heaaaaaaart` |
-| `heal-what-has-been-hurt` |
-| `helga-sinclair-femme-fatale` |
-| `helga-sinclair-right-hand-woman` |
-| `iago-pretty-polly` |
-| `jim-hawkins-thrill-seeker` |
-| `joshua-sweet-the-doctor` |
-| `kakamora-menacing-sailor` |
-| `kida-atlantean` |
-| `kida-royal-warrior` |
-| `king-louie-bandleader` |
-| `kit-cloudkicker-navigator` |
-| `kit-cloudkicker-spunky-bear-cub` |
-| `kit-cloudkicker-tough-guy` |
-| `last-ditch-effort` |
-| `lena-sabrewing-rebellious-teenager` |
-| `little-john-robins-pal` |
-| `louie-chill-nephew` |
-| `madame-medusa-the-boss` |
-| `magica-de-spell-ambitious-witch` |
-| `maid-marian-delightful-dreamer` |
-| `mauis-place-of-exile-hidden-island` |
-| `mcduck-manor-scrooges-mansion` |
-| `milo-thatch-clever-cartographer` |
-| `milo-thatch-spirited-scholar` |
-| `minnie-mouse-funky-spelunker` |
-| `minnie-mouse-musical-artist` |
-| `miss-bianca-rescue-aid-society-agent` |
-| `moana-undeterred-voyager` |
-| `mr-snoops-inept-businessman` |
-| `mufasa-champion-of-the-pride-lands` |
-| `nala-fierce-friend` |
-| `nani-protective-sister` |
-| `never-land-mermaid-lagoon` |
-| `nottingham-prince-johns-castle` |
-| `nutsy-vulture-henchman` |
-| `orville-ace-pilot` |
-| `pluto-mickeys-clever-friend` |
-| `prince-eric-expert-helmsman` |
-| `pyros-lava-titan` |
-| `robin-hood-beloved-outlaw` |
-| `robin-hood-champion-of-sherwood` |
-| `robin-hood-daydreamer` |
-| `rolly-hungry-pup` |
-| `simba-scrappy-cub` |
-| `sir-hiss-aggravating-asp` |
-| `skippy-energetic-rabbit` |
-| `starkey-devious-pirate` |
-| `stitch-covert-agent` |
-| `stitch-little-rocket` |
-| `strike-a-good-match` |
-| `thaddeus-e-klang-metallic-leader` |
-| `the-firebird-force-of-destruction` |
-| `the-queen-hateful-rival` |
-| `tianas-palace-jazz-restaurant` |
-| `webby-vanderquack-enthusiastic-duck` |
-| `wendy-darling-authority-on-peter-pan` |
-| `wendy-darling-talented-sailor` |
-| `zazu-steward-of-the-pride-lands` |
 
 ## Still needed
 
 | Card | What it still needs |
 | --- | --- |
+| `99-puppies` | _not yet triaged in detail_ |
 | `airfoil` | _not yet triaged in detail_ |
 | `alice-tea-alchemist` | _not yet triaged in detail_ |
 | `and-then-along-came-zeus` | _not yet triaged in detail_ |
@@ -175,6 +175,7 @@ _None yet._
 | `mickey-mouse-stalwart-explorer` | _not yet triaged in detail_ |
 | `mickey-mouse-trumpeter` | _not yet triaged in detail_ |
 | `milo-thatch-king-of-atlantis` | _not yet triaged in detail_ |
+| `minnie-mouse-musical-artist` | _not yet triaged in detail_ |
 | `moana-born-leader` | _not yet triaged in detail_ |
 | `morph-space-goo` | _not yet triaged in detail_ |
 | `motunui-island-paradise` | _not yet triaged in detail_ |

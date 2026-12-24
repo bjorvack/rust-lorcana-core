@@ -17,10 +17,8 @@ CardFile(
         classifications: [],
         text: "Whenever one of your characters quests this turn, gain 1 lore.",
         effects: [
-            GainLore(
-                player: You,
-                amount: Fixed(1),
-                bind: None,
+            Unencoded(
+                text: "Whenever one of your characters quests this turn,\ngain 1 lore.",
             ),
         ],
     ),

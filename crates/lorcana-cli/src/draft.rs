@@ -173,6 +173,16 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
             // intervening timing no template synthesizes.
             return None;
         }
+        if starts_with_trigger_word(&clause) {
+            // A clause led by a trigger word is trigger text the prefix
+            // parser did not consume (an action's "Whenever one of your
+            // characters quests this turn, gain 1 lore") — never an effect
+            // clause; drafting it as one would drop the trigger.
+            if strict {
+                return None;
+            }
+            continue;
+        }
         if starts_with_you_may(&clause) {
             optional_clauses += 1;
         }
@@ -1716,6 +1726,13 @@ pub(crate) fn strip_prefix_word<'a>(text: &'a str, word: &str) -> Option<&'a str
     }
 }
 
+/// Whether a clause opens with a trigger word: in effect position that is
+/// unconsumed trigger text, which no effect pattern may match.
+pub(crate) fn starts_with_trigger_word(clause: &str) -> bool {
+    let trimmed = clause.trim_start();
+    strip_ci(trimmed, "when ").is_some() || strip_ci(trimmed, "whenever ").is_some()
+}
+
 /// Whether a clause is a fully parenthetical reminder, which both paths
 /// ignore: the engine generates reminder text from typed data.
 pub(crate) fn is_reminder_clause(clause: &str) -> bool {
@@ -1846,7 +1863,7 @@ mod tests {
 
     use lorcana_core::expression::UnencodedAbilityKind;
     use lorcana_core::expression::{
-        AmountSpec, KindFilter, ObjectRef, ObjectTarget, PlayerRef, ValueTiming,
+        AmountSpec, KindFilter, ObjectRef, ObjectTarget, PlayerRef, TriggerExpr, ValueTiming,
     };
     use lorcana_core::schema::{CardKind, CardName, Ink, InkSet};
 
@@ -2293,19 +2310,28 @@ mod tests {
 
     #[test]
     fn a_state_and_owner_narrowed_deal_wording_parses_the_filters() {
+        // The exact triggered template drafts the whole ability, filters
+        // included.
         let card = definition(
-            vec![],
-            vec![effect_placeholder(
+            vec![ability_placeholder(
+                "DEAL",
+                UnencodedAbilityKind::Triggered,
                 "When you play this character, deal 1 damage to chosen damaged opposing character.",
             )],
+            vec![],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::DealDamage { target, .. })) =
-            &drafts[0].clause
+        let Some(SuggestedClause::Ability(AbilityExpr::Triggered(ability))) = &drafts[0].clause
         else {
-            panic!("deal expected");
+            panic!("triggered deal expected");
         };
-        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
+        assert_eq!(ability.trigger, TriggerExpr::ThisCardPlayed);
+        let EffectExpr::DealDamage { target, .. } = &ability.effect else {
+            panic!("deal effect expected");
+        };
+        let ObjectTarget::Select(selection) = target else {
+            panic!("inline selection expected");
+        };
         assert_eq!(selection.query.owner, PlayerRef::Opponent);
         assert_eq!(selection.query.state, Some(StateFilter::Damaged));
     }
@@ -2359,18 +2385,24 @@ mod tests {
     #[test]
     fn an_owner_narrowed_remove_wording_targets_your_characters() {
         let card = definition(
-            vec![],
-            vec![effect_placeholder(
+            vec![ability_placeholder(
+                "REMOVE",
+                UnencodedAbilityKind::Triggered,
                 "When you play this character, remove up to 1 damage from chosen character of yours.",
             )],
+            vec![],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::RemoveDamage { target, .. })) =
-            &drafts[0].clause
+        let Some(SuggestedClause::Ability(AbilityExpr::Triggered(ability))) = &drafts[0].clause
         else {
-            panic!("remove expected");
+            panic!("triggered remove expected");
         };
-        let ObjectTarget::Select(selection) = target else { panic!("inline selection expected") };
+        let EffectExpr::RemoveDamage { target, .. } = &ability.effect else {
+            panic!("remove effect expected");
+        };
+        let ObjectTarget::Select(selection) = target else {
+            panic!("inline selection expected");
+        };
         assert_eq!(selection.query.owner, PlayerRef::You);
     }
 
@@ -2468,15 +2500,20 @@ mod tests {
     #[test]
     fn an_opposing_exert_wording_narrows_the_selection() {
         let card = definition(
-            vec![],
-            vec![effect_placeholder(
+            vec![ability_placeholder(
+                "EXERT",
+                UnencodedAbilityKind::Triggered,
                 "When you play this character, exert chosen opposing character with 3 \u{a4} or less.",
             )],
+            vec![],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Exert { target, .. })) = &drafts[0].clause
+        let Some(SuggestedClause::Ability(AbilityExpr::Triggered(ability))) = &drafts[0].clause
         else {
-            panic!("exert expected");
+            panic!("triggered exert expected");
+        };
+        let EffectExpr::Exert { target, .. } = &ability.effect else {
+            panic!("exert effect expected");
         };
         let ObjectRef::Select(selection) = target else { panic!("inline selection expected") };
         assert_eq!(selection.query.owner, PlayerRef::Opponent);
@@ -2597,16 +2634,20 @@ mod tests {
 
     #[test]
     fn a_discard_return_wording_targets_the_discard() {
+        // The pattern test uses the committed wording shape; the
+        // trigger-led form declines (the quest prefix is trigger text).
         let card = definition(
             vec![],
             vec![effect_placeholder(
-                "Whenever this character quests, you may return a character card from your discard to your hand.",
+                "you may return a character card from your discard to your hand.",
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::MoveCards { selection, .. })) =
-            &drafts[0].clause
+        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
         else {
+            panic!("optional move expected");
+        };
+        let EffectExpr::MoveCards { selection, .. } = effect.as_ref() else {
             panic!("move expected");
         };
         assert_eq!(selection.query.zone, Zone::Discard);
@@ -2619,13 +2660,15 @@ mod tests {
         let card = definition(
             vec![],
             vec![effect_placeholder(
-                "When you play this character, you may return an item card named Pawpsicle from your discard to your hand.",
+                "you may return an item card named Pawpsicle from your discard to your hand.",
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::MoveCards { selection, .. })) =
-            &drafts[0].clause
+        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
         else {
+            panic!("optional move expected");
+        };
+        let EffectExpr::MoveCards { selection, .. } = effect.as_ref() else {
             panic!("move expected");
         };
         assert_eq!(selection.query.card_type, KindFilter::Item);
@@ -2655,22 +2698,25 @@ mod tests {
 
     #[test]
     fn a_this_card_return_wording_references_the_source() {
+        // The exact triggered template drafts the whole ability, and under a
+        // banishment trigger "this card" references the triggering card.
         let card = definition(
-            vec![],
-            vec![effect_placeholder(
+            vec![ability_placeholder(
+                "RETURN",
+                UnencodedAbilityKind::Triggered,
                 "When this character is banished in a challenge, return this card to your hand.",
             )],
+            vec![],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::MoveReferencedCards {
-            reference,
-            destination,
-            ..
-        })) = &drafts[0].clause
+        let Some(SuggestedClause::Ability(AbilityExpr::Triggered(ability))) = &drafts[0].clause
         else {
+            panic!("triggered return expected");
+        };
+        let EffectExpr::MoveReferencedCards { reference, destination, .. } = &ability.effect else {
             panic!("referenced move expected");
         };
-        assert_eq!(*reference, ReferenceExpr::ThisCard);
+        assert_eq!(*reference, ReferenceExpr::TriggeringCard);
         assert_eq!(*destination, Zone::Hand);
     }
 
@@ -2762,15 +2808,24 @@ mod tests {
 
     #[test]
     fn a_reveal_top_card_wording_suggests_a_reveal() {
+        // The exact triggered template drafts the whole ability.
         let card = definition(
-            vec![],
-            vec![effect_placeholder(
+            vec![ability_placeholder(
+                "REVEAL",
+                UnencodedAbilityKind::Triggered,
                 "When this character is banished, you may reveal the top card of your deck.",
             )],
+            vec![],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Reveal { from, .. })) = &drafts[0].clause
+        let Some(SuggestedClause::Ability(AbilityExpr::Triggered(ability))) = &drafts[0].clause
         else {
+            panic!("triggered reveal expected");
+        };
+        let EffectExpr::Optional { effect, .. } = &ability.effect else {
+            panic!("optional reveal expected");
+        };
+        let EffectExpr::Reveal { from, .. } = effect.as_ref() else {
             panic!("reveal expected");
         };
         let RevealSource::TopOfDeck { count, owner } = from else {
@@ -2782,12 +2837,11 @@ mod tests {
 
     #[test]
     fn a_look_at_wording_suggests_a_bound_look() {
-        let card = definition(
-            vec![],
-            vec![effect_placeholder(
-                "When you play this character, look at the top 3 cards of your deck. You may put one into your hand.",
-            )],
-        );
+        // The pattern test uses the bare look-at wording; the committed
+        // Develop-Your-Brain shape (a follow-up "You may put one into your
+        // hand") needs bound selections and declines.
+        let card =
+            definition(vec![], vec![effect_placeholder("Look at the top 3 cards of your deck.")]);
         let drafts = suggestions(&card);
         let Some(SuggestedClause::Effect(EffectExpr::LookAt { from, quantity, bind, .. })) =
             &drafts[0].clause
@@ -3050,8 +3104,12 @@ mod tests {
                 }
             }
         }
+        // The floor dropped from 101 to 87 when trigger-led placeholder
+        // texts stopped drafting as bare effects (the 99-puppies lossy
+        // shape): the exact triggered templates now cover the fully
+        // matchable ones and the rest refuse honestly.
         assert!(
-            matched >= 101,
+            matched >= 87,
             "set-2 draft coverage regressed: {matched}/{total} placeholder texts matched"
         );
         println!("set-2 draft coverage: {matched}/{total} placeholder texts matched");

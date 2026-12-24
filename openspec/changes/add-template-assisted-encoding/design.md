@@ -165,6 +165,14 @@ gate only constrains what does match.
 3. `draft --set 3 --apply`; re-run the report for the leftover worklist.
 4. `crosscheck --set 3` and the status page (`scripts/gen-set-status.py`
    learns set 3).
+5. Verification round: `set_three_behavior.rs` exercises every template
+   applied card plus the vanilla/keyword representatives (74 cards moved to
+   `Verified`), registered in both evidence lists. Verification caught two
+   lossy encodings — a play-trigger qualifier ("with Bodyguard") the
+   vocabulary cannot express, and a floating-trigger action worded as an
+   effect — both cards reverted to placeholders with template refusals and
+   regression tests added; `has-set-my-heaaaaaaart` stays `Encoded` until a
+   set-3 item is seated to exercise its banish-an-item select.
 
 One consequence outside this change's crates: the training and deck-search
 harnesses (`lorcana-decksearch`, `lorcana-nn`) declare their catalog as
