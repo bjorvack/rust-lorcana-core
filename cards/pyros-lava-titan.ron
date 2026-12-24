@@ -1,0 +1,49 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pyros-lava-titan",
+        name: CardName(
+            name: "Pyros",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Lava Titan",
+            strength: 5,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Titan",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ERUPTION"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you may ready chosen character."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Ready(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

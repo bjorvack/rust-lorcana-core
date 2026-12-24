@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "orville-ace-pilot",
+        name: CardName(
+            name: "Orville",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Ace Pilot",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

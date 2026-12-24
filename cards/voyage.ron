@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "voyage",
+        name: CardName(
+            name: "Voyage",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Move up to 2 characters of yours to the same location for free.",
+        effects: [
+            Unencoded(
+                text: "Move up to 2 characters of yours to the same location\nfor free.",
+            ),
+        ],
+    ),
+)

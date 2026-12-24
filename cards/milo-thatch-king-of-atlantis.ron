@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "milo-thatch-king-of-atlantis",
+        name: CardName(
+            name: "Milo Thatch",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 7,
+        inkable: false,
+        kind: Character(
+            version: "King of Atlantis",
+            strength: 4,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "King",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "TAKE THEM BY SURPRISE",
+                kind: Triggered,
+                text: "When this character is banished, return all opposing characters to their players\' hands.",
+            ),
+        ],
+    ),
+)

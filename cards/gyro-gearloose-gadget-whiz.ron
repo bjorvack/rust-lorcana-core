@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gyro-gearloose-gadget-whiz",
+        name: CardName(
+            name: "Gyro Gearloose",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Gadget Whiz",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Inventor",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NOW TRY TO KEEP UP",
+                kind: Activated,
+                text: "Put an item card from your discard on the top of your deck.",
+            ),
+        ],
+    ),
+)

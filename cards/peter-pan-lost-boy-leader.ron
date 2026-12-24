@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pan-lost-boy-leader",
+        name: CardName(
+            name: "Peter Pan",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Lost Boy Leader",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I CAME TO LISTEN TO THE STORIES",
+                kind: Triggered,
+                text: "Once per turn, when this character moves to a location, gain lore equal to that location\'s {L}.",
+            ),
+        ],
+    ),
+)

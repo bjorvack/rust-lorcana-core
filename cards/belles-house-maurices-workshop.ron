@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "belles-house-maurices-workshop",
+        name: CardName(
+            name: "Belle\'s House",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "Maurice\'s Workshop",
+            move_cost: 2,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "LABORATORY",
+                kind: Static,
+                text: "If you have a character here, you pay 1 {I} less to play items.",
+            ),
+        ],
+    ),
+)

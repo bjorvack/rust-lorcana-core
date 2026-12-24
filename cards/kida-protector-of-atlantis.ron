@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "kida-protector-of-atlantis",
+        name: CardName(
+            name: "Kida",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Protector of Atlantis",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "PERHAPS WE CAN SAVE OUR FUTURE",
+                kind: Triggered,
+                text: "When you play this character, all characters get -3 {S} until the start of your next turn.",
+            ),
+        ],
+    ),
+)

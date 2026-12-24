@@ -1,0 +1,51 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-musical-artist",
+        name: CardName(
+            name: "Minnie Mouse",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Musical Artist",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        keywords: [
+            Singer(3),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("ENTOURAGE"),
+                text: Some("Whenever you play a character with Bodyguard, you may remove up to 2 damage from chosen character."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: RemoveDamage(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: UpTo(Fixed(2)),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

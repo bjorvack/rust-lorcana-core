@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "olympus-would-be-that-way",
+        name: CardName(
+            name: "Olympus Would Be That Way",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Your characters get +3 {S} while challenging a location this turn.",
+        effects: [
+            Unencoded(
+                text: "Your characters get +3 {S} while challenging a location\nthis turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lythos-rock-titan",
+        name: CardName(
+            name: "Lythos",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Rock Titan",
+            strength: 4,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Titan",
+        ],
+        keywords: [
+            Resist(2),
+        ],
+        abilities: [
+            Unencoded(
+                name: "STONE SKIN",
+                kind: Activated,
+                text: "Chosen character gains Resist +2 this turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,46 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "baloo-von-bruinwald-xiii",
+        name: CardName(
+            name: "Baloo",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "von Bruinwald XIII",
+            strength: 0,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        keywords: [
+            Bodyguard,
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("LET\'S MAKE LIKE A TREE"),
+                text: Some("When this character is banished, gain 2 lore."),
+                trigger: CharacterBanished(
+                    filter: BanishedCardFilter(
+                        source: Source,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(2),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

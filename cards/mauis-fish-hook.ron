@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mauis-fish-hook",
+        name: CardName(
+            name: "Maui\'s Fish Hook",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "IT\'S MAUI TIME!",
+                kind: Static,
+                text: "If you have a character named Maui in play, you may use this item\'s Shapeshift ability for free.",
+            ),
+            Unencoded(
+                name: "SHAPESHIFT",
+                kind: Activated,
+                text: "Choose one: • Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.) • Chosen character gets +3 {S} this turn.",
+            ),
+        ],
+    ),
+)

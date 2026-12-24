@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "john-silver-greedy-treasure-seeker",
+        name: CardName(
+            name: "John Silver",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Greedy Treasure Seeker",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Alien",
+            "Pirate",
+            "Captain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CHART YOUR OWN COURSE",
+                kind: Static,
+                text: "For each location you have in play, this character gains Resist +1 and gets +1 {L}. (Damage dealt to them is reduced by 1.)",
+            ),
+        ],
+    ),
+)

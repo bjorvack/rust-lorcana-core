@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "friend-like-me",
+        name: CardName(
+            name: "Friend Like Me",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Each player puts the top 3 cards of their deck into their inkwell facedown and exerted.",
+        effects: [
+            Unencoded(
+                text: "Each player puts the top 3 cards of their deck into\ntheir inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

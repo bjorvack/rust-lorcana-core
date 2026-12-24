@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-queens-castle-mirror-chamber",
+        name: CardName(
+            name: "The Queen\'s Castle",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Location(
+            version: "Mirror Chamber",
+            move_cost: 1,
+            willpower: 7,
+            lore: 2,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "USING THE MIRROR",
+                kind: Triggered,
+                text: "At the start of your turn, for each character you have here, you may draw a card.",
+            ),
+        ],
+    ),
+)

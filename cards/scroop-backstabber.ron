@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "scroop-backstabber",
+        name: CardName(
+            name: "Scroop",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Backstabber",
+            strength: 2,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Alien",
+            "Pirate",
+        ],
+        abilities: [
+            Unencoded(
+                name: "BRUTE",
+                kind: Static,
+                text: "While this character has damage, he gets +3 {S}.",
+            ),
+        ],
+    ),
+)

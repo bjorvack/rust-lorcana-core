@@ -1,0 +1,62 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "helga-sinclair-femme-fatale",
+        name: CardName(
+            name: "Helga Sinclair",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Femme Fatale",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("THIS CHANGES EVERYTHING"),
+                text: Some("Whenever this character quests, you may deal 3 damage to chosen damaged character."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: DealDamage(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                state: Some(Damaged),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(3)),
+                        source: None,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

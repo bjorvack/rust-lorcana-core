@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hades-hotheaded-ruler",
+        name: CardName(
+            name: "Hades",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Hotheaded Ruler",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Deity",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CALL THE TITANS",
+                kind: Activated,
+                text: "Ready your Titan characters.",
+            ),
+        ],
+    ),
+)

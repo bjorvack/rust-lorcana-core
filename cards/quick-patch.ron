@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "quick-patch",
+        name: CardName(
+            name: "Quick Patch",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Remove up to 3 damage from chosen location.",
+        effects: [
+            Unencoded(
+                text: "Remove up to 3 damage from chosen location.",
+            ),
+        ],
+    ),
+)

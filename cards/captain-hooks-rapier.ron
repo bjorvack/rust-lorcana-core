@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "captain-hooks-rapier",
+        name: CardName(
+            name: "Captain Hook\'s Rapier",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "GET THOSE SCURVY BRATS!",
+                kind: Triggered,
+                text: "During your turn, whenever one of your characters banishes another character in a challenge, you may pay 1 {I} to draw a card.",
+            ),
+            Unencoded(
+                name: "LET\'S HAVE AT IT!",
+                kind: Static,
+                text: "Your characters named Captain Hook gain Challenger +1. (They get +1 {S} while challenging.)",
+            ),
+        ],
+    ),
+)

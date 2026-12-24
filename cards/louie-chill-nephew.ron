@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "louie-chill-nephew",
+        name: CardName(
+            name: "Louie",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Chill Nephew",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Support,
+        ],
+    ),
+)

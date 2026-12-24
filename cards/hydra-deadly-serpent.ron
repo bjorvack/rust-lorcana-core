@@ -1,0 +1,31 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hydra-deadly-serpent",
+        name: CardName(
+            name: "Hydra",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "Deadly Serpent",
+            strength: 6,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WATCH THE TEETH",
+                kind: Triggered,
+                text: "Whenever this character takes damage, deal that much damage to chosen opposing character.",
+            ),
+        ],
+    ),
+)

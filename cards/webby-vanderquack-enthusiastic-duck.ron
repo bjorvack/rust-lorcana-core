@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "webby-vanderquack-enthusiastic-duck",
+        name: CardName(
+            name: "Webby Vanderquack",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Enthusiastic Duck",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

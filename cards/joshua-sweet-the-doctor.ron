@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "joshua-sweet-the-doctor",
+        name: CardName(
+            name: "Joshua Sweet",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "The Doctor",
+            strength: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Bodyguard,
+        ],
+    ),
+)

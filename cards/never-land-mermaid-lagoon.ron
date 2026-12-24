@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "never-land-mermaid-lagoon",
+        name: CardName(
+            name: "Never Land",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "Mermaid Lagoon",
+            move_cost: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [],
+    ),
+)

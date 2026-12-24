@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "scrooge-mcduck-uncle-moneybags",
+        name: CardName(
+            name: "Scrooge McDuck",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Uncle Moneybags",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TREASURE FINDER",
+                kind: Triggered,
+                text: "Whenever this character quests, you pay 1 {I} less for the next item you play this turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jolly-roger-hooks-ship",
+        name: CardName(
+            name: "Jolly Roger",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: false,
+        kind: Location(
+            version: "Hook\'s Ship",
+            move_cost: 2,
+            willpower: 5,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("LOOK ALIVE, YOU SWABS!"),
+                text: Some("Characters gain Rush while here. (They can challenge the turn they\'re played.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    keyword: Rush,
+                ),
+            )),
+            Unencoded(
+                name: "ALL HANDS ON DECK!",
+                kind: Static,
+                text: "Your Pirate characters may move here for free.",
+            ),
+        ],
+    ),
+)

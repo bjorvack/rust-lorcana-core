@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "razoul-palace-guard",
+        name: CardName(
+            name: "Razoul",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Palace Guard",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Captain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "LOOKY HERE",
+                kind: Static,
+                text: "While this character has no damage, he gets +2 {S}.",
+            ),
+        ],
+    ),
+)

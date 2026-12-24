@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "alice-tea-alchemist",
+        name: CardName(
+            name: "Alice",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Tea Alchemist",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CURIOUSER AND CURIOUSER",
+                kind: Activated,
+                text: "Exert chosen opposing character and all other opposing characters with the same name.",
+            ),
+        ],
+    ),
+)

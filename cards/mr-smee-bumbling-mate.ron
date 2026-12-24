@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mr-smee-bumbling-mate",
+        name: CardName(
+            name: "Mr. Smee",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Bumbling Mate",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Pirate",
+        ],
+        abilities: [
+            Unencoded(
+                name: "OH DEAR, DEAR, DEAR",
+                kind: Triggered,
+                text: "At the end of your turn, if this character is exerted and you don\'t have a Captain character in play, deal 1 damage to this character.",
+            ),
+        ],
+    ),
+)

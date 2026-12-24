@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tinker-bell-generous-fairy",
+        name: CardName(
+            name: "Tinker Bell",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "Generous Fairy",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Fairy",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MAKE A NEW FRIEND",
+                kind: Triggered,
+                text: "When you play this character, look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+            ),
+        ],
+    ),
+)

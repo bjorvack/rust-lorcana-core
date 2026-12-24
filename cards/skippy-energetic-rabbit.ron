@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "skippy-energetic-rabbit",
+        name: CardName(
+            name: "Skippy",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Energetic Rabbit",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Ward,
+        ],
+    ),
+)

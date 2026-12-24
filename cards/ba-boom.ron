@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ba-boom",
+        name: CardName(
+            name: "Ba-Boom!",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Deal 2 damage to chosen character or location.",
+        effects: [
+            Unencoded(
+                text: "Deal 2 damage to chosen character or location.",
+            ),
+        ],
+    ),
+)

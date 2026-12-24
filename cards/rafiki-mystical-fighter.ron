@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rafiki-mystical-fighter",
+        name: CardName(
+            name: "Rafiki",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "Mystical Fighter",
+            strength: 0,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Mentor",
+            "Sorcerer",
+        ],
+        keywords: [
+            Challenger(3),
+        ],
+        abilities: [
+            Unencoded(
+                name: "ANCIENT SKILLS",
+                kind: Triggered,
+                text: "Whenever he challenges a Hyena character, this character takes no damage from the challenge.",
+            ),
+        ],
+    ),
+)

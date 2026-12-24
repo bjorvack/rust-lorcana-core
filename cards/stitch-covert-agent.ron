@@ -1,0 +1,41 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "stitch-covert-agent",
+        name: CardName(
+            name: "Stitch",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Covert Agent",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Alien",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("HIDE"),
+                text: Some("While this character is at a location, he gains Ward. (Opponents can\'t choose them except to challenge.)"),
+                condition: Some(Predicate(SourceAtLocation(Any))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Ward,
+                ),
+            )),
+        ],
+    ),
+)

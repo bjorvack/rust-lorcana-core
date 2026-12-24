@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lucky-dime",
+        name: CardName(
+            name: "Lucky Dime",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 7,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "NUMBER ONE",
+                kind: Activated,
+                text: "Choose a character of yours and gain lore equal to their {L}.",
+            ),
+        ],
+    ),
+)

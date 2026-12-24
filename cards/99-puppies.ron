@@ -1,0 +1,27 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "99-puppies",
+        name: CardName(
+            name: "99 Puppies",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Whenever one of your characters quests this turn, gain 1 lore.",
+        effects: [
+            GainLore(
+                player: You,
+                amount: Fixed(1),
+                bind: None,
+            ),
+        ],
+    ),
+)

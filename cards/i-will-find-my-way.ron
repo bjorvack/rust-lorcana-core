@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "i-will-find-my-way",
+        name: CardName(
+            name: "I Will Find My Way",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen character of yours gets +2 {S} this turn. They may move to a location for free.",
+        effects: [
+            Unencoded(
+                text: "Chosen character of yours gets +2 {S} this turn. They may move to\na location for free.",
+            ),
+        ],
+    ),
+)

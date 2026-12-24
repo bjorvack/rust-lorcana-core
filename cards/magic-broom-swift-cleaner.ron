@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-swift-cleaner",
+        name: CardName(
+            name: "Magic Broom",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "Swift Cleaner",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        keywords: [
+            Rush,
+        ],
+        abilities: [
+            Unencoded(
+                name: "CLEAN THIS, CLEAN THAT",
+                kind: Triggered,
+                text: "When you play this character, you may shuffle all Broom cards from your discard into your deck.",
+            ),
+        ],
+    ),
+)

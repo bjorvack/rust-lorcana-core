@@ -1,0 +1,47 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "maid-marian-delightful-dreamer",
+        name: CardName(
+            name: "Maid Marian",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Delightful Dreamer",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Princess",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("HIGHBORN LADY"),
+                text: Some("When you play this character, chosen character gets -2 {S} this turn."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

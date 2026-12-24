@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "agrabah-marketplace",
+        name: CardName(
+            name: "Agrabah",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Location(
+            version: "Marketplace",
+            move_cost: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [],
+    ),
+)

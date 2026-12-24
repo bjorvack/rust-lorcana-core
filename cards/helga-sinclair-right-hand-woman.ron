@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "helga-sinclair-right-hand-woman",
+        name: CardName(
+            name: "Helga Sinclair",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Right-Hand Woman",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        keywords: [
+            Challenger(2),
+        ],
+    ),
+)

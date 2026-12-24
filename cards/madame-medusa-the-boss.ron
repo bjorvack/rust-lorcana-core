@@ -1,0 +1,53 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "madame-medusa-the-boss",
+        name: CardName(
+            name: "Madame Medusa",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "The Boss",
+            strength: 4,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Triggered(TriggeredAbility(
+                name: Some("THAT TERRIBLE WOMAN"),
+                text: Some("When you play this character, banish chosen opposing character with 3 {S} or less."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            stat: Some(StatFilter(
+                                characteristic: Strength,
+                                op: LessOrEqual,
+                                value: Fixed(3),
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "motunui-island-paradise",
+        name: CardName(
+            name: "Motunui",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Location(
+            version: "Island Paradise",
+            move_cost: 1,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "REINCARNATION",
+                kind: Triggered,
+                text: "Whenever a character is banished while here, you may put that card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

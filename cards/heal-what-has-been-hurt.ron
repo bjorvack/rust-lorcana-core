@@ -1,0 +1,44 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "heal-what-has-been-hurt",
+        name: CardName(
+            name: "Heal What Has Been Hurt",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Remove up to 3 damage from chosen character. Draw a card.",
+        effects: [
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "chosen",
+                ),
+                RemoveDamage(
+                    target: Referenced(Binding("chosen")),
+                    amount: UpTo(Fixed(3)),
+                    bind: None,
+                ),
+                Draw(
+                    player: You,
+                    count: Fixed(1),
+                    bind: None,
+                ),
+            ]),
+        ],
+    ),
+)

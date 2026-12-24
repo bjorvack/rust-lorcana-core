@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "morph-space-goo",
+        name: CardName(
+            name: "Morph",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Space Goo",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Alien",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MIMICRY",
+                kind: Static,
+                text: "You may play any character with Shift on this character as if this character had any name.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "simba-rightful-king",
+        name: CardName(
+            name: "Simba",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Rightful King",
+            strength: 4,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "King",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TRIUMPHANT STANCE",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, chosen opposing character can\'t challenge during their next turn.",
+            ),
+        ],
+    ),
+)

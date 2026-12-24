@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jafar-lamp-thief",
+        name: CardName(
+            name: "Jafar",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Lamp Thief",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I AM YOUR MASTER NOW",
+                kind: Triggered,
+                text: "When you play this character, look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
+            ),
+        ],
+    ),
+)

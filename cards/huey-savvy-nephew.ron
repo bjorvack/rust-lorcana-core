@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "huey-savvy-nephew",
+        name: CardName(
+            name: "Huey",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Savvy Nephew",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Support,
+        ],
+        abilities: [
+            Unencoded(
+                name: "THREE NEPHEWS",
+                kind: Triggered,
+                text: "Whenever this character quests, if you have characters named Dewey and Louie in play, you may draw 3 cards.",
+            ),
+        ],
+    ),
+)

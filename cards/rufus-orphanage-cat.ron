@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rufus-orphanage-cat",
+        name: CardName(
+            name: "Rufus",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Orphanage Cat",
+            strength: 4,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TOO OLD TO BE CHASING MICE",
+                kind: Triggered,
+                text: "When this character is banished, you may put this card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

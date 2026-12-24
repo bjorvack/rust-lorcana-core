@@ -1,0 +1,27 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-queen-hateful-rival",
+        name: CardName(
+            name: "The Queen",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "Hateful Rival",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Queen",
+            "Sorcerer",
+        ],
+    ),
+)

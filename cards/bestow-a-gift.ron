@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bestow-a-gift",
+        name: CardName(
+            name: "Bestow a Gift",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Move 1 damage counter from chosen character to chosen opposing character.",
+        effects: [
+            Unencoded(
+                text: "Move 1 damage counter from chosen character to\nchosen opposing character.",
+            ),
+        ],
+    ),
+)

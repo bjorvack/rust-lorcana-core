@@ -1,0 +1,43 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rls-legacy-solar-galleon",
+        name: CardName(
+            name: "RLS Legacy",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Location(
+            version: "Solar Galleon",
+            move_cost: 3,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [],
+        abilities: [
+            Static(StaticAbility(
+                name: Some("THIS IS OUR SHIP"),
+                text: Some("Characters gain Evasive while here. (Only characters with Evasive can challenge them.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    keyword: Evasive,
+                ),
+            )),
+            Unencoded(
+                name: "HEAVE TOGETHER NOW",
+                kind: Static,
+                text: "If you have a character here, you pay 2 {I} less to move a character of yours here.",
+            ),
+        ],
+    ),
+)

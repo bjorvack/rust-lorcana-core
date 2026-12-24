@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "scrooges-top-hat",
+        name: CardName(
+            name: "Scrooge\'s Top Hat",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "BUSINESS EXPERTISE",
+                kind: Activated,
+                text: "You pay 1 {I} less for the next item you play this turn.",
+            ),
+        ],
+    ),
+)

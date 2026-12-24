@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sir-hiss-aggravating-asp",
+        name: CardName(
+            name: "Sir Hiss",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Aggravating Asp",
+            strength: 3,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

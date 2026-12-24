@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-carpet-flying-rug",
+        name: CardName(
+            name: "Magic Carpet",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Flying Rug",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "FIND THE WAY",
+                kind: Activated,
+                text: "Move a character of yours to a location for free.",
+            ),
+        ],
+    ),
+)

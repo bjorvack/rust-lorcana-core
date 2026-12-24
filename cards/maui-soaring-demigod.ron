@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "maui-soaring-demigod",
+        name: CardName(
+            name: "Maui",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Soaring Demigod",
+            strength: 5,
+            willpower: 2,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+        ],
+        keywords: [
+            Reckless,
+        ],
+        abilities: [
+            Unencoded(
+                name: "IN MA BELLY",
+                kind: Triggered,
+                text: "Whenever a character of yours named HeiHei quests, this character gets +1 {L} and loses Reckless this turn.",
+            ),
+        ],
+    ),
+)

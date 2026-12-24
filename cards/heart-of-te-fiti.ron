@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "heart-of-te-fiti",
+        name: CardName(
+            name: "Heart of Te Fiti",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "CREATE LIFE",
+                kind: Activated,
+                text: "Put the top card of your deck into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

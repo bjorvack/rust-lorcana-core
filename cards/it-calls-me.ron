@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "it-calls-me",
+        name: CardName(
+            name: "It Calls Me",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Draw a card. Then, choose up to 3 cards from chosen opponent\'s discard and shuffle them into their deck.",
+        effects: [
+            Unencoded(
+                text: "Draw a card. Then, choose up to 3 cards from chosen\nopponent\'s discard and shuffle them into their deck.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pua-potbellied-buddy",
+        name: CardName(
+            name: "Pua",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Potbellied Buddy",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ALWAYS THERE",
+                kind: Triggered,
+                text: "When this character is banished, you may shuffle this card into your deck.",
+            ),
+        ],
+    ),
+)

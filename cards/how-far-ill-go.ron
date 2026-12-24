@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "how-far-ill-go",
+        name: CardName(
+            name: "How Far I\'ll Go",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Look at the top 2 cards of your deck. Put one into your hand and the other into your inkwell facedown and exerted.",
+        effects: [
+            Unencoded(
+                text: "Look at the top 2 cards of your deck. Put one into your\nhand and the other into your inkwell facedown and\nexerted.",
+            ),
+        ],
+    ),
+)

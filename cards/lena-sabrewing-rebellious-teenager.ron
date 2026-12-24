@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lena-sabrewing-rebellious-teenager",
+        name: CardName(
+            name: "Lena Sabrewing",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "Rebellious Teenager",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Sorcerer",
+        ],
+        keywords: [
+            Rush,
+        ],
+    ),
+)

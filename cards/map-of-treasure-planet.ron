@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "map-of-treasure-planet",
+        name: CardName(
+            name: "Map of Treasure Planet",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "KEY TO THE PORTAL",
+                kind: Activated,
+                text: "You pay 1 {I} less for the next location you play this turn.",
+            ),
+            Unencoded(
+                name: "SHOW THE WAY",
+                kind: Static,
+                text: "You pay 1 {I} less to move your characters to a location.",
+            ),
+        ],
+    ),
+)

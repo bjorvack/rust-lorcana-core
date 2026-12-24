@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mama-odie-mystical-maven",
+        name: CardName(
+            name: "Mama Odie",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "Mystical Maven",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+        abilities: [
+            Unencoded(
+                name: "THIS GOING TO BE GOOD",
+                kind: Triggered,
+                text: "Whenever you play a song, you may put the top card of your deck into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

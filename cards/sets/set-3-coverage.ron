@@ -1,0 +1,2052 @@
+// Card-coverage matrix for this set, written by `lorcana-cli import-set`.
+// Machine-checked: entry IDs must exactly match the configured card files,
+// and statuses must match the evidence (Pending = an Unencoded placeholder
+// remains, Encoded = encoded but untested, Verified = a referenced test
+// exercises the card). Entries import as Pending; hand-encoding and
+// behavior tests move them forward. Data derives from the pinned research
+// snapshot (see SOURCE.ron); official English card text is authoritative.
+CoverageMatrix(
+    entries: [
+        CoverageEntry(
+            id: "99-puppies",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 024",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "agrabah-marketplace",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 134",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "airfoil",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 097",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "alice-tea-alchemist",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 035",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "and-then-along-came-zeus",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 195, 222",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ariel-adventurous-collector",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 103",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "audrey-ramirez-the-engineer",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET3 137",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "aurelian-gyrosensor",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 163",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ba-boom",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 196",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "baloo-von-bruinwald-xiii",
+            family: [
+                Bodyguard,
+            ],
+            status: Encoded,
+            reference: "SET3 001",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "belles-house-maurices-workshop",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 168, 219",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bernard-brand-new-agent",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 002",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bestow-a-gift",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 060",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "billy-bones-keeper-of-the-map",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 104",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bosss-orders",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 025",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "captain-amelia-first-in-command",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 138",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "captain-hook-master-swordsman",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 105, 214",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "captain-hooks-rapier",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 199",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chernabog-evildoer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 003, 205",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chernabogs-followers-creatures-of-evil",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 036",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chief-tui-proud-of-motunui",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 171",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cleansing-rainwater",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 029",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cubby-mighty-lost-boy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 069",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cursed-merfolk-ursulas-handiwork",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 070",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dalmatian-puppy-tail-wagger",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 004a, 004b, 004c, 004d, 004e",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "de-vil-manor-cruellas-estate",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 100",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "della-duck-unstoppable-mom",
+            family: [
+                Reckless,
+            ],
+            status: Encoded,
+            reference: "SET3 106",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dewey-showy-nephew",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "SET3 139",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "diablo-faithful-pet",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 037",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "distract",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 159",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "divebomb",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 128",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "don-karnage-prince-of-pirates",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 071",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "eeyore-overstuffed-donkey",
+            family: [
+                Resist,
+            ],
+            status: Encoded,
+            reference: "SET3 172",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fang-river-city",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 101",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flintheart-glomgold-lone-cheater",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 140",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flotsam-riffraff",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 072",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "forbidden-mountain-maleficents-castle",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 066",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "friar-tuck-priest-of-nottingham",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 073",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "friend-like-me",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 160",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "genie-cramped-in-the-lamp",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 141",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "genie-supportive-friend",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 038",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gizmosuit",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 200",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gramma-tala-keeper-of-ancient-stories",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 142",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gramma-tala-spirit-of-the-ocean",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 143, 217",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gustav-the-giant-terror-of-the-kingdom",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 173",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gyro-gearloose-gadget-whiz",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 144",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hades-hotheaded-ruler",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 174",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "has-set-my-heaaaaaaart",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 094",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heal-what-has-been-hurt",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 026",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heart-of-atlantis",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 030",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heart-of-te-fiti",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 164",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heihei-accidental-explorer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 107",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "helga-sinclair-femme-fatale",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 074",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "helga-sinclair-right-hand-woman",
+            family: [
+                Challenger,
+            ],
+            status: Encoded,
+            reference: "SET3 175",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "helga-sinclair-vengeful-partner",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 075",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "how-far-ill-go",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 161",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "huey-savvy-nephew",
+            family: [
+                Support,
+            ],
+            status: Pending,
+            reference: "SET3 145",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hydra-deadly-serpent",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 108",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hydros-ice-titan",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 039",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "i-will-find-my-way",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 095",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "iago-pretty-polly",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 040",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "it-calls-me",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 061",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ive-got-a-dream",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 129",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jafar-lamp-thief",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 041",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jafar-striking-illusionist",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 042, 208",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jetsam-riffraff",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET3 076",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jim-hawkins-space-traveler",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 109",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jim-hawkins-thrill-seeker",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 110",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "john-silver-greedy-treasure-seeker",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 176",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jolly-roger-hooks-ship",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 135",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "joshua-sweet-the-doctor",
+            family: [
+                Bodyguard,
+            ],
+            status: Encoded,
+            reference: "SET3 005",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kakamora-menacing-sailor",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 111",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kida-atlantean",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 006",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kida-protector-of-atlantis",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 007, 206",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kida-royal-warrior",
+            family: [
+                Bodyguard,
+            ],
+            status: Encoded,
+            reference: "SET3 177",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "king-louie-bandleader",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 146",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kit-cloudkicker-navigator",
+            family: [
+                Ward,
+            ],
+            status: Encoded,
+            reference: "SET3 147",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kit-cloudkicker-spunky-bear-cub",
+            family: [
+                Ward,
+            ],
+            status: Encoded,
+            reference: "SET3 148",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kit-cloudkicker-tough-guy",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 077",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "kuzcos-palace-home-of-the-emperor",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 102, 213",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "last-ditch-effort",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 062",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lena-sabrewing-rebellious-teenager",
+            family: [
+                Rush,
+            ],
+            status: Encoded,
+            reference: "SET3 043",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "little-john-resourceful-outlaw",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 178",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "little-john-robins-pal",
+            family: [
+                Bodyguard,
+            ],
+            status: Encoded,
+            reference: "SET3 179",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "louie-chill-nephew",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "SET3 149",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lucky-dime",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 165",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lucky-the-15th-puppy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 008",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lyle-tiberius-rourke-cunning-mercenary",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 078",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lythos-rock-titan",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "SET3 180",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "madame-medusa-the-boss",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 112",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-dancing-duster",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 044",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-swift-cleaner",
+            family: [
+                Rush,
+            ],
+            status: Pending,
+            reference: "SET3 045",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-the-big-sweeper",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 046",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-carpet-flying-rug",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 047",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magica-de-spell-ambitious-witch",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 048",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magica-de-spell-the-midas-touch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 049",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magica-de-spell-thieving-sorceress",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 050",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "maid-marian-delightful-dreamer",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 150",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "maleficent-mistress-of-all-evil",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 051, 209",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mama-odie-mystical-maven",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 151",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mama-odie-voice-of-wisdom",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 052",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "map-of-treasure-planet",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 201",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "maui-soaring-demigod",
+            family: [
+                Reckless,
+            ],
+            status: Pending,
+            reference: "SET3 113",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "maui-whale",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 114",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mauis-fish-hook",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 132",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mauis-place-of-exile-hidden-island",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 202",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mcduck-manor-scrooges-mansion",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 169",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-stalwart-explorer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 181",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-trumpeter",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 182, 220",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "milo-thatch-clever-cartographer",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 079",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "milo-thatch-king-of-atlantis",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 080",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "milo-thatch-spirited-scholar",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 115",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-funky-spelunker",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 183",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-musical-artist",
+            family: [
+                Singer,
+            ],
+            status: Encoded,
+            reference: "SET3 009",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "miss-bianca-rescue-aid-society-agent",
+            family: [
+                Singer,
+            ],
+            status: Encoded,
+            reference: "SET3 010",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "moana-born-leader",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 116",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "moana-undeterred-voyager",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 117",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "morph-space-goo",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 081, 211",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "motunui-island-paradise",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 170",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mr-smee-bumbling-mate",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 184",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mr-snoops-inept-businessman",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 011",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mufasa-champion-of-the-pride-lands",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 185",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nala-fierce-friend",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 186",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nani-protective-sister",
+            family: [
+                Bodyguard,
+            ],
+            status: Encoded,
+            reference: "SET3 012",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "never-land-mermaid-lagoon",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 032",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nottingham-prince-johns-castle",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 203",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nutsy-vulture-henchman",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 118",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "olympus-would-be-that-way",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 197",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "on-your-feet-now",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 130",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "orville-ace-pilot",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 013",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "patch-intimidating-pup",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 014",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "perdita-devoted-mother",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 015",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "peter-pan-lost-boy-leader",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 082",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "peter-pan-never-land-hero",
+            family: [
+                Rush,
+            ],
+            status: Pending,
+            reference: "SET3 119",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "peter-pan-pirates-bane",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 120, 215",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "piglet-pooh-pirate-captain",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 016, 223",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pluto-determined-defender",
+            family: [
+                Bodyguard,
+            ],
+            status: Pending,
+            reference: "SET3 017",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pluto-friendly-pooch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 018",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pluto-mickeys-clever-friend",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 152",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pongo-determined-father",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 019",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pride-lands-pride-rock",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 033, 207",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-eric-expert-helmsman",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 121",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-john-phony-king",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 083",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pua-potbellied-buddy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 053",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pyros-lava-titan",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 187",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "queen-of-hearts-wonderland-empress",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 020",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "quick-patch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 027",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rafiki-mystical-fighter",
+            family: [
+                Challenger,
+            ],
+            status: Pending,
+            reference: "SET3 054",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "razoul-palace-guard",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 188",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "repair",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 162",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rise-of-the-titans",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 198",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rls-legacy-solar-galleon",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 136, 216",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "robin-hood-beloved-outlaw",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 189",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "robin-hood-champion-of-sherwood",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 190, 221",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "robin-hood-daydreamer",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 084",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "robins-bow",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 098",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rolly-hungry-pup",
+            family: [
+                Support,
+            ],
+            status: Encoded,
+            reference: "SET3 021",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rufus-orphanage-cat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 153",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scrooge-mcduck-richest-duck-in-the-world",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 154, 218",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scrooge-mcduck-uncle-moneybags",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 155",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scrooges-top-hat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 166",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scroop-backstabber",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 122",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "shenzi-hyena-pack-leader",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 085",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sheriff-of-nottingham-corrupt-official",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 191",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "simba-fighting-prince",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 192",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "simba-rightful-king",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 193",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "simba-scrappy-cub",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 123",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sir-hiss-aggravating-asp",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 086",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "skippy-energetic-rabbit",
+            family: [
+                Ward,
+            ],
+            status: Encoded,
+            reference: "SET3 087",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "slightly-lost-boy",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 124",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "starkey-devious-pirate",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 088",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "starlight-vial",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 099",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "stitch-covert-agent",
+            family: [
+                Evasive,
+            ],
+            status: Encoded,
+            reference: "SET3 089",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "stitch-little-rocket",
+            family: [
+                Rush,
+            ],
+            status: Encoded,
+            reference: "SET3 125",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "stratos-tornado-titan",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 055",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "strike-a-good-match",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 096",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sumerian-talisman",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 133",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "thaddeus-e-klang-metallic-leader",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 194",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-bare-necessities",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 028",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-bayou-mysterious-swamp",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 204",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-boss-is-on-a-roll",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 063",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-firebird-force-of-destruction",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 056",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-lamp",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 064",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-hateful-rival",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 057",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-mirror-seeker",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 156",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queens-castle-mirror-chamber",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 067",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-sorcerers-hat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 065, 210",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-sorcerers-tower-wondrous-workspace",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 068",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tianas-palace-jazz-restaurant",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 034",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tinker-bell-generous-fairy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 022",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tinker-bell-very-clever-fairy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 157",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "treasure-guardian-protector-of-the-cave",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 058",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "trigger-not-so-sharp-shooter",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 126",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-deceiver",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 090",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-deceiver-of-all",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 091, 212",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-sea-witch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 059",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "vault-door",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 167",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "voyage",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 131",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "webby-vanderquack-enthusiastic-duck",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 127",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "wendy-darling-authority-on-peter-pan",
+            family: [
+                Ward,
+                Support,
+            ],
+            status: Encoded,
+            reference: "SET3 158",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "wendy-darling-talented-sailor",
+            family: [
+                Vanilla,
+            ],
+            status: Encoded,
+            reference: "SET3 023",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "wildcat-mechanic",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET3 092",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "wildcats-wrench",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET3 031",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "zazu-steward-of-the-pride-lands",
+            family: [
+                Unclassified,
+            ],
+            status: Encoded,
+            reference: "SET3 093",
+            interpretation: None,
+            tests: [],
+        ),
+    ],
+)

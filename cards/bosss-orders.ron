@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bosss-orders",
+        name: CardName(
+            name: "Boss\'s Orders",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen character gains Support this turn. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)",
+        effects: [
+            GrantKeyword(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                keyword: Support,
+                duration: ThisTurn,
+            ),
+        ],
+    ),
+)

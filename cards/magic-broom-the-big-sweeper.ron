@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-the-big-sweeper",
+        name: CardName(
+            name: "Magic Broom",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "The Big Sweeper",
+            strength: 1,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CLEAN SWEEP",
+                kind: Static,
+                text: "While this character is at a location, it gets +2 {S}.",
+            ),
+        ],
+    ),
+)

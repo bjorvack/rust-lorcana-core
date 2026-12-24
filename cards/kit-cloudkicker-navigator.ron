@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "kit-cloudkicker-navigator",
+        name: CardName(
+            name: "Kit Cloudkicker",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "Navigator",
+            strength: 2,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+            Ward,
+        ],
+    ),
+)

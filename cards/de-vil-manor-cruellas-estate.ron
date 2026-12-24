@@ -1,0 +1,22 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "de-vil-manor-cruellas-estate",
+        name: CardName(
+            name: "De Vil Manor",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "Cruella\'s Estate",
+            move_cost: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [],
+    ),
+)

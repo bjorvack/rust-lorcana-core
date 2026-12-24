@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bernard-brand-new-agent",
+        name: CardName(
+            name: "Bernard",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "Brand-New Agent",
+            strength: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I\'LL CHECK IT OUT",
+                kind: Triggered,
+                text: "At the end of your turn, if this character is exerted, you may ready another chosen character of yours.",
+            ),
+        ],
+    ),
+)

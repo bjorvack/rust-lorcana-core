@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "captain-hook-master-swordsman",
+        name: CardName(
+            name: "Captain Hook",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "Master Swordsman",
+            strength: 5,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Pirate",
+            "Captain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NEMESIS",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, ready this character. He can\'t quest for the rest of this turn.",
+            ),
+            Unencoded(
+                name: "MAN-TO-MAN",
+                kind: Static,
+                text: "Characters named Peter Pan lose Evasive and can\'t gain Evasive.",
+            ),
+        ],
+    ),
+)
