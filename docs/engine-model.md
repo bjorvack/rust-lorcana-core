@@ -421,7 +421,7 @@ start of your turn" triggers, ready triggers included, queue through a
 game-state check but do not resolve until the Set step's bag drain
 (CR 3.2.1.4, CR 3.2.2.3). The Set
 step ends drying for the active player's characters and gains the active
-player 1 lore per in-play location they control (CR 3.2.2.2), after which the bag
+player each in-play location's effective Lore value (CR 3.2.2.2), after which the bag
 drains (CR 3.2.2.3). The Draw step draws one card — skipped on the first
 turn of the game (CR 3.2.3.1) — and the Main Phase opens once the bag is
 empty. A game-state check ends each step (CR 1.8.1).

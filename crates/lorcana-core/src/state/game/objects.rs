@@ -219,17 +219,6 @@ impl GameState {
             .is_some_and(|definition| predicate(&definition.kind))
     }
 
-    /// The in-play character objects currently at `location`, in object-ID
-    /// order (CR 5.6.6).
-    #[must_use]
-    pub fn characters_at_location(&self, location: ObjectInstanceId) -> Vec<ObjectInstanceId> {
-        self.objects
-            .iter()
-            .filter(|(_, object)| object.at_location == Some(location))
-            .map(|(id, _)| *id)
-            .collect()
-    }
-
     /// Removes all ability instances tied to an object, except granted
     /// instances: a granted ability's trigger must still see its bearer's
     /// banishment after the object left play, so granted instances are

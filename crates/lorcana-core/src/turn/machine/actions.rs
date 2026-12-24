@@ -21,6 +21,17 @@ use super::{
     TurnMachine, TurnResult,
 };
 
+/// The challenge target validated by [`TurnMachine::validate_defender`].
+struct ValidatedDefender {
+    /// The defender's top card.
+    top: CardInstanceId,
+    /// The defending player.
+    controller: PlayerId,
+    /// Locations have no ready/exerted state and no character-only
+    /// challenge requirements (CR 4.6.8.2, CR 8.3.3).
+    is_location: bool,
+}
+
 /// Maps a payment-planning failure to its player-facing rejection: a cost
 /// that cannot be paid is a rejection, not an engine failure (CR 4.1.4).
 /// Unsupported capabilities stay engine errors so they fail loudly.
@@ -718,13 +729,15 @@ impl TurnMachine {
             .into());
         };
 
-        let mut candidate = self.state.clone();
         // CR 4.7.2: moving to the location the character is already at does
         // nothing; no cost is paid and no event is recorded.
-        if candidate.objects.get(&character).and_then(|object| object.at_location) == Some(location)
+        if self.state.objects.get(&character).and_then(|object| object.at_location)
+            == Some(location)
         {
             return Ok(TurnOutcome::AwaitingAction);
         }
+
+        let mut candidate = self.state.clone();
 
         // CR 4.7.3.2–4.7.3.4: determine the total move cost from the
         // location's move cost plus payment modifiers, then pay it in full.
@@ -764,14 +777,15 @@ impl TurnMachine {
 
     /// Validates the challenged target (CR 4.6.4.2): an exerted opposing
     /// character, or an opposing location, which can be challenged at any
-    /// time and is never ready or exerted (CR 4.6.8). The returned pair is the
-    /// target's top card and controller.
+    /// time and is never ready or exerted (CR 4.6.8). Returns the target's
+    /// top card, controller, and whether the defender is a location (which
+    /// gates the character-only requirements below).
     fn validate_defender(
         &self,
         player: PlayerId,
         challenger: ObjectInstanceId,
         defender: ObjectInstanceId,
-    ) -> Result<(CardInstanceId, PlayerId), ActionRejection> {
+    ) -> Result<ValidatedDefender, ActionRejection> {
         let defender_top = self.object_top_of(defender, None, "not an opposing object in play")?;
         let Some(object) = self.state.objects.get(&defender) else {
             return Err(ActionRejection::new(RejectionKind::InvalidObject {
@@ -826,7 +840,11 @@ impl TurnMachine {
                 .into());
             }
         }
-        Ok((defender_top, object.controller))
+        Ok(ValidatedDefender {
+            top: defender_top,
+            controller: object.controller,
+            is_location: location_defender,
+        })
     }
 
     /// Whether the challenged player controls a legal Bodyguard target other
@@ -1036,12 +1054,10 @@ impl TurnMachine {
             .into());
         }
         let challenger_top = self.validate_challenger(player, challenger)?;
-        let (defender_top, defender_controller) =
-            self.validate_defender(player, challenger, defender)?;
-        let location_defender = self
-            .state
-            .definition_of_object(defender)
-            .is_some_and(|definition| matches!(definition.kind, CardKind::Location { .. }));
+        let validated_defender = self.validate_defender(player, challenger, defender)?;
+        let defender_top = validated_defender.top;
+        let defender_controller = validated_defender.controller;
+        let location_defender = validated_defender.is_location;
         if self.state.relational_challenge_prevention_applies(challenger, defender)? {
             return Err(RejectionKind::IllegalTarget {
                 reason: "a prevention effect keeps this character from challenging that target",
