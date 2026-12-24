@@ -116,10 +116,28 @@ wording that matches a known pattern, `lorcana-cli draft <id>` prints
 suggested typed clauses for a card's unencoded placeholders; the echoed
 printed text renders glyphs in the engine's braced notation.
 
-Drafts are output-only by design, and no command exists that writes drafts
-into card files. The retired Python pipeline could paste wording-matched
-drafts straight into card files, and an unreviewed draft once landed that
-way; the workflow keeps that path closed — a human applies every clause.
+`draft --set N` reports a set's template coverage: how many ability
+placeholders the exact templates match, which cards they would fully encode,
+and the unmatched worklist grouped by wording. `draft --apply` (with an id or
+a set) is the one command that writes drafts into card files, sanctioned by
+the OpenSpec change `add-template-assisted-encoding`:
+
+- It writes only exact template matches — a trigger prefix plus effect
+  clauses (or a static) whose every clause matches a pattern; one unmatched
+  clause refuses the whole placeholder, and refused wordings stay
+  `Unencoded` placeholders for hand rounds.
+- Every template shape is pinned to the committed set 1 and 2 hand encodings
+  by the oracle test: wherever the templates claim a match, their encoding
+  must equal (semantically — inline selections and binding pairs compare
+  equal, as the engine treats them) what a human chose. A wording the
+  corpus encodes two different ways refuses.
+- Applied cards move their coverage entries `Pending` → `Encoded`, never
+  `Verified`; only referenced behavior tests move a card to `Verified`.
+
+The retired Python pipeline once pasted unreviewed drafts straight into card
+files; that path stays closed — everything `--apply` writes is provably the
+same encoding the oracle pinned, and the `git diff` of an apply run is the
+review surface.
 
 ## Phase 4: Verify
 

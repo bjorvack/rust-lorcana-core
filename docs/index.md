@@ -38,6 +38,7 @@ Living status pages regenerated from the coverage matrices by `scripts/gen-set-s
 
 - [`set-1-status.md`](set-1-status.md) — The First Chapter (complete)
 - [`set-2-status.md`](set-2-status.md) — Rise of the Floodborn (in progress)
+- [`set-3-status.md`](set-3-status.md) — Into the Inklands (in progress)
 
 ## Core architectural commitments
 

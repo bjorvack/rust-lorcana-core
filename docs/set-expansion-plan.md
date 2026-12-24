@@ -1,8 +1,11 @@
 # Set expansion plan (sets 3 and later)
 
 Planning document for adding every released set after Set 2. Sets 1 and 2 are
-complete (204 and 204 cards Verified). Pinned snapshots for sets 3–14 are
-committed under `research/sets/`, and the all-sets dry run is measured in
+complete (204 and 204 cards Verified). Set 3 (Into the Inklands) is imported
+and had its exact-template share applied by `draft --apply`
+(`add-template-assisted-encoding`); 168 of its cards remain placeholders for
+hand rounds. Pinned snapshots for sets 3–14 are committed under
+`research/sets/`, and the all-sets dry run is measured in
 [`set-import-findings.md`](set-import-findings.md). Each engine item is an
 OpenSpec change under `openspec/changes/`; the order below is the current
 recommendation.
