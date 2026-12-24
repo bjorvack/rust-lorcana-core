@@ -26,6 +26,10 @@ Start with [`docs/index.md`](docs/index.md). It is the canonical design record a
 - Do not copy large rules text into the repo. Summarize the meaning and link the official source.
 - Prefer links to official rules and set notes over third-party wikis.
 
+## Code intelligence (CodeGraph)
+
+A CodeGraph MCP server (`codegraph_search`, `codegraph_context`, `codegraph_callers`, `codegraph_callees`, `codegraph_impact`, `codegraph_node`, `codegraph_files`, `codegraph_status`) indexes this workspace. For structural questions — where a symbol is defined, what calls it, what a change would break — query the graph first instead of grepping; results come from a full AST parse. The index lives in the git-ignored `.codegraph/` directory and is per-machine: if the server reports "not initialized", rebuild it with `codegraph init` (see [CodeGraph](https://github.com/Cleboost/codegraph-rs)).
+
 ## Quality gates
 
 Before finishing work, run:
