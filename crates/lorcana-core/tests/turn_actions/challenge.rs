@@ -610,3 +610,21 @@ fn a_challenger_side_static_applies_while_challenging() {
         "the boost ended with the challenge (CR 4.6.7)"
     );
 }
+
+#[test]
+fn a_ready_defender_is_rejected_without_a_ready_characters_grant() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &f.weakling);
+
+    // CR 4.6.4.2: the challenged character must be exerted; a ready
+    // defender is an illegal target unless a grant waives the requirement
+    // for this challenger. Locations are exempt (CR 4.6.8.2); characters
+    // are not.
+    let rejection = rejection(machine.submit(TurnCommand::Challenge { challenger, defender }));
+    assert!(matches!(
+        rejection.kind,
+        RejectionKind::IllegalTarget { reason: "the challenged character must be exerted" }
+    ));
+}

@@ -2182,6 +2182,189 @@ mod tests {
     }
 
     #[test]
+    fn malformed_cards_report_every_field_blocker() {
+        let research_dir = fixture::temp_dir("field-blockers");
+        let cards_dir = fixture::temp_dir("field-blockers-cards");
+        let cards = r#"[
+            {"name":"No Version","version":null,"type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"1","rarity":"Common"},
+            {"name":"No Strength","version":"Soft","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"2","rarity":"Common"},
+            {"name":"No Lore","version":"Dim","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,
+             "text":"","keywords":[],"collector_number":"3","rarity":"Common"},
+            {"name":"Bare Loc","version":null,"type":["Location"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"move_cost":1,"willpower":4,"lore":1,
+             "text":"","keywords":[],"collector_number":"4","rarity":"Common"},
+            {"name":"Pink Hero","version":"Bold","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Pink","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"5","rarity":"Common"},
+            {"name":"Same Ink Hero","version":"Bold","type":["Character"],"cost":2,"inkwell":true,
+             "inks":["Amber","Amber"],"classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"6","rarity":"Common"},
+            {"name":"No Ink Hero","version":"Pale","type":["Character"],"cost":2,"inkwell":true,
+             "classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"7","rarity":"Common"},
+            {"name":"Bad Number","version":null,"type":["Action"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"text":"Draw a card.",
+             "keywords":[],"collector_number":"X2","rarity":"Common"},
+            {"name":"Mythic Hero","version":"Shiny","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"8","rarity":"Mythic"},
+            {"name":"Zero Challenger","version":"Weak","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":["Challenger"],"collector_number":"9","rarity":"Common"},
+            {"name":"Huge Challenger","version":"Mighty","type":["Character"],"cost":2,
+             "inkwell":true,"ink":"Amber","classifications":[],"strength":2,"willpower":2,
+             "lore":1,"text":"","keywords":["Challenger"],"collector_number":"10","rarity":"Common"},
+            {"name":"No Value Challenger","version":"Quiet","type":["Character"],"cost":2,
+             "inkwell":true,"ink":"Amber","classifications":[],"strength":2,"willpower":2,
+             "lore":1,"text":"","keywords":["Challenger"],"collector_number":"11","rarity":"Common"},
+            {"name":"Mystery Keyword Hero","version":"Lost","type":["Character"],"cost":2,
+             "inkwell":true,"ink":"Amber","classifications":[],"strength":2,"willpower":2,
+             "lore":1,"text":"","keywords":["Multiverse"],"collector_number":"12","rarity":"Common"},
+            {"name":"Ghost Hero","version":"Spooky","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"13","rarity":"Common"},
+            {"name":"Wrong Effects","version":null,"type":["Item"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"text":"",
+             "keywords":[],"collector_number":"14","rarity":"Common"},
+            {"name":"Text Without Source","version":"Mysterious","type":["Character"],"cost":2,
+             "inkwell":true,"ink":"Amber","classifications":[],"strength":2,"willpower":2,
+             "lore":1,"text":"SOMETHING happens.","keywords":["Challenger"],
+             "collector_number":"16","rarity":"Common"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Zero Challenger - Weak","rarity":"Common","abilities":[
+                {"type":"keyword","keyword":"Challenger","keywordValueNumber":0}]},
+            {"fullName":"Huge Challenger - Mighty","rarity":"Common","abilities":[
+                {"type":"keyword","keyword":"Challenger","keywordValueNumber":99999999999}]},
+            {"fullName":"No Value Challenger - Quiet","rarity":"Common","abilities":[
+                {"type":"keyword","keyword":"Challenger"}]},
+            {"fullName":"Mystery Keyword Hero - Lost","rarity":"Common","abilities":[
+                {"type":"keyword","keyword":"Multiverse"}]},
+            {"fullName":"Ghost Hero - Spooky","rarity":"Common","abilities":[
+                {"type":"enchantment","name":"HAUNT","effect":"Boo."}]},
+            {"fullName":"Wrong Effects","rarity":"Common","effects":["Draw a card."]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        let error = run(&cards_dir, &research_dir, 1, false, false).expect_err("blocked");
+        for expected in [
+            "No Version: character without a version",
+            "No Strength \u{2013} Soft: character without strength",
+            "No Lore \u{2013} Dim: character without lore",
+            "Bare Loc: location without a version",
+            "Pink Hero \u{2013} Bold: unknown ink \"Pink\"",
+            "Same Ink Hero \u{2013} Bold: invalid inks",
+            "No Ink Hero \u{2013} Pale: invalid inks",
+            "Bad Number: collector number \"X2\"",
+            "Mythic Hero \u{2013} Shiny: unknown rarity \"Mythic\"",
+            "Zero Challenger \u{2013} Weak: keyword Challenger value 0 is not positive",
+            "Huge Challenger \u{2013} Mighty: keyword Challenger value 99999999999",
+            "No Value Challenger \u{2013} Quiet: keyword Challenger without a printed value",
+            "Mystery Keyword Hero \u{2013} Lost: unknown keyword \"Multiverse\" \
+             [blocked by add-later-set-keywords]",
+            "Ghost Hero \u{2013} Spooky: unknown ability type \"enchantment\"",
+            "Wrong Effects: non-action research entry carries action effects",
+            "Text Without Source \u{2013} Mysterious: no LorcanaJSON entry for a card with \
+             rules text",
+            "Text Without Source \u{2013} Mysterious: no LorcanaJSON entry for listed \
+             keywords [\"Challenger\"]",
+        ] {
+            assert!(error.contains(expected), "{expected:?} missing from:\n{error}");
+        }
+        assert!(!cards_dir.exists(), "dry run writes nothing");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn research_disagreements_become_research_data_findings() {
+        let research_dir = fixture::temp_dir("research-findings");
+        let cards = r#"[
+            {"name":"Split Hero","version":"Two","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"1","rarity":"Common"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Split Hero - Two","rarity":"Rare","abilities":[
+                {"type":"triggered","name":"A","effect":"Draw a card."}]},
+            {"fullName":"Split Hero - Two","rarity":"Enchanted","abilities":[
+                {"type":"triggered","name":"A","effect":"Draw two cards."}]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
+        let snapshot = crate::snapshot::load_snapshot(&research_dir, 1).expect("loads");
+        let error = match super::map_snapshot(&snapshot) {
+            Err(error) => error,
+            Ok(cards) => panic!("expected disagreements, mapped {} cards", cards.len()),
+        };
+        assert!(error.contains("research data"), "{error}");
+        assert!(error.contains("disagree on mechanics"), "{error}");
+        cleanup(&[&research_dir]);
+    }
+
+    #[test]
+    fn writes_merge_into_an_existing_catalog() {
+        let research_dir = fixture::temp_dir("catalog-merge");
+        let cards_dir = fixture::temp_dir("catalog-merge-cards");
+        let first = r#"[
+            {"name":"Merge One","version":"A","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"1","rarity":"Common"},
+            {"name":"Merge Two","version":"B","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"2","rarity":"Common"}
+        ]"#;
+        let abilities = r#"{"cards":[
+            {"fullName":"Merge One - A","rarity":"Common","abilities":[]},
+            {"fullName":"Merge Two - B","rarity":"Common","abilities":[]},
+            {"fullName":"Merge Three - C","rarity":"Rare","abilities":[]}
+        ]}"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, first, abilities).expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("first write");
+
+        let second = r#"[
+            {"name":"Merge One","version":"A","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"1","rarity":"Common"},
+            {"name":"Merge Two","version":"B","type":["Character"],"cost":2,"inkwell":true,
+             "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
+             "text":"","keywords":[],"collector_number":"2","rarity":"Common"},
+            {"name":"Merge Three","version":"C","type":["Character"],"cost":3,"inkwell":true,
+             "ink":"Steel","classifications":[],"strength":3,"willpower":3,"lore":2,
+             "text":"","keywords":[],"collector_number":"3","rarity":"Rare"}
+        ]"#;
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, second, abilities)
+            .expect("fixture");
+        let outcome = run(&cards_dir, &research_dir, 1, true, false).expect("second write");
+        assert!(outcome.report.contains("new matrix entries: 1"), "{}", outcome.report);
+        assert!(cards_dir.join("merge-three-c.ron").exists(), "the new card was written");
+        let matrix = std::fs::read_to_string(cards_dir.join("sets").join("set-1-coverage.ron"))
+            .expect("read");
+        for id in ["merge-one-a", "merge-two-b", "merge-three-c"] {
+            assert!(matrix.contains(id), "{id} missing from the merged matrix:\n{matrix}");
+        }
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn a_committed_printing_with_an_unparseable_number_fails_the_write() {
+        let research_dir = fixture::temp_dir("bad-committed-printing");
+        let cards_dir = fixture::temp_dir("bad-committed-printing-cards");
+        fixture::write_snapshot(&research_dir.join("set-1"), 1, CARDS_JSON, ABILITIES_JSON)
+            .expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("first write");
+        let printings_path = cards_dir.join("sets").join("set-1-printings.ron");
+        let text = std::fs::read_to_string(&printings_path).expect("read");
+        let text = text.replace("\"007\"", "\"X9\"");
+        std::fs::write(&printings_path, text).expect("write");
+        let error = run(&cards_dir, &research_dir, 1, true, false).expect_err("refused");
+        assert!(error.contains("X9"), "{error}");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
     fn unknown_classification_fails_naming_the_card_and_value() {
         let research_dir = fixture::temp_dir("unknown-classification");
         let cards_dir = fixture::temp_dir("unknown-classification-cards");

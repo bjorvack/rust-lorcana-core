@@ -301,3 +301,16 @@ pub enum RejectionKind {
         object: ObjectInstanceId,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::UnsupportedAction;
+
+    #[test]
+    fn the_card_play_diagnostic_is_stable() {
+        assert_eq!(
+            UnsupportedAction::CardPlay { kind: "battlefield" }.diagnostic(),
+            "playing this card kind is not implemented",
+        );
+    }
+}

@@ -3810,4 +3810,126 @@ mod tests {
             assert!(!view.instances[&anonymous].exerted);
         }
     }
+
+    #[test]
+    fn set_character_location_rejects_non_character_and_non_location_objects() {
+        let p1 = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[p1]).expect("valid state");
+        let character_def = character_definition("test-visitor", 2, 3, 1);
+        let location_def = CardDefinition {
+            kind: CardKind::Location {
+                version: "1".to_string(),
+                move_cost: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            ..character_definition("test-haven", 2, 3, 1)
+        };
+        state.add_definition(character_def.clone());
+        state.add_definition(location_def.clone());
+        let character_card =
+            state.create_instance(character_def.id.clone(), PlayerId::new(1)).expect("create");
+        let location_card =
+            state.create_instance(location_def.id.clone(), PlayerId::new(1)).expect("create");
+        for card in [character_card, location_card] {
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+        }
+        let character = state.object_for_instance(character_card).expect("character object");
+        let location = state.object_for_instance(location_card).expect("location object");
+
+        // A location cannot be the moving character (CR 4.7.1).
+        assert_eq!(
+            state.set_character_location(location, location),
+            Err(GameStateError::InvalidMove("only characters can be at a location")),
+        );
+
+        // The target must be a location: an in-play character is rejected.
+        let other_card =
+            state.create_instance(character_def.id.clone(), PlayerId::new(1)).expect("other");
+        state
+            .place_card(
+                other_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let other = state.object_for_instance(other_card).expect("other object");
+        assert_eq!(
+            state.set_character_location(character, other),
+            Err(GameStateError::InvalidMove("characters can be at in-play locations only",)),
+        );
+
+        // Unknown object ids fail loudly with the offending id.
+        let missing = ObjectInstanceId::from(999);
+        assert_eq!(
+            state.set_character_location(missing, location),
+            Err(GameStateError::UnknownObject(missing)),
+        );
+        assert_eq!(
+            state.set_character_location(character, missing),
+            Err(GameStateError::UnknownObject(missing)),
+        );
+    }
+
+    #[test]
+    fn a_located_character_leaving_play_keeps_the_others_located() {
+        let p1 = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[p1]).expect("valid state");
+        let character_def = character_definition("test-visitor", 2, 3, 1);
+        let location_def = CardDefinition {
+            kind: CardKind::Location {
+                version: "1".to_string(),
+                move_cost: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            ..character_definition("test-haven", 2, 3, 1)
+        };
+        state.add_definition(character_def.clone());
+        state.add_definition(location_def.clone());
+        let first_card =
+            state.create_instance(character_def.id.clone(), PlayerId::new(1)).expect("create");
+        let second_card =
+            state.create_instance(character_def.id.clone(), PlayerId::new(1)).expect("create");
+        let location_card =
+            state.create_instance(location_def.id.clone(), PlayerId::new(1)).expect("create");
+        for card in [first_card, second_card, location_card] {
+            state
+                .place_card(
+                    card,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+        }
+        let first = state.object_for_instance(first_card).expect("first object");
+        let second = state.object_for_instance(second_card).expect("second object");
+        let location = state.object_for_instance(location_card).expect("location object");
+        state.set_character_location(first, location).expect("locate first");
+        state.set_character_location(second, location).expect("locate second");
+
+        // CR 5.6.6: the departing character clears its own relation without
+        // touching the other characters at the same location.
+        state
+            .move_object(first, Zone::Discard, PlayerId::new(1), Visibility::FaceUp)
+            .expect("leave play");
+        assert!(!state.objects.contains_key(&first), "the mover left play");
+        assert_eq!(
+            state.objects.get(&second).map(|object| object.at_location),
+            Some(Some(location)),
+            "the character that stayed is still at the location",
+        );
+    }
 }
