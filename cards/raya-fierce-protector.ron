@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "raya-fierce-protector",
+        name: CardName(
+            name: "raya",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "fierce protector",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "DON\'T CROSS ME",
+                kind: Triggered,
+                text: "Whenever this character challenges another character, gain 1 lore for each other damaged character you have in play.",
+            ),
+        ],
+    ),
+)

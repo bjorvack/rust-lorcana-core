@@ -1,0 +1,27 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sisu-wise-friend",
+        name: CardName(
+            name: "sisu",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "wise friend",
+            strength: 6,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+            "Dragon",
+        ],
+    ),
+)

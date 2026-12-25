@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "vitalisphere",
+        name: CardName(
+            name: "vitalisphere",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "EXTRACT OF RUBY",
+                kind: Activated,
+                text: "Chosen character gains Rush and gets +2 {S} this turn. (They can challenge the turn they\'re played.)",
+            ),
+        ],
+    ),
+)

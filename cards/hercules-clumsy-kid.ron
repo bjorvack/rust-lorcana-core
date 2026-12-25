@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hercules-clumsy-kid",
+        name: CardName(
+            name: "hercules",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "clumsy kid",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Rush,
+        ],
+    ),
+)

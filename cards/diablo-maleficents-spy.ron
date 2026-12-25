@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "diablo-maleficents-spy",
+        name: CardName(
+            name: "diablo",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "maleficent\'s spy",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SCOUT AHEAD",
+                kind: Triggered,
+                text: "When you play this character, you may look at each opponent\'s hand.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursula-vanessa",
+        name: CardName(
+            name: "ursula",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "vanessa",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Sorcerer",
+        ],
+        keywords: [
+            Singer(4),
+        ],
+    ),
+)

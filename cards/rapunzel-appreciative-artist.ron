@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "rapunzel-appreciative-artist",
+        name: CardName(
+            name: "rapunzel",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "appreciative artist",
+            strength: 3,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "PERCEPTIVE PARTNER",
+                kind: Static,
+                text: "While you have a character named Pascal in play, this character gains Ward. (Opponents can\'t choose them except to challenge.)",
+            ),
+        ],
+    ),
+)

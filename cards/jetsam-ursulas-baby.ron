@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jetsam-ursulas-baby",
+        name: CardName(
+            name: "jetsam",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "ursula\'s \"baby\"",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        keywords: [
+            Challenger(2),
+        ],
+        abilities: [
+            Unencoded(
+                name: "OMINOUS PAIR",
+                kind: Static,
+                text: "Your characters named Flotsam gain Challenger +2.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "luisa-madrigal-rock-of-the-family",
+        name: CardName(
+            name: "luisa madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "rock of the family",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I\'M THE STRONG ONE",
+                kind: Static,
+                text: "While you have another character in play, this character gets +2 {S}.",
+            ),
+        ],
+    ),
+)

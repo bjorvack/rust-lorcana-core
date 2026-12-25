@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "miracle-candle",
+        name: CardName(
+            name: "miracle candle",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "ABUELA\'S GIFT",
+                kind: Activated,
+                text: "If you have 3 or more characters in play, gain 2 lore and remove up to 2 damage from chosen location.",
+            ),
+        ],
+    ),
+)

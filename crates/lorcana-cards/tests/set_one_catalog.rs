@@ -39,6 +39,7 @@ fn test_sources() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>
         ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
         ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
         ("set_three_behavior", "crates/lorcana-cards/tests/set_three_behavior.rs"),
+        ("set_four_behavior", "crates/lorcana-cards/tests/set_four_behavior.rs"),
     ];
     files
         .into_iter()

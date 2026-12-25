@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "swing-into-action",
+        name: CardName(
+            name: "swing into action",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Chosen character gains Rush this turn. (They can challenge the turn they\'re played.)",
+        effects: [
+            Unencoded(
+                text: "Chosen character gains Rush this turn. (They can\nchallenge the turn they\'re played.)",
+            ),
+        ],
+    ),
+)

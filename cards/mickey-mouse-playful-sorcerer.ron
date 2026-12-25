@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mickey-mouse-playful-sorcerer",
+        name: CardName(
+            name: "mickey mouse",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "playful sorcerer",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Sorcerer",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(3)),
+                target_requirement: SameName,
+            ),
+            Resist(1),
+        ],
+        abilities: [
+            Unencoded(
+                name: "SWEEP AWAY",
+                kind: Triggered,
+                text: "When you play this character, deal damage to chosen character equal to the number of Broom characters you have in play.",
+            ),
+        ],
+    ),
+)

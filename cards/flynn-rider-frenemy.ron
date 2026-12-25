@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "flynn-rider-frenemy",
+        name: CardName(
+            name: "flynn rider",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "frenemy",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NARROW ADVANTAGE",
+                kind: Triggered,
+                text: "At the start of your turn, if you have a character in play with more {S} than each opposing character, gain 3 lore.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "under-the-sea",
+        name: CardName(
+            name: "Under the Sea",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 8,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Put all opposing characters with 2 {S} or less on the bottom of their players\' decks in any order.",
+        keywords: [
+            SingTogether(8),
+        ],
+        effects: [
+            Unencoded(
+                text: "Put all opposing characters with 2 {S} or less on the bottom of\ntheir players\' decks in any order.",
+            ),
+        ],
+    ),
+)

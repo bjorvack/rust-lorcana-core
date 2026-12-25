@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bruno-madrigal-undetected-uncle",
+        name: CardName(
+            name: "bruno madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "undetected uncle",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU JUST HAVE TO SEE IT",
+                kind: Activated,
+                text: "Name a card, then reveal the top card of your deck. If it\'s the named card, put that card into your hand and gain 3 lore. Otherwise, put it on the top of your deck.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "megara-captivating-cynic",
+        name: CardName(
+            name: "megara",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "captivating cynic",
+            strength: 3,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SHADY DEAL",
+                kind: Triggered,
+                text: "When you play this character, choose and discard a card or banish this character.",
+            ),
+        ],
+    ),
+)

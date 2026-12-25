@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hidden-cove-tranquil-haven",
+        name: CardName(
+            name: "hidden cove",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "tranquil haven",
+            move_cost: 1,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "REVITALIZING WATERS",
+                kind: Static,
+                text: "Characters get +1 {S} and +1 ⛉ while here.",
+            ),
+        ],
+    ),
+)

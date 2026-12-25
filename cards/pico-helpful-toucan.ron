@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pico-helpful-toucan",
+        name: CardName(
+            name: "pico",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "helpful toucan",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

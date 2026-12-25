@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pascal-inquisitive-pet",
+        name: CardName(
+            name: "pascal",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "inquisitive pet",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "COLORFUL TACTICS",
+                kind: Triggered,
+                text: "When you play this character, look at the top 3 cards of your deck and put them back in any order.",
+            ),
+        ],
+    ),
+)

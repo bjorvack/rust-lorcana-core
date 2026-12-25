@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gaston-despicable-dealer",
+        name: CardName(
+            name: "gaston",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "despicable dealer",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "DUBIOUS RECRUITMENT",
+                kind: Activated,
+                text: "You pay 2 {I} less for the next character you play this turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "poor-unfortunate-souls",
+        name: CardName(
+            name: "poor unfortunate souls",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Return chosen character, item, or location with cost 2 or less to their player\'s hand.",
+        effects: [
+            Unencoded(
+                text: "Return chosen character, item, or location with cost 2\nor less to their player\'s hand.",
+            ),
+        ],
+    ),
+)

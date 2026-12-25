@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pluto-rescue-dog",
+        name: CardName(
+            name: "pluto",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "rescue dog",
+            strength: 4,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TO THE RESCUE",
+                kind: Triggered,
+                text: "When you play this character, you may remove up to 3 damage from one of your characters.",
+            ),
+        ],
+    ),
+)

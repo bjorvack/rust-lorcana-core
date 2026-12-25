@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "i-find-em-i-flatten-em",
+        name: CardName(
+            name: "i find \'em, i flatten \'em",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Banish all items.",
+        effects: [
+            Unencoded(
+                text: "Banish all items.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tong-survivor",
+        name: CardName(
+            name: "tong",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "survivor",
+            strength: 3,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Reckless,
+        ],
+    ),
+)

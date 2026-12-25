@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "felix-madrigal-fun-loving-family-man",
+        name: CardName(
+            name: "félix madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "fun-loving family man",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+    ),
+)

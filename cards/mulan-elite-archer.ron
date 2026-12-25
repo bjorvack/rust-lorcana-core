@@ -1,0 +1,44 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mulan-elite-archer",
+        name: CardName(
+            name: "mulan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "elite archer",
+            strength: 2,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(5)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "STRAIGHT SHOOTER",
+                kind: Triggered,
+                text: "When you play this character, if you used Shift to play her, she gets +3 {S} this turn.",
+            ),
+            Unencoded(
+                name: "TRIPLE SHOT",
+                kind: Triggered,
+                text: "During your turn, whenever this character deals damage to another character in a challenge, deal the same amount of damage to up to 2 other chosen characters.",
+            ),
+        ],
+    ),
+)

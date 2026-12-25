@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "anna-true-hearted",
+        name: CardName(
+            name: "anna",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "true-hearted",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Queen",
+            "Knight",
+        ],
+        abilities: [
+            Unencoded(
+                name: "LET ME HELP YOU",
+                kind: Triggered,
+                text: "Whenever this character quests, your other Hero characters get +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

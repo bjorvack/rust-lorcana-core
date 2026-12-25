@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magical-maid-feather-duster",
+        name: CardName(
+            name: "magical maid",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "feather duster",
+            strength: 2,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+    ),
+)

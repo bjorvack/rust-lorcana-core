@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lumiere-fiery-friend",
+        name: CardName(
+            name: "lumiere",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "fiery friend",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "FERVENT ADDRESS",
+                kind: Static,
+                text: "Your other characters get +1 {S}.",
+            ),
+        ],
+    ),
+)

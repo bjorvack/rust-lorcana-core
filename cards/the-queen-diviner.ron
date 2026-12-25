@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-queen-diviner",
+        name: CardName(
+            name: "the queen",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "diviner",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Queen",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CONSULT THE SPELLBOOK",
+                kind: Activated,
+                text: "Look at the top 4 cards of your deck. You may reveal an item card and put it into your hand. If that item costs 3 or less, you may play it for free instead and it enters play exerted. Put the rest on the bottom of your deck in any order.",
+            ),
+        ],
+    ),
+)

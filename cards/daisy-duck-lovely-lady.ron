@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "daisy-duck-lovely-lady",
+        name: CardName(
+            name: "daisy duck",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "lovely lady",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+    ),
+)

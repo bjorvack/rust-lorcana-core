@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "daisy-duck-musketeer-spy",
+        name: CardName(
+            name: "daisy duck",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "musketeer spy",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Musketeer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "INFILTRATION",
+                kind: Triggered,
+                text: "When you play this character, each opponent chooses and discards a card.",
+            ),
+        ],
+    ),
+)

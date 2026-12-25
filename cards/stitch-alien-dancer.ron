@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "stitch-alien-dancer",
+        name: CardName(
+            name: "stitch",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "alien dancer",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Alien",
+        ],
+    ),
+)

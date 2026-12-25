@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-aerial-cleaner",
+        name: CardName(
+            name: "magic broom",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "aerial cleaner",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WINGED FOR A DAY",
+                kind: Static,
+                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
+            ),
+        ],
+    ),
+)

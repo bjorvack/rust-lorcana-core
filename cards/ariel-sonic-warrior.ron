@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ariel-sonic-warrior",
+        name: CardName(
+            name: "ariel",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "sonic warrior",
+            strength: 3,
+            willpower: 8,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "AMPLIFIED VOICE",
+                kind: Triggered,
+                text: "Whenever you play a song, you may pay 2 {I} to deal 3 damage to chosen character.",
+            ),
+        ],
+    ),
+)

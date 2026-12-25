@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursulas-trickery",
+        name: CardName(
+            name: "ursula\'s trickery",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each opponent may choose and discard a card. For each opponent who doesn\'t, you draw a card.",
+        effects: [
+            Unencoded(
+                text: "Each opponent may choose and discard a card. For\neach opponent who doesn\'t, you draw a card.",
+            ),
+        ],
+    ),
+)

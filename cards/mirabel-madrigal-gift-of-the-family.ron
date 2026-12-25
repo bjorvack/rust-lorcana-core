@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mirabel-madrigal-gift-of-the-family",
+        name: CardName(
+            name: "mirabel madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "gift of the family",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Madrigal",
+        ],
+        keywords: [
+            Support,
+        ],
+        abilities: [
+            Unencoded(
+                name: "SAVING THE MIRACLE",
+                kind: Triggered,
+                text: "Whenever this character quests, your other Madrigal characters get +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

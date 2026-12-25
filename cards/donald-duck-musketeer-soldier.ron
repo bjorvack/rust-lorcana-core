@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "donald-duck-musketeer-soldier",
+        name: CardName(
+            name: "donald duck",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "musketeer soldier",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Musketeer",
+        ],
+        keywords: [
+            Bodyguard,
+        ],
+        abilities: [
+            Unencoded(
+                name: "WAIT FOR ME!",
+                kind: Triggered,
+                text: "When you play this character, chosen character gets +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

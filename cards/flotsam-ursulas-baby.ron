@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "flotsam-ursulas-baby",
+        name: CardName(
+            name: "flotsam",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "ursula\'s \"baby\"",
+            strength: 4,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "QUICK ESCAPE",
+                kind: Triggered,
+                text: "When this character is banished in a challenge, return this card to your hand.",
+            ),
+            Unencoded(
+                name: "OMINOUS PAIR",
+                kind: Static,
+                text: "Your characters named Jetsam gain “When this character is banished in a challenge, return this card to your hand.”",
+            ),
+        ],
+    ),
+)

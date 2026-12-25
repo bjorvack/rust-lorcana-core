@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hades-meticulous-plotter",
+        name: CardName(
+            name: "hades",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "meticulous plotter",
+            strength: 3,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Deity",
+        ],
+    ),
+)

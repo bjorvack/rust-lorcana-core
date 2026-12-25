@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "first-aid",
+        name: CardName(
+            name: "first aid",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Remove up to 1 damage from each of your characters.",
+        effects: [
+            Unencoded(
+                text: "Remove up to 1 damage from each of your characters.",
+            ),
+        ],
+    ),
+)

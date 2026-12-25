@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "benja-bold-uniter",
+        name: CardName(
+            name: "benja",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "bold uniter",
+            strength: 5,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "King",
+        ],
+    ),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "look-at-this-family",
+        name: CardName(
+            name: "Look at This Family",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Look at the top 5 cards of your deck. You may reveal up to 2 character cards and put them into your hand. Put the rest on the bottom of your deck in any order.",
+        keywords: [
+            SingTogether(7),
+        ],
+        effects: [
+            Unencoded(
+                text: "Look at the top 5 cards of your deck. You may reveal up\nto 2 character cards and put them into your hand. Put the\nrest on the bottom of your deck in any order.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "pepa-madrigal-weather-maker",
+        name: CardName(
+            name: "pepa madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "weather maker",
+            strength: 1,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+        abilities: [
+            Unencoded(
+                name: "IT LOOKS LIKE RAIN",
+                kind: Triggered,
+                text: "When you play this character, you may exert chosen opposing character. That character can\'t ready at the start of their next turn unless they\'re at a location.",
+            ),
+        ],
+    ),
+)

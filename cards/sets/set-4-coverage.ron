@@ -1,0 +1,2056 @@
+// Card-coverage matrix for this set, written by `lorcana-cli import-set`.
+// Machine-checked: entry IDs must exactly match the configured card files,
+// and statuses must match the evidence (Pending = an Unencoded placeholder
+// remains, Encoded = encoded but untested, Verified = a referenced test
+// exercises the card). Entries import as Pending; hand-encoding and
+// behavior tests move them forward. Data derives from the pinned research
+// snapshot (see SOURCE.ron); official English card text is authoritative.
+CoverageMatrix(
+    entries: [
+        CoverageEntry(
+            id: "a-pirates-life",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 128",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "agustin-madrigal-clumsy-dad",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 128",
+            interpretation: None,
+            tests: ["set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge", "set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::support_representatives_add_strength_on_quest", "set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "aladdin-brave-rescuer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 171",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "aladdin-resolute-swordsman",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 171",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "alma-madrigal-family-matriarch",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 002",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "anna-braving-the-storm",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 137",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "anna-true-hearted",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 138, 217",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "antonio-madrigal-animal-expert",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 2",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "arges-the-cyclops",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 173",
+            interpretation: None,
+            tests: ["set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge", "set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "ariel-determined-mermaid",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 174",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ariel-singing-mermaid",
+            family: [
+                Singer,
+            ],
+            status: Verified,
+            reference: "SET4 174",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "ariel-sonic-warrior",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 175, 220",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ariel-treasure-collector",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET4 139",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ariels-grotto-a-secret-place",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 169, 219",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "atlantica-concert-hall",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 033",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "aurora-lore-guardian",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 140",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "aurora-tranquil-princess",
+            family: [
+                Ward,
+            ],
+            status: Verified,
+            reference: "SET4 175",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "avalanche",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 195",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "be-king-undisputed",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 129",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "beast-thick-skinned",
+            family: [
+                Resist,
+            ],
+            status: Verified,
+            reference: "SET4 195",
+            interpretation: None,
+            tests: ["set_four_behavior::evasive_and_resist_representatives_resolve_challenges", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "beast-wounded",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 103",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "belle-accomplished-mystic",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 036",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "belle-untrained-mystic",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 037",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "benja-bold-uniter",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 103",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "brawl",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 130",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bruno-madrigal-out-of-the-shadows",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 038",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "bruno-madrigal-undetected-uncle",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 039",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "brunos-return",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 026",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "camilo-madrigal-prankster",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 040",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "casa-madrigal-casita",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 067",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chi-fu-imperial-advisor",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 177",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "chien-po-imperial-soldier",
+            family: [
+                Bodyguard,
+            ],
+            status: Verified,
+            reference: "SET4 130",
+            interpretation: None,
+            tests: ["set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "cinderella-melody-weaver",
+            family: [
+                Singer,
+            ],
+            status: Pending,
+            reference: "SET4 004, 205",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cogsworth-majordomo",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 005",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "cri-kee-lucky-cricket",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 069",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "daisy-duck-lovely-lady",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 4",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "daisy-duck-musketeer-spy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 007",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dang-hu-talon-chief",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 142",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "diablo-devoted-herald",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 070, 211",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "diablo-maleficents-spy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 071",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dig-a-little-deeper",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 162",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dodge",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 093",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "dolores-madrigal-easy-listener",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 041",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-buccaneer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 179",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "donald-duck-musketeer-soldier",
+            family: [
+                Bodyguard,
+            ],
+            status: Pending,
+            reference: "SET4 008",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "elsa-storm-chaser",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 042",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fa-li-mulans-mother",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 7",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "fa-zhou-mulans-father",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 105",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "felix-madrigal-fun-loving-family-man",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 105",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "field-of-ice",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 166",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "first-aid",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 027",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flotsam-jetsam-entangling-eels",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 044",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flotsam-ursulas-baby",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 043",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flounder-collectors-companion",
+            family: [
+                Support,
+            ],
+            status: Pending,
+            reference: "SET4 144",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "flynn-rider-frenemy",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 106",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "fortisphere",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 200",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gaston-despicable-dealer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 010",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "glean",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 163",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "golden-harp-enchanter-of-the-land",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 011",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "goofy-musketeer-swordsman",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 012",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "goofy-super-goof",
+            family: [
+                Rush,
+            ],
+            status: Pending,
+            reference: "SET4 107, 214",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "great-stone-dragon",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 167",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gunther-interior-designer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 072",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "gus-champion-of-cheese",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 166",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "hades-double-dealer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 074",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hades-meticulous-plotter",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 74",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "hans-noble-scoundrel",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 146",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "heihei-bumbling-rooster",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 075",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hera-queen-of-the-gods",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET4 076",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hercules-beloved-hero",
+            family: [
+                Bodyguard,
+                Resist,
+            ],
+            status: Verified,
+            reference: "SET4 146",
+            interpretation: None,
+            tests: ["set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "hercules-clumsy-kid",
+            family: [
+                Rush,
+            ],
+            status: Verified,
+            reference: "SET4 108",
+            interpretation: None,
+            tests: ["set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "hercules-daring-demigod",
+            family: [
+                Rush,
+                Reckless,
+            ],
+            status: Verified,
+            reference: "SET4 109",
+            interpretation: None,
+            tests: ["set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "hidden-cove-tranquil-haven",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 101",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "hidden-inkcaster",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 098",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "i-find-em-i-flatten-em",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 196",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ice-block",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 168",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "iduna-caring-mother",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 147",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "imperial-bow",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 201",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "imperial-proclamation",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 131",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "isabela-madrigal-golden-child",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 045",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jaq-connoisseur-of-climbing",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 077",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jasmine-desert-warrior",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 078, 212",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "jetsam-ursulas-baby",
+            family: [
+                Challenger,
+            ],
+            status: Pending,
+            reference: "SET4 046",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "john-silver-terror-of-the-realm",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 101",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "julieta-madrigal-excellent-cook",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 013",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "khan-beloved-steed",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 13",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "lefou-opportunistic-flunky",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 181",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "li-shang-generals-son",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 181",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "li-shang-imperial-captain",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 182",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "li-shang-valorous-general",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 112",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ling-imperial-soldier",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 183",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "look-at-this-family",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 028, 207",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lost-in-the-woods",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 029",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "luisa-madrigal-magically-strong-one",
+            family: [
+                Rush,
+            ],
+            status: Verified,
+            reference: "SET4 112",
+            interpretation: None,
+            tests: ["set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "luisa-madrigal-rock-of-the-family",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 184",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "lumiere-fiery-friend",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 113",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-aerial-cleaner",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 185",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-brigade-commander",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "SET4 186",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-illuminary-keeper",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 048",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "magic-broom-lively-sweeper",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 184",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "magical-maid-feather-duster",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 50",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "make-the-potion",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 094",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "marshmallow-terrifying-snowman",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 051",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "max-loyal-sheepdog",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 014",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "medallion-weights",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 132",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "megara-captivating-cynic",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 079",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "megara-liberated-one",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET4 080",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-leader-of-the-band",
+            family: [
+                Support,
+            ],
+            status: Pending,
+            reference: "SET4 015",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-musketeer-captain",
+            family: [
+                Bodyguard,
+                Support,
+            ],
+            status: Pending,
+            reference: "SET4 016",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-playful-sorcerer",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "SET4 187, 225",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mickey-mouse-standard-bearer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 188",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "minnie-mouse-musketeer-champion",
+            family: [
+                Bodyguard,
+            ],
+            status: Pending,
+            reference: "SET4 017, 206",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mirabel-madrigal-gift-of-the-family",
+            family: [
+                Support,
+            ],
+            status: Pending,
+            reference: "SET4 018",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mirabel-madrigal-prophecy-finder",
+            family: [
+                Support,
+            ],
+            status: Verified,
+            reference: "SET4 94",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords", "set_four_behavior::support_representatives_add_strength_on_quest"],
+        ),
+        CoverageEntry(
+            id: "miracle-candle",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 031",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mrs-potts-enchanted-teapot",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 052",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-armored-fighter",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 31",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "mulan-elite-archer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 114, 224",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-enemy-of-entanglement",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 115",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mulan-injured-soldier",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 116",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "mystical-rose",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 064",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "namaari-heir-of-fang",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 117",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "nessus-river-guardian",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 114",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "noi-acrobatic-baby",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 119",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "olaf-carrot-enthusiast",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 149",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "olaf-trusting-companion",
+            family: [
+                Support,
+            ],
+            status: Verified,
+            reference: "SET4 119",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords", "set_four_behavior::support_representatives_add_strength_on_quest"],
+        ),
+        CoverageEntry(
+            id: "one-last-hope",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 197",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pain-immortal-sidekick",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 197",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "panic-immortal-sidekick",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 082",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pascal-inquisitive-pet",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 151",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pegasus-cloud-racer",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 083",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pegasus-flying-steed",
+            family: [
+                Evasive,
+            ],
+            status: Verified,
+            reference: "SET4 82",
+            interpretation: None,
+            tests: ["set_four_behavior::evasive_and_resist_representatives_resolve_challenges", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "pegasus-gift-for-hercules",
+            family: [
+                Evasive,
+            ],
+            status: Verified,
+            reference: "SET4 84",
+            interpretation: None,
+            tests: ["set_four_behavior::evasive_and_resist_representatives_resolve_challenges", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "pepa-madrigal-weather-maker",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 053",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pete-born-to-cheat",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 085",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pete-rotten-guy",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 53",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "peter-pan-shadow-finder",
+            family: [
+                Rush,
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 054",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "philoctetes-no-nonsense-instructor",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 190",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pico-helpful-toucan",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 54",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "piglet-sturdy-swordsman",
+            family: [
+                Resist,
+            ],
+            status: Pending,
+            reference: "SET4 191, 221",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "pluto-rescue-dog",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 020",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "poor-unfortunate-souls",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 060",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-eric-seafaring-prince",
+            family: [
+                Bodyguard,
+            ],
+            status: Verified,
+            reference: "SET4 191",
+            interpretation: None,
+            tests: ["set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "prince-eric-ursulas-groom",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 022",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-phillip-gallant-defender",
+            family: [
+                Support,
+            ],
+            status: Pending,
+            reference: "SET4 152",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-phillip-vanquisher-of-foes",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 087",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "prince-phillip-warden-of-the-woods",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 088",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rajah-royal-protector",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 192",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rapunzel-appreciative-artist",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 153",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-fierce-protector",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 121",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-guardian-of-the-dragon-gem",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 122",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "raya-unstoppable-force",
+            family: [
+                Challenger,
+                Resist,
+            ],
+            status: Pending,
+            reference: "SET4 193",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "record-player",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 032",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rls-legacys-cannon",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 202",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "rose-lantern",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 065",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "scuttle-expert-on-humans",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 154",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "second-star-to-the-right",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 061, 210",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "seldom-all-they-seem",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 164",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sign-the-scroll",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 030",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "signed-contract",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 099",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sisu-daring-visitor",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 123",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sisu-emboldened-warrior",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 124",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sisu-empowered-sibling",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 125, 215",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "sisu-wise-friend",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 22",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "snuggly-duckling-disreputable-pub",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 135, 216",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "stitch-alien-dancer",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 135",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "swing-into-action",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 062",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-fates-only-one-eye",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 089",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-mob-song",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 198",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-muses-proclaimers-of-heroes",
+            family: [
+                Ward,
+            ],
+            status: Pending,
+            reference: "SET4 090",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-plank",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 133",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-queen-diviner",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 156, 218",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-underworld-river-styx",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 034",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "the-wall-border-fortress",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 203, 222",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "thebes-the-big-olive",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 204",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tick-tock-ever-present-pursuer",
+            family: [
+                Evasive,
+            ],
+            status: Verified,
+            reference: "SET4 62",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "tong-survivor",
+            family: [
+                Reckless,
+            ],
+            status: Verified,
+            reference: "SET4 126",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "tor-florist",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 91",
+            interpretation: None,
+            tests: ["set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "training-grounds-impossible-pillar",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 136",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "transformed-chef-castle-stove",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 157",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "treasures-untold",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 165",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "triton-champion-of-atlantica",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 158",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "triton-discerning-king",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 159",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "triton-young-prince",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 160",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tritons-decree",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 199",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tritons-trident",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 066",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "tuk-tuk-curious-partner",
+            family: [
+                Vanilla,
+            ],
+            status: Verified,
+            reference: "SET4 136",
+            interpretation: None,
+            tests: ["set_four_behavior::evasive_and_resist_representatives_resolve_challenges", "set_four_behavior::vanilla_character_representatives_play_and_quest"],
+        ),
+        CoverageEntry(
+            id: "tuk-tuk-lively-partner",
+            family: [
+                Evasive,
+            ],
+            status: Pending,
+            reference: "SET4 127",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "under-the-sea",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 095",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-erics-bride",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 024",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-mad-sea-witch",
+            family: [
+                Challenger,
+            ],
+            status: Verified,
+            reference: "SET4 127",
+            interpretation: None,
+            tests: ["set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "ursula-sea-witch-queen",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 058, 208",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursula-vanessa",
+            family: [
+                Singer,
+            ],
+            status: Verified,
+            reference: "SET4 58",
+            interpretation: None,
+            tests: ["set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "ursulas-garden-full-of-the-unfortunate",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 102",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursulas-lair-eye-of-the-storm",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 068",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursulas-plan",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 063",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "ursulas-trickery",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 096",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "vision-slab",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 100",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "vitalisphere",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 134",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "we-dont-talk-about-bruno",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 097, 213",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "winter-camp-medical-tent",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 170",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "yao-imperial-soldier",
+            family: [
+                Challenger,
+            ],
+            status: Verified,
+            reference: "SET4 102",
+            interpretation: None,
+            tests: ["set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses", "set_four_behavior::keyword_representatives_carry_their_keywords"],
+        ),
+        CoverageEntry(
+            id: "yen-sid-powerful-sorcerer",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 059, 209, 223",
+            interpretation: None,
+            tests: [],
+        ),
+        CoverageEntry(
+            id: "zeus-mr-lightning-bolts",
+            family: [
+                Unclassified,
+            ],
+            status: Pending,
+            reference: "SET4 092",
+            interpretation: None,
+            tests: [],
+        ),
+    ],
+)

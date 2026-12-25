@@ -1,0 +1,39 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-eric-ursulas-groom",
+        name: CardName(
+            name: "prince eric",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "ursula\'s groom",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(4)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "UNDER VANESSA\'S SPELL",
+                kind: Static,
+                text: "While you have a character named Ursula in play, this character gains Bodyguard and gets +2 ⛉. (An opposing character who challenges one of your characters must choose one with Bodyguard if able.)",
+            ),
+        ],
+    ),
+)

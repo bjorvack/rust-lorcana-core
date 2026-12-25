@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "vision-slab",
+        name: CardName(
+            name: "vision slab",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "DANGER REVEALED",
+                kind: Triggered,
+                text: "At the start of your turn, if an opposing character has damage, gain 1 lore.",
+            ),
+            Unencoded(
+                name: "TRAPPED!",
+                kind: Static,
+                text: "Damage counters can\'t be removed.",
+            ),
+        ],
+    ),
+)

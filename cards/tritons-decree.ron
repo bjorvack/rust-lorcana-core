@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tritons-decree",
+        name: CardName(
+            name: "triton\'s decree",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each opponent chooses one of their characters and deals 2 damage to them.",
+        effects: [
+            Unencoded(
+                text: "Each opponent chooses one of their characters and\ndeals 2 damage to them.",
+            ),
+        ],
+    ),
+)

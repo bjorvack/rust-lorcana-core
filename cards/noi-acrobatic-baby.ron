@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "noi-acrobatic-baby",
+        name: CardName(
+            name: "noi",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "acrobatic baby",
+            strength: 4,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "FANCY FOOTWORK",
+                kind: Triggered,
+                text: "Whenever you play an action, this character takes no damage from challenges this turn.",
+            ),
+        ],
+    ),
+)

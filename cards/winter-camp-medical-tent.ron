@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "winter-camp-medical-tent",
+        name: CardName(
+            name: "winter camp",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Location(
+            version: "medical tent",
+            move_cost: 1,
+            willpower: 8,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "HELP THE WOUNDED",
+                kind: Triggered,
+                text: "Whenever a character quests while here, remove up to 2 damage from them. If they\'re a Hero character, remove up to 4 damage instead.",
+            ),
+        ],
+    ),
+)

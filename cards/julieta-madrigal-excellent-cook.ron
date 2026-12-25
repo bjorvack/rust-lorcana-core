@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "julieta-madrigal-excellent-cook",
+        name: CardName(
+            name: "julieta madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "excellent cook",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Madrigal",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SIGNATURE RECIPE",
+                kind: Triggered,
+                text: "When you play this character, you may remove up to 2 damage from chosen character. If you removed damage this way, you may draw a card.",
+            ),
+        ],
+    ),
+)

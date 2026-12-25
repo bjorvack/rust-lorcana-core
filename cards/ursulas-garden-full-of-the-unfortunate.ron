@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursulas-garden-full-of-the-unfortunate",
+        name: CardName(
+            name: "ursula\'s garden",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Location(
+            version: "full of the unfortunate",
+            move_cost: 2,
+            willpower: 7,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "ABANDON HOPE",
+                kind: Static,
+                text: "While you have an exerted character here, opposing characters get -1 {L}.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "record-player",
+        name: CardName(
+            name: "record player",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "LOOK AT THIS!",
+                kind: Triggered,
+                text: "Whenever you play a song, chosen character gets -2 {S} until the start of your next turn.",
+            ),
+            Unencoded(
+                name: "HIT PARADE",
+                kind: Static,
+                text: "Your characters named Stitch count as having +1 cost to sing songs.",
+            ),
+        ],
+    ),
+)

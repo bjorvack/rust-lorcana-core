@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "seldom-all-they-seem",
+        name: CardName(
+            name: "seldom all they seem",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen character gets -3 {S} this turn.",
+        effects: [
+            Unencoded(
+                text: "Chosen character gets -3 {S} this turn.",
+            ),
+        ],
+    ),
+)

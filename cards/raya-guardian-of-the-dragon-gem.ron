@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "raya-guardian-of-the-dragon-gem",
+        name: CardName(
+            name: "raya",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "guardian of the dragon gem",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WE HAVE TO COME TOGETHER",
+                kind: Triggered,
+                text: "When you play this character, ready chosen character of yours at a location. They can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

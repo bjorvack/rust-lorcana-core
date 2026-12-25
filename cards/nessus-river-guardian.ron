@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "nessus-river-guardian",
+        name: CardName(
+            name: "nessus",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "river guardian",
+            strength: 7,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+    ),
+)

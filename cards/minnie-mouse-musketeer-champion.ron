@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "minnie-mouse-musketeer-champion",
+        name: CardName(
+            name: "minnie mouse",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "musketeer champion",
+            strength: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Musketeer",
+        ],
+        keywords: [
+            Bodyguard,
+        ],
+        abilities: [
+            Unencoded(
+                name: "DRAMATIC ENTRANCE",
+                kind: Triggered,
+                text: "When you play this character, banish chosen opposing character with 5 {S} or more.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "max-loyal-sheepdog",
+        name: CardName(
+            name: "max",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "loyal sheepdog",
+            strength: 4,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HERE BOY",
+                kind: Static,
+                text: "If you have a character named Prince Eric in play, you pay 1 {I} less to play this character.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "golden-harp-enchanter-of-the-land",
+        name: CardName(
+            name: "golden harp",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "enchanter of the land",
+            strength: 1,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "STOLEN AWAY",
+                kind: Triggered,
+                text: "At the end of your turn, if you didn\'t play a song this turn, banish this character.",
+            ),
+        ],
+    ),
+)

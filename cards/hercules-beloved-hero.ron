@@ -1,0 +1,30 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hercules-beloved-hero",
+        name: CardName(
+            name: "hercules",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "beloved hero",
+            strength: 6,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Bodyguard,
+            Resist(1),
+        ],
+    ),
+)

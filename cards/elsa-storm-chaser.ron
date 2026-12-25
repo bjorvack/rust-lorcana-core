@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "elsa-storm-chaser",
+        name: CardName(
+            name: "elsa",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "storm chaser",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Queen",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TEMPEST",
+                kind: Activated,
+                text: "Chosen character gains Challenger +2 and Rush this turn. (They get +2 {S} while challenging. They can challenge the turn they\'re played.)",
+            ),
+        ],
+    ),
+)

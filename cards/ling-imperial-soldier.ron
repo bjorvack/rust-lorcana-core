@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ling-imperial-soldier",
+        name: CardName(
+            name: "ling",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "imperial soldier",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "FULL OF SPIRIT",
+                kind: Static,
+                text: "Your Hero characters get +1 {S}.",
+            ),
+        ],
+    ),
+)

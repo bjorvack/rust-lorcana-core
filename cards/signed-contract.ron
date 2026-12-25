@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "signed-contract",
+        name: CardName(
+            name: "signed contract",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "FINE PRINT",
+                kind: Triggered,
+                text: "Whenever an opponent plays a song, you may draw a card.",
+            ),
+        ],
+    ),
+)

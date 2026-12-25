@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ariel-treasure-collector",
+        name: CardName(
+            name: "ariel",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 6,
+        inkable: false,
+        kind: Character(
+            version: "treasure collector",
+            strength: 3,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE GIRL WHO HAS EVERYTHING",
+                kind: Static,
+                text: "While you have more items in play than each opponent, this character gets +2 {L}.",
+            ),
+        ],
+    ),
+)

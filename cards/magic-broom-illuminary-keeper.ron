@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "magic-broom-illuminary-keeper",
+        name: CardName(
+            name: "magic broom",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "illuminary keeper",
+            strength: 1,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Broom",
+        ],
+        abilities: [
+            Unencoded(
+                name: "NICE AND TIDY",
+                kind: Triggered,
+                text: "Whenever you play another character, you may banish this character to draw a card.",
+            ),
+        ],
+    ),
+)

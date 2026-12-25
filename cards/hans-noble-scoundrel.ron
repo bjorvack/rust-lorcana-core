@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hans-noble-scoundrel",
+        name: CardName(
+            name: "hans",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "noble scoundrel",
+            strength: 3,
+            willpower: 2,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Prince",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ROYAL SCHEMES",
+                kind: Triggered,
+                text: "When you play this character, if a Princess or Queen character is in play, gain 1 lore.",
+            ),
+        ],
+    ),
+)

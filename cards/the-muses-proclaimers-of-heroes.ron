@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-muses-proclaimers-of-heroes",
+        name: CardName(
+            name: "the muses",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "proclaimers of heroes",
+            strength: 2,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "THE GOSPEL TRUTH",
+                kind: Triggered,
+                text: "Whenever you play a song, you may return chosen character with 2 {S} or less to their player\'s hand.",
+            ),
+        ],
+    ),
+)

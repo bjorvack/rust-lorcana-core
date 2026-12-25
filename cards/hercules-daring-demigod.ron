@@ -1,0 +1,30 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hercules-daring-demigod",
+        name: CardName(
+            name: "hercules",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "daring demigod",
+            strength: 7,
+            willpower: 3,
+            lore: 0,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Rush,
+            Reckless,
+        ],
+    ),
+)

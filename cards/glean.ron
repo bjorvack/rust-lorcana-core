@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "glean",
+        name: CardName(
+            name: "glean",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen item. Its player gains 2 lore.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen item. Its player gains 2 lore.",
+            ),
+        ],
+    ),
+)

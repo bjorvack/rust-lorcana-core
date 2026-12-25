@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "second-star-to-the-right",
+        name: CardName(
+            name: "Second Star to the Right",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 10,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen player draws 5 cards.",
+        keywords: [
+            SingTogether(10),
+        ],
+        effects: [
+            Unencoded(
+                text: "Chosen player draws 5 cards.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "zeus-mr-lightning-bolts",
+        name: CardName(
+            name: "zeus",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "mr. lightning bolts",
+            strength: 0,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "King",
+            "Deity",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TARGET PRACTICE",
+                kind: Triggered,
+                text: "Whenever this character challenges another character, he gets +{S} equal to the {S} of chosen character this turn.",
+            ),
+        ],
+    ),
+)

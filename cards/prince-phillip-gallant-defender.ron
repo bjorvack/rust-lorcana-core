@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-phillip-gallant-defender",
+        name: CardName(
+            name: "prince phillip",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "gallant defender",
+            strength: 1,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Support,
+        ],
+        abilities: [
+            Unencoded(
+                name: "BEST DEFENSE",
+                kind: Triggered,
+                text: "Whenever one of your characters is chosen for Support, they gain Resist +1 this turn. (Damage dealt to them is reduced by 1.)",
+            ),
+        ],
+    ),
+)

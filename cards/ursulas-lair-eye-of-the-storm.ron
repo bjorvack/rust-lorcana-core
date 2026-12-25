@@ -1,0 +1,34 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursulas-lair-eye-of-the-storm",
+        name: CardName(
+            name: "ursula\'s lair",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Location(
+            version: "eye of the storm",
+            move_cost: 2,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SLIPPERY HALLS",
+                kind: Triggered,
+                text: "Whenever a character is banished in a challenge while here, you may return them to your hand.",
+            ),
+            Unencoded(
+                name: "SEAT OF POWER",
+                kind: Static,
+                text: "Characters named Ursula get +1 {L} while here.",
+            ),
+        ],
+    ),
+)

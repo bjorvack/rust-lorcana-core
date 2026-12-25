@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "be-king-undisputed",
+        name: CardName(
+            name: "be king undisputed",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Each opponent chooses and banishes one of their characters.",
+        effects: [
+            Unencoded(
+                text: "Each opponent chooses and banishes one of their\ncharacters.",
+            ),
+        ],
+    ),
+)

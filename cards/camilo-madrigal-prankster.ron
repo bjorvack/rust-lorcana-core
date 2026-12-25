@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "camilo-madrigal-prankster",
+        name: CardName(
+            name: "camilo madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "prankster",
+            strength: 2,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+        abilities: [
+            Unencoded(
+                name: "MANY FORMS",
+                kind: Triggered,
+                text: "At the start of your turn, you may choose one: • This character gets +1 {L} this turn. • This character gains Challenger +2 this turn. (While challenging, this character gets +2 {S}.)",
+            ),
+        ],
+    ),
+)

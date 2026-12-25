@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "brawl",
+        name: CardName(
+            name: "brawl",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Banish chosen character with 2 {S} or less.",
+        effects: [
+            Unencoded(
+                text: "Banish chosen character with 2 {S} or less.",
+            ),
+        ],
+    ),
+)

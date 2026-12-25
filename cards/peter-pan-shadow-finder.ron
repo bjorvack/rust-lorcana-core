@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "peter-pan-shadow-finder",
+        name: CardName(
+            name: "peter pan",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "shadow finder",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+        ],
+        keywords: [
+            Rush,
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "FLY, OF COURSE!",
+                kind: Static,
+                text: "Your other characters with Evasive gain Rush.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,48 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "aladdin-brave-rescuer",
+        name: CardName(
+            name: "aladdin",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "brave rescuer",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Discard(CardSelection(
+                    query: CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Location,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "CRASHING THROUGH",
+                kind: Triggered,
+                text: "Whenever this character quests, you may banish chosen item.",
+            ),
+        ],
+    ),
+)

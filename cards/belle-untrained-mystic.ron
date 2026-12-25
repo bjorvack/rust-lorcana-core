@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "belle-untrained-mystic",
+        name: CardName(
+            name: "belle",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "untrained mystic",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "HERE NOW, DON\'T DO THAT",
+                kind: Triggered,
+                text: "When you play this character, move up to 1 damage counter from chosen character to chosen opposing character.",
+            ),
+        ],
+    ),
+)

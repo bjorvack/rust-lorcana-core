@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cri-kee-lucky-cricket",
+        name: CardName(
+            name: "cri-kee",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "lucky cricket",
+            strength: 3,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SPREADING GOOD FORTUNE",
+                kind: Triggered,
+                text: "When you play this character, your other characters get +3 {S} this turn.",
+            ),
+        ],
+    ),
+)

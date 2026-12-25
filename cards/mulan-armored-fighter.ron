@@ -1,0 +1,26 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mulan-armored-fighter",
+        name: CardName(
+            name: "mulan",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "armored fighter",
+            strength: 3,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "training-grounds-impossible-pillar",
+        name: CardName(
+            name: "training grounds",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "impossible pillar",
+            move_cost: 1,
+            willpower: 5,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "STRENGTH OF MIND",
+                kind: Activated,
+                text: "Chosen character here gets +1 {S} this turn.",
+            ),
+        ],
+    ),
+)

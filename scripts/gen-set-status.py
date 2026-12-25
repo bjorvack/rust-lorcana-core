@@ -18,6 +18,7 @@ SETS = {
     1: "The First Chapter",
     2: "Rise of the Floodborn",
     3: "Into the Inklands",
+    4: "Ursula's Return",
 }
 
 # Cards handed to the batch currently in flight, so the doc can name them

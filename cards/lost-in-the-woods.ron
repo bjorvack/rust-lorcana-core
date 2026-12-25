@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "lost-in-the-woods",
+        name: CardName(
+            name: "lost in the woods",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "All opposing characters get -2 {S} until the start of your next turn.",
+        effects: [
+            Unencoded(
+                text: "All opposing characters get -2 {S} until the start of\nyour next turn.",
+            ),
+        ],
+    ),
+)

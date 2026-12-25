@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-wall-border-fortress",
+        name: CardName(
+            name: "the wall",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Location(
+            version: "border fortress",
+            move_cost: 2,
+            willpower: 8,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "PROTECT THE REALM",
+                kind: Static,
+                text: "While you have an exerted character here, your other locations can\'t be challenged.",
+            ),
+        ],
+    ),
+)

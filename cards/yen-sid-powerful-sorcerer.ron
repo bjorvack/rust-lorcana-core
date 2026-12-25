@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "yen-sid-powerful-sorcerer",
+        name: CardName(
+            name: "yen sid",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "powerful sorcerer",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Sorcerer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TIMELY INTERVENTION",
+                kind: Triggered,
+                text: "When you play this character, if you have a character named Magic Broom in play, you may draw a card.",
+            ),
+            Unencoded(
+                name: "ARCANE STUDY",
+                kind: Static,
+                text: "While you have 2 or more Broom characters in play, this character gets +2 {L}.",
+            ),
+        ],
+    ),
+)

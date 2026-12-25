@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sisu-daring-visitor",
+        name: CardName(
+            name: "sisu",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "daring visitor",
+            strength: 1,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Deity",
+            "Dragon",
+        ],
+        keywords: [
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "BRING ON THE HEAT!",
+                kind: Triggered,
+                text: "When you play this character, banish chosen opposing character with 1 {S} or less.",
+            ),
+        ],
+    ),
+)

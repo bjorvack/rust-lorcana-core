@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fortisphere",
+        name: CardName(
+            name: "fortisphere",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "RESOURCEFUL",
+                kind: Triggered,
+                text: "When you play this item, you may draw a card.",
+            ),
+            Unencoded(
+                name: "EXTRACT OF STEEL",
+                kind: Activated,
+                text: "Chosen character of yours gains Bodyguard until the start of your next turn. (An opposing character who challenges one of your characters must choose one with Bodyguard if able.)",
+            ),
+        ],
+    ),
+)

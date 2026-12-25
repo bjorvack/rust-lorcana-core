@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hidden-inkcaster",
+        name: CardName(
+            name: "hidden inkcaster",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "FRESH INK",
+                kind: Triggered,
+                text: "When you play this item, draw a card.",
+            ),
+            Unencoded(
+                name: "UNEXPECTED TREASURE",
+                kind: Static,
+                text: "All cards in your hand count as having ◉.",
+            ),
+        ],
+    ),
+)

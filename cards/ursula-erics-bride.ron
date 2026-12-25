@@ -1,0 +1,50 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursula-erics-bride",
+        name: CardName(
+            name: "ursula",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "eric\'s bride",
+            strength: 2,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Villain",
+            "Princess",
+            "Sorcerer",
+        ],
+        keywords: [
+            Shift(
+                cost: Discard(CardSelection(
+                    query: CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Song,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "VANESSA\'S DESIGN",
+                kind: Triggered,
+                text: "Whenever this character quests, chosen opponent reveals their hand and discards a non-character card of your choice.",
+            ),
+        ],
+    ),
+)

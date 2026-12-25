@@ -1,0 +1,38 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "triton-champion-of-atlantica",
+        name: CardName(
+            name: "triton",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 9,
+        inkable: true,
+        kind: Character(
+            version: "champion of atlantica",
+            strength: 7,
+            willpower: 9,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "King",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(6)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "IMPOSING PRESENCE",
+                kind: Static,
+                text: "Opposing characters get -1 {S} for each location you have in play.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tritons-trident",
+        name: CardName(
+            name: "triton\'s trident",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SYMBOL OF POWER",
+                kind: Activated,
+                text: "Chosen character gets +1 {S} this turn for each card in your hand.",
+            ),
+        ],
+    ),
+)

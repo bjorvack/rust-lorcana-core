@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "ursulas-plan",
+        name: CardName(
+            name: "ursula\'s plan",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Each opponent chooses and exerts one of their characters. Those characters can\'t ready at the start of their next turn.",
+        effects: [
+            Unencoded(
+                text: "Each opponent chooses and exerts one of their\ncharacters. Those characters can\'t ready at the start of\ntheir next turn.",
+            ),
+        ],
+    ),
+)

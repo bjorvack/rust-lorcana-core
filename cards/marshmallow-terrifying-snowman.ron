@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "marshmallow-terrifying-snowman",
+        name: CardName(
+            name: "marshmallow",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "terrifying snowman",
+            strength: 0,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "BEHEMOTH",
+                kind: Static,
+                text: "This character gets +1 {S} for each card in your hand.",
+            ),
+        ],
+    ),
+)

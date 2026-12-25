@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "iduna-caring-mother",
+        name: CardName(
+            name: "iduna",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "caring mother",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+            "Queen",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ENDURING LOVE",
+                kind: Triggered,
+                text: "When this character is banished, you may put this card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "gunther-interior-designer",
+        name: CardName(
+            name: "gunther",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "interior designer",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SAD-EYED PUPPY",
+                kind: Triggered,
+                text: "When this character is challenged and banished, each opponent chooses one of their characters and returns that card to their hand.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "medallion-weights",
+        name: CardName(
+            name: "medallion weights",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "DISCIPLINE AND STRENGTH",
+                kind: Activated,
+                text: "Chosen character gets +2 {S} this turn. Whenever they challenge another character this turn, you may draw a card.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "goofy-musketeer-swordsman",
+        name: CardName(
+            name: "goofy",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Character(
+            version: "musketeer swordsman",
+            strength: 3,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Musketeer",
+        ],
+        abilities: [
+            Unencoded(
+                name: "EN GAWRSH!",
+                kind: Triggered,
+                text: "Whenever you play a character with Bodyguard, ready this character. He can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

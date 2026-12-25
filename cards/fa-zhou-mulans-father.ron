@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fa-zhou-mulans-father",
+        name: CardName(
+            name: "fa zhou",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "mulan\'s father",
+            strength: 0,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+        abilities: [
+            Unencoded(
+                name: "WAR INJURY",
+                kind: Static,
+                text: "This character can\'t challenge.",
+            ),
+            Unencoded(
+                name: "HEAD OF THE HOUSEHOLD",
+                kind: Activated,
+                text: "Ready chosen character named Mulan. She can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

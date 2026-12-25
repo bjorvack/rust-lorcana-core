@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jaq-connoisseur-of-climbing",
+        name: CardName(
+            name: "jaq",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "connoisseur of climbing",
+            strength: 1,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SNEAKY IDEA",
+                kind: Triggered,
+                text: "When you play this character, chosen opposing character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)",
+            ),
+        ],
+    ),
+)

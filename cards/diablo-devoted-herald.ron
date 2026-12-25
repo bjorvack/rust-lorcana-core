@@ -1,0 +1,49 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "diablo-devoted-herald",
+        name: CardName(
+            name: "diablo",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "devoted herald",
+            strength: 2,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Discard(CardSelection(
+                    query: CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Action,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "CIRCLE FAR AND WIDE",
+                kind: Triggered,
+                text: "During each opponent\'s turn, whenever they draw a card while this character is exerted, you may draw a card.",
+            ),
+        ],
+    ),
+)

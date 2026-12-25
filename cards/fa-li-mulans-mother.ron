@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "fa-li-mulans-mother",
+        name: CardName(
+            name: "fa li",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "mulan\'s mother",
+            strength: 1,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Mentor",
+        ],
+    ),
+)

@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "piglet-sturdy-swordsman",
+        name: CardName(
+            name: "piglet",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "sturdy swordsman",
+            strength: 3,
+            willpower: 5,
+            lore: 3,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+        ],
+        keywords: [
+            Resist(1),
+        ],
+        abilities: [
+            Unencoded(
+                name: "NOT SO SMALL ANYMORE",
+                kind: Static,
+                text: "While you have no cards in your hand, this character can challenge ready characters.",
+            ),
+        ],
+    ),
+)

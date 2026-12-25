@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "sisu-empowered-sibling",
+        name: CardName(
+            name: "sisu",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 8,
+        inkable: false,
+        kind: Character(
+            version: "empowered sibling",
+            strength: 5,
+            willpower: 4,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Deity",
+            "Dragon",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(6)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "I GOT THIS!",
+                kind: Triggered,
+                text: "When you play this character, banish all opposing characters with 2 {S} or less.",
+            ),
+        ],
+    ),
+)

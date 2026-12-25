@@ -1,0 +1,48 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "li-shang-valorous-general",
+        name: CardName(
+            name: "li shang",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "valorous general",
+            strength: 3,
+            willpower: 2,
+            lore: 1,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+        ],
+        keywords: [
+            Shift(
+                cost: Discard(CardSelection(
+                    query: CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Character,
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "LEAD THE CHARGE",
+                kind: Static,
+                text: "Your characters with 4 {S} or more get +1 {L}.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "tick-tock-ever-present-pursuer",
+        name: CardName(
+            name: "tick-tock",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "ever-present pursuer",
+            strength: 4,
+            willpower: 7,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Evasive,
+        ],
+    ),
+)

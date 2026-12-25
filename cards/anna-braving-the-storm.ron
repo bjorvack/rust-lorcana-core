@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "anna-braving-the-storm",
+        name: CardName(
+            name: "anna",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Character(
+            version: "braving the storm",
+            strength: 1,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Queen",
+        ],
+        abilities: [
+            Unencoded(
+                name: "I WAS BORN READY",
+                kind: Static,
+                text: "If you have another Hero character in play, this character gets +1 {L}.",
+            ),
+        ],
+    ),
+)

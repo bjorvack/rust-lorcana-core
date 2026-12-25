@@ -1,0 +1,36 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cinderella-melody-weaver",
+        name: CardName(
+            name: "cinderella",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "melody weaver",
+            strength: 1,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Singer(9),
+        ],
+        abilities: [
+            Unencoded(
+                name: "BEAUTIFUL VOICE",
+                kind: Triggered,
+                text: "Whenever this character sings a song, your other Princess characters get +1 {L} this turn.",
+            ),
+        ],
+    ),
+)

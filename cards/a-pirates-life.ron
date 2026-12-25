@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "a-pirates-life",
+        name: CardName(
+            name: "A Pirate\'s Life",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Each opponent loses 2 lore. You gain 2 lore.",
+        keywords: [
+            SingTogether(6),
+        ],
+        effects: [
+            Unencoded(
+                text: "Each opponent loses 2 lore. You gain 2 lore.",
+            ),
+        ],
+    ),
+)

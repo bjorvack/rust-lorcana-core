@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-underworld-river-styx",
+        name: CardName(
+            name: "the underworld",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 2,
+        inkable: true,
+        kind: Location(
+            version: "river styx",
+            move_cost: 2,
+            willpower: 6,
+            lore: 1,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "SAVE A SOUL",
+                kind: Triggered,
+                text: "Whenever a character quests while here, you may pay 3 {I} to return a character card from your discard to your hand.",
+            ),
+        ],
+    ),
+)

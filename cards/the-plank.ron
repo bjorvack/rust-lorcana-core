@@ -1,0 +1,24 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-plank",
+        name: CardName(
+            name: "the plank",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Item,
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "WALK!",
+                kind: Activated,
+                text: "Choose one: • Banish chosen Hero character. • Ready chosen Villain character. They can\'t quest for the rest of this turn.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "raya-unstoppable-force",
+        name: CardName(
+            name: "raya",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 7,
+        inkable: true,
+        kind: Character(
+            version: "unstoppable force",
+            strength: 3,
+            willpower: 6,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Challenger(2),
+            Resist(2),
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU GAVE IT YOUR BEST",
+                kind: Triggered,
+                text: "During your turn, whenever this character banishes another character in a challenge, you may draw a card.",
+            ),
+        ],
+    ),
+)

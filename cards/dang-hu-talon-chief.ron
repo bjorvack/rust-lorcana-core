@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "dang-hu-talon-chief",
+        name: CardName(
+            name: "dang hu",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "talon chief",
+            strength: 3,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU BETTER TALK FAST",
+                kind: Static,
+                text: "Your other Villain characters gain Support. (Whenever they quest, you may add their {S} to another chosen character\'s {S} this turn.)",
+            ),
+        ],
+    ),
+)

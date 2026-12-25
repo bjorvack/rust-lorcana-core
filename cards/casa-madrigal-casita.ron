@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "casa-madrigal-casita",
+        name: CardName(
+            name: "casa madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "casita",
+            move_cost: 1,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "OUR HOME",
+                kind: Triggered,
+                text: "At the start of your turn, if you have a character here gain 1 lore.",
+            ),
+        ],
+    ),
+)

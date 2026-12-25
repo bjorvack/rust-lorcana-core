@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "one-last-hope",
+        name: CardName(
+            name: "one last hope",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Chosen character gains Resist +2 until the start of your next turn. If a Hero character is chosen, they may also challenge ready characters this turn. (Damage dealt to them is reduced by 2.)",
+        effects: [
+            Unencoded(
+                text: "Chosen character gains Resist +2 until the start of your\nnext turn. If a Hero character is chosen, they may also\nchallenge ready characters this turn. (Damage dealt to\nthem is reduced by 2.)",
+            ),
+        ],
+    ),
+)

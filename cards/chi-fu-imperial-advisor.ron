@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "chi-fu-imperial-advisor",
+        name: CardName(
+            name: "chi-fu",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "imperial advisor",
+            strength: 0,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "OVERLY CAUTIOUS",
+                kind: Static,
+                text: "While this character has no damage, he gets +2 {L}.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,29 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "atlantica-concert-hall",
+        name: CardName(
+            name: "atlantica",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Location(
+            version: "concert hall",
+            move_cost: 2,
+            willpower: 6,
+            lore: 0,
+        ),
+        classifications: [],
+        abilities: [
+            Unencoded(
+                name: "UNDERWATER ACOUSTICS",
+                kind: Static,
+                text: "Characters count as having +2 cost to sing songs while here.",
+            ),
+        ],
+    ),
+)

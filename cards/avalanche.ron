@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "avalanche",
+        name: CardName(
+            name: "avalanche",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Deal 1 damage to each opposing character. You may banish chosen location.",
+        effects: [
+            Unencoded(
+                text: "Deal 1 damage to each opposing character. You may\nbanish chosen location.",
+            ),
+        ],
+    ),
+)

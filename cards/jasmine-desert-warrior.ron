@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "jasmine-desert-warrior",
+        name: CardName(
+            name: "jasmine",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "desert warrior",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "CUNNING MANEUVER",
+                kind: Triggered,
+                text: "When you play this character and whenever she\'s challenged, each opponent chooses and discards a card.",
+            ),
+        ],
+    ),
+)

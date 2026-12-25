@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "cogsworth-majordomo",
+        name: CardName(
+            name: "cogsworth",
+            also_named: [],
+        ),
+        inks: [
+            Amber,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "majordomo",
+            strength: 3,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "AS YOU WERE!",
+                kind: Triggered,
+                text: "Whenever this character quests, you may give chosen character -2 {S} until the start of your next turn.",
+            ),
+        ],
+    ),
+)

@@ -522,6 +522,7 @@ fn test_function_bodies(
         ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
         ("set_two_behavior", "crates/lorcana-cards/tests/set_two_behavior.rs"),
         ("set_three_behavior", "crates/lorcana-cards/tests/set_three_behavior.rs"),
+        ("set_four_behavior", "crates/lorcana-cards/tests/set_four_behavior.rs"),
         ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
     ];
     let mut bodies = std::collections::BTreeMap::new();

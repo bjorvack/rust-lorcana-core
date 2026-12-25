@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "philoctetes-no-nonsense-instructor",
+        name: CardName(
+            name: "philoctetes",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "no-nonsense instructor",
+            strength: 2,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "YOU GOTTA STAY FOCUSED",
+                kind: Static,
+                text: "Your Hero characters gain Challenger +1. (They get +1 {S} while challenging.)",
+            ),
+            Unencoded(
+                name: "SHAMELESS PROMOTER",
+                kind: Triggered,
+                text: "Whenever you play a Hero character, gain 1 lore.",
+            ),
+        ],
+    ),
+)

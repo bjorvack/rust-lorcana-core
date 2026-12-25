@@ -1,0 +1,37 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "triton-young-prince",
+        name: CardName(
+            name: "triton",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "young prince",
+            strength: 3,
+            willpower: 4,
+            lore: 1,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Prince",
+        ],
+        abilities: [
+            Unencoded(
+                name: "SUPERIOR SWIMMER",
+                kind: Static,
+                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
+            ),
+            Unencoded(
+                name: "KEEPER OF ATLANTICA",
+                kind: Triggered,
+                text: "Whenever one of your locations is banished, you may put that card into your inkwell facedown and exerted.",
+            ),
+        ],
+    ),
+)

@@ -1,0 +1,35 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "megara-liberated-one",
+        name: CardName(
+            name: "megara",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 5,
+        inkable: true,
+        kind: Character(
+            version: "liberated one",
+            strength: 4,
+            willpower: 4,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "PEOPLE ALWAYS DO CRAZY THINGS",
+                kind: Triggered,
+                text: "Whenever you play a character named Hercules, you may ready this character.",
+            ),
+        ],
+    ),
+)

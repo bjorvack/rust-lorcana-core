@@ -1,0 +1,44 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "aurora-lore-guardian",
+        name: CardName(
+            name: "aurora",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 4,
+        inkable: true,
+        kind: Character(
+            version: "lore guardian",
+            strength: 3,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Princess",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(2)),
+                target_requirement: SameName,
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "PRESERVER",
+                kind: Static,
+                text: "Opponents can\'t choose your items for abilities or effects.",
+            ),
+            Unencoded(
+                name: "ROYAL INVENTORY",
+                kind: Activated,
+                text: "Look at the top card of your deck and put it on either the top or the bottom of your deck.",
+            ),
+        ],
+    ),
+)

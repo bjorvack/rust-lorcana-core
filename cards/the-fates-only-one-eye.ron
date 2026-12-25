@@ -1,0 +1,32 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-fates-only-one-eye",
+        name: CardName(
+            name: "the fates",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "only one eye",
+            strength: 2,
+            willpower: 1,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+        ],
+        abilities: [
+            Unencoded(
+                name: "ALL WILL BE SEEN",
+                kind: Triggered,
+                text: "When you play this character, look at the top card of each opponent\'s deck.",
+            ),
+        ],
+    ),
+)

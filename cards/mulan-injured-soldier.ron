@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "mulan-injured-soldier",
+        name: CardName(
+            name: "mulan",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 1,
+        inkable: true,
+        kind: Character(
+            version: "injured soldier",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Hero",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "BATTLE WOUND",
+                kind: Static,
+                text: "This character enters play with 2 damage.",
+            ),
+        ],
+    ),
+)

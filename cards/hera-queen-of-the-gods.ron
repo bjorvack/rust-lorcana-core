@@ -1,0 +1,41 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "hera-queen-of-the-gods",
+        name: CardName(
+            name: "hera",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 3,
+        inkable: true,
+        kind: Character(
+            version: "queen of the gods",
+            strength: 1,
+            willpower: 3,
+            lore: 2,
+        ),
+        classifications: [
+            "Storyborn",
+            "Queen",
+            "Deity",
+        ],
+        keywords: [
+            Ward,
+        ],
+        abilities: [
+            Unencoded(
+                name: "PROTECTIVE GODDESS",
+                kind: Static,
+                text: "Your characters named Zeus gain Ward.",
+            ),
+            Unencoded(
+                name: "YOU\'RE A TRUE HERO",
+                kind: Static,
+                text: "Your characters named Hercules gain Evasive. (Only characters with Evasive can challenge them.)",
+            ),
+        ],
+    ),
+)

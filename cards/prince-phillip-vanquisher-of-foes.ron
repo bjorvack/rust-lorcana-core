@@ -1,0 +1,40 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "prince-phillip-vanquisher-of-foes",
+        name: CardName(
+            name: "prince phillip",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 9,
+        inkable: true,
+        kind: Character(
+            version: "vanquisher of foes",
+            strength: 6,
+            willpower: 6,
+            lore: 3,
+        ),
+        classifications: [
+            "Floodborn",
+            "Hero",
+            "Prince",
+        ],
+        keywords: [
+            Shift(
+                cost: Ink(Fixed(6)),
+                target_requirement: SameName,
+            ),
+            Evasive,
+        ],
+        abilities: [
+            Unencoded(
+                name: "SWIFT AND SURE",
+                kind: Triggered,
+                text: "When you play this character, banish all opposing damaged characters.",
+            ),
+        ],
+    ),
+)

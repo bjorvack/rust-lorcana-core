@@ -1,0 +1,47 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "flotsam-jetsam-entangling-eels",
+        name: CardName(
+            name: "flotsam & jetsam",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 6,
+        inkable: true,
+        kind: Character(
+            version: "entangling eels",
+            strength: 5,
+            willpower: 5,
+            lore: 2,
+        ),
+        classifications: [
+            "Floodborn",
+            "Ally",
+        ],
+        keywords: [
+            Shift(
+                cost: Discard(CardSelection(
+                    query: YourHand,
+                    quantity: Exactly(2),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                target_requirement: Named([
+                    "Flotsam",
+                    "Jetsam",
+                ]),
+            ),
+        ],
+        abilities: [
+            Unencoded(
+                name: "",
+                kind: Static,
+                text: "This character counts as being named both Flotsam and Jetsam.",
+            ),
+        ],
+    ),
+)

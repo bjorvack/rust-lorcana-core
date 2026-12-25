@@ -1,0 +1,25 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "make-the-potion",
+        name: CardName(
+            name: "make the potion",
+            also_named: [],
+        ),
+        inks: [
+            Emerald,
+        ],
+        cost: 2,
+        inkable: false,
+        kind: Action(
+            song: false,
+        ),
+        classifications: [],
+        text: "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character.",
+        effects: [
+            Unencoded(
+                text: "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character.",
+            ),
+        ],
+    ),
+)

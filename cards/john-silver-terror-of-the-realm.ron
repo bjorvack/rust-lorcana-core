@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "john-silver-terror-of-the-realm",
+        name: CardName(
+            name: "john silver",
+            also_named: [],
+        ),
+        inks: [
+            Sapphire,
+        ],
+        cost: 8,
+        inkable: true,
+        kind: Character(
+            version: "terror of the realm",
+            strength: 8,
+            willpower: 8,
+            lore: 3,
+        ),
+        classifications: [
+            "Dreamborn",
+            "Villain",
+            "Alien",
+            "Pirate",
+            "Captain",
+        ],
+    ),
+)

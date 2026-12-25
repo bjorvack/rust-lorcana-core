@@ -1,0 +1,28 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "the-mob-song",
+        name: CardName(
+            name: "The Mob Song",
+            also_named: [],
+        ),
+        inks: [
+            Steel,
+        ],
+        cost: 10,
+        inkable: false,
+        kind: Action(
+            song: true,
+        ),
+        classifications: [],
+        text: "Deal 3 damage to up to 3 chosen characters and/or locations.",
+        keywords: [
+            SingTogether(10),
+        ],
+        effects: [
+            Unencoded(
+                text: "Deal 3 damage to up to 3 chosen characters and/or\nlocations.",
+            ),
+        ],
+    ),
+)

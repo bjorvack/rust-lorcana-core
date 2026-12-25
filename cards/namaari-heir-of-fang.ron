@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "namaari-heir-of-fang",
+        name: CardName(
+            name: "namaari",
+            also_named: [],
+        ),
+        inks: [
+            Ruby,
+        ],
+        cost: 3,
+        inkable: false,
+        kind: Character(
+            version: "heir of fang",
+            strength: 2,
+            willpower: 3,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Villain",
+            "Princess",
+        ],
+        abilities: [
+            Unencoded(
+                name: "TWO-WEAPON FIGHTING",
+                kind: Triggered,
+                text: "During your turn, whenever this character deals damage to another character in a challenge, you may deal the same amount of damage to another chosen character.",
+            ),
+        ],
+    ),
+)

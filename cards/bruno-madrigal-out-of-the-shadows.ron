@@ -1,0 +1,33 @@
+CardFile(
+    schema_version: 2,
+    definition: CardDefinition(
+        id: "bruno-madrigal-out-of-the-shadows",
+        name: CardName(
+            name: "bruno madrigal",
+            also_named: [],
+        ),
+        inks: [
+            Amethyst,
+        ],
+        cost: 5,
+        inkable: false,
+        kind: Character(
+            version: "out of the shadows",
+            strength: 4,
+            willpower: 5,
+            lore: 1,
+        ),
+        classifications: [
+            "Storyborn",
+            "Ally",
+            "Madrigal",
+        ],
+        abilities: [
+            Unencoded(
+                name: "IT WAS YOUR VISION",
+                kind: Triggered,
+                text: "When you play this character, chosen character gains “When this character is banished in a challenge, you may return this card to your hand” this turn.",
+            ),
+        ],
+    ),
+)
