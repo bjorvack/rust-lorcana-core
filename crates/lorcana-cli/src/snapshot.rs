@@ -101,6 +101,11 @@ pub(crate) struct LorcanaCard {
     /// The action's effect texts, when the card is an action.
     #[serde(default)]
     pub(crate) effects: Option<Vec<String>>,
+    /// Official errata entries. The `Card Text / Updated text` entry is
+    /// the authoritative display text when the research display text
+    /// still carries the pre-errata wording (Befuddle).
+    #[serde(default)]
+    pub(crate) errata: Vec<String>,
 }
 
 /// One structured `LorcanaJSON` ability.

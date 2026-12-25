@@ -824,7 +824,7 @@ fn map_card(
         .collect();
 
     let text = if matches!(kind, Some(CardKind::Action { .. })) {
-        action_text(base)
+        action_text(base, source)
     } else {
         String::new()
     };
@@ -849,7 +849,7 @@ fn map_card(
         id: id.clone(),
         definition: CardDefinition {
             id,
-            name: CardName { name: name.to_owned(), also_named: Vec::new() },
+            name: card_name(name, source),
             inks,
             cost: base.cost,
             inkable: base.inkwell,
@@ -887,7 +887,9 @@ fn record_missing_source(base: &LorcastPrinting, recorder: &mut FindingRecorder<
 fn source_ability_names(card: &LorcanaCard) -> Vec<String> {
     card.abilities
         .iter()
-        .filter(|ability| !is_keyword(ability) && !is_sing_static(ability))
+        .filter(|ability| {
+            !is_keyword(ability) && !is_sing_static(ability) && !is_dual_name_static(ability)
+        })
         .filter_map(|ability| ability.name.clone())
         .filter(|name| !name.is_empty())
         .collect()
@@ -1059,12 +1061,28 @@ fn map_inks(base: &LorcastPrinting) -> CardResult<InkSet> {
         .map_err(|error| CardError::new("ink", "research data", format!("invalid inks: {error}")))
 }
 
+/// The authoritative updated card text from a `LorcanaJSON` errata entry
+/// shaped `Card Text\nPrinted text:\n<printed>\nUpdated text:\n<updated>`.
+///
+/// Research display text can lag the official errata (Befuddle still
+/// carries the pre-errata wording); the updated text wins. The source
+/// wraps the text, so its lines are joined back into one paragraph.
+fn card_text_errata(card: Option<&LorcanaCard>) -> Option<String> {
+    let entry = card?
+        .errata
+        .iter()
+        .find(|entry| entry.starts_with("Card Text\n") && entry.contains("\nUpdated text:\n"))?;
+    let updated = entry.split_once("\nUpdated text:\n").map_or("", |(_, updated)| updated);
+    Some(updated.lines().collect::<Vec<_>>().join(" "))
+}
+
 /// The action's effect text: the source display text minus the generated
 /// sing reminders (the song kind's ordinary reminder and the `Sing Together`
 /// keyword reminder), with stat glyphs rendered in the engine's braced
-/// notation.
-fn action_text(base: &LorcastPrinting) -> String {
-    let text = base.text.as_deref().unwrap_or("");
+/// notation. An official card-text errata replaces the display text.
+fn action_text(base: &LorcastPrinting, source: Option<&LorcanaCard>) -> String {
+    let errata = card_text_errata(source);
+    let text = errata.as_deref().or(base.text.as_deref()).unwrap_or("");
     // Some printings separate the reminder from the ability with " %" on a
     // single line instead of a newline (e.g. A Pirate's Life in Set 4).
     let normalized = text.replace(" %", "\n");
@@ -1095,6 +1113,50 @@ fn is_sing_static(ability: &LorcanaAbility) -> bool {
         && ability.effect.as_deref().is_some_and(|text| {
             text.starts_with("A character with cost") && text.contains("sing this song")
         })
+}
+
+/// The prefix of the printed reminder static stating a character's
+/// additional names.
+const DUAL_NAME_REMINDER: &str = "This character counts as being named ";
+
+/// Whether a source static is the dual-name identity reminder rather
+/// than a gameplay ability: the reminder maps to `also_named` and never
+/// to an ability placeholder — the same generated-never-stored treatment
+/// as the sing reminder.
+fn is_dual_name_static(ability: &LorcanaAbility) -> bool {
+    ability.ability_type == "static"
+        && ability.effect.as_deref().is_some_and(|text| text.starts_with(DUAL_NAME_REMINDER))
+}
+
+/// The additional names a dual-named character answers to, parsed from
+/// its printed reminder ("This character counts as being named both
+/// Flotsam and Jetsam."). The names are display identity from the
+/// official source; matching stays case-sensitive, so they are kept
+/// exactly as the source spells them.
+fn dual_names(card: &LorcanaCard) -> Vec<String> {
+    let Some(effect) = card
+        .abilities
+        .iter()
+        .find(|ability| is_dual_name_static(ability))
+        .and_then(|ability| ability.effect.as_deref())
+    else {
+        return Vec::new();
+    };
+    let list =
+        effect.strip_prefix(DUAL_NAME_REMINDER).map_or("", |list| list.trim_end_matches('.'));
+    let list = list.strip_prefix("both ").unwrap_or(list);
+    list.split(',')
+        .flat_map(|part| part.split(" and "))
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The card's name block: the printed name plus the additional names its
+/// official identity reminder states, when the source carries one.
+fn card_name(name: &str, source: Option<&LorcanaCard>) -> CardName {
+    CardName { name: name.to_owned(), also_named: source.map_or_else(Vec::new, dual_names) }
 }
 
 fn map_keywords(
@@ -1486,7 +1548,7 @@ where
 fn map_abilities(card: &LorcanaCard) -> CardResult<Vec<AbilityExpr>> {
     let mut abilities = Vec::new();
     for instance in &card.abilities {
-        if is_keyword(instance) || is_sing_static(instance) {
+        if is_keyword(instance) || is_sing_static(instance) || is_dual_name_static(instance) {
             continue;
         }
         let kind = match instance.ability_type.as_str() {
@@ -1850,8 +1912,11 @@ mod tests {
     };
     use lorcana_core::schema::{CardKind, Classification, Ink, Rarity};
 
-    use super::{action_text, map_rarity, map_shift_keyword, run};
-    use crate::snapshot::{fixture, LorcanaAbility, LorcastPrinting};
+    use super::{
+        action_text, card_text_errata, dual_names, map_abilities, map_rarity, map_shift_keyword,
+        run,
+    };
+    use crate::snapshot::{fixture, LorcanaAbility, LorcanaCard, LorcastPrinting};
 
     /// One action (effect placeholder), one keyworded character with two
     /// named abilities (placeholders), and one vanilla character.
@@ -1933,6 +1998,29 @@ mod tests {
 
     const LOCATION_ABILITIES_JSON: &str = r#"{"cards":[
         {"fullName":"Test Location - Quiet Corner","rarity":"Common","abilities":[],"effects":[]}
+    ]}"#;
+
+    /// One action whose Lorcast display text lags an official card-text
+    /// errata, and one dual-named character carrying the printed identity
+    /// reminder static.
+    const ERRATA_CARDS_JSON: &str = r#"[
+        {"name":"Test Errata","version":null,"type":["Action"],"cost":2,"inkwell":true,
+         "ink":"Amber","classifications":[],
+         "text":"Return a character with cost 1 or less to their player's hand.",
+         "keywords":[],"collector_number":"13","rarity":"Common"},
+        {"name":"Test Twins","version":"Duo","type":["Character"],"cost":3,"inkwell":true,
+         "ink":"Steel","classifications":[],
+         "strength":2,"willpower":2,"lore":1,
+         "text":"","keywords":[],"collector_number":"14","rarity":"Common"}
+    ]"#;
+
+    const ERRATA_ABILITIES_JSON: &str = r#"{"cards":[
+        {"fullName":"Test Errata","rarity":"Common","abilities":[],
+         "effects":["Return chosen character with cost 1 or less to\ntheir player's hand."],
+         "errata":["Card Text\nPrinted text:\nReturn a character with cost 1 or less to their player's hand.\nUpdated text:\nReturn chosen character with cost 1 or less to their player's hand."]},
+        {"fullName":"Test Twins - Duo","rarity":"Common",
+         "abilities":[{"type":"static","effect":"This character counts as being named both Test One and Test Two."}],
+         "effects":[]}
     ]}"#;
 
     /// The Brave card with TEST TRIGGER hand-encoded, the TEST STATIC
@@ -2243,7 +2331,7 @@ mod tests {
             }"#,
         )
         .expect("printing");
-        assert_eq!(action_text(&printing), "Look at the top 5 cards of your deck.");
+        assert_eq!(action_text(&printing, None), "Look at the top 5 cards of your deck.");
 
         let ordinary: LorcastPrinting = serde_json::from_str(
             r#"{
@@ -2257,7 +2345,7 @@ mod tests {
             }"#,
         )
         .expect("ordinary printing");
-        assert_eq!(action_text(&ordinary), "Banish all characters.");
+        assert_eq!(action_text(&ordinary, None), "Banish all characters.");
 
         let percent_separated: LorcastPrinting = serde_json::from_str(
             r#"{
@@ -2271,7 +2359,88 @@ mod tests {
             }"#,
         )
         .expect("percent-separated printing");
-        assert_eq!(action_text(&percent_separated), "Each opponent loses 2 lore. You gain 2 lore.");
+        assert_eq!(
+            action_text(&percent_separated, None),
+            "Each opponent loses 2 lore. You gain 2 lore."
+        );
+    }
+
+    #[test]
+    fn action_text_prefers_the_errata_updated_text_over_stale_display_text() {
+        let printing: LorcastPrinting = serde_json::from_str(
+            r#"{
+                "name": "Befuddle",
+                "type": ["Action"],
+                "cost": 1,
+                "inkwell": true,
+                "text": "Return a character or item with cost 2 or less to their player's hand.",
+                "collector_number": "10",
+                "rarity": "Common"
+            }"#,
+        )
+        .expect("printing");
+        let source: LorcanaCard = serde_json::from_str(
+            r#"{
+                "fullName": "Befuddle",
+                "rarity": "Common",
+                "abilities": [],
+                "errata": [
+                    "Card Text\nPrinted text:\nReturn a character or item with cost 2 or less to their player's hand.\nUpdated text:\nReturn chosen character or item with cost 2 or less to their player's hand."
+                ]
+            }"#,
+        )
+        .expect("source");
+        assert_eq!(
+            action_text(&printing, Some(&source)),
+            "Return chosen character or item with cost 2 or less to their player's hand."
+        );
+        // A flavor-text errata does not touch the display text.
+        let flavor: LorcanaCard = serde_json::from_str(
+            r#"{"fullName":"Work Together","rarity":"Common","abilities":[],
+                "errata":["FT\nCorrect Text:\nPacha: \"Put your whole back into it!\""]}"#,
+        )
+        .expect("flavor source");
+        assert_eq!(card_text_errata(Some(&flavor)), None);
+    }
+
+    #[test]
+    fn dual_names_parse_the_printed_identity_reminder() {
+        let card: LorcanaCard = serde_json::from_str(
+            r#"{
+                "fullName": "Flotsam & Jetsam - Entangling Eels",
+                "rarity": "Uncommon",
+                "abilities": [
+                    {"type": "keyword", "keyword": "Shift"},
+                    {"type": "static", "effect": "This character counts as being named both Flotsam and Jetsam."}
+                ]
+            }"#,
+        )
+        .expect("card");
+        assert_eq!(dual_names(&card), ["Flotsam", "Jetsam"]);
+        // The reminder is identity, not a gameplay ability: it never
+        // becomes a placeholder alongside the keyword instance.
+        let abilities = map_abilities(&card).expect("maps");
+        assert!(abilities.is_empty(), "no placeholder expected: {abilities:?}");
+
+        let single: LorcanaCard = serde_json::from_str(
+            r#"{"fullName":"X","rarity":"Common","abilities":[
+                {"type":"static","effect":"This character counts as being named Merlin."}]}"#,
+        )
+        .expect("single");
+        assert_eq!(dual_names(&single), ["Merlin"]);
+
+        let trio: LorcanaCard = serde_json::from_str(
+            r#"{"fullName":"X","rarity":"Common","abilities":[
+                {"type":"static","effect":"This character counts as being named A, B, and C."}]}"#,
+        )
+        .expect("trio");
+        assert_eq!(dual_names(&trio), ["A", "B", "C"]);
+
+        let plain: LorcanaCard =
+            serde_json::from_str(r#"{"fullName":"X","rarity":"Common","abilities":[]}"#)
+                .expect("plain");
+        let names = dual_names(&plain);
+        assert!(names.is_empty(), "no reminder, no additional names: {names:?}");
     }
 
     #[test]
@@ -2471,6 +2640,45 @@ mod tests {
             outcome.report
         );
         assert!(!outcome.report.contains(": kind ("), "{}", outcome.report);
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn imported_cards_apply_card_text_errata_and_dual_name_reminders() {
+        let research_dir = fixture::temp_dir("errata-dual");
+        let cards_dir = fixture::temp_dir("errata-dual-cards");
+        fixture::write_snapshot(
+            &research_dir.join("set-1"),
+            1,
+            ERRATA_CARDS_JSON,
+            ERRATA_ABILITIES_JSON,
+        )
+        .expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("import writes");
+
+        // The written action carries the official updated text, not the
+        // stale Lorcast display text (Befuddle's shape).
+        let errata = loader::load_card_file(&cards_dir.join("test-errata.ron")).expect("loads");
+        assert_eq!(
+            errata.definition.text,
+            "Return chosen character with cost 1 or less to their player's hand."
+        );
+        // The dual-named character carries the reminder's names as
+        // also_named; the reminder never becomes a placeholder.
+        let twins = loader::load_card_file(&cards_dir.join("test-twins-duo.ron")).expect("loads");
+        assert_eq!(twins.definition.name.also_named, ["Test One", "Test Two"]);
+        assert!(
+            twins.definition.abilities.is_empty(),
+            "the identity reminder never becomes a placeholder: {:?}",
+            twins.definition.abilities
+        );
+
+        // The written shape checks clean against the mapping: no drift,
+        // no missing abilities.
+        let outcome = run(&cards_dir, &research_dir, 1, false, true).expect("check runs");
+        assert_eq!(outcome.exit_code, 0);
+        assert!(outcome.report.contains("drift findings: 0"), "{}", outcome.report);
+        assert!(outcome.report.contains("missing abilities: 0"), "{}", outcome.report);
         cleanup(&[&research_dir, &cards_dir]);
     }
 
@@ -3128,9 +3336,11 @@ mod tests {
             "{}",
             outcome.report
         );
-        // The one known hand-corrected text (befuddle) is the only drift.
-        assert!(outcome.report.contains("drift findings: 1"), "{}", outcome.report);
-        assert!(outcome.report.contains("~ befuddle: text"), "{}", outcome.report);
+        // Set 1 is fully clean: the once hand-corrected befuddle text now
+        // matches the official errata's updated text through the mapping,
+        // so no drift remains anywhere in the set.
+        assert!(outcome.report.contains("drift findings: 0"), "{}", outcome.report);
+        assert!(!outcome.report.contains("~ "), "no drift line expected: {}", outcome.report);
     }
 
     fn lorcana_set(json: &str) -> crate::snapshot::LorcanaSet {

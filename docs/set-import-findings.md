@@ -81,6 +81,14 @@ Printings whose names differ only in punctuation (curly vs straight apostrophe,
 as in `We Don’t Talk About Bruno`) are grouped into one definition before
 writing, so `--write` never collides on the same derived ID.
 
+A LorcanaJSON `errata` entry in the official `Card Text / Printed text /
+Updated text` shape replaces stale Lorcast display text (Befuddle still
+carries its pre-errata wording). The printed dual-name reminder (`This
+character counts as being named both Flotsam and Jetsam.`) maps to
+`also_named` instead of an ability placeholder — the same
+generated-never-stored treatment as the sing reminder — so either-name
+Shift targets work without hand edits.
+
 ## Next steps
 
 1. `add-shift-variants`'s deferred shapes (26 findings, concentrated in set 13)
