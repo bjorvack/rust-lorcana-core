@@ -1612,6 +1612,15 @@ fn compare_definitions(
             drift_if(drift, card, "willpower", sw, cw);
             drift_if(drift, card, "lore", sl, cl);
         }
+        (
+            CardKind::Location { version: sv, move_cost: sm, willpower: sw, lore: sl },
+            CardKind::Location { version: cv, move_cost: cm, willpower: cw, lore: cl },
+        ) => {
+            drift_if(drift, card, "version", sv, cv);
+            drift_if(drift, card, "move_cost", sm, cm);
+            drift_if(drift, card, "willpower", sw, cw);
+            drift_if(drift, card, "lore", sl, cl);
+        }
         (CardKind::Action { song: ss }, CardKind::Action { song: cs }) => {
             drift_if(drift, card, "song", ss, cs);
         }
@@ -1909,6 +1918,21 @@ mod tests {
         {"fullName":"Test Resist - Sturdy","rarity":"Rare",
          "abilities":[{"type":"keyword","keyword":"Resist","keywordValueNumber":1}],
          "effects":[]}
+    ]}"#;
+
+    /// One vanilla location: the drift checker must compare each printed
+    /// location field individually instead of lumping the whole kind into
+    /// the catch-all mismatch (a Set 4 regression the opaque `kind`
+    /// finding hid).
+    const LOCATION_CARDS_JSON: &str = r#"[
+        {"name":"Test Location","version":"Quiet Corner","type":["Location"],"cost":2,
+         "inkwell":true,"ink":"Sapphire","classifications":[],
+         "move_cost":2,"willpower":7,"lore":0,
+         "text":"","keywords":[],"collector_number":"12","rarity":"Common"}
+    ]"#;
+
+    const LOCATION_ABILITIES_JSON: &str = r#"{"cards":[
+        {"fullName":"Test Location - Quiet Corner","rarity":"Common","abilities":[],"effects":[]}
     ]}"#;
 
     /// The Brave card with TEST TRIGGER hand-encoded, the TEST STATIC
@@ -2399,6 +2423,54 @@ mod tests {
         assert!(outcome.report.contains("~ test-action: text"), "{}", outcome.report);
         // The drift is reported, never applied: the authored file survives.
         assert_eq!(std::fs::read_to_string(&path).expect("file"), authored);
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn location_drift_names_the_differing_fields_not_the_kind() {
+        let research_dir = fixture::temp_dir("location-drift");
+        let cards_dir = fixture::temp_dir("location-drift-cards");
+        fixture::write_snapshot(
+            &research_dir.join("set-1"),
+            1,
+            LOCATION_CARDS_JSON,
+            LOCATION_ABILITIES_JSON,
+        )
+        .expect("fixture");
+        run(&cards_dir, &research_dir, 1, true, false).expect("initial import");
+        // Hand-edit: the committed location's version casing and move cost
+        // depart from the snapshot. Regression: locations used to fall
+        // through to the catch-all arm, reporting an opaque `kind` finding
+        // that hid the real field differences.
+        let path = cards_dir.join("test-location-quiet-corner.ron");
+        let mut file = loader::load_card_file(&path).expect("card file loads");
+        match &mut file.definition.kind {
+            CardKind::Location { version, move_cost, .. } => {
+                *version = "quiet corner".to_owned();
+                *move_cost = 1;
+            }
+            other => panic!("expected a location, got {other:?}"),
+        }
+        std::fs::write(&path, to_canonical_ron(&file).expect("renders")).expect("write");
+
+        let outcome = run(&cards_dir, &research_dir, 1, false, false).expect("dry-run runs");
+        assert_eq!(outcome.exit_code, 0);
+        assert!(outcome.report.contains("drift findings: 2"), "{}", outcome.report);
+        assert!(
+            outcome
+                .report
+                .contains("~ test-location-quiet-corner: version (snapshot \"Quiet Corner\", committed \"quiet corner\")"),
+            "{}",
+            outcome.report
+        );
+        assert!(
+            outcome
+                .report
+                .contains("~ test-location-quiet-corner: move_cost (snapshot 2, committed 1)"),
+            "{}",
+            outcome.report
+        );
+        assert!(!outcome.report.contains(": kind ("), "{}", outcome.report);
         cleanup(&[&research_dir, &cards_dir]);
     }
 
