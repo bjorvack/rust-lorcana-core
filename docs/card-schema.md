@@ -78,6 +78,8 @@ also_named: ["Sulley", "Boo"],
 
 The full name for deck-copy limits remains `Sulley & Boo` plus the version, such as `Scare Buddies`.
 
+Dual-named cards also surface their extra names in display text: `rules_text()` appends a reminder line — `(This character counts as being named both Flotsam and Jetsam.)`, using `both X and Y` for two names and a comma-separated list for three or more — matching the printed reminder text.
+
 ## Sets and printings
 
 Sets are declared once in a manifest and are never duplicated as card metadata. Membership in a set is derived from printings.

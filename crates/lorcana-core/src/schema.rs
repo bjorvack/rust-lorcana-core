@@ -280,6 +280,22 @@ impl CardName {
     pub fn shares_any_name(&self, other: &Self) -> bool {
         other.any_names().any(|name| self.matches_any_name(name))
     }
+
+    /// The generated reminder text for the additional names, for a dual
+    /// name or multi-name character the source spells "This character
+    /// counts as being named both X and Y."
+    #[must_use]
+    pub fn also_named_reminder_text(&self) -> String {
+        match self.also_named.as_slice() {
+            [first, second] => {
+                format!("(This character counts as being named both {first} and {second}.)")
+            }
+            names => format!(
+                "(This character counts as being named {}.)",
+                names.iter().map(String::as_str).collect::<Vec<_>>().join(", ")
+            ),
+        }
+    }
 }
 
 /// One of the six official ink colors.
@@ -750,6 +766,9 @@ impl CardDefinition {
         for keyword in &self.keywords {
             lines.push(crate::expression::keyword_reminder_text(keyword, &self.name.name));
         }
+        if !self.name.also_named.is_empty() {
+            lines.push(self.name.also_named_reminder_text());
+        }
         lines.extend(self.abilities.iter().filter_map(AbilityExpr::printed_line));
         if !self.text.is_empty() {
             lines.push(self.text.clone());
@@ -902,6 +921,65 @@ mod tests {
         let merlin = CardName { name: "Merlin's Wand".to_owned(), also_named: vec![] };
         assert!(sulley_boo.shares_any_name(&sulley_boo));
         assert!(!sulley_boo.shares_any_name(&merlin));
+    }
+
+    #[test]
+    fn dual_named_reminder_text_spells_the_additional_names() {
+        // The Set 4 Flotsam & Jetsam print: two names generate the
+        // parenthetical "counts as being named both X and Y" reminder.
+        let eels = CardName {
+            name: "Flotsam & Jetsam".to_owned(),
+            also_named: vec!["Flotsam".to_owned(), "Jetsam".to_owned()],
+        };
+        assert_eq!(
+            eels.also_named_reminder_text(),
+            "(This character counts as being named both Flotsam and Jetsam.)"
+        );
+        let single = CardName { name: "Merlin".to_owned(), also_named: vec!["Merlin".to_owned()] };
+        assert_eq!(
+            single.also_named_reminder_text(),
+            "(This character counts as being named Merlin.)"
+        );
+        let triple = CardName {
+            name: "A B C".to_owned(),
+            also_named: vec!["A".to_owned(), "B".to_owned(), "C".to_owned()],
+        };
+        assert_eq!(
+            triple.also_named_reminder_text(),
+            "(This character counts as being named A, B, C.)"
+        );
+    }
+
+    #[test]
+    fn dual_named_card_rules_text_carries_the_name_reminder() {
+        let mut definition = CardDefinition {
+            id: CardDefinitionId::from_str("flotsam-jetsam-entangling-eels").expect("valid id"),
+            name: CardName {
+                name: "Flotsam & Jetsam".to_owned(),
+                also_named: vec!["Flotsam".to_owned(), "Jetsam".to_owned()],
+            },
+            inks: InkSet::from_vec(vec![Ink::Amethyst]).expect("inks"),
+            cost: 6,
+            inkable: true,
+            kind: CardKind::Character {
+                version: "Entangling Eels".to_owned(),
+                strength: 5,
+                willpower: 5,
+                lore: 2,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+        };
+        assert_eq!(
+            definition.rules_text(),
+            "(This character counts as being named both Flotsam and Jetsam.)"
+        );
+        definition.name.also_named.clear();
+        assert_eq!(definition.rules_text(), "");
     }
 
     #[test]
