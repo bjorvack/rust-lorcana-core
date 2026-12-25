@@ -126,6 +126,9 @@ pub enum CostExpr {
 pub enum ShiftTargetRequirement {
     /// The target shares a name with the shifted card (Set 1).
     SameName,
+    /// The target shares one of the listed names: "named A or B" (CR 8.10.1).
+    /// A dual-named target matches through any of its names.
+    Named(Vec<String>),
     /// The target carries a classification (later sets).
     Classification(crate::schema::Classification),
     /// Any legal target (later sets).

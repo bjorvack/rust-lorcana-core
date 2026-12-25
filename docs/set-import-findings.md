@@ -12,12 +12,13 @@ runtime and the importer learned the `Location` mapping: locations import
 with their version, move cost, willpower, and lore, a location without a
 printed Lore part maps to lore 0 (CR 5.6.5.4), and their abilities import as
 unencoded placeholders for template-assisted encoding. Sets 3, 5, 9, and 12
-now have zero vocabulary blockers. The remaining 67 findings across sets
-3–14 are:
+now have zero vocabulary blockers; Set 4 joined them when `add-shift-variants`
+implemented its discard-cost, ink-drop-removal, and either-name target shapes.
+The remaining 61 findings across sets 3–14 are:
 
 | Blocker | Findings | Owning change |
 | --- | --- | --- |
-| Shift variants (`<Name> Shift`, alternative-cost `Shift`, non-self-name target) | 32 | `add-shift-variants` |
+| Shift variants (classification/universal/duo/combo/temporary/potato/named Shift) | 26 | `add-shift-variants` |
 | Unknown keyword `Boost` | 32 | `add-boost-and-card-stacks` |
 | Duplicate research entries with genuinely different wording | 3 | research data decision |
 
@@ -25,10 +26,10 @@ Per set:
 
 | Blocker | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `add-shift-variants` | 0 | 6 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 22 | 1 | 32 |
+| `add-shift-variants` | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 22 | 1 | 26 |
 | `add-boost-and-card-stacks` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 14 | 0 | 0 | 0 | 32 |
 | research data | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 0 | 3 |
-| **Findings** | 0 | 6 | 0 | 1 | 2 | 0 | 0 | 19 | 16 | 0 | 22 | 1 | 67 |
+| **Findings** | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 19 | 16 | 0 | 22 | 1 | 61 |
 
 The 3 genuine duplicate disagreements are real printing wording differences
 (`Next Stop, Olympus` "another character" vs "a character", `Anna - Soothing
@@ -65,10 +66,26 @@ Sister` "this card" vs "this character", `Colors of the Wind` "ink type" vs
   names. Research sources are evidence, not authority: official English card
   text wins.
 
+## Shift variants implemented in `add-shift-variants`
+
+Set 4's six `Shift: Discard …` cards and `"named Flotsam or Jetsam"` target
+(plus the `Shift Remove 2 ink drops` shape in Set 14) now map to typed
+`CostExpr::Discard`/`RemoveCounters` and `ShiftTargetRequirement::Named`. The
+generated keyword reminder is checked against the printed Shift line verbatim;
+a qualifier like "non-character card", a Duo/Combo/Temporary wording, or a
+reminder disagreement still records an `add-shift-variants` blocker naming the
+card. `ShiftTargetRequirement::Named` matches a target's primary or
+`also_named` name, so dual-named characters work with either-name targets.
+
+Printings whose names differ only in punctuation (curly vs straight apostrophe,
+as in `We Don’t Talk About Bruno`) are grouped into one definition before
+writing, so `--write` never collides on the same derived ID.
+
 ## Next steps
 
-1. `add-shift-variants` (32 findings, concentrated in sets 13 and 4) and
-   `add-boost-and-card-stacks` (32 findings in sets 10 and 11).
+1. `add-shift-variants`'s deferred shapes (26 findings, concentrated in set 13)
+   need multi-target stacks and delayed triggers, plus the distinct keyword
+   wordings; `add-boost-and-card-stacks` has 32 findings in sets 10 and 11.
 2. Resolve the 3 duplicate-wording decisions, then re-run `--write` for every
    set and use `add-later-set-keywords` for runtime hooks on already-typed
    keywords.

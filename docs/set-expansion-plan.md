@@ -20,9 +20,10 @@ recommendation.
    (`add-location-cards` landed the runtime and the importer's `Location`
    mapping), and `--write` waits on the remaining shift-variant and Boost
    blockers because `--write` must refuse unsupported vocabulary.
-2. `add-shift-variants` (32 findings, concentrated in sets 13 and 4) and
-   `add-boost-and-card-stacks` (32 findings in sets 10 and 11) — the last two
-   mechanic blockers in the dry-run report.
+2. `add-shift-variants` implemented Set 4's discard-cost and either-name
+   target shapes (26 deferred findings, concentrated in set 13, remain loud
+   blockers), and `add-boost-and-card-stacks` (32 findings in sets 10 and 11)
+   — the last two mechanic blockers in the dry-run report.
 3. `add-dual-ink-and-dual-named-cards`: dual ink is already read from the
    snapshots; dual-name identity and `CardName.also_named` remain.
 4. `add-later-set-keywords`: runtime hooks for already-typed keywords such as

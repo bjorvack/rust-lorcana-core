@@ -405,8 +405,15 @@ fn map_inks(base: &LorcastPrinting, label: &str) -> InkSet {
 /// sing reminder, which the song kind produces.
 fn action_text(base: &LorcastPrinting) -> String {
     let text = base.text.as_deref().unwrap_or("");
-    let lines: Vec<&str> =
-        text.split('\n').filter(|line| !line.starts_with("(A character with cost")).collect();
+    // Some printings separate the reminder from the ability with " %" on a
+    // single line instead of a newline (e.g. A Pirate's Life in Set 4).
+    let normalized = text.replace(" %", "\n");
+    let lines: Vec<&str> = normalized
+        .split('\n')
+        .filter(|line| {
+            !line.starts_with("(A character with cost") && !line.starts_with("Sing Together ")
+        })
+        .collect();
     if lines.iter().any(|line| !line.trim().is_empty()) {
         lines.join("\n")
     } else {

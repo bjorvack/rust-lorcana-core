@@ -17,8 +17,9 @@ use lorcana_cards::coverage::{CoverageEntry, CoverageMatrix, Family, Status};
 use lorcana_cards::format::to_canonical_ron;
 use lorcana_cards::loader;
 use lorcana_core::expression::{
-    AbilityExpr, CostExpr, EffectExpr, Keyword, KeywordKind, ShiftTargetRequirement,
-    UnencodedAbilityKind, ValueExpr,
+    keyword_reminder_text, AbilityExpr, CardQuery, CardSelection, Chooser, CostExpr, CounterId,
+    CounterSelection, Distinctness, EffectExpr, Keyword, KeywordKind, KindFilter, Quantity,
+    SelectionVisibility, ShiftTargetRequirement, UnencodedAbilityKind, ValueExpr,
 };
 use lorcana_core::schema::{
     slug_from_full_name, CardDefinition, CardDefinitionId, CardFile, CardKind, CardName,
@@ -427,6 +428,13 @@ fn apply_writes(
     printing_additions: &[PrintingEntry],
     matrix_additions: &[CoverageEntry],
 ) -> Result<usize, String> {
+    let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
+    for card in new_cards {
+        let path = cards_dir.join(format!("{}.ron", card.id));
+        if path.exists() || !paths.insert(path.clone()) {
+            return Err(format!("{}: refusing to overwrite an existing card file", path.display()));
+        }
+    }
     std::fs::create_dir_all(cards_dir).map_err(|error| error.to_string())?;
     let sets_dir = cards_dir.join("sets");
     for card in new_cards {
@@ -607,19 +615,37 @@ fn map_snapshot_with_findings(snapshot: &Snapshot) -> (Vec<ImportedCard>, Vec<Vo
     let (lorcana, errors) = index_lorcana(&snapshot.lorcana);
     let mut findings: Vec<VocabularyFinding> =
         errors.iter().map(|error| research_error_finding(error)).collect();
+    // Printings of one gameplay card can differ only in punctuation
+    // ("We Don’t Talk About Bruno" vs "We Don't Talk About Bruno"); both
+    // derive the same definition ID, so they must be one group with both
+    // printings rather than two groups colliding at write time.
     let mut groups: BTreeMap<(String, Option<String>), Vec<&LorcastPrinting>> = BTreeMap::new();
     for printing in &snapshot.printings {
-        groups.entry((printing.name.clone(), printing.version.clone())).or_default().push(printing);
+        let key = (group_key(&printing.name), printing.version.as_deref().map(group_key));
+        groups.entry(key).or_default().push(printing);
     }
     let mut imported = Vec::new();
-    for ((name, version), printings) in &groups {
-        if let Some(card) = map_card(name, version.as_deref(), printings, &lorcana, &mut findings) {
+    for printings in groups.values() {
+        let name = &printings[0].name;
+        let version = printings[0].version.as_deref();
+        if let Some(card) = map_card(name, version, printings, &lorcana, &mut findings) {
             imported.push(card);
         }
     }
     findings.sort();
     findings.dedup();
     (imported, findings)
+}
+
+/// Groups printings that derive one definition ID despite cosmetic
+/// differences in the research sources' display names.
+fn group_key(name: &str) -> String {
+    let (name, _) = official_name_override(name, None);
+    name.replace('\u{2019}', "'")
+        .to_ascii_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Turns an `index_lorcana` error string ("{card}: {detail}") into a finding
@@ -1034,12 +1060,20 @@ fn map_inks(base: &LorcastPrinting) -> CardResult<InkSet> {
 }
 
 /// The action's effect text: the source display text minus the generated
-/// sing reminder, which the song kind produces, with stat glyphs rendered
-/// in the engine's braced notation.
+/// sing reminders (the song kind's ordinary reminder and the `Sing Together`
+/// keyword reminder), with stat glyphs rendered in the engine's braced
+/// notation.
 fn action_text(base: &LorcastPrinting) -> String {
     let text = base.text.as_deref().unwrap_or("");
-    let lines: Vec<&str> =
-        text.split('\n').filter(|line| !line.starts_with("(A character with cost")).collect();
+    // Some printings separate the reminder from the ability with " %" on a
+    // single line instead of a newline (e.g. A Pirate's Life in Set 4).
+    let normalized = text.replace(" %", "\n");
+    let lines: Vec<&str> = normalized
+        .split('\n')
+        .filter(|line| {
+            !line.starts_with("(A character with cost") && !line.starts_with("Sing Together ")
+        })
+        .collect();
     if lines.iter().any(|line| !line.trim().is_empty()) {
         braced_symbols(&lines.join("\n"))
     } else {
@@ -1082,12 +1116,7 @@ fn map_keywords(
             "Reckless" => Ok(Keyword::Reckless),
             "Resist" => keyword_value::<i32>(instance, name).map(Keyword::Resist),
             "Rush" => Ok(Keyword::Rush),
-            "Shift" => keyword_value::<i32>(instance, name).and_then(|cost| {
-                Ok(Keyword::Shift {
-                    cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(cost))),
-                    target_requirement: shift_target_requirement(base)?,
-                })
-            }),
+            "Shift" => map_shift_keyword(instance, base),
             "Singer" => keyword_value::<u32>(instance, name).map(Keyword::Singer),
             "Sing Together" => keyword_value::<u32>(instance, name).map(Keyword::SingTogether),
             "Support" => Ok(Keyword::Support),
@@ -1162,26 +1191,146 @@ fn check_keyword_sources(card: &LorcanaCard, base: &LorcastPrinting) -> CardResu
     Ok(())
 }
 
+fn shift_error(detail: impl Into<String>) -> CardError {
+    CardError::new("shift wording", "add-shift-variants", detail)
+}
+
+/// Maps a structured `Shift` keyword instance. Ink-cost Shift carries a
+/// numeric value; alternative-cost Shift (`Shift: Discard …`,
+/// `Shift Remove N ink drops`) has no numeric value and is derived from the
+/// printed keyword line, then checked against the generated reminder so no
+/// cost qualifier or target word can be silently dropped.
+fn map_shift_keyword(instance: &LorcanaAbility, base: &LorcastPrinting) -> CardResult<Keyword> {
+    if let Some(value) = instance.keyword_value_number {
+        let amount = i32::try_from(value).ok().filter(|amount| *amount > 0).ok_or_else(|| {
+            CardError::new(
+                "keyword",
+                "research data",
+                format!("keyword Shift value {value} is not positive"),
+            )
+        })?;
+        return Ok(Keyword::Shift {
+            cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(amount))),
+            target_requirement: shift_target_requirement(base)?,
+        });
+    }
+    let full_text = instance.full_text.as_deref().unwrap_or("");
+    let normalized = full_text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (cost_text, _) = normalized.split_once(" (").unwrap_or((&normalized, ""));
+    let cost = Box::new(parse_alternative_shift_cost(cost_text.trim())?);
+    let target_requirement = shift_target_requirement(base)?;
+    let keyword = Keyword::Shift { cost, target_requirement };
+    let expected = keyword_reminder_text(&keyword, &base.name);
+    let printed = base.text.as_deref().unwrap_or("");
+    let printed_shift = printed.lines().next().unwrap_or("");
+    if printed_shift != expected {
+        return Err(shift_error(format!(
+            "printed Shift line {printed_shift:?} disagrees with the typed reminder {expected:?}"
+        )));
+    }
+    Ok(keyword)
+}
+
+/// Parses the printed keyword line of a non-ink Shift variant into its typed
+/// cost. Anything outside the two known Set 4/14 shapes fails loudly.
+fn parse_alternative_shift_cost(text: &str) -> CardResult<CostExpr> {
+    if let Some(rest) = text.strip_prefix("Shift: Discard ") {
+        let (kind, quantity) = parse_discard_phrase(rest.trim())?;
+        let query = CardQuery::new(
+            lorcana_core::expression::values::Zone::Hand,
+            lorcana_core::expression::values::PlayerRef::You,
+            kind,
+        );
+        return Ok(CostExpr::Discard(Box::new(CardSelection {
+            query,
+            quantity,
+            chooser: Chooser::Controller,
+            visibility: SelectionVisibility::Public,
+            distinct_by: Distinctness::CardInstance,
+        })));
+    }
+    if let Some(rest) = text.strip_prefix("Shift Remove ") {
+        let (digits, _) = rest.split_once(" ink drops").ok_or_else(|| {
+            shift_error(format!("unrecognizable alternative Shift cost: ({text})"))
+        })?;
+        let count = digits.parse::<u32>().ok().filter(|count| *count > 0).ok_or_else(|| {
+            shift_error(format!("unrecognizable alternative Shift cost: ({text})"))
+        })?;
+        let counter = CounterId::new("ink_drop")
+            .map_err(|_| shift_error("ink_drop is not a valid counter identifier"))?;
+        return Ok(CostExpr::RemoveCounters(CounterSelection {
+            counter,
+            quantity: Quantity::Exactly(count),
+        }));
+    }
+    Err(shift_error(format!("unrecognizable alternative Shift cost: ({text})")))
+}
+
+/// Parses `"a song card"`, `"an action card"`, `"2 cards"` and their kind
+/// variants into the discarded kind filter and exact quantity.
+fn parse_discard_phrase(phrase: &str) -> CardResult<(KindFilter, Quantity)> {
+    let parse_kind = |word: &str| -> CardResult<KindFilter> {
+        match word {
+            "song" => Ok(KindFilter::Song),
+            "action" => Ok(KindFilter::Action),
+            "character" => Ok(KindFilter::Character),
+            "item" => Ok(KindFilter::Item),
+            "location" => Ok(KindFilter::Location),
+            other => Err(shift_error(format!("unrecognizable Shift discard kind {other:?}"))),
+        }
+    };
+    if phrase == "a card" {
+        return Ok((KindFilter::Any, Quantity::Exactly(1)));
+    }
+    if let Some(rest) = phrase.strip_prefix("an ") {
+        if let Some(rest) = rest.strip_suffix(" card") {
+            return Ok((parse_kind(rest)?, Quantity::Exactly(1)));
+        }
+    }
+    if let Some(rest) = phrase.strip_prefix("a ") {
+        if let Some(rest) = rest.strip_suffix(" card") {
+            return Ok((parse_kind(rest)?, Quantity::Exactly(1)));
+        }
+    }
+    let (digits, rest) = phrase.split_once(' ').unwrap_or((phrase, ""));
+    if let Ok(count) = digits.parse::<u32>() {
+        if count > 0 {
+            let kind = match rest {
+                "cards" => KindFilter::Any,
+                rest => {
+                    let Some(kind) = rest.strip_suffix(" cards") else {
+                        return Err(shift_error(format!(
+                            "unrecognizable Shift discard phrase {phrase:?}"
+                        )));
+                    };
+                    parse_kind(kind)?
+                }
+            };
+            return Ok((kind, Quantity::Exactly(count)));
+        }
+    }
+    Err(shift_error(format!("unrecognizable Shift discard phrase {phrase:?}")))
+}
+
 /// The Shift target requirement stated by the display text's printed
 /// reminder: "…on top of one of your characters named X" is same-name,
-/// "…on top of one of your `<classification>` characters" restricts by
-/// classification, and a bare "…on top of one of your characters" accepts
-/// any target. Anything else fails the import rather than guessing; the
-/// structured source's reminder is never consulted.
+/// "…named A or B" accepts either name, "…on top of one of your
+/// `<classification>` characters" restricts by classification, and a bare
+/// "…on top of one of your characters" accepts any target. Anything else
+/// fails the import rather than guessing; the structured source's reminder is
+/// never consulted.
 fn shift_target_requirement(base: &LorcastPrinting) -> CardResult<ShiftTargetRequirement> {
     let text = base.text.as_deref().unwrap_or("");
-    let Some(reminder) = printed_shift_reminder(text) else {
+    let Some(reminder) =
+        printed_shift_reminder(text).or_else(|| printed_alternative_shift_reminder(text))
+    else {
         // Sets 9-14 often print the keyword alone ("Shift 5 {I}"). A bare
         // `Shift N` line is plain Shift, whose rule is the same-name target;
         // anything else without a reminder cannot be derived and fails.
         return if has_bare_shift_line(text) {
             Ok(ShiftTargetRequirement::SameName)
         } else {
-            Err(CardError::new(
-                "shift wording",
-                "add-shift-variants",
-                "Shift display text carries no printed reminder".to_owned(),
-            ))
+            Err(shift_error("Shift display text carries no printed reminder"))
         };
     };
     // Whitespace-normalized so a line-wrapped reminder still parses.
@@ -1190,26 +1339,29 @@ fn shift_target_requirement(base: &LorcastPrinting) -> CardResult<ShiftTargetReq
         .split_once("on top of one of your ")
         .map(|(_, tail)| tail.trim_end_matches(['.', ' ']))
         .ok_or_else(|| {
-            CardError::new(
-                "shift wording",
-                "add-shift-variants",
-                format!("Shift reminder states no target requirement: ({reminder})"),
-            )
+            shift_error(format!("Shift reminder states no target requirement: ({reminder})"))
         })?;
     if let Some(named) = tail.strip_prefix("characters named ") {
+        if named.contains(" or ") {
+            let names = named.split(" or ").map(str::trim).collect::<Vec<_>>();
+            if names.len() == 2 && names.iter().all(|name| !name.is_empty()) {
+                return Ok(ShiftTargetRequirement::Named(
+                    names.into_iter().map(str::to_owned).collect(),
+                ));
+            }
+            return Err(shift_error(format!(
+                "unrecognizable Shift target requirement: ({reminder})"
+            )));
+        }
         // The name itself is not carried: the requirement compares the
         // target against the shifted card's name at play time. That is only
-        // faithful when the reminder names this very card; "named A or B"
-        // and "named A, one named B, or one of each" are Shift variants
-        // (`add-shift-variants`) and must not be read as plain same-name.
+        // faithful when the reminder names this very card; "named A, one
+        // named B, or one of each" is a Duo Shift variant and must not be
+        // read as plain same-name.
         if !same_card_name(named, &base.name) {
-            return Err(CardError::new(
-                "shift wording",
-                "add-shift-variants",
-                format!(
-                    "Shift names a different target than the card (a Shift variant, not plain Shift N): ({reminder})"
-                ),
-            ));
+            return Err(shift_error(format!(
+                "Shift names a different target than the card (a Shift variant, not plain Shift N): ({reminder})"
+            )));
         }
         return Ok(ShiftTargetRequirement::SameName);
     }
@@ -1288,6 +1440,18 @@ fn printed_shift_reminder(text: &str) -> Option<&str> {
         rest = after;
     }
     None
+}
+
+/// The parenthesized reminder of a non-ink Shift line
+/// (`Shift: Discard … (…)` or `Shift Remove … (…)` on the first printed line).
+fn printed_alternative_shift_reminder(text: &str) -> Option<&str> {
+    let line = text.lines().next()?;
+    if !line.starts_with("Shift: ") && !line.starts_with("Shift Remove ") {
+        return None;
+    }
+    let start = line.find(" (")? + 2;
+    let end = start + line[start..].find(')')?;
+    Some(&line[start..end])
 }
 
 /// The printed value of a keyword instance; keyword parameters are
@@ -1677,8 +1841,8 @@ mod tests {
     };
     use lorcana_core::schema::{CardKind, Classification, Ink, Rarity};
 
-    use super::{map_rarity, run};
-    use crate::snapshot::fixture;
+    use super::{action_text, map_rarity, map_shift_keyword, run};
+    use crate::snapshot::{fixture, LorcanaAbility, LorcastPrinting};
 
     /// One action (effect placeholder), one keyworded character with two
     /// named abilities (placeholders), and one vanilla character.
@@ -1834,6 +1998,143 @@ mod tests {
         assert!(map_rarity("Mythic").unwrap_err().detail.contains("unknown rarity"));
     }
 
+    fn shift_printing(name: &str, first_line: &str) -> LorcastPrinting {
+        let json = serde_json::json!({
+            "name": name,
+            "version": null,
+            "type": ["Character"],
+            "cost": 4,
+            "inkwell": false,
+            "ink": "Amethyst",
+            "classifications": [],
+            "strength": 2,
+            "willpower": 4,
+            "lore": 2,
+            "text": first_line,
+            "keywords": ["Shift"],
+            "collector_number": "1",
+            "rarity": "Rare"
+        });
+        serde_json::from_value(json).expect("valid printing fixture")
+    }
+
+    fn shift_instance(full_text: &str) -> LorcanaAbility {
+        let json = serde_json::json!({
+            "type": "keyword",
+            "keyword": "Shift",
+            "keywordValueNumber": null,
+            "fullText": full_text
+        });
+        serde_json::from_value(json).expect("valid keyword fixture")
+    }
+
+    #[test]
+    fn map_shift_keyword_derives_alternative_costs_and_named_targets() {
+        use lorcana_core::expression::{CounterId, CounterSelection, KindFilter, Quantity};
+
+        let cases = [
+            (
+                "Ursula",
+                "Shift: Discard a song card (You may discard a song card to play this on top of one of your characters named Ursula.)",
+                KindFilter::Song,
+                1,
+            ),
+            (
+                "Diablo",
+                "Shift: Discard an action card (You may discard an action card to play this on top of one of your characters named Diablo.)",
+                KindFilter::Action,
+                1,
+            ),
+            (
+                "Li Shang",
+                "Shift: Discard a character card (You may discard a character card to play this on top of one of your characters named Li Shang.)",
+                KindFilter::Character,
+                1,
+            ),
+            (
+                "Olaf",
+                "Shift: Discard an item card (You may discard an item card to play this on top of one of your characters named Olaf.)",
+                KindFilter::Item,
+                1,
+            ),
+            (
+                "Aladdin",
+                "Shift: Discard a location card (You may discard a location card to play this on top of one of your characters named Aladdin.)",
+                KindFilter::Location,
+                1,
+            ),
+        ];
+        for (name, line, kind, count) in cases {
+            let keyword = map_shift_keyword(&shift_instance(line), &shift_printing(name, line))
+                .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+            let Keyword::Shift { cost, target_requirement } = keyword else {
+                panic!("{name}: expected Shift keyword");
+            };
+            assert_eq!(target_requirement, ShiftTargetRequirement::SameName);
+            let CostExpr::Discard(selection) = cost.as_ref() else {
+                panic!("{name}: expected discard cost, got {cost:?}");
+            };
+            assert_eq!(selection.query.card_type, kind);
+            assert_eq!(selection.quantity, Quantity::Exactly(count));
+        }
+
+        let line = "Shift: Discard 2 cards (You may discard 2 cards to play this on top of one of your characters named Flotsam or Jetsam.)";
+        let keyword =
+            map_shift_keyword(&shift_instance(line), &shift_printing("Flotsam & Jetsam", line))
+                .unwrap_or_else(|error| panic!("Flotsam & Jetsam: {error:?}"));
+        let Keyword::Shift { cost, target_requirement } = keyword else {
+            panic!("expected Shift keyword");
+        };
+        assert_eq!(
+            target_requirement,
+            ShiftTargetRequirement::Named(vec!["Flotsam".to_owned(), "Jetsam".to_owned()])
+        );
+        let CostExpr::Discard(selection) = cost.as_ref() else {
+            panic!("expected discard cost, got {cost:?}");
+        };
+        assert_eq!(selection.query.card_type, KindFilter::Any);
+        assert_eq!(selection.quantity, Quantity::Exactly(2));
+
+        let line = "Shift Remove 2 ink drops (You may remove 2 ink drops to play this on top of one of your characters named Baymax.)";
+        let keyword = map_shift_keyword(&shift_instance(line), &shift_printing("Baymax", line))
+            .unwrap_or_else(|error| panic!("Baymax: {error:?}"));
+        let Keyword::Shift { cost, .. } = keyword else {
+            panic!("expected Shift keyword");
+        };
+        assert_eq!(
+            cost.as_ref(),
+            &CostExpr::RemoveCounters(CounterSelection {
+                counter: CounterId::new("ink_drop").expect("valid id"),
+                quantity: Quantity::Exactly(2),
+            })
+        );
+    }
+
+    #[test]
+    fn map_shift_keyword_refuses_unknown_variants_and_mismatched_reminders() {
+        // A qualifier the typed cost cannot carry (non-character) must not
+        // be silently reduced to plain "a card".
+        let line = "Shift: Discard a non-character card (You may discard a non-character card to play this on top of one of your characters named Ursula.)";
+        let error = map_shift_keyword(&shift_instance(line), &shift_printing("Ursula", line))
+            .expect_err("non-character qualifier must refuse");
+        assert_eq!(error.blocker, "add-shift-variants");
+
+        // Duo / Combo / Temporary Shift wordings stay blockers.
+        let duo = "Duo Shift 2 (You may pay 2 {I} to play this on top of two of your characters named Flotsam, one named Jetsam, or one of each.)";
+        let error =
+            map_shift_keyword(&shift_instance(duo), &shift_printing("Flotsam & Jetsam", duo))
+                .expect_err("Duo Shift must refuse");
+        assert_eq!(error.blocker, "add-shift-variants");
+
+        // A card whose printed reminder disagrees with the typed keyword is
+        // a research disagreement, not a Silent downgrade.
+        let line = "Shift: Discard a song card (You may discard a song card to play this on top of one of your characters named Ursula.)";
+        let other = "Shift: Discard 2 cards (You may discard 2 cards to play this on top of one of your characters named Ursula.)";
+        let error = map_shift_keyword(&shift_instance(line), &shift_printing("Ursula", other))
+            .expect_err("mismatched reminder must refuse");
+        assert_eq!(error.blocker, "add-shift-variants");
+    }
+
     #[test]
     fn dry_run_writes_nothing() {
         let (research_dir, cards_dir) = write_fixture("dry-run");
@@ -1902,6 +2203,51 @@ mod tests {
         assert_eq!(entry(&matrix, "test-character-plain").family.len(), 1);
 
         cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn action_text_strips_both_ordinary_and_sing_together_reminders() {
+        let printing: LorcastPrinting = serde_json::from_str(
+            r#"{
+                "name": "Look at This Family",
+                "type": ["Action", "Song"],
+                "cost": 7,
+                "inkwell": true,
+                "text": "Sing Together 7 (Any number of your or your teammates' characters with total cost 7 or more may {E} to sing this song for free.)\nLook at the top 5 cards of your deck.",
+                "collector_number": "128",
+                "rarity": "Common"
+            }"#,
+        )
+        .expect("printing");
+        assert_eq!(action_text(&printing), "Look at the top 5 cards of your deck.");
+
+        let ordinary: LorcastPrinting = serde_json::from_str(
+            r#"{
+                "name": "Be Prepared",
+                "type": ["Action", "Song"],
+                "cost": 7,
+                "inkwell": false,
+                "text": "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters.",
+                "collector_number": "001",
+                "rarity": "Rare"
+            }"#,
+        )
+        .expect("ordinary printing");
+        assert_eq!(action_text(&ordinary), "Banish all characters.");
+
+        let percent_separated: LorcastPrinting = serde_json::from_str(
+            r#"{
+                "name": "A Pirate's Life",
+                "type": ["Action", "Song"],
+                "cost": 6,
+                "inkwell": true,
+                "text": "Sing Together 6 (Any number of your or your teammates' characters with total cost 6 or more may {E} to sing this song for free.) %Each opponent loses 2 lore. You gain 2 lore.",
+                "collector_number": "128",
+                "rarity": "Rare"
+            }"#,
+        )
+        .expect("percent-separated printing");
+        assert_eq!(action_text(&percent_separated), "Each opponent loses 2 lore. You gain 2 lore.");
     }
 
     #[test]
@@ -2450,14 +2796,34 @@ mod tests {
     }
 
     #[test]
-    fn shift_naming_a_different_target_is_a_variant_and_fails() {
+    fn shift_naming_either_of_two_names_is_supported_and_duo_wordings_still_fail() {
+        // "named Other Card or Test Shift" is an either-name target, not a
+        // same-name target; it must be carried explicitly rather than
+        // silently downgraded to SameName.
         let cards = SHIFT_CARDS_JSON.replace("Shift 2 (You", "Shift 2 {I} (You").replace(
             "one of your characters named Test Shift.",
             "one of your characters named Other Card or Test Shift.",
         );
+        let imported = map_shift_card("shift-either-name", &cards).expect("maps");
+        assert_eq!(
+            imported[0].definition.keywords,
+            vec![Keyword::Shift {
+                cost: Box::new(CostExpr::Ink(ValueExpr::Fixed(2))),
+                target_requirement: ShiftTargetRequirement::Named(vec![
+                    "Other Card".to_owned(),
+                    "Test Shift".to_owned(),
+                ]),
+            }]
+        );
+
+        // Multi-target Duo Shift wordings are still refused loudly.
+        let cards = SHIFT_CARDS_JSON.replace("Shift 2 (You", "Shift 2 {I} (You").replace(
+            "one of your characters named Test Shift.",
+            "two of your characters named Other Card, one named Test Shift, or one of each.",
+        );
         let error = map_shift_card("shift-duo", &cards).err().expect("refused");
-        assert!(error.contains("Shift variant"), "{error}");
-        assert!(error.contains("Test Shift"), "{error}");
+        assert!(error.contains("Shift reminder states no target requirement"), "{error}");
+        assert!(error.contains("add-shift-variants"), "{error}");
     }
 
     #[test]

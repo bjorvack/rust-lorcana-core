@@ -773,6 +773,28 @@ impl NamedSelector {
 }
 
 impl CardQuery {
+    /// A query restricted only by zone, owner, and kind filter.
+    #[must_use]
+    pub fn new(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> Self {
+        Self {
+            zone,
+            owner,
+            card_type,
+            keyword: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        }
+    }
+
     /// The named selector this query is exactly the expansion of, if any.
     #[must_use]
     pub fn named_selector(&self) -> Option<NamedSelector> {
@@ -870,23 +892,7 @@ pub fn selector_query(name: &str) -> Result<CardQuery, String> {
         "YourDiscardItems" => (Zone::Discard, PlayerRef::You, KindFilter::Item),
         other => return Err(format!("unknown named selector {other:?}")),
     };
-    Ok(CardQuery {
-        keyword: None,
-        zone,
-        owner,
-        card_type,
-        classifications: None,
-        name: None,
-        inks: None,
-        cost: None,
-        state: None,
-        stack_position: None,
-        stat: None,
-        group: None,
-        filter_group: None,
-        exclude: None,
-        at_location: None,
-    })
+    Ok(CardQuery::new(zone, owner, card_type))
 }
 
 /// The explicit-query fields as written inside `CardQuery(...)`; RON's

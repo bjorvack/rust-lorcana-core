@@ -1082,6 +1082,139 @@ mod tests {
     }
 
     #[test]
+    fn shift_named_requirement_accepts_either_name_and_dual_named_targets() -> TestResult {
+        // "named Flotsam or Jetsam" (CR 8.10.1) accepts a character with
+        // either name, including through a dual-named target's also_named.
+        let mut state = two_players();
+        load(
+            &mut state,
+            character_with(
+                "entangling-eels",
+                6,
+                vec![Keyword::Shift {
+                    cost: Box::new(discard_cost(2)),
+                    target_requirement: ShiftTargetRequirement::Named(vec![
+                        "Flotsam".to_owned(),
+                        "Jetsam".to_owned(),
+                    ]),
+                }],
+            ),
+        );
+        load(&mut state, named_character("flotsam-spy", "Flotsam", 5));
+        load(&mut state, named_character("jetsam-spy", "Jetsam", 5));
+        load(&mut state, named_character("ursula-bride", "Ursula", 4));
+        let mut dual = named_character("flotsam-and-jetsam", "Flotsam & Jetsam", 6);
+        dual.name.also_named = vec!["Flotsam".to_owned(), "Jetsam".to_owned()];
+        load(&mut state, dual);
+
+        let shifting = hand_card(&mut state, "entangling-eels".parse().expect("id"));
+        let (_, flotsam) = in_play(&mut state, "flotsam-spy".parse().expect("id"));
+        let (_, jetsam) = in_play(&mut state, "jetsam-spy".parse().expect("id"));
+        let (_, ursula) = in_play(&mut state, "ursula-bride".parse().expect("id"));
+        let (_, both) = in_play(&mut state, "flotsam-and-jetsam".parse().expect("id"));
+
+        let targets = shift_targets(&state, PlayerId::new(1), shifting)?;
+        assert_eq!(targets.len(), 3);
+        assert!(targets.contains(&flotsam));
+        assert!(targets.contains(&jetsam));
+        assert!(targets.contains(&both));
+        assert!(!targets.contains(&ursula));
+
+        let _first = hand_card(&mut state, "ursula-bride".parse().expect("id"));
+        let _second = hand_card(&mut state, "ursula-bride".parse().expect("id"));
+        let record =
+            pay_shift(&mut state, PlayerId::new(1), shifting, flotsam, &mut DeterministicChoices)?;
+        assert_eq!(record.purpose, PaymentPurpose::AlternateCost);
+        assert_eq!(record.selected_cards.len(), 2);
+        assert_eq!(record.quoted_ink, 0);
+        assert_eq!(record.paid_ink_cards, []);
+
+        // The same target requirement refuses an unrelated name.
+        let second_copy = hand_card(&mut state, "entangling-eels".parse().expect("id"));
+        assert!(matches!(
+            plan_shift(&state, PlayerId::new(1), second_copy, ursula, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove(
+                "shift target does not satisfy the keyword's requirement"
+            ))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn shift_discard_cost_respects_its_kind_filter_and_requires_full_payment() -> TestResult {
+        // "Shift: Discard a song card" cannot be paid with a non-song action.
+        let mut state = two_players();
+        let cost = CostExpr::Discard(Box::new(selection(
+            Zone::Hand,
+            KindFilter::Song,
+            Quantity::Exactly(1),
+        )));
+        let mut bride = character_with(
+            "erics-bride",
+            4,
+            vec![Keyword::Shift {
+                cost: Box::new(cost),
+                target_requirement: ShiftTargetRequirement::SameName,
+            }],
+        );
+        bride.name.name = "Ursula".to_owned();
+        load(&mut state, bride);
+        load(&mut state, named_character("ursula-deceiver", "Ursula", 2));
+        load(&mut state, song("a-song", 2));
+        load(&mut state, action_card("a-non-song", 2));
+
+        let shifting = hand_card(&mut state, "erics-bride".parse().expect("id"));
+        let (_, target) = in_play(&mut state, "ursula-deceiver".parse().expect("id"));
+        let _action = hand_card(&mut state, "a-non-song".parse().expect("id"));
+
+        assert!(matches!(
+            plan_shift(&state, PlayerId::new(1), shifting, target, &mut DeterministicChoices),
+            Err(GameStateError::InvalidMove("selection does not satisfy its quantity"))
+        ));
+
+        let the_song = hand_card(&mut state, "a-song".parse().expect("id"));
+        let record =
+            pay_shift(&mut state, PlayerId::new(1), shifting, target, &mut DeterministicChoices)?;
+        assert_eq!(record.selected_cards, vec![the_song]);
+        assert_eq!(record.purpose, PaymentPurpose::AlternateCost);
+        Ok(())
+    }
+
+    #[test]
+    fn shift_remove_ink_drops_cost_does_not_pay_ink() -> TestResult {
+        // "Shift Remove 2 ink drops" consumes counters, not ink cards.
+        let mut state = two_players();
+        let mut amped = character_with(
+            "amped-up",
+            5,
+            vec![Keyword::Shift {
+                cost: Box::new(ink_drop_cost(2)),
+                target_requirement: ShiftTargetRequirement::SameName,
+            }],
+        );
+        amped.name.name = "Baymax".to_owned();
+        load(&mut state, amped);
+        load(&mut state, named_character("baymax-giant-robot", "Baymax", 3));
+        let shifting = hand_card(&mut state, "amped-up".parse().expect("id"));
+        let (_, target) = in_play(&mut state, "baymax-giant-robot".parse().expect("id"));
+
+        state.add_ink_drop_counters(PlayerId::new(1), 1)?;
+        assert!(matches!(
+            plan_shift(&state, PlayerId::new(1), shifting, target, &mut DeterministicChoices),
+            Err(GameStateError::InsufficientInkDropCounters { available: 1, requested: 2 })
+        ));
+
+        state.add_ink_drop_counters(PlayerId::new(1), 1)?;
+        let record =
+            pay_shift(&mut state, PlayerId::new(1), shifting, target, &mut DeterministicChoices)?;
+        assert_eq!(record.removed_ink_drop_counters, 2);
+        assert!(record.used_kind(PaymentKind::InkDrop));
+        assert!(!record.used_kind(PaymentKind::Ink));
+        assert_eq!(state.ink_drop_counter_count(PlayerId::new(1))?, 0);
+        Ok(())
+    }
+
+    #[test]
     fn singing_exerts_one_eligible_character() -> TestResult {
         // A song is sung by exerting a ready, dry character with enough cost
         // (CR 5.4.4.2, CR 3.2.2.1).

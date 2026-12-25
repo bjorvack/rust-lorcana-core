@@ -56,6 +56,9 @@ pub fn shift_targets(
             crate::expression::cost::ShiftTargetRequirement::SameName => {
                 target_definition.name.name == definition.name.name
             }
+            crate::expression::cost::ShiftTargetRequirement::Named(names) => {
+                names.iter().any(|name| target_definition.name.matches_any_name(name))
+            }
             crate::expression::cost::ShiftTargetRequirement::Classification(classification) => {
                 target_definition
                     .classifications

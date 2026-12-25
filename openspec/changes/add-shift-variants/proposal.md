@@ -22,4 +22,7 @@ Shift is modeled with cost plus a same-name, classification, or unrestricted tar
 
 Estimated: medium; builds on the stack model above for Duo/temporary variants.
 
-Planned only. Not scoped against the later-set snapshots yet: refine after the all-sets dry run (`add-importer-vocabulary-for-later-sets`).
+Scoped against the later-set snapshots in [design.md](design.md). Set 4's
+non-ink costs and either-name targets are implemented; Duo/Combo/Temporary/
+Potato and named Shift variants remain loud import blockers until their
+runtime prerequisites exist.

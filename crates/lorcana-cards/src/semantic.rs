@@ -1105,8 +1105,15 @@ fn validate_keywords(
     definition: &CardDefinition,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    // Sing Together is a keyword of songs ([CR 8.12.1](https://lorcana.gg/rules/comprehensive-rules/#r-8-12-1)),
+    // so it belongs on song actions rather than characters. Every other
+    // printed keyword on a card requires that card to be a character.
+    let song_together_on_song = matches!(definition.kind, CardKind::Action { song: true });
     if !context.is_character() {
         for keyword in &definition.keywords {
+            if song_together_on_song && matches!(keyword, Keyword::SingTogether(_)) {
+                continue;
+            }
             diagnostics.push(Diagnostic::at_file(
                 DiagnosticCode::CharacterOnlyOperation,
                 path,
@@ -1848,6 +1855,31 @@ mod tests {
         let mut character = character();
         character.keywords = vec![Keyword::Ward];
         assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &character), Vec::new());
+    }
+
+    #[test]
+    fn sing_together_is_a_song_keyword_while_other_keywords_stay_character_only() {
+        // CR 8.12.1: Sing Together is an alternate cost of singing a song,
+        // so it prints on song actions, not characters.
+        let mut song = action(true);
+        song.keywords = vec![Keyword::SingTogether(6)];
+        assert_eq!(
+            validate_kind_semantics(Path::new("cards/a-pirates-life.ron"), &song),
+            Vec::new()
+        );
+
+        song.keywords.push(Keyword::Ward);
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/a-pirates-life.ron"), &song)),
+            vec![DiagnosticCode::CharacterOnlyOperation]
+        );
+
+        let mut nonsong = action(false);
+        nonsong.keywords = vec![Keyword::SingTogether(6)];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &nonsong)),
+            vec![DiagnosticCode::CharacterOnlyOperation]
+        );
     }
 
     #[test]

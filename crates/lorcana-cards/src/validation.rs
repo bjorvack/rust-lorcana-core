@@ -387,6 +387,17 @@ fn validate_keywords(path: &Path, keywords: &[Keyword], diagnostics: &mut Vec<Di
                     FREE_SHIFT_COST_MESSAGE,
                 ));
             }
+            Keyword::Shift {
+                target_requirement:
+                    lorcana_core::expression::cost::ShiftTargetRequirement::Named(names),
+                ..
+            } if names.is_empty() || names.iter().any(|name| name.trim().is_empty()) => {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidKeywordParameter,
+                    path,
+                    "a named Shift target requires at least one non-empty name",
+                ));
+            }
             Keyword::Bodyguard
             | Keyword::Challenger(_)
             | Keyword::Evasive

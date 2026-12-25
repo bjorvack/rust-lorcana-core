@@ -740,7 +740,11 @@ impl CardDefinition {
     #[must_use]
     pub fn rules_text(&self) -> String {
         let mut lines = Vec::new();
-        if matches!(self.kind, CardKind::Action { song: true }) {
+        // A Sing Together song prints only the Sing Together reminder, not
+        // the ordinary single-singer reminder as well (CR 8.12.1).
+        let sing_together =
+            self.keywords.iter().any(|keyword| matches!(keyword, Keyword::SingTogether(_)));
+        if matches!(self.kind, CardKind::Action { song: true }) && !sing_together {
             lines.push(crate::expression::song_reminder_text(self.cost));
         }
         for keyword in &self.keywords {
@@ -1055,6 +1059,16 @@ mod tests {
         assert_eq!(
             song.rules_text(),
             "(A character with cost 7 or more can {E} to sing this song for free.)\nBanish all characters."
+        );
+
+        // CR 8.12.1: a Sing Together song prints only the Sing Together
+        // reminder, not the ordinary single-singer reminder as well.
+        let mut sing_together = song;
+        sing_together.keywords = vec![Keyword::SingTogether(7)];
+        assert_eq!(
+            sing_together.rules_text(),
+            "Sing Together 7 (Any number of your or your teammates' characters with total cost 7 \
+             or more may {E} to sing this song for free.)\nBanish all characters."
         );
     }
 

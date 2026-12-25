@@ -14,7 +14,8 @@ use crate::expression::cost::CostExpr;
 use crate::expression::effects::{EffectExpr, ModifierCharacteristic, ModifierOperation};
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
-    CardQuery, ConditionExpr, Duration, KindFilter, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
+    CardQuery, ConditionExpr, Duration, KindFilter, PlayerRef, Quantity, TriggerExpr, UsagePolicy,
+    ValueExpr, Zone,
 };
 
 /// A stable local ability ID used by grants and ability references.
@@ -526,13 +527,12 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
             format!("Singer {amount} (This character counts as cost {amount} to sing songs.)")
         }
         Keyword::Shift { cost, target_requirement } => {
-            let amount = match cost.as_ref() {
-                CostExpr::Ink(ValueExpr::Fixed(fixed)) => *fixed,
-                _ => 0,
-            };
             let target = match target_requirement {
                 crate::expression::cost::ShiftTargetRequirement::SameName => {
                     format!(" named {card_name}")
+                }
+                crate::expression::cost::ShiftTargetRequirement::Named(names) => {
+                    format!(" named {}", names.join(" or "))
                 }
                 crate::expression::cost::ShiftTargetRequirement::Classification(
                     classification,
@@ -541,10 +541,72 @@ pub fn keyword_reminder_text(keyword: &crate::expression::Keyword, card_name: &s
                 }
                 crate::expression::cost::ShiftTargetRequirement::Any => String::new(),
             };
+            let Some((label, payment)) = shift_cost_phrases(cost) else {
+                return format!("Shift <unsupported cost {cost:?}>");
+            };
             format!(
-                "Shift {amount} (You may pay {amount} {{I}} to play this on top of one of your characters{target}.)"
+                "{label} ({payment} to play this on top of one of your characters{target}.)"
             )
         }
+    }
+}
+
+/// The printed keyword label and payment clause of a typed Shift cost, or
+/// `None` when the cost carries wording this generator cannot reproduce.
+/// Returning `None` makes the generated reminder visibly unsupported rather
+/// than silently printing a wrong cost.
+fn shift_cost_phrases(cost: &CostExpr) -> Option<(String, String)> {
+    match cost {
+        CostExpr::Ink(ValueExpr::Fixed(amount)) => {
+            Some((format!("Shift {amount}"), format!("You may pay {amount} {{I}}")))
+        }
+        CostExpr::Discard(selection) | CostExpr::DiscardBound { selection, .. } => {
+            let expected = CardQuery::new(Zone::Hand, PlayerRef::You, selection.query.card_type);
+            if selection.query != expected {
+                return None;
+            }
+            let Quantity::Exactly(count) = selection.quantity else { return None };
+            if count == 0 {
+                return None;
+            }
+            let phrase = discard_phrase(count, selection.query.card_type);
+            Some((format!("Shift: Discard {phrase}"), format!("You may discard {phrase}")))
+        }
+        CostExpr::RemoveCounters(counters) if counters.counter.as_str() == "ink_drop" => {
+            let Quantity::Exactly(count) = counters.quantity else { return None };
+            if count == 0 {
+                return None;
+            }
+            Some((
+                format!("Shift Remove {count} ink drops"),
+                format!("You may remove {count} ink drops"),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// The printed noun phrase of a discard cost: `"a song card"`,
+/// `"an action card"`, `"2 cards"`, and so on.
+fn discard_phrase(count: u32, card_type: KindFilter) -> String {
+    let kind = match card_type {
+        KindFilter::Any => None,
+        KindFilter::Character => Some("character"),
+        KindFilter::Action => Some("action"),
+        KindFilter::Song => Some("song"),
+        KindFilter::Item => Some("item"),
+        KindFilter::Location => Some("location"),
+    };
+    if count == 1 {
+        return match kind {
+            None => "a card".to_owned(),
+            Some(kind @ ("action" | "item")) => format!("an {kind} card"),
+            Some(kind) => format!("a {kind} card"),
+        };
+    }
+    match kind {
+        None => format!("{count} cards"),
+        Some(kind) => format!("{count} {kind} cards"),
     }
 }
 
@@ -620,6 +682,108 @@ mod ability_text_tests {
             "Shift 3 (You may pay 3 {I} to play this on top of one of your characters that has \
              the Fairy classification.)"
         );
+    }
+
+    #[test]
+    fn shift_reminder_text_renders_alternative_costs_and_named_targets() {
+        use crate::expression::values::{
+            CardQuery, CardSelection, Chooser, Distinctness, KindFilter, PlayerRef, Quantity,
+            SelectionVisibility, Zone,
+        };
+
+        let discard = |kind: KindFilter, count: u32| {
+            CostExpr::Discard(Box::new(CardSelection {
+                query: CardQuery::new(Zone::Hand, PlayerRef::You, kind),
+                quantity: Quantity::Exactly(count),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }))
+        };
+        let ink_drop = CostExpr::RemoveCounters(crate::expression::cost::CounterSelection {
+            counter: crate::expression::cost::CounterId::new("ink_drop").expect("valid id"),
+            quantity: Quantity::Exactly(2),
+        });
+        let cases = [
+            (
+                KindFilter::Song,
+                1,
+                "Shift: Discard a song card (You may discard a song card to play this on top of \
+                 one of your characters named Ursula.)",
+            ),
+            (
+                KindFilter::Action,
+                1,
+                "Shift: Discard an action card (You may discard an action card to play this on \
+                 top of one of your characters named Diablo.)",
+            ),
+            (
+                KindFilter::Item,
+                1,
+                "Shift: Discard an item card (You may discard an item card to play this on top \
+                 of one of your characters named Olaf.)",
+            ),
+            (
+                KindFilter::Character,
+                1,
+                "Shift: Discard a character card (You may discard a character card to play this \
+                 on top of one of your characters named Li Shang.)",
+            ),
+            (
+                KindFilter::Location,
+                1,
+                "Shift: Discard a location card (You may discard a location card to play this \
+                 on top of one of your characters named Aladdin.)",
+            ),
+            (
+                KindFilter::Any,
+                2,
+                "Shift: Discard 2 cards (You may discard 2 cards to play this on top of one of \
+                 your characters named Flotsam or Jetsam.)",
+            ),
+        ];
+        for (kind, count, expected) in cases {
+            let target = if count == 2 {
+                ShiftTargetRequirement::Named(vec!["Flotsam".to_owned(), "Jetsam".to_owned()])
+            } else {
+                ShiftTargetRequirement::SameName
+            };
+            let name = match kind {
+                KindFilter::Song => "Ursula",
+                KindFilter::Action => "Diablo",
+                KindFilter::Item => "Olaf",
+                KindFilter::Character => "Li Shang",
+                KindFilter::Location => "Aladdin",
+                KindFilter::Any => "Flotsam & Jetsam",
+            };
+            let actual = keyword_reminder_text(
+                &Keyword::Shift {
+                    cost: Box::new(discard(kind, count)),
+                    target_requirement: target,
+                },
+                name,
+            );
+            assert_eq!(actual, expected);
+        }
+        assert_eq!(
+            keyword_reminder_text(
+                &Keyword::Shift {
+                    cost: Box::new(ink_drop),
+                    target_requirement: ShiftTargetRequirement::SameName,
+                },
+                "Baymax",
+            ),
+            "Shift Remove 2 ink drops (You may remove 2 ink drops to play this on top of one \
+             of your characters named Baymax.)"
+        );
+        assert!(keyword_reminder_text(
+            &Keyword::Shift {
+                cost: Box::new(CostExpr::None),
+                target_requirement: ShiftTargetRequirement::SameName,
+            },
+            "Baymax",
+        )
+        .contains("unsupported cost"));
     }
 
     #[test]
