@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "casa-madrigal-casita",
         name: CardName(
-            name: "casa madrigal",
+            name: "Casa Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Location(
-            version: "casita",
+            version: "Casita",
             move_cost: 1,
             willpower: 6,
             lore: 0,

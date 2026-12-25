@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "cri-kee-lucky-cricket",
         name: CardName(
-            name: "cri-kee",
+            name: "Cri-Kee",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "lucky cricket",
+            version: "Lucky Cricket",
             strength: 3,
             willpower: 4,
             lore: 3,

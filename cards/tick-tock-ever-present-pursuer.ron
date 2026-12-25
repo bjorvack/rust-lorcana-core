@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "tick-tock-ever-present-pursuer",
         name: CardName(
-            name: "tick-tock",
+            name: "Tick-Tock",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "ever-present pursuer",
+            version: "Ever-Present Pursuer",
             strength: 4,
             willpower: 7,
             lore: 1,

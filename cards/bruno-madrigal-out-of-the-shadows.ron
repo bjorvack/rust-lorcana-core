@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "bruno-madrigal-out-of-the-shadows",
         name: CardName(
-            name: "bruno madrigal",
+            name: "Bruno Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: false,
         kind: Character(
-            version: "out of the shadows",
+            version: "Out of the Shadows",
             strength: 4,
             willpower: 5,
             lore: 1,

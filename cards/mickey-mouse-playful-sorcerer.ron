@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mickey-mouse-playful-sorcerer",
         name: CardName(
-            name: "mickey mouse",
+            name: "Mickey Mouse",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "playful sorcerer",
+            version: "Playful Sorcerer",
             strength: 3,
             willpower: 4,
             lore: 2,

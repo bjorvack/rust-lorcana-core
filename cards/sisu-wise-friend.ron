@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "sisu-wise-friend",
         name: CardName(
-            name: "sisu",
+            name: "Sisu",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "wise friend",
+            version: "Wise Friend",
             strength: 6,
             willpower: 6,
             lore: 2,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "raya-unstoppable-force",
         name: CardName(
-            name: "raya",
+            name: "Raya",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 7,
         inkable: true,
         kind: Character(
-            version: "unstoppable force",
+            version: "Unstoppable Force",
             strength: 3,
             willpower: 6,
             lore: 2,

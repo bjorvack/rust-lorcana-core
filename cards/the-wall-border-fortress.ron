@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "the-wall-border-fortress",
         name: CardName(
-            name: "the wall",
+            name: "The Wall",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Location(
-            version: "border fortress",
+            version: "Border Fortress",
             move_cost: 2,
             willpower: 8,
             lore: 0,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "zeus-mr-lightning-bolts",
         name: CardName(
-            name: "zeus",
+            name: "Zeus",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "mr. lightning bolts",
+            version: "Mr. Lightning Bolts",
             strength: 0,
             willpower: 5,
             lore: 2,

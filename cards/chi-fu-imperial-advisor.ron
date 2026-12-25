@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "chi-fu-imperial-advisor",
         name: CardName(
-            name: "chi-fu",
+            name: "Chi-Fu",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "imperial advisor",
+            version: "Imperial Advisor",
             strength: 0,
             willpower: 5,
             lore: 1,

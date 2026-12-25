@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "jetsam-ursulas-baby",
         name: CardName(
-            name: "jetsam",
+            name: "Jetsam",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "ursula\'s \"baby\"",
+            version: "Ursula\'s \"Baby\"",
             strength: 2,
             willpower: 4,
             lore: 1,

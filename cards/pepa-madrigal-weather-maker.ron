@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pepa-madrigal-weather-maker",
         name: CardName(
-            name: "pepa madrigal",
+            name: "Pepa Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: false,
         kind: Character(
-            version: "weather maker",
+            version: "Weather Maker",
             strength: 1,
             willpower: 5,
             lore: 1,

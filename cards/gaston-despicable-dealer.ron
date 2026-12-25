@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "gaston-despicable-dealer",
         name: CardName(
-            name: "gaston",
+            name: "Gaston",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Character(
-            version: "despicable dealer",
+            version: "Despicable Dealer",
             strength: 2,
             willpower: 4,
             lore: 1,

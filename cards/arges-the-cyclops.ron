@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "arges-the-cyclops",
         name: CardName(
-            name: "arges",
+            name: "Arges",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "the cyclops",
+            version: "The Cyclops",
             strength: 4,
             willpower: 1,
             lore: 1,

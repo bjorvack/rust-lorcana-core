@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "goofy-musketeer-swordsman",
         name: CardName(
-            name: "goofy",
+            name: "Goofy",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: false,
         kind: Character(
-            version: "musketeer swordsman",
+            version: "Musketeer Swordsman",
             strength: 3,
             willpower: 4,
             lore: 2,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pico-helpful-toucan",
         name: CardName(
-            name: "pico",
+            name: "Pico",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "helpful toucan",
+            version: "Helpful Toucan",
             strength: 3,
             willpower: 2,
             lore: 1,

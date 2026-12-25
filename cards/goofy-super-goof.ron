@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "goofy-super-goof",
         name: CardName(
-            name: "goofy",
+            name: "Goofy",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "super goof",
+            version: "Super Goof",
             strength: 2,
             willpower: 4,
             lore: 1,

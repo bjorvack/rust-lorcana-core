@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mirabel-madrigal-prophecy-finder",
         name: CardName(
-            name: "mirabel madrigal",
+            name: "Mirabel Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "prophecy finder",
+            version: "Prophecy Finder",
             strength: 2,
             willpower: 2,
             lore: 1,

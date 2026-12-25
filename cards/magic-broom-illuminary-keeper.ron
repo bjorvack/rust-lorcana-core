@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "magic-broom-illuminary-keeper",
         name: CardName(
-            name: "magic broom",
+            name: "Magic Broom",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "illuminary keeper",
+            version: "Illuminary Keeper",
             strength: 1,
             willpower: 2,
             lore: 1,

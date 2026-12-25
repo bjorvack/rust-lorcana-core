@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pascal-inquisitive-pet",
         name: CardName(
-            name: "pascal",
+            name: "Pascal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "inquisitive pet",
+            version: "Inquisitive Pet",
             strength: 3,
             willpower: 3,
             lore: 1,

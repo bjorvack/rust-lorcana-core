@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "lost-in-the-woods",
         name: CardName(
-            name: "lost in the woods",
+            name: "Lost in the Woods",
             also_named: [],
         ),
         inks: [

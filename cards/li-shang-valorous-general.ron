@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "li-shang-valorous-general",
         name: CardName(
-            name: "li shang",
+            name: "Li Shang",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "valorous general",
+            version: "Valorous General",
             strength: 3,
             willpower: 2,
             lore: 1,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "rapunzel-appreciative-artist",
         name: CardName(
-            name: "rapunzel",
+            name: "Rapunzel",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "appreciative artist",
+            version: "Appreciative Artist",
             strength: 3,
             willpower: 5,
             lore: 3,

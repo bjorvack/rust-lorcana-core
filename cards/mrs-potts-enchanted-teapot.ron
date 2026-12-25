@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mrs-potts-enchanted-teapot",
         name: CardName(
-            name: "mrs. potts",
+            name: "Mrs. Potts",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "enchanted teapot",
+            version: "Enchanted Teapot",
             strength: 3,
             willpower: 4,
             lore: 2,

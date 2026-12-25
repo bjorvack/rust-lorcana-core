@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "felix-madrigal-fun-loving-family-man",
         name: CardName(
-            name: "félix madrigal",
+            name: "Félix Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "fun-loving family man",
+            version: "Fun-Loving Family Man",
             strength: 2,
             willpower: 4,
             lore: 2,

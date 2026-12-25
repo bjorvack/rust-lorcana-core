@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pegasus-gift-for-hercules",
         name: CardName(
-            name: "pegasus",
+            name: "Pegasus",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "gift for hercules",
+            version: "Gift for Hercules",
             strength: 1,
             willpower: 1,
             lore: 1,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "flotsam-jetsam-entangling-eels",
         name: CardName(
-            name: "flotsam & jetsam",
+            name: "Flotsam & Jetsam",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "entangling eels",
+            version: "Entangling Eels",
             strength: 5,
             willpower: 5,
             lore: 2,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pluto-rescue-dog",
         name: CardName(
-            name: "pluto",
+            name: "Pluto",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "rescue dog",
+            version: "Rescue Dog",
             strength: 4,
             willpower: 5,
             lore: 2,

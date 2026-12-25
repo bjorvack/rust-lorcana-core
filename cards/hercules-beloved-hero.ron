@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "hercules-beloved-hero",
         name: CardName(
-            name: "hercules",
+            name: "Hercules",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "beloved hero",
+            version: "Beloved Hero",
             strength: 6,
             willpower: 5,
             lore: 2,

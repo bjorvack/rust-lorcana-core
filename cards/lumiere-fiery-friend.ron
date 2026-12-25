@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "lumiere-fiery-friend",
         name: CardName(
-            name: "lumiere",
+            name: "Lumiere",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "fiery friend",
+            version: "Fiery Friend",
             strength: 2,
             willpower: 2,
             lore: 1,

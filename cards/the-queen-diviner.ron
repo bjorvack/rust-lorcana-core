@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "the-queen-diviner",
         name: CardName(
-            name: "the queen",
+            name: "The Queen",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "diviner",
+            version: "Diviner",
             strength: 3,
             willpower: 3,
             lore: 1,

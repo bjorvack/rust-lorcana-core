@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "diablo-maleficents-spy",
         name: CardName(
-            name: "diablo",
+            name: "Diablo",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "maleficent\'s spy",
+            version: "Maleficent\'s Spy",
             strength: 1,
             willpower: 2,
             lore: 1,

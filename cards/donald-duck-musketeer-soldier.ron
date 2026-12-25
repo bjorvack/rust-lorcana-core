@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "donald-duck-musketeer-soldier",
         name: CardName(
-            name: "donald duck",
+            name: "Donald Duck",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "musketeer soldier",
+            version: "Musketeer Soldier",
             strength: 2,
             willpower: 3,
             lore: 1,

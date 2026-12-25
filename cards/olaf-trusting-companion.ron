@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "olaf-trusting-companion",
         name: CardName(
-            name: "olaf",
+            name: "Olaf",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "trusting companion",
+            version: "Trusting Companion",
             strength: 1,
             willpower: 2,
             lore: 1,

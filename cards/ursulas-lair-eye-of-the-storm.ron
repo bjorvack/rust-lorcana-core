@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "ursulas-lair-eye-of-the-storm",
         name: CardName(
-            name: "ursula\'s lair",
+            name: "Ursula’s Lair",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Location(
-            version: "eye of the storm",
+            version: "Eye of the Storm",
             move_cost: 2,
             willpower: 6,
             lore: 1,

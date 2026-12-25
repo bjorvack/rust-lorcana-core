@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "elsa-storm-chaser",
         name: CardName(
-            name: "elsa",
+            name: "Elsa",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Character(
-            version: "storm chaser",
+            version: "Storm Chaser",
             strength: 1,
             willpower: 4,
             lore: 1,

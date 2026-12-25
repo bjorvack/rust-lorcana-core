@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "vision-slab",
         name: CardName(
-            name: "vision slab",
+            name: "Vision Slab",
             also_named: [],
         ),
         inks: [

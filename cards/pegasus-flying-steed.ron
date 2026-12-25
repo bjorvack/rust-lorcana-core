@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pegasus-flying-steed",
         name: CardName(
-            name: "pegasus",
+            name: "Pegasus",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "flying steed",
+            version: "Flying Steed",
             strength: 3,
             willpower: 1,
             lore: 1,

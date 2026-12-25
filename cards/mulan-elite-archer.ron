@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mulan-elite-archer",
         name: CardName(
-            name: "mulan",
+            name: "Mulan",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "elite archer",
+            version: "Elite Archer",
             strength: 2,
             willpower: 6,
             lore: 2,

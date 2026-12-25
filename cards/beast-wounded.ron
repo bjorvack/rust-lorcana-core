@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "beast-wounded",
         name: CardName(
-            name: "beast",
+            name: "Beast",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "wounded",
+            version: "Wounded",
             strength: 2,
             willpower: 6,
             lore: 2,

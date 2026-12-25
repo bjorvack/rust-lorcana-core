@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mystical-rose",
         name: CardName(
-            name: "mystical rose",
+            name: "Mystical Rose",
             also_named: [],
         ),
         inks: [

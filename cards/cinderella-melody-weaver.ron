@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "cinderella-melody-weaver",
         name: CardName(
-            name: "cinderella",
+            name: "Cinderella",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "melody weaver",
+            version: "Melody Weaver",
             strength: 1,
             willpower: 5,
             lore: 2,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "flounder-collectors-companion",
         name: CardName(
-            name: "flounder",
+            name: "Flounder",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "collector\'s companion",
+            version: "Collector’s Companion",
             strength: 2,
             willpower: 2,
             lore: 2,

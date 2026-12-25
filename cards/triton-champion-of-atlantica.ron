@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "triton-champion-of-atlantica",
         name: CardName(
-            name: "triton",
+            name: "Triton",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 9,
         inkable: true,
         kind: Character(
-            version: "champion of atlantica",
+            version: "Champion of Atlantica",
             strength: 7,
             willpower: 9,
             lore: 3,

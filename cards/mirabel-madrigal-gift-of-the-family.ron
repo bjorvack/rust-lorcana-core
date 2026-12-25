@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mirabel-madrigal-gift-of-the-family",
         name: CardName(
-            name: "mirabel madrigal",
+            name: "Mirabel Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: false,
         kind: Character(
-            version: "gift of the family",
+            version: "Gift of the Family",
             strength: 3,
             willpower: 5,
             lore: 2,

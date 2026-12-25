@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "magic-broom-aerial-cleaner",
         name: CardName(
-            name: "magic broom",
+            name: "Magic Broom",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "aerial cleaner",
+            version: "Aerial Cleaner",
             strength: 2,
             willpower: 3,
             lore: 1,

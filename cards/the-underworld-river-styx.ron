@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "the-underworld-river-styx",
         name: CardName(
-            name: "the underworld",
+            name: "The Underworld",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Location(
-            version: "river styx",
+            version: "River Styx",
             move_cost: 2,
             willpower: 6,
             lore: 1,

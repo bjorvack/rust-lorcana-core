@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "luisa-madrigal-magically-strong-one",
         name: CardName(
-            name: "luisa madrigal",
+            name: "Luisa Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: false,
         kind: Character(
-            version: "magically strong one",
+            version: "Magically Strong One",
             strength: 4,
             willpower: 3,
             lore: 1,

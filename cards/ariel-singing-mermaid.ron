@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "ariel-singing-mermaid",
         name: CardName(
-            name: "ariel",
+            name: "Ariel",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "singing mermaid",
+            version: "Singing Mermaid",
             strength: 3,
             willpower: 3,
             lore: 2,

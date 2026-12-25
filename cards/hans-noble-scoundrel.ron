@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "hans-noble-scoundrel",
         name: CardName(
-            name: "hans",
+            name: "Hans",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "noble scoundrel",
+            version: "Noble Scoundrel",
             strength: 3,
             willpower: 2,
             lore: 2,

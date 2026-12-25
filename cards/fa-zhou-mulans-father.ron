@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "fa-zhou-mulans-father",
         name: CardName(
-            name: "fa zhou",
+            name: "Fa Zhou",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "mulan\'s father",
+            version: "Mulan\'s Father",
             strength: 0,
             willpower: 4,
             lore: 1,

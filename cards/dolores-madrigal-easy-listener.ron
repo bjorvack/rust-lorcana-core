@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "dolores-madrigal-easy-listener",
         name: CardName(
-            name: "dolores madrigal",
+            name: "Dolores Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "easy listener",
+            version: "Easy Listener",
             strength: 3,
             willpower: 3,
             lore: 2,

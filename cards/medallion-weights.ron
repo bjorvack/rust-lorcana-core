@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "medallion-weights",
         name: CardName(
-            name: "medallion weights",
+            name: "Medallion Weights",
             also_named: [],
         ),
         inks: [

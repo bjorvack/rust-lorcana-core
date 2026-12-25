@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "mulan-enemy-of-entanglement",
         name: CardName(
-            name: "mulan",
+            name: "Mulan",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "enemy of entanglement",
+            version: "Enemy of Entanglement",
             strength: 1,
             willpower: 3,
             lore: 1,

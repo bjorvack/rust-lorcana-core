@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "training-grounds-impossible-pillar",
         name: CardName(
-            name: "training grounds",
+            name: "Training Grounds",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Location(
-            version: "impossible pillar",
+            version: "Impossible Pillar",
             move_cost: 1,
             willpower: 5,
             lore: 0,

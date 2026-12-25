@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "belle-accomplished-mystic",
         name: CardName(
-            name: "belle",
+            name: "Belle",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "accomplished mystic",
+            version: "Accomplished Mystic",
             strength: 4,
             willpower: 4,
             lore: 2,

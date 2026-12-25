@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "triton-young-prince",
         name: CardName(
-            name: "triton",
+            name: "Triton",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "young prince",
+            version: "Young Prince",
             strength: 3,
             willpower: 4,
             lore: 1,

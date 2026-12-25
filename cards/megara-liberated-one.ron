@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "megara-liberated-one",
         name: CardName(
-            name: "megara",
+            name: "Megara",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "liberated one",
+            version: "Liberated One",
             strength: 4,
             willpower: 4,
             lore: 2,

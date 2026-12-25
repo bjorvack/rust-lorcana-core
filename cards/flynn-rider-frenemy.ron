@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "flynn-rider-frenemy",
         name: CardName(
-            name: "flynn rider",
+            name: "Flynn Rider",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "frenemy",
+            version: "Frenemy",
             strength: 2,
             willpower: 2,
             lore: 1,

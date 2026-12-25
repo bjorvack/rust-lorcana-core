@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "tong-survivor",
         name: CardName(
-            name: "tong",
+            name: "Tong",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: false,
         kind: Character(
-            version: "survivor",
+            version: "Survivor",
             strength: 3,
             willpower: 6,
             lore: 0,

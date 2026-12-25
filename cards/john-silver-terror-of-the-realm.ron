@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "john-silver-terror-of-the-realm",
         name: CardName(
-            name: "john silver",
+            name: "John Silver",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 8,
         inkable: true,
         kind: Character(
-            version: "terror of the realm",
+            version: "Terror of the Realm",
             strength: 8,
             willpower: 8,
             lore: 3,

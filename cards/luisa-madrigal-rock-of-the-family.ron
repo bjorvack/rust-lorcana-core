@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "luisa-madrigal-rock-of-the-family",
         name: CardName(
-            name: "luisa madrigal",
+            name: "Luisa Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "rock of the family",
+            version: "Rock of the Family",
             strength: 2,
             willpower: 4,
             lore: 1,

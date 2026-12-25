@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "ariel-sonic-warrior",
         name: CardName(
-            name: "ariel",
+            name: "Ariel",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "sonic warrior",
+            version: "Sonic Warrior",
             strength: 3,
             willpower: 8,
             lore: 2,

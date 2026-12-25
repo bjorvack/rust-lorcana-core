@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "panic-immortal-sidekick",
         name: CardName(
-            name: "panic",
+            name: "Panic",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "immortal sidekick",
+            version: "Immortal Sidekick",
             strength: 3,
             willpower: 3,
             lore: 2,

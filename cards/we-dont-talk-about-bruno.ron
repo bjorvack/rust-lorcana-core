@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "we-dont-talk-about-bruno",
         name: CardName(
-            name: "we don\'t talk about bruno",
+            name: "We Don’t Talk About Bruno",
             also_named: [],
         ),
         inks: [

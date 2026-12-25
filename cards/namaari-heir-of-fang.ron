@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "namaari-heir-of-fang",
         name: CardName(
-            name: "namaari",
+            name: "Namaari",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Character(
-            version: "heir of fang",
+            version: "Heir of Fang",
             strength: 2,
             willpower: 3,
             lore: 1,

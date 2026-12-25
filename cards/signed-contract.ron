@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "signed-contract",
         name: CardName(
-            name: "signed contract",
+            name: "Signed Contract",
             also_named: [],
         ),
         inks: [

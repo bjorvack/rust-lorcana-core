@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "golden-harp-enchanter-of-the-land",
         name: CardName(
-            name: "golden harp",
+            name: "Golden Harp",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "enchanter of the land",
+            version: "Enchanter of the Land",
             strength: 1,
             willpower: 4,
             lore: 2,

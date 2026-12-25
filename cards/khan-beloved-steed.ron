@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "khan-beloved-steed",
         name: CardName(
-            name: "khan",
+            name: "Khan",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "beloved steed",
+            version: "Beloved Steed",
             strength: 3,
             willpower: 2,
             lore: 1,

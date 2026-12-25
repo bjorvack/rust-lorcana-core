@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "jasmine-desert-warrior",
         name: CardName(
-            name: "jasmine",
+            name: "Jasmine",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: false,
         kind: Character(
-            version: "desert warrior",
+            version: "Desert Warrior",
             strength: 3,
             willpower: 3,
             lore: 2,

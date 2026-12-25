@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "scuttle-expert-on-humans",
         name: CardName(
-            name: "scuttle",
+            name: "Scuttle",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "expert on humans",
+            version: "Expert on Humans",
             strength: 1,
             willpower: 3,
             lore: 1,

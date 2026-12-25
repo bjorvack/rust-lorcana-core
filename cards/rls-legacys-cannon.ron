@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "rls-legacys-cannon",
         name: CardName(
-            name: "rls legacy\'s cannon",
+            name: "RLS Legacy\'s Cannon",
             also_named: [],
         ),
         inks: [

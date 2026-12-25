@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "aurora-lore-guardian",
         name: CardName(
-            name: "aurora",
+            name: "Aurora",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "lore guardian",
+            version: "Lore Guardian",
             strength: 3,
             willpower: 3,
             lore: 2,

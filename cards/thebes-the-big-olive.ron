@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "thebes-the-big-olive",
         name: CardName(
-            name: "thebes",
+            name: "Thebes",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Location(
-            version: "the big olive",
+            version: "The Big Olive",
             move_cost: 1,
             willpower: 7,
             lore: 0,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "winter-camp-medical-tent",
         name: CardName(
-            name: "winter camp",
+            name: "Winter Camp",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Location(
-            version: "medical tent",
+            version: "Medical Tent",
             move_cost: 1,
             willpower: 8,
             lore: 1,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "daisy-duck-musketeer-spy",
         name: CardName(
-            name: "daisy duck",
+            name: "Daisy Duck",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "musketeer spy",
+            version: "Musketeer Spy",
             strength: 2,
             willpower: 3,
             lore: 1,

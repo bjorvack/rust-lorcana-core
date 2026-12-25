@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "heihei-bumbling-rooster",
         name: CardName(
-            name: "heihei",
+            name: "HeiHei",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "bumbling rooster",
+            version: "Bumbling Rooster",
             strength: 2,
             willpower: 3,
             lore: 2,

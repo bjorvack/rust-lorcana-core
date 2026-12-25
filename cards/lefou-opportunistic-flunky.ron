@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "lefou-opportunistic-flunky",
         name: CardName(
-            name: "lefou",
+            name: "LeFou",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "opportunistic flunky",
+            version: "Opportunistic Flunky",
             strength: 2,
             willpower: 3,
             lore: 1,

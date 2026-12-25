@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "pete-rotten-guy",
         name: CardName(
-            name: "pete",
+            name: "Pete",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "rotten guy",
+            version: "Rotten Guy",
             strength: 1,
             willpower: 5,
             lore: 2,

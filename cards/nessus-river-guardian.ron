@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "nessus-river-guardian",
         name: CardName(
-            name: "nessus",
+            name: "Nessus",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: true,
         kind: Character(
-            version: "river guardian",
+            version: "River Guardian",
             strength: 7,
             willpower: 5,
             lore: 2,

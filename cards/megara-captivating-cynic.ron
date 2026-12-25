@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "megara-captivating-cynic",
         name: CardName(
-            name: "megara",
+            name: "Megara",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Character(
-            version: "captivating cynic",
+            version: "Captivating Cynic",
             strength: 3,
             willpower: 6,
             lore: 2,

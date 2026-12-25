@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "prince-phillip-vanquisher-of-foes",
         name: CardName(
-            name: "prince phillip",
+            name: "Prince Phillip",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 9,
         inkable: true,
         kind: Character(
-            version: "vanquisher of foes",
+            version: "Vanquisher of Foes",
             strength: 6,
             willpower: 6,
             lore: 3,

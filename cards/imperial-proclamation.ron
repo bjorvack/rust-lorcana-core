@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "imperial-proclamation",
         name: CardName(
-            name: "imperial proclamation",
+            name: "Imperial Proclamation",
             also_named: [],
         ),
         inks: [

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "noi-acrobatic-baby",
         name: CardName(
-            name: "noi",
+            name: "Noi",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "acrobatic baby",
+            version: "Acrobatic Baby",
             strength: 4,
             willpower: 4,
             lore: 1,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "ariel-treasure-collector",
         name: CardName(
-            name: "ariel",
+            name: "Ariel",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 6,
         inkable: false,
         kind: Character(
-            version: "treasure collector",
+            version: "Treasure Collector",
             strength: 3,
             willpower: 4,
             lore: 3,

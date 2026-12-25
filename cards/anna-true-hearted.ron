@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "anna-true-hearted",
         name: CardName(
-            name: "anna",
+            name: "Anna",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "true-hearted",
+            version: "True-Hearted",
             strength: 2,
             willpower: 4,
             lore: 2,

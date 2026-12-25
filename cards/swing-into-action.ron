@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "swing-into-action",
         name: CardName(
-            name: "swing into action",
+            name: "Swing into Action",
             also_named: [],
         ),
         inks: [

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "bruno-madrigal-undetected-uncle",
         name: CardName(
-            name: "bruno madrigal",
+            name: "Bruno Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "undetected uncle",
+            version: "Undetected Uncle",
             strength: 3,
             willpower: 3,
             lore: 1,

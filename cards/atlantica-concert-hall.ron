@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "atlantica-concert-hall",
         name: CardName(
-            name: "atlantica",
+            name: "Atlantica",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Location(
-            version: "concert hall",
+            version: "Concert Hall",
             move_cost: 2,
             willpower: 6,
             lore: 0,

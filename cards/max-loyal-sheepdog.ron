@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "max-loyal-sheepdog",
         name: CardName(
-            name: "max",
+            name: "Max",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "loyal sheepdog",
+            version: "Loyal Sheepdog",
             strength: 4,
             willpower: 3,
             lore: 1,

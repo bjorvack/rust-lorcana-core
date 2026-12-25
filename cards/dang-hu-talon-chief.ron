@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "dang-hu-talon-chief",
         name: CardName(
-            name: "dang hu",
+            name: "Dang Hu",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "talon chief",
+            version: "Talon Chief",
             strength: 3,
             willpower: 5,
             lore: 2,

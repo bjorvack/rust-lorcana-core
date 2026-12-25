@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "hercules-daring-demigod",
         name: CardName(
-            name: "hercules",
+            name: "Hercules",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: false,
         kind: Character(
-            version: "daring demigod",
+            version: "Daring Demigod",
             strength: 7,
             willpower: 3,
             lore: 0,

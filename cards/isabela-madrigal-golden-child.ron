@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "isabela-madrigal-golden-child",
         name: CardName(
-            name: "isabela madrigal",
+            name: "Isabela Madrigal",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "golden child",
+            version: "Golden Child",
             strength: 3,
             willpower: 4,
             lore: 1,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "i-find-em-i-flatten-em",
         name: CardName(
-            name: "i find \'em, i flatten \'em",
+            name: "I Find ’Em, I Flatten ’Em",
             also_named: [],
         ),
         inks: [

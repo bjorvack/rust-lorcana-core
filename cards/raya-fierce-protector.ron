@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "raya-fierce-protector",
         name: CardName(
-            name: "raya",
+            name: "Raya",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "fierce protector",
+            version: "Fierce Protector",
             strength: 3,
             willpower: 3,
             lore: 1,

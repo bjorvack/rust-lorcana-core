@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "hades-meticulous-plotter",
         name: CardName(
-            name: "hades",
+            name: "Hades",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "meticulous plotter",
+            version: "Meticulous Plotter",
             strength: 3,
             willpower: 6,
             lore: 1,

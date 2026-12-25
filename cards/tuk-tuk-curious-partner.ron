@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "tuk-tuk-curious-partner",
         name: CardName(
-            name: "tuk tuk",
+            name: "Tuk Tuk",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "curious partner",
+            version: "Curious Partner",
             strength: 2,
             willpower: 3,
             lore: 1,

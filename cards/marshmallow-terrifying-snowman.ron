@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "marshmallow-terrifying-snowman",
         name: CardName(
-            name: "marshmallow",
+            name: "Marshmallow",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: false,
         kind: Character(
-            version: "terrifying snowman",
+            version: "Terrifying Snowman",
             strength: 0,
             willpower: 3,
             lore: 1,

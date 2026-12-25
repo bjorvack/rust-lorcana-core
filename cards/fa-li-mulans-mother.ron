@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "fa-li-mulans-mother",
         name: CardName(
-            name: "fa li",
+            name: "Fa Li",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "mulan\'s mother",
+            version: "Mulan’s Mother",
             strength: 1,
             willpower: 3,
             lore: 1,

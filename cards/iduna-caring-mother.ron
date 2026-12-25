@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "iduna-caring-mother",
         name: CardName(
-            name: "iduna",
+            name: "Iduna",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "caring mother",
+            version: "Caring Mother",
             strength: 3,
             willpower: 3,
             lore: 1,

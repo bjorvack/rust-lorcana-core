@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "the-fates-only-one-eye",
         name: CardName(
-            name: "the fates",
+            name: "The Fates",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 1,
         inkable: true,
         kind: Character(
-            version: "only one eye",
+            version: "Only One Eye",
             strength: 2,
             willpower: 1,
             lore: 1,

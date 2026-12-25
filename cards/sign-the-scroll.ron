@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "sign-the-scroll",
         name: CardName(
-            name: "sign the scroll",
+            name: "Sign the Scroll",
             also_named: [],
         ),
         inks: [

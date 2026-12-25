@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "hera-queen-of-the-gods",
         name: CardName(
-            name: "hera",
+            name: "Hera",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "queen of the gods",
+            version: "Queen of the Gods",
             strength: 1,
             willpower: 3,
             lore: 2,

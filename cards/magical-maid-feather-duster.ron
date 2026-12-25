@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "magical-maid-feather-duster",
         name: CardName(
-            name: "magical maid",
+            name: "Magical Maid",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 2,
         inkable: true,
         kind: Character(
-            version: "feather duster",
+            version: "Feather Duster",
             strength: 2,
             willpower: 2,
             lore: 2,

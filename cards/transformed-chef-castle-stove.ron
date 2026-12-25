@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "transformed-chef-castle-stove",
         name: CardName(
-            name: "transformed chef",
+            name: "Transformed Chef",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "castle stove",
+            version: "Castle Stove",
             strength: 3,
             willpower: 3,
             lore: 2,

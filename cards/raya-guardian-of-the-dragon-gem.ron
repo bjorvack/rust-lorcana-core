@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "raya-guardian-of-the-dragon-gem",
         name: CardName(
-            name: "raya",
+            name: "Raya",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "guardian of the dragon gem",
+            version: "Guardian of the Dragon Gem",
             strength: 3,
             willpower: 3,
             lore: 2,

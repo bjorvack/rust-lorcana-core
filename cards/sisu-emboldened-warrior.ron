@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "sisu-emboldened-warrior",
         name: CardName(
-            name: "sisu",
+            name: "Sisu",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 3,
         inkable: true,
         kind: Character(
-            version: "emboldened warrior",
+            version: "Emboldened Warrior",
             strength: 1,
             willpower: 4,
             lore: 2,

@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "the-muses-proclaimers-of-heroes",
         name: CardName(
-            name: "the muses",
+            name: "The Muses",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 4,
         inkable: true,
         kind: Character(
-            version: "proclaimers of heroes",
+            version: "Proclaimers of Heroes",
             strength: 2,
             willpower: 4,
             lore: 1,

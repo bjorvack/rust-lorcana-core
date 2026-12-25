@@ -3,7 +3,7 @@ CardFile(
     definition: CardDefinition(
         id: "tor-florist",
         name: CardName(
-            name: "tor",
+            name: "Tor",
             also_named: [],
         ),
         inks: [
@@ -12,7 +12,7 @@ CardFile(
         cost: 5,
         inkable: true,
         kind: Character(
-            version: "florist",
+            version: "Florist",
             strength: 4,
             willpower: 7,
             lore: 1,
