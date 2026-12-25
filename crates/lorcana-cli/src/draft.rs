@@ -159,6 +159,12 @@ fn effect_clause(text: &str) -> Option<SuggestedClause> {
 /// step), a wholly optional wording wraps in `Optional`, and "X and Y"
 /// splits when both halves are player-level effects.
 pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>> {
+    if strict && modal_header(text).is_some() {
+        // A modal header ("Choose one:", "Choose up to 3:") states a choice
+        // among modes the template vocabulary cannot synthesize; composing
+        // the modes as a sequence would silently resolve all of them.
+        return None;
+    }
     let mut steps = Vec::new();
     let mut selections = 0usize;
     let mut optional_clauses = 0usize;
@@ -1743,6 +1749,27 @@ pub(crate) fn is_reminder_clause(clause: &str) -> bool {
 /// Whether a clause opens with the printed optional marker.
 pub(crate) fn starts_with_you_may(clause: &str) -> bool {
     strip_word(clause.trim_start(), "you may").is_some()
+}
+
+/// The modal header a printed effect text states a choice with: "Choose
+/// one:", "Choose 2:", "Choose up to 3:", "Choose any number:". The
+/// template vocabulary synthesizes no `ChooseOne`/`ChooseModes` clause, so
+/// a modal wording must refuse instead of composing its modes.
+fn modal_header(text: &str) -> Option<&str> {
+    let mut offset = 0;
+    while let Some(position) = find_ci(&text[offset..], "choose") {
+        let start = offset + position;
+        let after = text[start + "choose".len()..].trim_start();
+        let word = after.split(|ch: char| !ch.is_alphanumeric()).next().unwrap_or_default();
+        if matches!(
+            word.to_ascii_lowercase().as_str(),
+            "one" | "any" | "up" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+        ) {
+            return Some(&text[start..]);
+        }
+        offset = start + "choose".len();
+    }
+    None
 }
 
 /// The first of `words` whose whole word starts the text, trimmed.

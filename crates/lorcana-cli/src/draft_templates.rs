@@ -714,6 +714,19 @@ fn at_trigger_boundary(rest: &str) -> Option<String> {
     }
 }
 
+/// The trigger prefix's remainder across the whole prefix loop: the comma
+/// boundary, or an "and"-joined second trigger. Anything else is a
+/// qualifier no trigger prefix consumed and refuses rather than letting an
+/// effect matcher find its verb later in the clause.
+fn trigger_boundary(rest: &str) -> Option<String> {
+    let rest = rest.trim_start();
+    if rest.is_empty() || rest.starts_with(',') || strip_prefix_word(rest, "and").is_some() {
+        Some(rest.to_owned())
+    } else {
+        None
+    }
+}
+
 /// The "whenever you play a/an ..." family: a kind, or a classified,
 /// cost-narrowed, or named character.
 #[allow(clippy::too_many_lines)] // one arm per play-wording family
@@ -862,6 +875,12 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
             rest = after;
         }
         let (trigger, prefix_condition, prefix_timing, after) = one_trigger_prefix(&rest)?;
+        // The trigger prefix's remainder must start at its comma boundary
+        // (or continue with an "and"-joined second trigger): a qualifier
+        // the prefix parser did not consume ("whenever this character
+        // quests while he has 5 {S} or more") would be silently dropped by
+        // an effect matcher that finds its verb later in the clause.
+        let after = trigger_boundary(&after)?;
         rest.clone_from(&after.trim_start().to_owned());
         if let Some(prefix_condition) = prefix_condition {
             condition = Some(prefix_condition);
@@ -1052,6 +1071,31 @@ mod tests {
         // a bare lore gain on resolution (99-puppies).
         assert!(exact_effect("Whenever one of your characters quests this turn,\ngain 1 lore.",)
             .is_none());
+    }
+
+    #[test]
+    fn a_trigger_qualifier_refuses_instead_of_being_dropped() {
+        // Regression: "while he has 5 {S} or more" gated the quest trigger
+        // (pete-born-to-cheat); the prefix parser consumed only "whenever
+        // this character quests" and the effect matcher then found "return"
+        // later in the clause, silently dropping the condition.
+        assert!(triggered_text(
+            "I CLOBBER YOU!",
+            "Whenever this character quests while he has 5 {S} or more, return chosen character with 2 {S} or less to their player's hand.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_modal_header_refuses_instead_of_sequencing_the_modes() {
+        // Regression: "Choose one:" stated a choice the template vocabulary
+        // cannot synthesize (make-the-potion); composing the modes as a
+        // sequence would silently resolve all of them.
+        assert!(exact_effect(
+            "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character."
+        )
+        .is_none());
+        assert!(exact_effect("Choose up to 3 cards from your deck.").is_none());
     }
 
     #[test]
