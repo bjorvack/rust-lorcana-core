@@ -23,11 +23,31 @@ CardFile(
             "Musketeer",
         ],
         abilities: [
-            Unencoded(
-                name: "INFILTRATION",
-                kind: Triggered,
-                text: "When you play this character, each opponent chooses and discards a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("INFILTRATION"),
+                text: Some("When you play this character, each opponent chooses and discards a card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: Discard(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: Iterated,
+                                card_type: Any,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Specific(Iterated),
+                            visibility: PrivateToChooser,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

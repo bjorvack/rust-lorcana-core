@@ -27,11 +27,32 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "BRING ON THE HEAT!",
-                kind: Triggered,
-                text: "When you play this character, banish chosen opposing character with 1 {S} or less.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("BRING ON THE HEAT!"),
+                text: Some("When you play this character, banish chosen opposing character with 1 {S} or less."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            stat: Some(StatFilter(
+                                characteristic: Strength,
+                                op: LessOrEqual,
+                                value: Fixed(1),
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

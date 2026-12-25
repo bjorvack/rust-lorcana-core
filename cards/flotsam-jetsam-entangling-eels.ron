@@ -4,7 +4,10 @@ CardFile(
         id: "flotsam-jetsam-entangling-eels",
         name: CardName(
             name: "Flotsam & Jetsam",
-            also_named: [],
+            also_named: [
+                "Flotsam",
+                "Jetsam",
+            ],
         ),
         inks: [
             Amethyst,
@@ -34,13 +37,6 @@ CardFile(
                     "Flotsam",
                     "Jetsam",
                 ]),
-            ),
-        ],
-        abilities: [
-            Unencoded(
-                name: "",
-                kind: Static,
-                text: "This character counts as being named both Flotsam and Jetsam.",
             ),
         ],
     ),

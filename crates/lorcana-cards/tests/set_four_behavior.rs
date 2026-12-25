@@ -14,15 +14,27 @@
 mod support;
 
 use lorcana_core::expression::keyword::KeywordKind;
-use lorcana_core::expression::values::Characteristic;
-use lorcana_core::state::{PlayerId, Zone};
+use lorcana_core::expression::values::{Characteristic, EventKind};
+use lorcana_core::state::{CardInstanceId, PlayerId, Zone};
 use lorcana_core::turn::{RejectionKind, TurnCommand};
-use support::{BehaviorScenario, ChoiceScript, ObjectArrangement};
+use support::{BehaviorScenario, ChoiceScript, EventExpectation, ObjectArrangement};
 
 const FILLER: &str = "agustin-madrigal-clumsy-dad";
 
 const P1: PlayerId = PlayerId::new(1);
 const P2: PlayerId = PlayerId::new(2);
+
+fn top_instance(scenario: &BehaviorScenario, label: &str) -> CardInstanceId {
+    let object = scenario.object(label);
+    scenario
+        .machine()
+        .state()
+        .objects
+        .get(&object)
+        .expect("stack object")
+        .top_instance()
+        .expect("stack has a top card")
+}
 
 /// Every vanilla Set 4 character plays for its printed cost, dries on entry,
 /// then quests for its printed lore on the following turn (CR 3.2.2.2,
@@ -222,4 +234,156 @@ fn support_representatives_add_strength_on_quest() {
             .quest("supporter")
             .expect_characteristic("ally", Characteristic::Strength, 2 + strength);
     }
+}
+
+/// Flotsam & Jetsam – Entangling Eels Shifts for its discard-2 cost onto
+/// a character named Flotsam or Jetsam: the dual name satisfies the named
+/// requirement through `also_named` even though the printed name differs
+/// (CR 8.10.2, CR 8.10.3).
+#[test]
+fn shift_entangling_eels_covers_a_dual_named_stack_and_pays_its_discard_cost() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    // The Shift cost plans through the deterministic payment seam, which
+    // takes the first candidates in hand order (CR 4.3.2): the two payers
+    // are placed before the shifting card so they are the ones discarded.
+    scenario
+        .card_in_play("base", P1, "flotsam-jetsam-entangling-eels")
+        .card_in_hand("pay1", P1, FILLER)
+        .card_in_hand("pay2", P1, FILLER)
+        .card_in_hand("shift", P1, "flotsam-jetsam-entangling-eels")
+        .begin_behavior();
+    let target = scenario.object("base");
+    scenario.play_card_with("shift", Some(1), Some(target));
+
+    // The shift covered the stack and the discard-2 cost went to the
+    // discard (CR 8.10, CR 4.3.2).
+    assert_eq!(
+        top_instance(&scenario, "base"),
+        scenario.card("shift"),
+        "the shift covered the stack"
+    );
+    scenario
+        .expect_in_zone("pay1", Zone::Discard, P1)
+        .expect_in_zone("pay2", Zone::Discard, P1)
+        .expect_not_in_zone("shift", Zone::Hand, P1);
+
+    // A Shift onto a character that is neither named Flotsam nor Jetsam
+    // is rejected before any cost is paid (CR 8.10.3).
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("guard", P1, FILLER)
+        .card_in_hand("shift", P1, "flotsam-jetsam-entangling-eels")
+        .begin_behavior();
+    let shift_card = scenario.card("shift");
+    let guard = scenario.object("guard");
+    let rejection = scenario.expect_command_rejected(TurnCommand::PlayCard {
+        card: shift_card,
+        option: Some(1),
+        shift_target: Some(guard),
+        enter_exerted: false,
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::UnpayableCost { .. }),
+        "the named requirement rejected the shift, got {rejection:?}"
+    );
+}
+
+/// Li Shang – Valorous General gives your characters with 4 {S} or more
+/// +1 {L} for as long as he stays in play (CR 6.2, CR 7.2).
+#[test]
+fn li_shang_valorous_general_buffs_characters_with_four_or_more_strength() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("general", P1, "li-shang-valorous-general")
+        .card_in_play("strong", P1, "john-silver-terror-of-the-realm")
+        .card_in_play("weak", P1, FILLER)
+        .begin_behavior();
+    // John Silver's 8 {S} qualifies; Agustin's 2 {S} and the general's
+    // own 3 {S} do not.
+    scenario
+        .expect_characteristic("strong", Characteristic::Lore, 3 + 1)
+        .expect_characteristic("weak", Characteristic::Lore, 1)
+        .expect_characteristic("general", Characteristic::Lore, 1);
+}
+
+/// Olaf – Carrot Enthusiast gives each of your other characters +{S}
+/// equal to his own {S} when he quests (CR 6.2).
+#[test]
+fn olaf_carrot_enthusiast_gives_other_characters_his_strength_on_quest() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("olaf", P1, "olaf-carrot-enthusiast")
+        .arrange_object("olaf", ObjectArrangement::new().dry())
+        .card_in_play("ally", P1, FILLER)
+        .arrange_object("ally", ObjectArrangement::new().dry())
+        .card_in_play("their", P2, FILLER)
+        .arrange_object("their", ObjectArrangement::new().dry())
+        .active_player(P1)
+        .script([ChoiceScript::bag_from_source("olaf")])
+        .begin_behavior()
+        .quest("olaf");
+    // Olaf's 1 {S} reaches your other character only: not himself, and
+    // not the opponent's.
+    scenario
+        .expect_characteristic("ally", Characteristic::Strength, 2 + 1)
+        .expect_characteristic("olaf", Characteristic::Strength, 1)
+        .expect_characteristic("their", Characteristic::Strength, 2);
+}
+
+/// Aladdin – Brave Rescuer may banish a chosen item when he quests
+/// (CR 6.2, CR 7.3).
+#[test]
+fn aladdin_brave_rescuer_banishes_a_chosen_item_on_quest() {
+    // Accepting banishes the chosen item.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("aladdin", P1, "aladdin-brave-rescuer")
+        .arrange_object("aladdin", ObjectArrangement::new().dry())
+        .card_in_play("item", P1, "field-of-ice")
+        .active_player(P1)
+        .script([
+            ChoiceScript::bag_from_source("aladdin"),
+            ChoiceScript::accept(),
+            ChoiceScript::cards(&["item"]),
+        ])
+        .begin_behavior()
+        .quest("aladdin");
+    scenario.expect_in_zone("item", Zone::Discard, P1).expect_behavior_event(
+        EventExpectation::new().kind(EventKind::Banished).affected(&["item"]),
+    );
+
+    // Declining the option leaves the item in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("aladdin", P1, "aladdin-brave-rescuer")
+        .arrange_object("aladdin", ObjectArrangement::new().dry())
+        .card_in_play("item", P1, "field-of-ice")
+        .active_player(P1)
+        .script([ChoiceScript::bag_from_source("aladdin"), ChoiceScript::decline()])
+        .begin_behavior()
+        .quest("aladdin");
+    scenario.expect_in_play("item", P1);
+}
+
+/// Field of Ice gives each character you play Resist +1 until the start
+/// of your next turn (CR 6.2, CR 8.8.1).
+#[test]
+fn field_of_ice_grants_resist_to_played_characters_until_your_next_turn() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("ice", P1, "field-of-ice")
+        .card_in_hand("played", P1, FILLER)
+        .cards_in_inkwell(P1, FILLER, 1)
+        .active_player(P1)
+        .script([ChoiceScript::bag_from_source("ice")])
+        .begin_behavior()
+        .play_card("played");
+    // The played character carries the grant while the turn runs.
+    scenario.expect_keyword("played", KeywordKind::Resist, true);
+
+    // The grant survives the opponent's turn and lapses once your next
+    // turn is under way.
+    scenario.end_turn(P1);
+    scenario.end_turn(P2);
+    scenario.expect_keyword("played", KeywordKind::Resist, false);
 }

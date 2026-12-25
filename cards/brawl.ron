@@ -17,8 +17,24 @@ CardFile(
         classifications: [],
         text: "Banish chosen character with 2 {S} or less.",
         effects: [
-            Unencoded(
-                text: "Banish chosen character with 2 {S} or less.",
+            Banish(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        stat: Some(StatFilter(
+                            characteristic: Strength,
+                            op: LessOrEqual,
+                            value: Fixed(2),
+                        )),
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
             ),
         ],
     ),

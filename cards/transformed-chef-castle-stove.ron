@@ -22,11 +22,24 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "A CULINARY MASTERPIECE",
-                kind: Triggered,
-                text: "When you play this character, remove up to 2 damage from chosen character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("A CULINARY MASTERPIECE"),
+                text: Some("When you play this character, remove up to 2 damage from chosen character."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: RemoveDamage(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: UpTo(Fixed(2)),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

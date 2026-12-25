@@ -14,11 +14,21 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "ICY DEFENSE",
-                kind: Triggered,
-                text: "Whenever you play a character, they gain Resist +1 until the start of your next turn. (Damage dealt to them is reduced by 1.)",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("ICY DEFENSE"),
+                text: Some("Whenever you play a character, they gain Resist +1 until the start of your next turn. (Damage dealt to them is reduced by 1.)"),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: GrantKeyword(
+                    target: TriggeringCard,
+                    keyword: Resist(1),
+                    duration: UntilStartOfNextTurn(You),
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

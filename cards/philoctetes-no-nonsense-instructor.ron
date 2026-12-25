@@ -22,16 +22,42 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "YOU GOTTA STAY FOCUSED",
-                kind: Static,
-                text: "Your Hero characters gain Challenger +1. (They get +1 {S} while challenging.)",
-            ),
-            Unencoded(
-                name: "SHAMELESS PROMOTER",
-                kind: Triggered,
-                text: "Whenever you play a Hero character, gain 1 lore.",
-            ),
+            Static(StaticAbility(
+                name: Some("YOU GOTTA STAY FOCUSED"),
+                text: Some("Your Hero characters gain Challenger +1. (They get +1 {S} while challenging.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Hero",
+                        ]),
+                    )),
+                    keyword: Challenger(1),
+                ),
+            )),
+            Triggered(TriggeredAbility(
+                name: Some("SHAMELESS PROMOTER"),
+                text: Some("Whenever you play a Hero character, gain 1 lore."),
+                trigger: CardPlayed(
+                    kind: Character,
+                    player: You,
+                    filter: Some(PlayedCardFilter(
+                        classifications: Some([
+                            "Hero",
+                        ]),
+                    )),
+                ),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

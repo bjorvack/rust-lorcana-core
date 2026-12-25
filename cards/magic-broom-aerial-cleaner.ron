@@ -22,11 +22,16 @@ CardFile(
             "Broom",
         ],
         abilities: [
-            Unencoded(
-                name: "WINGED FOR A DAY",
-                kind: Static,
-                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
-            ),
+            Static(StaticAbility(
+                name: Some("WINGED FOR A DAY"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
         ],
     ),
 )

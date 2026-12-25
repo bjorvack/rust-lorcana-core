@@ -23,11 +23,23 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "SHINING BEACON",
-                kind: Static,
-                text: "Your other Hero characters gain Ward. (Opponents can\'t choose them except to challenge.)",
-            ),
+            Static(StaticAbility(
+                name: Some("SHINING BEACON"),
+                text: Some("Your other Hero characters gain Ward. (Opponents can\'t choose them except to challenge.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Hero",
+                        ]),
+                        exclude: Some(Source),
+                    )),
+                    keyword: Ward,
+                ),
+            )),
         ],
     ),
 )

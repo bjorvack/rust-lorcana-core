@@ -22,11 +22,16 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "SUPERIOR SWIMMER",
-                kind: Static,
-                text: "During your turn, this character gains Evasive. (They can challenge characters with Evasive.)",
-            ),
+            Static(StaticAbility(
+                name: Some("SUPERIOR SWIMMER"),
+                text: Some("During your turn, this character gains Evasive. (They can challenge characters with Evasive.)"),
+                condition: Some(Predicate(ControllerIsActive)),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Evasive,
+                ),
+            )),
             Unencoded(
                 name: "KEEPER OF ATLANTICA",
                 kind: Triggered,

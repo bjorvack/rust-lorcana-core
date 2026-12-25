@@ -27,11 +27,24 @@ CardFile(
             Resist(2),
         ],
         abilities: [
-            Unencoded(
-                name: "YOU GAVE IT YOUR BEST",
-                kind: Triggered,
-                text: "During your turn, whenever this character banishes another character in a challenge, you may draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("YOU GAVE IT YOUR BEST"),
+                text: Some("During your turn, whenever this character banishes another character in a challenge, you may draw a card."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Banisher,
+                ),
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

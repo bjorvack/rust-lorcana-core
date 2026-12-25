@@ -38,11 +38,26 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "LEAD THE CHARGE",
-                kind: Static,
-                text: "Your characters with 4 {S} or more get +1 {L}.",
-            ),
+            Static(StaticAbility(
+                name: Some("LEAD THE CHARGE"),
+                text: Some("Your characters with 4 {S} or more get +1 {L}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        stat: Some(StatFilter(
+                            characteristic: Strength,
+                            op: GreaterOrEqual,
+                            value: Fixed(4),
+                        )),
+                    )),
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

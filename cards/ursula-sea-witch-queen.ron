@@ -30,11 +30,25 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "NOW I AM THE RULER!",
-                kind: Triggered,
-                text: "Whenever this character quests, exert chosen character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("NOW I AM THE RULER!"),
+                text: Some("Whenever this character quests, exert chosen character."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Exert(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
             Unencoded(
                 name: "YOU\'LL LISTEN TO ME!",
                 kind: Static,

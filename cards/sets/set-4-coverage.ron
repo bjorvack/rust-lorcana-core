@@ -12,7 +12,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 128",
             interpretation: None,
             tests: [],
@@ -30,12 +30,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "aladdin-brave-rescuer",
             family: [
-                Unclassified,
+                Banish,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 171",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::aladdin_brave_rescuer_banishes_a_chosen_item_on_quest"],
         ),
         CoverageEntry(
             id: "aladdin-resolute-swordsman",
@@ -252,7 +252,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 130",
             interpretation: None,
             tests: [],
@@ -342,7 +342,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 005",
             interpretation: None,
             tests: [],
@@ -372,7 +372,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 007",
             interpretation: None,
             tests: [],
@@ -382,7 +382,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 142",
             interpretation: None,
             tests: [],
@@ -452,7 +452,7 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 008",
             interpretation: None,
             tests: [],
@@ -500,12 +500,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "field-of-ice",
             family: [
-                Unclassified,
+                KeywordGrant,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 166",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::field_of_ice_grants_resist_to_played_characters_until_your_next_turn"],
         ),
         CoverageEntry(
             id: "first-aid",
@@ -522,10 +522,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 044",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::shift_entangling_eels_covers_a_dual_named_stack_and_pays_its_discard_cost"],
         ),
         CoverageEntry(
             id: "flotsam-ursulas-baby",
@@ -814,7 +814,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 077",
             interpretation: None,
             tests: [],
@@ -902,19 +902,19 @@ CoverageMatrix(
         CoverageEntry(
             id: "li-shang-valorous-general",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 112",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::li_shang_valorous_general_buffs_characters_with_four_or_more_strength"],
         ),
         CoverageEntry(
             id: "ling-imperial-soldier",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 183",
             interpretation: None,
             tests: [],
@@ -964,7 +964,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 113",
             interpretation: None,
             tests: [],
@@ -974,7 +974,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 185",
             interpretation: None,
             tests: [],
@@ -1084,7 +1084,7 @@ CoverageMatrix(
             family: [
                 Support,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 015",
             interpretation: None,
             tests: [],
@@ -1105,7 +1105,7 @@ CoverageMatrix(
             family: [
                 Resist,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 187, 225",
             interpretation: None,
             tests: [],
@@ -1115,7 +1115,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 188",
             interpretation: None,
             tests: [],
@@ -1125,7 +1125,7 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 017, 206",
             interpretation: None,
             tests: [],
@@ -1195,7 +1195,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 115",
             interpretation: None,
             tests: [],
@@ -1253,12 +1253,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "olaf-carrot-enthusiast",
             family: [
-                Unclassified,
+                Stats,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 149",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::olaf_carrot_enthusiast_gives_other_characters_his_strength_on_quest"],
         ),
         CoverageEntry(
             id: "olaf-trusting-companion",
@@ -1386,7 +1386,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 190",
             interpretation: None,
             tests: [],
@@ -1476,7 +1476,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 088",
             interpretation: None,
             tests: [],
@@ -1527,7 +1527,7 @@ CoverageMatrix(
                 Challenger,
                 Resist,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 193",
             interpretation: None,
             tests: [],
@@ -1587,7 +1587,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 164",
             interpretation: None,
             tests: [],
@@ -1617,7 +1617,7 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 123",
             interpretation: None,
             tests: [],
@@ -1677,7 +1677,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 062",
             interpretation: None,
             tests: [],
@@ -1707,7 +1707,7 @@ CoverageMatrix(
             family: [
                 Ward,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 090",
             interpretation: None,
             tests: [],
@@ -1807,7 +1807,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 157",
             interpretation: None,
             tests: [],

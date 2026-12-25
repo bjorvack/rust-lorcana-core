@@ -38,11 +38,36 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "CARROTS ALL AROUND!",
-                kind: Triggered,
-                text: "Whenever he quests, each of your other characters gets +{S} equal to this character\'s {S} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CARROTS ALL AROUND!"),
+                text: Some("Whenever he quests, each of your other characters gets +{S} equal to this character\'s {S} this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            exclude: Some(Source),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Stat(
+                        characteristic: Strength,
+                        of: Source,
+                    )),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

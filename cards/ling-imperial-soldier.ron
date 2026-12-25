@@ -22,11 +22,24 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "FULL OF SPIRIT",
-                kind: Static,
-                text: "Your Hero characters get +1 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("FULL OF SPIRIT"),
+                text: Some("Your Hero characters get +1 {S}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Hero",
+                        ]),
+                    )),
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

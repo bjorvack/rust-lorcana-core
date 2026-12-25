@@ -26,11 +26,26 @@ CardFile(
             Bodyguard,
         ],
         abilities: [
-            Unencoded(
-                name: "WAIT FOR ME!",
-                kind: Triggered,
-                text: "When you play this character, chosen character gets +1 {L} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("WAIT FOR ME!"),
+                text: Some("When you play this character, chosen character gets +1 {L} this turn."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

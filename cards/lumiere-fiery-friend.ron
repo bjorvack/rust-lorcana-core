@@ -22,11 +22,22 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "FERVENT ADDRESS",
-                kind: Static,
-                text: "Your other characters get +1 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("FERVENT ADDRESS"),
+                text: Some("Your other characters get +1 {S}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

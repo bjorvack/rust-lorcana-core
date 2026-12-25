@@ -38,11 +38,32 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "CRASHING THROUGH",
-                kind: Triggered,
-                text: "Whenever this character quests, you may banish chosen item.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CRASHING THROUGH"),
+                text: Some("Whenever this character quests, you may banish chosen item."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Banish(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Item,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -14,11 +14,29 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "LOOK AT THIS!",
-                kind: Triggered,
-                text: "Whenever you play a song, chosen character gets -2 {S} until the start of your next turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("LOOK AT THIS!"),
+                text: Some("Whenever you play a song, chosen character gets -2 {S} until the start of your next turn."),
+                trigger: CardPlayed(
+                    kind: Song,
+                    player: You,
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: UntilStartOfNextTurn(You),
+                ),
+                usage_policy: Unlimited,
+            )),
             Unencoded(
                 name: "HIT PARADE",
                 kind: Static,

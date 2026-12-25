@@ -22,11 +22,31 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "AS YOU WERE!",
-                kind: Triggered,
-                text: "Whenever this character quests, you may give chosen character -2 {S} until the start of your next turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("AS YOU WERE!"),
+                text: Some("Whenever this character quests, you may give chosen character -2 {S} until the start of your next turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: ApplyModifier(
+                        target: Select(CardSelection(
+                            query: AnyCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        characteristic: Strength,
+                        amount: Resolved(Fixed(2)),
+                        operation: Subtract,
+                        duration: UntilStartOfNextTurn(You),
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

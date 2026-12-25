@@ -30,11 +30,32 @@ CardFile(
             Resist(1),
         ],
         abilities: [
-            Unencoded(
-                name: "SWEEP AWAY",
-                kind: Triggered,
-                text: "When you play this character, deal damage to chosen character equal to the number of Broom characters you have in play.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("SWEEP AWAY"),
+                text: Some("When you play this character, deal damage to chosen character equal to the number of Broom characters you have in play."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: DealDamage(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: Exactly(Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Broom",
+                        ]),
+                    )))),
+                    source: None,
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -25,11 +25,24 @@ CardFile(
             Support,
         ],
         abilities: [
-            Unencoded(
-                name: "STRIKE UP THE MUSIC",
-                kind: Triggered,
-                text: "When you play this character, chosen character gains Support this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("STRIKE UP THE MUSIC"),
+                text: Some("When you play this character, chosen character gains Support this turn."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Support,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

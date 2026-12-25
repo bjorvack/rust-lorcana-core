@@ -22,11 +22,25 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "QUICK ESCAPE",
-                kind: Triggered,
-                text: "When this character is banished in a challenge, return this card to your hand.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("QUICK ESCAPE"),
+                text: Some("When this character is banished in a challenge, return this card to your hand."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: Victim,
+                ),
+                condition_timing: AtTrigger,
+                effect: MoveReferencedCards(
+                    reference: TriggeringCard,
+                    expected_zone: None,
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    reveal: false,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
             Unencoded(
                 name: "OMINOUS PAIR",
                 kind: Static,

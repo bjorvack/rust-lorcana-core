@@ -20,9 +20,22 @@ CardFile(
             SingTogether(6),
         ],
         effects: [
-            Unencoded(
-                text: "Each opponent loses 2 lore. You gain 2 lore.",
-            ),
+            Sequence([
+                ForEachPlayer(
+                    players: AllOpponents,
+                    effect: LoseLore(
+                        player: Iterated,
+                        amount: Fixed(2),
+                        bind: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                GainLore(
+                    player: You,
+                    amount: Fixed(2),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

@@ -17,8 +17,18 @@ CardFile(
         classifications: [],
         text: "Chosen character gets -3 {S} this turn.",
         effects: [
-            Unencoded(
-                text: "Chosen character gets -3 {S} this turn.",
+            ApplyModifier(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                characteristic: Strength,
+                amount: Resolved(Fixed(3)),
+                operation: Subtract,
+                duration: ThisTurn,
             ),
         ],
     ),

@@ -22,11 +22,24 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "SNEAKY IDEA",
-                kind: Triggered,
-                text: "When you play this character, chosen opposing character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("SNEAKY IDEA"),
+                text: Some("When you play this character, chosen opposing character gains Reckless during their next turn. (They can\'t quest and must challenge if able.)"),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Reckless,
+                    duration: DuringNextTurnOfTargetController,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

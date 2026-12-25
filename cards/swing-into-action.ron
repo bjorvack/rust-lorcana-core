@@ -17,8 +17,16 @@ CardFile(
         classifications: [],
         text: "Chosen character gains Rush this turn. (They can challenge the turn they\'re played.)",
         effects: [
-            Unencoded(
-                text: "Chosen character gains Rush this turn. (They can\nchallenge the turn they\'re played.)",
+            GrantKeyword(
+                target: Select(CardSelection(
+                    query: AnyCharacter,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                keyword: Rush,
+                duration: ThisTurn,
             ),
         ],
     ),

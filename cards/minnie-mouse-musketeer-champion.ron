@@ -26,11 +26,32 @@ CardFile(
             Bodyguard,
         ],
         abilities: [
-            Unencoded(
-                name: "DRAMATIC ENTRANCE",
-                kind: Triggered,
-                text: "When you play this character, banish chosen opposing character with 5 {S} or more.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("DRAMATIC ENTRANCE"),
+                text: Some("When you play this character, banish chosen opposing character with 5 {S} or more."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            stat: Some(StatFilter(
+                                characteristic: Strength,
+                                op: GreaterOrEqual,
+                                value: Fixed(5),
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
