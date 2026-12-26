@@ -241,6 +241,16 @@ pub enum EffectExpr {
         /// Binds the selected objects.
         bind: BindingId,
     },
+    /// Publish the cards a selection bound as an
+    /// [`crate::expression::values::EventKind::CardChosen`] event (CR
+    /// 8.13.1): the effect's source object is the choosing object and the
+    /// bound cards are the chosen ones. An empty or missing binding records
+    /// nothing — no card was chosen — so the event always describes a real
+    /// choice other abilities may watch.
+    RecordChosen {
+        /// The binding holding the chosen cards.
+        cards: BindingId,
+    },
     /// Resolve a clause for each player in turn order; each phase completes
     /// for all players before any player begins the next phase.
     ForEachPlayer {

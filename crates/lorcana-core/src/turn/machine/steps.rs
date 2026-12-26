@@ -217,12 +217,13 @@ impl TurnMachine {
                 Ok(Some(StartStep::Draw))
             }
             StartStep::Draw => {
-                // CR 3.2.3.1: the starting player skips the draw on the
-                // first turn of the game.
+                // The scan watermark precedes the draw so a "whenever a
+                // card is drawn" trigger sees the turn draw (CR 3.2.3.1:
+                // the starting player skips the draw on the first turn).
+                let watermark = self.watermark();
                 if self.state.turn.number > 1 {
                     Self::draw_one(&mut self.state, active)?;
                 }
-                let watermark = self.watermark();
                 self.seed_checkpoints(watermark);
                 Ok(None)
             }

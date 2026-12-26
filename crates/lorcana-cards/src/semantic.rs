@@ -503,6 +503,11 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
         | EffectExpr::Discard { selection, .. } => {
             read_selection(path, selection, scope, diagnostics);
         }
+        EffectExpr::RecordChosen { cards } => {
+            // The chosen-cards binding must already be established by the
+            // selection that precedes the recording clause.
+            check_resolved(path, cards, scope, diagnostics);
+        }
         EffectExpr::MoveReferencedCards { reference, .. } => {
             read_reference(path, reference, scope, diagnostics);
         }
@@ -1214,19 +1219,23 @@ fn validate_trigger(
     if let TriggerExpr::CharacterQuested { player: Some(player), .. } = trigger {
         validate_trigger_player_scope(path, Some(player), "quest", diagnostics);
     }
+    if let TriggerExpr::CardChosen { chosen: Some(player) } = trigger {
+        validate_trigger_player_scope(path, Some(player), "chosen-card", diagnostics);
+    }
+    if let TriggerExpr::CharacterSangSong { card } = trigger {
+        // A sing trigger can only ever be about the ability's own bearer
+        // singing; another reference could never match, so it is reported
+        // instead of silently configuring a dead trigger.
+        validate_self_only_card_filter(path, card.as_deref(), "sing", diagnostics);
+    }
+    if let TriggerExpr::CardDrawn { player, .. } = trigger {
+        validate_trigger_player_scope(path, player.as_ref(), "draw", diagnostics);
+    }
     if let TriggerExpr::ObjectReadied { card, player } = trigger {
         // A ready trigger can only ever be about the ability's own object:
         // another reference could never match, so it is reported instead of
         // silently configuring a dead trigger.
-        if card.as_ref().is_some_and(|reference| {
-            !matches!(**reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
-        }) {
-            diagnostics.push(Diagnostic::at_file(
-                DiagnosticCode::InvalidTriggerScope,
-                path,
-                "ready triggers can only filter to the ability's own source card",
-            ));
-        }
+        validate_self_only_card_filter(path, card.as_deref(), "ready", diagnostics);
         validate_trigger_player_scope(path, player.as_ref(), "ready", diagnostics);
     }
     validate_damage_trigger_scope(path, trigger, diagnostics);
@@ -1237,6 +1246,23 @@ fn validate_trigger(
             path,
             "challenge-declaration roles require the card itself to be a character",
         ));
+    }
+    if let TriggerExpr::ChallengeDamageDealt { victim } = trigger {
+        // Only a character can deal challenge damage, so the watcher must
+        // be a character; the victim scope resolves against a controller.
+        if !context.is_character() {
+            diagnostics.push(Diagnostic::at_file(
+                DiagnosticCode::CharacterOnlyOperation,
+                path,
+                "a challenge-damage trigger requires the card itself to be a character",
+            ));
+        }
+        validate_trigger_player_scope(
+            path,
+            victim.as_ref(),
+            "challenge-damage victim",
+            diagnostics,
+        );
     }
     // Participations naming the source card as a challenge participant
     // only ever fire for characters: only characters join challenges.
@@ -1260,6 +1286,26 @@ fn validate_trigger(
     }
     if let TriggerExpr::CharacterBanished { filter } = trigger {
         validate_banished_filter(path, context, Some(filter), diagnostics);
+    }
+}
+
+/// A trigger whose card filter can only ever name the ability's own source
+/// card: another reference could never match, so it is reported instead of
+/// silently configuring a dead trigger.
+fn validate_self_only_card_filter(
+    path: &Path,
+    card: Option<&ReferenceExpr>,
+    what: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if card.is_some_and(|reference| {
+        !matches!(reference, ReferenceExpr::Source | ReferenceExpr::ThisCard)
+    }) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            format!("{what} triggers can only filter to the ability's own source card"),
+        ));
     }
 }
 

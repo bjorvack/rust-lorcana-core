@@ -162,6 +162,54 @@ fn character_damaged_trigger_matches(
     Ok(damage_card_matches(state, event, card, source))
 }
 
+/// Whether a challenge damage deal satisfies the "deals damage to another
+/// character in a challenge" trigger (CR 4.6.6). The event must carry
+/// challenge provenance, the watcher must be the attacker (the event's
+/// source), and the victim must be a character other than the source. The
+/// `victim` scope narrows whose characters count, read against the victim's
+/// controller.
+fn challenge_damage_dealt_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    victim: Option<&PlayerRef>,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::DamageDealt || event.challenge.is_none() {
+        return Ok(false);
+    }
+    if event.source != source || source.is_none() {
+        return Ok(false);
+    }
+    let Some(victim_card) = event.affected_cards.first() else {
+        return Ok(false);
+    };
+    let Some(victim_instance) = state.instances.get(victim_card) else {
+        return Ok(false);
+    };
+    if !state.kind_matches(&victim_instance.definition_id, KindFilter::Character) {
+        return Ok(false);
+    }
+    let Some(victim_object) = state.object_for_instance(*victim_card) else {
+        return Ok(false);
+    };
+    // "another character": the victim is not the source itself.
+    if Some(victim_object) == source {
+        return Ok(false);
+    }
+    match victim {
+        Some(player) => {
+            let Some(victim_controller) =
+                state.objects.get(&victim_object).map(|object| object.controller)
+            else {
+                return Ok(false);
+            };
+            trigger_player_matches(state, victim_controller, controller, player)
+        }
+        None => Ok(true),
+    }
+}
+
 /// Whether a damage-removal event satisfies the remover scope and the
 /// healed-card query. The event's controller is the remover: the effect
 /// that removed the damage (CR 5.2.4). The healed card is in play, so the
@@ -353,6 +401,68 @@ pub(super) fn event_matches_trigger(
             controller,
             state,
         ),
+        TriggerExpr::CardChosen { chosen } => {
+            if event.kind != EventKind::CardChosen {
+                return Ok(false);
+            }
+            // The chosen cards are the event's affected cards; a scope
+            // reads the first chosen card's controller ("one of your
+            // characters is chosen"), and an unscoped trigger still needs
+            // a real choice to have happened.
+            match chosen {
+                None => Ok(!event.affected_cards.is_empty()),
+                Some(player) => {
+                    let Some(card) = event.affected_cards.first() else {
+                        return Ok(false);
+                    };
+                    let instance =
+                        state.instances.get(card).ok_or(ResolutionError::Unsupported(
+                            "a card-chosen event references an unknown card",
+                        ))?;
+                    trigger_player_matches(state, instance.controller, controller, player)
+                }
+            }
+        }
+        TriggerExpr::CharacterSangSong { card } => {
+            if event.kind != EventKind::CharacterSangSong {
+                return Ok(false);
+            }
+            // The singer is the event's source. A `card` reference naming
+            // the watcher's own card requires the watcher to be the singer;
+            // no reference matches any performance.
+            match card {
+                Some(reference) => {
+                    Ok(matches!(&**reference, ReferenceExpr::ThisCard | ReferenceExpr::Source)
+                        && event.source == source
+                        && source.is_some())
+                }
+                None => Ok(true),
+            }
+        }
+        TriggerExpr::CardDrawn { player, own_turn } => {
+            if event.kind != EventKind::CardDrawn {
+                return Ok(false);
+            }
+            // The drawer is the owner of the drawn card, which is uniform
+            // across the turn draw, the Draw effect, and DrawCardOwners.
+            let Some(drawn_card) = event.affected_cards.first() else {
+                return Ok(false);
+            };
+            let Some(instance) = state.instances.get(drawn_card) else {
+                return Ok(false);
+            };
+            let drawer = instance.owner;
+            // `own_turn` restricts to draws made during the drawer's own
+            // turn, so a draw forced during another player's turn does not
+            // fire "during their turn, they draw".
+            if *own_turn && drawer != state.players.active() {
+                return Ok(false);
+            }
+            match player {
+                Some(scope) => trigger_player_matches(state, drawer, controller, scope),
+                None => Ok(true),
+            }
+        }
         TriggerExpr::ObjectReadied { card, player } => ready_trigger_matches(
             event,
             card.as_deref(),
@@ -402,6 +512,13 @@ pub(super) fn event_matches_trigger(
                 source,
                 controller,
             )),
+        TriggerExpr::ChallengeDamageDealt { victim } => challenge_damage_dealt_trigger_matches(
+            state,
+            event,
+            victim.as_ref(),
+            source,
+            controller,
+        ),
         TriggerExpr::CharacterBanishedInChallenge { participation, filter } => {
             use crate::expression::values::ChallengeParticipation;
             use crate::state::events::ChallengeRole;

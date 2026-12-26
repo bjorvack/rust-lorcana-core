@@ -1626,10 +1626,57 @@ pub enum TriggerExpr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         player: Option<PlayerRef>,
     },
+    /// A card was chosen by an ability's selection, such as the character
+    /// a Support ability adds its strength to (CR 8.13.1). The watcher
+    /// sees the choice through the [`EventKind::CardChosen`] event; the
+    /// `chosen` scope reads the chosen cards' controllers, so "one of
+    /// your characters is chosen" matches only choices of that
+    /// controller's characters.
+    CardChosen {
+        /// Whose chosen cards count, relative to the trigger controller.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chosen: Option<PlayerRef>,
+    },
+    /// A character sang a song (CR 5.4.4.2). The watcher sees the
+    /// performance through the [`EventKind::CharacterSangSong`] event,
+    /// whose source is the singer and whose subject is the song. The
+    /// `card` reference narrows which singer counts; only the source card
+    /// itself is supported, because a trigger can only watch its own
+    /// bearer's performances.
+    CharacterSangSong {
+        /// The singing character, or any singer when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<Box<ReferenceExpr>>,
+    },
+    /// A card was drawn from a player's deck (CR 1.12.1). The drawer is read
+    /// from the drawn card's owner. `player` narrows whose draws count, and
+    /// `own_turn` restricts to draws made during the drawer's own turn (the
+    /// drawer is the active player), encoding "during each opponent's turn,
+    /// whenever they draw".
+    CardDrawn {
+        /// Whose draws count, relative to the trigger controller.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+        /// Whether the draw must happen during the drawer's own turn.
+        #[serde(default)]
+        own_turn: bool,
+    },
     /// A challenge was declared with the source in the configured role.
     ChallengeDeclared {
         /// Which participant the source object must be.
         participation: ChallengeDeclarationParticipation,
+    },
+    /// Damage was dealt in a challenge (CR 4.6.6). The watcher sees the deal
+    /// through a [`EventKind::DamageDealt`] event carrying challenge
+    /// provenance, whose source is the attacker and whose subject is the
+    /// victim. The trigger requires the watcher to be the attacker dealing
+    /// damage to *another* character: the victim must be a character other
+    /// than the source, encoding "deals damage to another character in a
+    /// challenge". The `victim` scope narrows whose characters count.
+    ChallengeDamageDealt {
+        /// Whose victim characters count, relative to the trigger controller.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        victim: Option<PlayerRef>,
     },
     /// An in-play object was readied (CR 3.2.1.1 for the Ready step; the
     /// `Ready` effect readies too). Only objects that actually transition

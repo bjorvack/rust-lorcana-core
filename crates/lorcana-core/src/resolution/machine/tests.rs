@@ -5894,6 +5894,460 @@ mod trigger_and_bag_tests {
         );
     }
 
+    #[test]
+    fn a_recorded_support_choice_publishes_a_card_chosen_event_and_triggers_scope_to_it() {
+        // Prince Phillip "Best Defense" shape: "whenever one of your
+        // characters is chosen for Support, they gain Resist +1 this turn"
+        // (CR 8.13.1). The recording clause reads the bound choice from
+        // the resolution context and publishes it with the supporter as
+        // the event's source; the trigger's scope reads the chosen card's
+        // controller.
+        let (mut state, held, bear) = hand_state(plain_character("test-anchor"));
+        let watcher = watcher_in_play(&mut state, held);
+        let foe = in_play(&mut state, &plain_character("test-foe"), PlayerId::new(2));
+        let foe_card = state.objects.get(&foe).expect("object").top_instance().expect("top");
+        let bear_card = state.objects.get(&bear).expect("object").top_instance().expect("top");
+        let base = state.events.log.last().expect("a recorded event").clone();
+
+        let binding = BindingId::new("supported").expect("binding");
+        let mut context = context_for(watcher);
+        context.bindings.insert(binding.clone(), Binding::Cards([bear_card].into_iter().collect()));
+        let mut resolver =
+            Resolver::for_effect(EffectExpr::RecordChosen { cards: binding.clone() }, context);
+        resolver.run(&mut state).expect("the choice records");
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::CardChosen)
+            .expect("choice event")
+            .clone();
+        assert_eq!(event.source, Some(watcher), "the supporter is the event's source");
+        assert_eq!(event.affected_cards, vec![bear_card], "the chosen card is the event's subject");
+
+        // An empty binding records nothing: no card was chosen.
+        let mut resolver =
+            Resolver::for_effect(EffectExpr::RecordChosen { cards: binding }, context_for(watcher));
+        resolver.run(&mut state).expect("an empty choice records nothing");
+        assert_eq!(
+            state.events.log.iter().filter(|event| event.kind == EventKind::CardChosen).count(),
+            1,
+            "the empty choice did not publish an event"
+        );
+
+        let mine = TriggerExpr::CardChosen { chosen: Some(PlayerRef::You) };
+        assert!(
+            matching::event_matches_trigger(&state, &event, &mine, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "a choice of p1's character matches p1's watcher"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &event,
+                &mine,
+                Some(watcher),
+                PlayerId::new(2)
+            )
+            .expect("match check"),
+            "the same choice does not match p2's 'one of yours' watcher"
+        );
+
+        // The opponent's choice matches only the opponent's scope.
+        let foe_event = crate::state::events::EventRecord {
+            kind: EventKind::CardChosen,
+            affected_cards: vec![foe_card],
+            ..base.clone()
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &foe_event,
+                &mine,
+                Some(watcher),
+                PlayerId::new(2)
+            )
+            .expect("match check"),
+            "a choice of p2's character matches p2's watcher"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &foe_event,
+                &mine,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an opponent's choice does not match p1's 'one of yours' watcher"
+        );
+
+        // An unscoped trigger matches any real choice, and no other event
+        // kind ever does.
+        let any = TriggerExpr::CardChosen { chosen: None };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &foe_event,
+                &any,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an unscoped trigger matches any choice"
+        );
+        let lore = crate::state::events::EventRecord { kind: EventKind::LoreGained, ..event };
+        assert!(
+            !matching::event_matches_trigger(&state, &lore, &any, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "a lore event is not a choice"
+        );
+    }
+
+    #[test]
+    fn a_sing_trigger_scopes_to_the_singers_own_card() {
+        // "Whenever this character sings a song" versus "whenever a
+        // character sings a song": a `card` reference naming the watcher's
+        // own card requires the watcher to be the singer, and no reference
+        // matches any performance.
+        let (mut state, held, bear) = hand_state(plain_character("test-anchor"));
+        let watcher = watcher_in_play(&mut state, held);
+        let foe = in_play(&mut state, &plain_character("test-foe"), PlayerId::new(2));
+        let song_card = state.objects.get(&bear).expect("object").top_instance().expect("top");
+        let base = state.events.log.last().expect("a recorded event").clone();
+
+        let mine = crate::state::events::EventRecord {
+            kind: EventKind::CharacterSangSong,
+            source: Some(watcher),
+            affected_cards: vec![song_card],
+            ..base.clone()
+        };
+        let theirs = crate::state::events::EventRecord {
+            kind: EventKind::CharacterSangSong,
+            source: Some(foe),
+            affected_cards: vec![song_card],
+            ..base
+        };
+
+        // No reference matches any performance.
+        let any = TriggerExpr::CharacterSangSong { card: None };
+        assert!(
+            matching::event_matches_trigger(&state, &mine, &any, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "an unscoped sing trigger matches any performance"
+        );
+        assert!(
+            matching::event_matches_trigger(&state, &theirs, &any, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "an unscoped sing trigger matches another character's performance"
+        );
+
+        // A ThisCard/Source reference requires the watcher to be the singer.
+        for card in [ReferenceExpr::ThisCard, ReferenceExpr::Source] {
+            let self_sung = TriggerExpr::CharacterSangSong { card: Some(Box::new(card)) };
+            assert!(
+                matching::event_matches_trigger(
+                    &state,
+                    &mine,
+                    &self_sung,
+                    Some(watcher),
+                    PlayerId::new(1)
+                )
+                .expect("match check"),
+                "the watcher's own performance matches its own sing trigger"
+            );
+            assert!(
+                !matching::event_matches_trigger(
+                    &state,
+                    &theirs,
+                    &self_sung,
+                    Some(watcher),
+                    PlayerId::new(1)
+                )
+                .expect("match check"),
+                "another character's performance does not match the watcher's own sing trigger"
+            );
+        }
+
+        // A non-song event never matches.
+        let lore = crate::state::events::EventRecord { kind: EventKind::LoreGained, ..mine };
+        assert!(
+            !matching::event_matches_trigger(&state, &lore, &any, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "a lore event is not a performance"
+        );
+    }
+
+    #[test]
+    fn a_challenge_damage_trigger_requires_provenance_and_another_character() {
+        // "Whenever this character deals damage to another character in a
+        // challenge" (CR 4.6.6): the trigger needs challenge provenance, the
+        // watcher to be the attacker, and a victim that is another character.
+        let (mut state, held, _bear) = hand_state(plain_character("test-anchor"));
+        let watcher = watcher_in_play(&mut state, held);
+        let victim = in_play(&mut state, &plain_character("test-victim"), PlayerId::new(2));
+        let victim_card = state.objects.get(&victim).expect("object").top_instance().expect("top");
+        let watcher_card =
+            state.objects.get(&watcher).expect("object").top_instance().expect("top");
+        let base = state.events.log.last().expect("a recorded event").clone();
+        let mark = crate::state::events::ChallengeDamageMark {
+            banisher: watcher,
+            victim_role: crate::state::events::ChallengeRole::Defender,
+        };
+        let deal = crate::state::events::EventRecord {
+            kind: EventKind::DamageDealt,
+            source: Some(watcher),
+            affected_cards: vec![victim_card],
+            challenge: Some(mark),
+            ..base.clone()
+        };
+
+        // The watcher's challenge damage to another character matches.
+        let trigger = TriggerExpr::ChallengeDamageDealt { victim: None };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &deal,
+                &trigger,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the watcher's challenge damage to another character matches"
+        );
+
+        // Effect damage without challenge provenance does not match.
+        let plain = crate::state::events::EventRecord { challenge: None, ..deal.clone() };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &plain,
+                &trigger,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "effect damage without challenge provenance does not match"
+        );
+
+        // Damage dealt to the watcher itself is not "another character".
+        let self_deal = crate::state::events::EventRecord {
+            affected_cards: vec![watcher_card],
+            ..deal.clone()
+        };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &self_deal,
+                &trigger,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "damage to the watcher itself is not another character"
+        );
+
+        // Damage dealt by another character does not match the watcher.
+        let other_deal = crate::state::events::EventRecord { source: Some(victim), ..deal.clone() };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &other_deal,
+                &trigger,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "another character's deal does not match the watcher"
+        );
+
+        // The victim scope reads the victim's controller.
+        let opponent_victim =
+            TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &deal,
+                &opponent_victim,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an opponent's character matches the Opponent victim scope"
+        );
+        let own_victim = TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::You) };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &deal,
+                &own_victim,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an opponent's character does not match the You victim scope"
+        );
+    }
+
+    /// A draw-watcher setup: p1's watcher in play plus a p1-owned and a
+    /// p2-owned card standing in for drawn cards, with the two `CardDrawn`
+    /// events ready to match. The fresh state has p1 as the active player.
+    fn card_drawn_setup() -> (
+        GameState,
+        ObjectInstanceId,
+        crate::state::events::EventRecord,
+        crate::state::events::EventRecord,
+    ) {
+        let (mut state, held, bear) = hand_state(plain_character("test-anchor"));
+        let watcher = watcher_in_play(&mut state, held);
+        let foe = in_play(&mut state, &plain_character("test-foe"), PlayerId::new(2));
+        let p1_card = state.objects.get(&bear).expect("object").top_instance().expect("top");
+        let p2_card = state.objects.get(&foe).expect("object").top_instance().expect("top");
+        let base = state.events.log.last().expect("a recorded event").clone();
+        let own_draw = crate::state::events::EventRecord {
+            kind: EventKind::CardDrawn,
+            affected_cards: vec![p1_card],
+            ..base.clone()
+        };
+        let foe_draw = crate::state::events::EventRecord {
+            kind: EventKind::CardDrawn,
+            affected_cards: vec![p2_card],
+            ..base
+        };
+        (state, watcher, own_draw, foe_draw)
+    }
+
+    #[test]
+    fn a_card_drawn_trigger_reads_the_drawer_and_its_own_turn() {
+        // "During each opponent's turn, whenever they draw a card": the
+        // drawer is the drawn card's owner, `own_turn` restricts to the
+        // drawer being the active player, and the `player` scope reads the
+        // drawer. The fresh test state has p1 as the active player.
+        let (state, watcher, own_draw, foe_draw) = card_drawn_setup();
+
+        // Diablo's exact scope (opponent, own turn): p1 is active, so p1's
+        // own draw is not an opponent's, and p2's draw is an opponent but
+        // not on p2's own turn. Neither matches.
+        let diablo = TriggerExpr::CardDrawn { player: Some(PlayerRef::Opponent), own_turn: true };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &own_draw,
+                &diablo,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the controller's own draw is not an opponent's draw"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &foe_draw,
+                &diablo,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the opponent's draw is not on the opponent's own turn while p1 is active"
+        );
+
+        // Without own_turn, the Opponent scope matches the opponent's draw
+        // regardless of whose turn it is, and never the controller's own.
+        let opponent_any_turn =
+            TriggerExpr::CardDrawn { player: Some(PlayerRef::Opponent), own_turn: false };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &foe_draw,
+                &opponent_any_turn,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the Opponent scope matches the opponent's draw without own_turn"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &own_draw,
+                &opponent_any_turn,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the Opponent scope does not match the controller's own draw"
+        );
+    }
+
+    #[test]
+    fn a_card_drawn_trigger_player_scope_reads_the_drawer() {
+        // The drawer is the drawn card's owner: the You and own_turn scopes
+        // read it, and a non-draw event never matches. The fresh test state
+        // has p1 as the active player.
+        let (state, watcher, own_draw, foe_draw) = card_drawn_setup();
+
+        // The You scope reads the drawer: p1's own draw matches.
+        let own_any = TriggerExpr::CardDrawn { player: Some(PlayerRef::You), own_turn: false };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &own_draw,
+                &own_any,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the You scope matches the controller's draw"
+        );
+
+        // own_turn alone: p1 is active, so p1's draw is on the active
+        // player's turn and matches; p2's draw does not.
+        let active_only = TriggerExpr::CardDrawn { player: None, own_turn: true };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &own_draw,
+                &active_only,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the active player's draw matches own_turn"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &foe_draw,
+                &active_only,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a non-active player's draw does not match own_turn"
+        );
+
+        // No scope matches any draw, and a non-draw event never matches.
+        let any = TriggerExpr::CardDrawn { player: None, own_turn: false };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &own_draw,
+                &any,
+                Some(watcher),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an unscoped trigger matches any draw"
+        );
+        let lore = crate::state::events::EventRecord { kind: EventKind::LoreGained, ..own_draw };
+        assert!(
+            !matching::event_matches_trigger(&state, &lore, &any, Some(watcher), PlayerId::new(1))
+                .expect("match check"),
+            "a lore event is not a draw"
+        );
+    }
+
     /// A location-watcher setup: two of p1's locations and a mover are in
     /// play, p1 moves their own character to their own location, and the
     /// move is recorded. Returns the state, the home location, the other

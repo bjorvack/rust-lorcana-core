@@ -347,7 +347,8 @@ impl TurnMachine {
         // CR 4.3.2.4: pay the complete total cost before the card is played.
         let purpose = plan.purpose;
         let ctx = PaymentContext::play(purpose, player, card, EventCause::Command);
-        planner::commit_payment(&mut candidate, plan, &ctx).map_err(TurnError::from)?;
+        let record =
+            planner::commit_payment(&mut candidate, plan, &ctx).map_err(TurnError::from)?;
 
         // CR 4.3.2: the card is played from the zone it changed to during
         // its own play process.
@@ -416,6 +417,10 @@ impl TurnMachine {
             None,
             Some(resolved.kind.clone()),
         )?;
+
+        // CR 5.4.4.2: a committed singing payment publishes the
+        // performance as a CharacterSangSong event for sing watchers.
+        Self::record_sang_event(&mut candidate, &resolved.kind, &record, player, card)?;
 
         if is_action {
             // CR 4.3.3.2: an action's effect resolves while the card is in
@@ -1143,6 +1148,39 @@ impl TurnMachine {
         self.drive()
     }
 
+    /// Records the [`EventKind::CharacterSangSong`] performance event when
+    /// a play committed a singing payment (CR 5.4.4.2): the singer is the
+    /// object the payment exerted, and the song is the event's subject. A
+    /// non-singing play does nothing.
+    fn record_sang_event(
+        state: &mut GameState,
+        play_option: &crate::expression::cost::PlayOptionKind,
+        record: &planner::PaymentRecord,
+        player: PlayerId,
+        song: CardInstanceId,
+    ) -> Result<(), GameStateError> {
+        if !matches!(play_option, crate::expression::cost::PlayOptionKind::Sing) {
+            return Ok(());
+        }
+        // The singer is the object the singing payment exerted as its
+        // alternate cost.
+        let singer = record.exerted_objects.first().copied();
+        state.record_event(
+            EventKind::CharacterSangSong,
+            singer,
+            EventCause::Command,
+            player,
+            vec![song],
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )?;
+        Ok(())
+    }
+
     /// Records one challenge-damage event when `dealt` is positive — the
     /// dealt amount gates the event, not the placed one: a deal fully
     /// reduced by Resist is still a deal (CR 8.8.2's example), so the
@@ -1152,6 +1190,7 @@ impl TurnMachine {
         attacker: ObjectInstanceId,
         victim: ObjectInstanceId,
         dealt: u32,
+        victim_role: crate::state::events::ChallengeRole,
     ) -> Result<(), GameStateError> {
         if dealt == 0 {
             return Ok(());
@@ -1163,8 +1202,10 @@ impl TurnMachine {
             .map_or_else(|| state.players.active(), |object| object.controller);
         // The event carries the pre-Resist dealt amount (CR 1.9) so a
         // "the same amount of damage" trigger reads the deal, not the
-        // post-Resist counters placed.
-        state.record_event_with_amount(
+        // post-Resist counters placed, and the banisher/victim-role mark
+        // (CR 4.6.6) so a "deals damage to another character in a
+        // challenge" trigger can attribute the deal.
+        state.record_event_with_amount_and_challenge(
             EventKind::DamageDealt,
             Some(attacker),
             EventCause::Command,
@@ -1176,6 +1217,7 @@ impl TurnMachine {
             None,
             None,
             None,
+            Some(crate::state::events::ChallengeDamageMark { banisher: attacker, victim_role }),
             Some(dealt),
         )?;
         Ok(())
@@ -1369,7 +1411,13 @@ impl TurnMachine {
                         });
                 }
             }
-            Self::record_challenge_deal_event(&mut candidate, attacker, victim, dealt)?;
+            Self::record_challenge_deal_event(
+                &mut candidate,
+                attacker,
+                victim,
+                dealt,
+                victim_role,
+            )?;
         }
         self.state = candidate;
         Ok(())

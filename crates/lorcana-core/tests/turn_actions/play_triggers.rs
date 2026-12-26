@@ -754,3 +754,77 @@ fn a_played_via_filter_distinguishes_sung_plays() {
         }
     }
 }
+
+#[test]
+fn singing_a_song_publishes_a_sang_event_and_fires_sing_watchers() {
+    let (p1, _p2) = player_ids();
+    // A cost-2 song so only the cost-2 singer fixture is an eligible singer
+    // (CR 5.4.4.2): the cost-1 watcher cannot sing it, which keeps the
+    // performance deterministic.
+    let mut melody = action("melody-sang", "Melody", 2, true, vec![]);
+    melody.play_options = vec![PlayOption { kind: PlayOptionKind::Sing, cost: CostExpr::None }];
+
+    // A watcher of "whenever a character sings a song": any performance
+    // queues its trigger, regardless of who sings (CR 5.4.4.2).
+    let watcher = character(
+        "watcher-sang",
+        "Watcher",
+        "Sang",
+        1,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("sang_lore").expect("ability id")),
+            trigger: TriggerExpr::CharacterSangSong { card: None },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(watcher.clone());
+    machine.state_mut().add_definition(melody.clone());
+    arrange_in_play(&mut machine, p1, &watcher);
+    let (_, singer) = arrange_in_play(&mut machine, p1, &f.singer);
+    let song_card = deal_to_hand(&mut machine, p1, &melody.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: song_card,
+            option: Some(1),
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("sing the song");
+
+    // The performance is published as a CharacterSangSong event whose
+    // source is the singer and whose subject is the song.
+    let sang_event = machine
+        .state()
+        .events
+        .log
+        .iter()
+        .rev()
+        .find(|event| event.kind == EventKind::CharacterSangSong)
+        .expect("sang event")
+        .clone();
+    assert_eq!(sang_event.source, Some(singer), "the singer is the event's source");
+    assert_eq!(sang_event.affected_cards, vec![song_card], "the song is the event's subject");
+
+    // The watcher's trigger fires and resolves.
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the sing trigger");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        1,
+        "the sing watcher resolved for the performance"
+    );
+}

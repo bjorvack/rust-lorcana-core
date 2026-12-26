@@ -226,6 +226,10 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                 }),
                 bind: supported.clone(),
             },
+            // Publishing the choice as a CardChosen event lets
+            // "is chosen for Support" abilities watch it (CR 8.13.1);
+            // the supporter object is the event's source.
+            EffectExpr::RecordChosen { cards: supported.clone() },
             EffectExpr::ApplyModifier {
                 target: ObjectRef::Binding(supported),
                 characteristic: ModifierCharacteristic::Strength,

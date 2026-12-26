@@ -1,9 +1,16 @@
 //! Turn lifecycle: setup and mulligan replay identity, start-of-turn and end-of-turn ordering.
 
 use crate::support::{
-    arrange_in_play, fixtures, machine, pending_bag_entry, pending_outcome, player_ids, rejection,
+    arrange_in_play, character, fixtures, machine, pending_bag_entry, pending_outcome, player_ids,
+    rejection,
 };
-use lorcana_core::expression::values::{Characteristic, Duration, ValueExpr, Zone};
+use lorcana_core::expression::ability::{
+    AbilityExpr, AbilityId, ConditionTiming, TriggeredAbility,
+};
+use lorcana_core::expression::effects::EffectExpr;
+use lorcana_core::expression::values::{
+    Characteristic, Duration, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+};
 use lorcana_core::state::{
     AmountTiming, ApplicationMode, CardInstanceId, ModifierOperation, Player, TurnPhase, Visibility,
 };
@@ -208,4 +215,52 @@ fn end_of_turn_resolves_triggers_while_this_turn_effects_still_apply() {
     assert!(machine.state().zones.bag_is_empty(p1).expect("bag"));
     assert!(machine.state().zones.bag_is_empty(p2).expect("bag"));
     assert_eq!(machine.state().turn.active_player, p2);
+}
+
+#[test]
+fn a_card_drawn_trigger_fires_for_an_opponent_draw_on_their_own_turn() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, _f) = machine();
+    // Diablo's shape: "During each opponent's turn, whenever they draw a
+    // card ... you may draw a card." The CardDrawn trigger scopes to the
+    // opponent's draws made during the drawer's own turn; diablo's "while
+    // this character is exerted" is its own guard, tested at the card level.
+    let watcher = character(
+        "card-drawn-watcher",
+        "Watcher",
+        "Drawn",
+        2,
+        [2, 3, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("draw_lore").expect("ability id")),
+            trigger: TriggerExpr::CardDrawn { player: Some(PlayerRef::Opponent), own_turn: true },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    machine.state_mut().add_definition(watcher.clone());
+    arrange_in_play(&mut machine, p1, &watcher);
+
+    // Turn 2 begins with the opponent active: the opponent draws at the
+    // start of their turn (CR 3.2.3.1), and the watcher's trigger queues
+    // because the draw is the opponent's, on their own turn.
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end first turn");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the draw trigger");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        1,
+        "the opponent's own-turn draw fired the CardDrawn trigger"
+    );
 }

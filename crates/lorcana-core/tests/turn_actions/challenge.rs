@@ -215,6 +215,61 @@ fn challenge_damage_is_simultaneous_and_checked() {
 }
 
 #[test]
+fn a_challenge_damage_trigger_fires_for_the_challenger_dealing_damage() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    // "Whenever this character deals damage to another character in a
+    // challenge" (CR 4.6.6): the challenger's own deal queues the trigger;
+    // the defender's return damage does not, because that deal's source is
+    // the defender, not the watcher.
+    let striker = character(
+        "challenge-damage-striker",
+        "Striker",
+        "1",
+        2,
+        [3, 4, 1],
+        vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("challenge_damage_lore").expect("ability id")),
+            trigger: TriggerExpr::ChallengeDamageDealt { victim: None },
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: lorcana_core::expression::ability::ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            usage_policy: UsagePolicy::Unlimited,
+        }))],
+    );
+    // A defender that survives the 3 damage, so no banishment trigger
+    // muddies the bag.
+    let survivor = character("challenge-damage-survivor", "Survivor", "1", 2, [1, 5, 0], vec![]);
+    machine.state_mut().add_definition(striker.clone());
+    machine.state_mut().add_definition(survivor.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &striker);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &survivor);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+
+    machine.submit(TurnCommand::Challenge { challenger, defender }).expect("challenge");
+
+    // The challenger dealt 3 damage to the survivor, which lives; the
+    // challenge-damage trigger is in the bag.
+    assert_eq!(machine.state().objects.get(&defender).expect("object").damage, 3);
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the trigger");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        1,
+        "the challenger's challenge-damage trigger resolved"
+    );
+}
+
+#[test]
 fn removing_a_participant_before_damage_prevents_it() {
     let (p1, p2) = player_ids();
     let (mut machine, f) = machine();

@@ -5,7 +5,7 @@ use crate::support::{
 };
 use lorcana_core::expression::ability::{AbilityId, Permission};
 use lorcana_core::expression::keyword::Keyword;
-use lorcana_core::expression::values::{Characteristic, Duration, ValueExpr, Zone};
+use lorcana_core::expression::values::{Characteristic, Duration, EventKind, ValueExpr, Zone};
 use lorcana_core::resolution::{ChoiceRequest, OptionalAnswer};
 use lorcana_core::state::{
     AmountTiming, ApplicationMode, GameEndReason, ModifierOperation, Visibility,
@@ -377,6 +377,47 @@ fn support_adds_resolved_strength_to_another_character_until_the_turn_ends() {
         2,
         "the Support modifier expired with the turn"
     );
+}
+
+#[test]
+fn support_records_the_chosen_character_for_watchers() {
+    // The recording clause inside Support publishes the choice as a
+    // CardChosen event (CR 8.13.1), so "whenever one of your characters is
+    // chosen for Support" abilities can watch it. The event carries the
+    // supporter as its source and the chosen character as its subject, and
+    // recording does not change the resolution outcome.
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let (_, supporter) = arrange_in_play(&mut machine, p1, &f.supporter);
+    let (ally_card, _) = arrange_in_play(&mut machine, p1, &f.quester);
+
+    machine.submit(TurnCommand::Quest { object: supporter }).expect("quest");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve support trigger");
+    machine.submit_optional(OptionalAnswer::Accepted).expect("accept");
+    machine.submit_cards(&[ally_card]).expect("choose the ally");
+
+    let event = machine
+        .state()
+        .events
+        .log
+        .iter()
+        .find(|event| event.kind == EventKind::CardChosen)
+        .expect("the choice was published")
+        .clone();
+    assert_eq!(event.source, Some(supporter), "the supporter is the event's source");
+    assert_eq!(event.affected_cards, vec![ally_card], "the chosen character is the subject");
+    assert_eq!(
+        machine
+            .state()
+            .events
+            .log
+            .iter()
+            .filter(|event| event.kind == EventKind::CardChosen)
+            .count(),
+        1,
+        "the choice was published exactly once"
+    );
+    assert!(machine.pending_choice().is_none(), "recording the choice leaves no pending work");
 }
 
 #[test]

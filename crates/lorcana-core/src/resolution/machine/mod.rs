@@ -974,6 +974,28 @@ impl Resolver {
                 }
                 Ok(ClauseFlow::Continue)
             }
+            EffectExpr::RecordChosen { cards } => {
+                // Publish the choice as a CardChosen event so watchers of
+                // "is chosen" abilities see it (CR 8.13.1). The binding is
+                // read from the resolution context; a missing or empty
+                // binding means no card was chosen, which records nothing.
+                let affected: Vec<CardInstanceId> = match self.context.binding(&cards) {
+                    Some(Binding::Cards(chosen)) => chosen.iter().copied().collect(),
+                    _ => Vec::new(),
+                };
+                if !affected.is_empty() {
+                    let context = cursor.top_context();
+                    Self::record_event_parts(
+                        state,
+                        EventKind::CardChosen,
+                        context.source,
+                        &context,
+                        affected,
+                        &[],
+                    )?;
+                }
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::MoveReferencedCards {
                 reference,
                 expected_zone,

@@ -556,6 +556,48 @@ impl GameState {
         )
     }
 
+    /// Records a challenge damage deal carrying both the pre-Resist dealt
+    /// amount and the banisher/victim-role provenance (CR 4.6.6), so a
+    /// "whenever this character deals damage to another character in a
+    /// challenge" trigger can attribute the deal and a "the same amount"
+    /// copy can read it back.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_event_with_amount_and_challenge(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        affected_players: Vec<PlayerId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        ability: Option<AbilityId>,
+        effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
+        challenge: Option<crate::state::events::ChallengeDamageMark>,
+        amount: Option<u32>,
+    ) -> Result<EventId, GameStateError> {
+        self.record_event_parts(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            affected_players,
+            origin,
+            destination,
+            ability,
+            effect,
+            payment,
+            challenge,
+            None,
+            Vec::new(),
+            None,
+            amount,
+        )
+    }
+
     /// Records a card play with its announced play option as provenance
     /// (CR 4.3.2.2).
     #[allow(clippy::too_many_arguments)]
