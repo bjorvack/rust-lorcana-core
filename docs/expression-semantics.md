@@ -432,7 +432,12 @@ challenger/defender pair at challenge declaration
 ([CR 4.6.4.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-4-3)):
 the challenger query can read printed cost, while the protected target can
 be the source (`can't challenge this character`) or an owner-relative query
-(`can't challenge your characters`). The restriction is not precomputed as
+(`can't challenge your characters`). Because locations have willpower and
+can be challenged ([CR 4.6.8](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-8)),
+the protected target may be a character or a location — including a location
+source protecting its fellow locations (`your other locations can't be
+challenged`) — while challengers are always characters. The restriction is
+not precomputed as
 a property of either side, so a low-cost challenger may still choose an
 unprotected legal target and a higher-cost challenger may choose the
 protected one.

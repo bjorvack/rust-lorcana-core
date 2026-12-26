@@ -73,6 +73,15 @@ fn action() -> CardDefinition {
     definition_of_kind(CardKind::Action { song: false })
 }
 
+fn location() -> CardDefinition {
+    definition_of_kind(CardKind::Location {
+        version: "Fortress".to_owned(),
+        move_cost: 1,
+        willpower: 5,
+        lore: 1,
+    })
+}
+
 fn item() -> CardDefinition {
     definition_of_kind(CardKind::Item)
 }
@@ -561,6 +570,42 @@ fn relational_challenge_prevention_requires_character_challengers() {
     for challenger_kind in [KindFilter::Character, KindFilter::Any] {
         definition.abilities = vec![AbilityExpr::Static(Box::new(prevention(challenger_kind)))];
         assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+}
+
+#[test]
+fn relational_challenge_prevention_allows_location_defenders() {
+    let prevention = |protected: StaticTarget| {
+        static_ability(StaticModifier::PreventChallenge {
+            challenger: Box::new(query(Zone::Play, KindFilter::Character)),
+            protected,
+        })
+    };
+
+    // Locations can be challenged, so "your other locations can't be
+    // challenged" is a legal relational prevention static (Set 4's
+    // The Wall – Border Fortress).
+    let other_locations = StaticTarget::Query(Box::new(query(Zone::Play, KindFilter::Location)));
+    let mut definition = location();
+    definition.abilities = vec![AbilityExpr::Static(Box::new(prevention(other_locations)))];
+    assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+    // A static on a location may also protect itself via Source.
+    definition.abilities = vec![AbilityExpr::Static(Box::new(prevention(StaticTarget::Source)))];
+    assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+    // Items and actions are not challengeable defenders.
+    for kind in [KindFilter::Item, KindFilter::Action] {
+        definition.abilities = vec![AbilityExpr::Static(Box::new(prevention(
+            StaticTarget::Query(Box::new(query(Zone::Play, kind))),
+        )))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+        assert!(
+            diagnostics[0].message.contains("character or location defenders"),
+            "{}",
+            diagnostics[0].message
+        );
     }
 }
 

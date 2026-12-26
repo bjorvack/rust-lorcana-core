@@ -1521,6 +1521,10 @@ fn check_static_modifier(
             }
             return;
         }
+        // Both sides of the relational restriction are queries and may
+        // reference bindings. Defenders may be locations as well as
+        // characters (locations have willpower and can be challenged), so
+        // check the protected kind separately from character-only grants.
         StaticModifier::PreventChallenge { protected, challenger } => {
             if !matches!(challenger.card_type, KindFilter::Character | KindFilter::Any) {
                 diagnostics.push(Diagnostic::at_file(
@@ -1529,7 +1533,32 @@ fn check_static_modifier(
                     "relational challenge prevention requires character challengers",
                 ));
             }
-            (protected, true)
+            let defender_is_challengeable = match protected {
+                StaticTarget::Query(target) => matches!(
+                    target.card_type,
+                    KindFilter::Character | KindFilter::Location | KindFilter::Any
+                ),
+                StaticTarget::AnyOf(targets) => {
+                    !targets.is_empty()
+                        && targets.iter().all(|target| {
+                            matches!(
+                                target.card_type,
+                                KindFilter::Character | KindFilter::Location | KindFilter::Any
+                            )
+                        })
+                }
+                StaticTarget::Source => {
+                    matches!(context, KindContext::Character | KindContext::Location)
+                }
+            };
+            if !defender_is_challengeable {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::CharacterOnlyOperation,
+                    path,
+                    "relational challenge prevention requires character or location defenders",
+                ));
+            }
+            return;
         }
     };
     // A query target can name a non-character kind directly; a source
