@@ -128,7 +128,11 @@ fn an_unknown_schema_version_fails_loudly() {
     std::fs::write(&path, corrupted).expect("write corrupted");
     let error = read_shard(&path).expect_err("version gate");
     assert!(error.contains("unsupported shard schema version"), "{error}");
-    assert!(error.contains('2'), "{error}");
+    // The error names both the encountered and the understood version.
+    let bumped = (SHARD_SCHEMA_VERSION + 1).to_string();
+    let understood = SHARD_SCHEMA_VERSION.to_string();
+    assert!(error.contains(&bumped), "{error}");
+    assert!(error.contains(&understood), "{error}");
 }
 
 #[test]

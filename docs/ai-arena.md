@@ -175,8 +175,10 @@ lorcana-nn         burn only: CardTable (every definition's features as one
                    vocabulary hash and feature-schema version.
 ```
 
-The `GameView` gained a public per-player lore map in this change (the
-Phase-1 view omitted the win condition); the shard schema version is 2.
+The shard schema version is 3: version 2 added the public per-player lore
+map to `GameView` (the Phase-1 view omitted the win condition), and
+version 3 added `EventRecord::subject_at_location` to the footer's event
+log.
 
 The training loop: scoped-thread workers clone the current policy each
 iteration (the weight-sync cadence), sample actions with splitmix64 draws

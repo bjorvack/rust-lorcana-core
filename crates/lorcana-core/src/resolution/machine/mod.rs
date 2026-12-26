@@ -1282,6 +1282,8 @@ impl Resolver {
                     let Some(game_object) = state.objects.get(&object) else { continue };
                     let victim_controller = game_object.controller;
                     let Some(top) = game_object.top_instance() else { continue };
+                    // Read before the move dissolves the object (CR 5.6.6).
+                    let subject_at_location = game_object.at_location;
                     let mut subject_keywords = Vec::new();
                     for kind in KeywordKind::ALL {
                         if state.has_keyword(object, kind)? {
@@ -1301,6 +1303,7 @@ impl Resolver {
                                 vec![top],
                                 None,
                                 subject_keywords,
+                                subject_at_location,
                             )
                             .map_err(ResolutionError::from)?;
                         affected.push(object);

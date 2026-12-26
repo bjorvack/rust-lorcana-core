@@ -679,6 +679,23 @@ moves here" and `None` matches any destination; any other location
 reference fails loudly. The `player` scope resolves against the player who
 made the move.
 
+"While here" location abilities ([CR 5.6.6](https://lorcana.gg/rules/comprehensive-rules/#r-5-6-6))
+use `TriggerExpr::EventAtLocation { subject, trigger }`. The `subject`
+reads the event's character from the event's own provenance:
+`HereSubject::EventSource` is the event's source object (the questing
+character, the challenging character, or the banished character), and
+`HereSubject::Banisher` is the challenge provenance's banisher. The
+subject must be at the watching location when the event happens, and the
+inner trigger then matches with the subject as its watcher, so the inner
+trigger's filters read the event's character rather than the location.
+A banished subject's object dissolves before triggers scan, so the
+banishment seams snapshot the subject's location onto the event
+(`subject_at_location`) alongside the keyword snapshot. Validation
+restricts the wrapper to location-kind definitions, and the inner trigger
+to the event kinds a "while here" wording can be about — quest, challenge
+declaration, challenge banishment, or any banishment — with each subject
+paired only with the participations it can match.
+
 Discards are watchable too: `TriggerExpr::CardDiscarded { filter, player
 }` matches a `CardDiscarded` event, one per discarded card, so a batch
 discard of N cards is N trigger opportunities. The `player` scope resolves

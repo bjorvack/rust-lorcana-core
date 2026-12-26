@@ -552,6 +552,7 @@ impl GameState {
             None,
             Vec::new(),
             None,
+            None,
             amount,
         )
     }
@@ -594,6 +595,7 @@ impl GameState {
             None,
             Vec::new(),
             None,
+            None,
             amount,
         )
     }
@@ -629,10 +631,14 @@ impl GameState {
             Vec::new(),
             None,
             None,
+            None,
         )
     }
 
-    /// Records a banishment with its subject's effective keyword snapshot.
+    /// Records a banishment with its subject's effective keyword snapshot
+    /// and the location the subject was at (CR 5.6.6): the subject's
+    /// object dissolves when it leaves play, so a "while here" trigger
+    /// reads the banished character's location from this snapshot.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn record_event_with_banishment_details(
         &mut self,
@@ -643,6 +649,7 @@ impl GameState {
         affected_cards: Vec<CardInstanceId>,
         challenge: Option<crate::state::events::ChallengeDamageMark>,
         subject_keywords: Vec<KeywordKind>,
+        subject_at_location: Option<ObjectInstanceId>,
     ) -> Result<EventId, GameStateError> {
         self.record_event_parts(
             kind,
@@ -659,6 +666,7 @@ impl GameState {
             challenge,
             None,
             subject_keywords,
+            subject_at_location,
             None,
             None,
         )
@@ -692,6 +700,7 @@ impl GameState {
             None,
             None,
             Vec::new(),
+            None,
             Some(location),
             None,
         )
@@ -714,6 +723,7 @@ impl GameState {
         challenge: Option<crate::state::events::ChallengeDamageMark>,
         play_option: Option<PlayOptionKind>,
         subject_keywords: Vec<KeywordKind>,
+        subject_at_location: Option<ObjectInstanceId>,
         location: Option<ObjectInstanceId>,
         amount: Option<u32>,
     ) -> Result<EventId, GameStateError> {
@@ -735,6 +745,7 @@ impl GameState {
             play_option,
             challenge,
             subject_keywords,
+            subject_at_location,
             location,
             amount,
             turn_number: self.turn.number,

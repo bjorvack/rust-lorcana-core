@@ -92,6 +92,15 @@ pub struct EventRecord {
     /// The subject object's effective keyword families immediately before
     /// a banishment; empty for non-banishment events.
     pub subject_keywords: Vec<KeywordKind>,
+    /// The in-play location the subject was at when the event happened
+    /// (CR 5.6.6), snapshotted by the banishment seams because a
+    /// banished subject's object dissolves before triggers scan it.
+    /// `None` for every other event kind and for subjects that were not
+    /// at a location. The event log is bincode-serialized into recorded
+    /// shards, so this field carries no `skip_serializing_if`: a skipped
+    /// field would shift every later field positionally.
+    #[serde(default)]
+    pub subject_at_location: Option<ObjectInstanceId>,
     /// The destination location for [`EventKind::CharacterMovedToLocation`]
     /// (CR 4.7.4); `None` for every other event kind.
     pub location: Option<ObjectInstanceId>,

@@ -1573,6 +1573,22 @@ pub struct DiscardedCardFilter {
     pub name: Option<NameFilter>,
 }
 
+/// Which character a "while here" event is about (CR 5.6.6). The subject
+/// is read from the event's own provenance, never from a reference: a
+/// location trigger watches the event's characters, and only the event
+/// knows which character it was about.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum HereSubject {
+    /// The event's source object: the questing character, the challenging
+    /// character, or the banished character, depending on the inner
+    /// trigger's event kind.
+    EventSource,
+    /// The character the challenge provenance names as the banisher: the
+    /// character that dealt the damage which banished the victim. Only
+    /// challenge events carry this provenance.
+    Banisher,
+}
+
 /// When an ability triggers. Independent trigger conditions are separate
 /// `TriggerExpr` values, not one compound predicate.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1781,6 +1797,20 @@ pub enum TriggerExpr {
         /// controller. `None` matches any player.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         player: Option<PlayerRef>,
+    },
+    /// An event at the watcher's location: the "while here" wording on
+    /// location abilities (CR 5.6.6). `subject` reads the event's character
+    /// from its provenance; that character must be at the watching location
+    /// for the trigger to match, and the inner trigger then matches with
+    /// the subject as its watcher, so the inner trigger's filters read the
+    /// event's character rather than the location. Validation restricts
+    /// this wrapper to location-kind definitions and to the event kinds a
+    /// "while here" wording can be about.
+    EventAtLocation {
+        /// Which character the event is about.
+        subject: HereSubject,
+        /// The event trigger, matched against the subject character.
+        trigger: Box<TriggerExpr>,
     },
 }
 

@@ -2,8 +2,16 @@
 //! playing locations, moving characters (CR 4.7), Set-step lore (CR 3.2.2.2),
 //! and challenging locations (CR 4.6.8, CR 1.8.1.4, CR 5.6.6).
 
-use crate::support::{arrange_in_play, deal_to_hand, inkwell, machine, player_ids, rejection};
-use lorcana_core::expression::values::EventKind;
+use crate::support::{
+    arrange_in_play, deal_to_hand, inkwell, machine, pending_bag_entry, player_ids, rejection,
+};
+use lorcana_core::expression::ability::{
+    AbilityExpr, AbilityId, ConditionTiming, TriggeredAbility,
+};
+use lorcana_core::expression::effects::EffectExpr;
+use lorcana_core::expression::values::{
+    EventKind, HereSubject, PlayerRef, TriggerExpr, UsagePolicy, ValueExpr,
+};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName};
 use lorcana_core::state::events::EventCause;
 use lorcana_core::state::ObjectInstanceId;
@@ -335,4 +343,70 @@ fn a_loreless_location_gains_no_set_step_lore() {
         .filter(|event| event.kind == EventKind::LoreGained && event.source == Some(location))
         .collect();
     assert!(lore_events.is_empty(), "a lore-less location records no LoreGained event");
+}
+
+/// A location watching "Whenever a character quests while here, gain
+/// 1 lore." (CR 5.6.6): the event-source subject must be at the watching
+/// location for the trigger to queue.
+#[expect(clippy::expect_used, reason = "test helper")]
+fn while_here_location(f: &crate::support::Fixtures) -> CardDefinition {
+    let mut definition = f.location.clone();
+    definition.id = "star-haven-here".parse::<CardDefinitionId>().expect("valid id");
+    definition.name = CardName { name: "Star Haven".to_string(), also_named: vec![] };
+    definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+        id: Some(AbilityId::new("here_quest_lore").expect("ability id")),
+        trigger: TriggerExpr::EventAtLocation {
+            subject: HereSubject::EventSource,
+            trigger: Box::new(TriggerExpr::CharacterQuested { card: None, player: None }),
+        },
+        triggers: Vec::new(),
+        origin: None,
+        name: None,
+        text: None,
+        condition: None,
+        condition_timing: ConditionTiming::AtTrigger,
+        guard: None,
+        resolution_condition: None,
+        effect: EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Fixed(1)),
+            bind: None,
+        },
+        usage_policy: UsagePolicy::Unlimited,
+    }))];
+    definition
+}
+
+#[test]
+fn a_while_here_quest_trigger_fires_only_for_a_character_at_the_location() {
+    let (p1, _p2) = player_ids();
+    let (mut machine, f) = machine();
+    let haven = while_here_location(&f);
+    machine.state_mut().add_definition(haven.clone());
+    let (_, haven_object) = arrange_in_play(&mut machine, p1, &haven);
+
+    // A quester moved to the location and a quester left at large.
+    let (_, at_home) = arrange_in_play(&mut machine, p1, &f.quester);
+    let (_, away) = arrange_in_play(&mut machine, p1, &f.quester);
+    move_character(&mut machine, at_home, haven_object);
+
+    // The quester at the location quests: the quest's own lore lands
+    // first (CR 4.5.2), then the location's "while here" trigger
+    // resolves from the bag.
+    machine.submit(TurnCommand::Quest { object: at_home }).expect("quest here");
+    machine.submit_bag_ability(pending_bag_entry(&machine)).expect("resolve the trigger");
+    assert_eq!(
+        machine.state().lore_of(p1).expect("lore"),
+        3,
+        "2 quest lore plus the location trigger's lore"
+    );
+
+    // The quester at large quests: no "while here" match, so only the
+    // quest's own lore lands and nothing queues.
+    machine.submit(TurnCommand::Quest { object: away }).expect("quest away");
+    assert!(
+        machine.pending_choice().is_none(),
+        "a quest by a character at no location queues nothing"
+    );
+    assert_eq!(machine.state().lore_of(p1).expect("lore"), 5, "only the quest's own lore");
 }

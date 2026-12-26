@@ -4,7 +4,8 @@
 use crate::expression::effects::ObjectRef;
 use crate::expression::values::{
     CardQuery, ChallengeDeclarationParticipation, Characteristic, DiscardedCardFilter, EventKind,
-    KindFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef, ReferenceExpr,
+    HereSubject, KindFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef,
+    ReferenceExpr,
 };
 use crate::resolution::error::ResolutionError;
 use crate::state::{CardInstanceId, EvalScope, GameState, ObjectInstanceId, PlayerId};
@@ -571,8 +572,50 @@ pub(super) fn event_matches_trigger(
             )
         }
         TriggerExpr::StartOfTurn => Ok(event.kind == EventKind::StartOfTurnStarted),
+        TriggerExpr::EventAtLocation { subject, trigger } => {
+            location_event_at_trigger_matches(state, event, *subject, trigger, source, controller)
+        }
         TriggerExpr::EndOfTurn => Ok(event.kind == EventKind::EndOfTurnStarted),
     }
+}
+
+/// Whether an event satisfies a "while here" location trigger (CR 5.6.6):
+/// the subject character read from the event's provenance must be at the
+/// watching location, and the inner trigger then matches with the subject
+/// as its watcher, so the inner trigger's filters read the event's
+/// character rather than the location.
+fn location_event_at_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    subject: HereSubject,
+    trigger: &crate::expression::values::TriggerExpr,
+    source: Option<ObjectInstanceId>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    // "Here" is the watcher's location: a watcher without an object has no
+    // location, so the wrapper never matches. Card-authored validation
+    // restricts this trigger to location-kind definitions.
+    let Some(watcher) = source else { return Ok(false) };
+    // The subject is read from the event's own provenance: the source
+    // object for most event kinds, the challenge provenance's banisher
+    // for "the character that banished".
+    let subject_object = match subject {
+        HereSubject::EventSource => event.source,
+        HereSubject::Banisher => event.challenge.as_ref().map(|mark| mark.banisher),
+    };
+    let Some(subject_object) = subject_object else { return Ok(false) };
+    // CR 5.6.6: the subject must be at the watching location. A banished
+    // subject's object dissolves before triggers scan, so the event's
+    // pre-move snapshot answers for it; a live subject reads the current
+    // relation.
+    let at = match state.objects.get(&subject_object) {
+        Some(object) => object.at_location,
+        None => event.subject_at_location,
+    };
+    if at != Some(watcher) {
+        return Ok(false);
+    }
+    event_matches_trigger(state, event, trigger, Some(subject_object), controller)
 }
 
 /// Whether a movement event satisfies a `CharacterMovedToLocation` trigger's

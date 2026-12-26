@@ -13,8 +13,8 @@ use std::path::Path;
 use lorcana_core::expression::ability::{PaymentReductionTarget, StaticModifier, StaticTarget};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
-    BindingId, CardQuery, CardSelection, Duration, EventQuery, KindFilter, NameMatchMode,
-    PlayerRef, Zone,
+    BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
+    Duration, EventQuery, HereSubject, KindFilter, NameMatchMode, PlayerRef, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
@@ -1264,10 +1264,12 @@ fn validate_trigger(
             diagnostics,
         );
     }
+    if let TriggerExpr::EventAtLocation { subject, trigger: inner } = trigger {
+        validate_event_at_location(path, context, *subject, inner, diagnostics);
+    }
     // Participations naming the source card as a challenge participant
     // only ever fire for characters: only characters join challenges.
     if let TriggerExpr::CharacterBanishedInChallenge { participation, filter } = trigger {
-        use lorcana_core::expression::values::ChallengeParticipation;
         let source_is_participant = matches!(
             participation,
             ChallengeParticipation::Banisher
@@ -1305,6 +1307,68 @@ fn validate_self_only_card_filter(
             DiagnosticCode::InvalidTriggerScope,
             path,
             format!("{what} triggers can only filter to the ability's own source card"),
+        ));
+    }
+}
+
+/// A "while here" trigger belongs to a location ability and wraps only
+/// the event kinds the wording can be about. Each subject pairs only
+/// with the participations it can match: the banisher subject reads the
+/// event's challenge provenance, and the event-source subject is the
+/// event's own source character. A pairing that could never match is
+/// reported instead of silently configuring a dead trigger.
+fn validate_event_at_location(
+    path: &Path,
+    context: KindContext,
+    subject: HereSubject,
+    inner: &TriggerExpr,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if !matches!(context, KindContext::Location) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::LocationOnlyOperation,
+            path,
+            "a while-here trigger requires the card itself to be a location",
+        ));
+    }
+    let valid = match inner {
+        // The event-source subject is the event's source character: the
+        // questing character or a banished character. The banisher
+        // subject reads challenge provenance, which these events never
+        // carry.
+        TriggerExpr::CharacterQuested { .. } | TriggerExpr::CharacterBanished { .. } => {
+            matches!(subject, HereSubject::EventSource)
+        }
+        // The subject is the challenging character, so a Defender role
+        // can never match; the controlled scopes add a controller
+        // condition on top of the subject and stay meaningful.
+        TriggerExpr::ChallengeDeclared { participation } => {
+            matches!(subject, HereSubject::EventSource)
+                && !matches!(participation, ChallengeDeclarationParticipation::Defender)
+        }
+        TriggerExpr::CharacterBanishedInChallenge { participation, .. } => match subject {
+            // The banisher subject reads the challenge provenance and
+            // pairs with the banisher participation.
+            HereSubject::Banisher => {
+                matches!(participation, ChallengeParticipation::Banisher)
+            }
+            // The event-source subject is the banished character, so the
+            // victim-side participations pair with it.
+            HereSubject::EventSource => matches!(
+                participation,
+                ChallengeParticipation::Victim
+                    | ChallengeParticipation::ChallengerVictim
+                    | ChallengeParticipation::DefenderVictim
+            ),
+        },
+        _ => false,
+    };
+    if !valid {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "a while-here trigger wraps a quest, challenge-declaration, or \
+             banishment event whose subject and participation can match",
         ));
     }
 }
@@ -2398,12 +2462,114 @@ mod tests {
         let mut definition = character();
         definition.abilities = vec![round3_triggered(
             TriggerExpr::ChallengeDeclared {
-                participation:
-                    lorcana_core::expression::values::ChallengeDeclarationParticipation::ControlledChallenger,
+                participation: ChallengeDeclarationParticipation::ControlledChallenger,
             },
             EffectExpr::Sequence(vec![]),
         )];
         assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn while_here_triggers_are_location_only_and_pair_subjects_with_matchable_events() {
+        let location = || {
+            definition_of_kind(CardKind::Location {
+                version: "Here".to_owned(),
+                move_cost: 2,
+                willpower: 3,
+                lore: 1,
+            })
+        };
+        let quested = |subject: HereSubject| TriggerExpr::EventAtLocation {
+            subject,
+            trigger: Box::new(TriggerExpr::CharacterQuested { card: None, player: None }),
+        };
+
+        // The valid shapes pass clean on a location.
+        let mut definition = location();
+        definition.abilities =
+            vec![round3_triggered(quested(HereSubject::EventSource), EffectExpr::Sequence(vec![]))];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        let mut definition = location();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::Banisher,
+                trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::Banisher,
+                    filter: None,
+                }),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        // A character cannot carry a "while here" trigger.
+        let mut character = character();
+        character.abilities =
+            vec![round3_triggered(quested(HereSubject::EventSource), EffectExpr::Sequence(vec![]))];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &character)),
+            vec![DiagnosticCode::LocationOnlyOperation]
+        );
+
+        // Event kinds a "while here" wording cannot be about are rejected.
+        let mut definition = location();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CardDrawn { player: None, own_turn: false }),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+
+        // Pairings that could never match are rejected: the banisher
+        // subject reads challenge provenance, which a quest never
+        // carries, and the event-source subject is the banished
+        // character, never its banisher.
+        let mut definition = location();
+        definition.abilities =
+            vec![round3_triggered(quested(HereSubject::Banisher), EffectExpr::Sequence(vec![]))];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+
+        let mut definition = location();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::Banisher,
+                    filter: None,
+                }),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+
+        // The event-source subject is the challenging character, so a
+        // Defender role can never match.
+        let mut definition = location();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::ChallengeDeclared {
+                    participation: ChallengeDeclarationParticipation::Defender,
+                }),
+            },
+            EffectExpr::Sequence(vec![]),
+        )];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
     }
 
     #[test]

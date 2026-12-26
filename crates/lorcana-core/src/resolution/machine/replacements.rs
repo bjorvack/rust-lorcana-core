@@ -253,6 +253,10 @@ impl Resolver {
             let Some(object) = state.objects.get(&object_id) else { continue };
             let victim_controller = object.controller;
             let challenge_damage = object.challenge_damage;
+            // The subject's location is read before the move dissolves the
+            // object, so a "while here" trigger can still place the
+            // banished character (CR 5.6.6).
+            let subject_at_location = object.at_location;
             let mut subject_keywords = Vec::new();
             for kind in KeywordKind::ALL {
                 if state.has_keyword(object_id, kind)? {
@@ -280,6 +284,7 @@ impl Resolver {
                     vec![top],
                     challenge_damage,
                     subject_keywords,
+                    subject_at_location,
                 )
                 .map_err(ResolutionError::from)?;
         }

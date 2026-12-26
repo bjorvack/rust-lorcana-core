@@ -3956,9 +3956,10 @@ mod trigger_and_bag_tests {
     use crate::expression::effects::{ModifierOperation, PerPlayerScope};
     use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
-        BanishedCardFilter, BanishedCardSource, CardQuery, ComparisonOp, EventQuery, KindFilter,
-        MovedCardFilter, MovedCardSource, NameFilter, NameMatchMode, PlayedCardFilter,
-        PlayedCardSource, Predicate, TriggerExpr, UsagePolicy,
+        BanishedCardFilter, BanishedCardSource, CardQuery, ChallengeDeclarationParticipation,
+        ChallengeParticipation, ComparisonOp, EventQuery, HereSubject, KindFilter, MovedCardFilter,
+        MovedCardSource, NameFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, Predicate,
+        TriggerExpr, UsagePolicy,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -6348,6 +6349,304 @@ mod trigger_and_bag_tests {
         );
     }
 
+    /// A "while here" watcher setup: p1's home location with one of p1's
+    /// characters at it, p1's second location with another character at
+    /// it, and a base event to clone into the tested kinds.
+    fn while_here_setup() -> (
+        GameState,
+        ObjectInstanceId,
+        ObjectInstanceId,
+        ObjectInstanceId,
+        ObjectInstanceId,
+        crate::state::events::EventRecord,
+    ) {
+        let (mut state, _held, _bear) = hand_state(plain_character("test-anchor"));
+        let mut home = plain_character("test-home");
+        home.kind =
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 };
+        home.abilities.clear();
+        let mut other = plain_character("test-other-home");
+        other.kind =
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 };
+        other.abilities.clear();
+        let home = in_play(&mut state, &home, PlayerId::new(1));
+        let other = in_play(&mut state, &other, PlayerId::new(1));
+        let here_char = in_play(&mut state, &plain_character("test-here"), PlayerId::new(1));
+        let away_char = in_play(&mut state, &plain_character("test-away"), PlayerId::new(1));
+        state.set_character_location(here_char, home).expect("arrange here");
+        state.set_character_location(away_char, other).expect("arrange away");
+        state
+            .record_event(
+                EventKind::LoreGained,
+                None,
+                EventCause::Command,
+                PlayerId::new(1),
+                Vec::new(),
+                Vec::new(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("record the base event");
+        let base = state.events.log.last().expect("a recorded event").clone();
+        (state, home, other, here_char, away_char, base)
+    }
+
+    #[test]
+    fn a_while_here_trigger_requires_the_subject_at_the_watching_location() {
+        // "Whenever a character quests while here" (CR 5.6.6): the event's
+        // source character must be at the watching location, and the inner
+        // trigger then reads the event through that character.
+        let (state, home, other, here_char, away_char, base) = while_here_setup();
+        let here_card = state.objects.get(&here_char).expect("object").top_instance().expect("top");
+        let away_card = state.objects.get(&away_char).expect("object").top_instance().expect("top");
+
+        let quests_here = TriggerExpr::EventAtLocation {
+            subject: HereSubject::EventSource,
+            trigger: Box::new(TriggerExpr::CharacterQuested { card: None, player: None }),
+        };
+        let here_quest = crate::state::events::EventRecord {
+            kind: EventKind::CharacterQuested,
+            source: Some(here_char),
+            affected_cards: vec![here_card],
+            ..base.clone()
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &here_quest,
+                &quests_here,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a quest by the character at the watching location matches"
+        );
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &here_quest,
+                &quests_here,
+                Some(other),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "the questing character is not at the other location"
+        );
+        let away_quest = crate::state::events::EventRecord {
+            kind: EventKind::CharacterQuested,
+            source: Some(away_char),
+            affected_cards: vec![away_card],
+            ..base.clone()
+        };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &away_quest,
+                &quests_here,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a quest by a character at another location does not match"
+        );
+        // A watcher without an object has no "here".
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &here_quest,
+                &quests_here,
+                None,
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a source-less watcher has no location"
+        );
+
+        // The challenge-declaration shape: the subject is the challenging
+        // character, so the inner Challenger role reads the same event.
+        let challenges_here = TriggerExpr::EventAtLocation {
+            subject: HereSubject::EventSource,
+            trigger: Box::new(TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            }),
+        };
+        let declaration = crate::state::events::EventRecord {
+            kind: EventKind::ChallengeDeclared,
+            source: Some(here_char),
+            affected_cards: vec![here_card, away_card],
+            ..base
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &declaration,
+                &challenges_here,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a challenge by the character at the watching location matches"
+        );
+    }
+
+    #[test]
+    fn a_while_here_banishment_trigger_reads_the_event_location_snapshot() {
+        // A banished subject's object dissolves before triggers scan, so
+        // the banishment seams snapshot the subject's location onto the
+        // event (CR 5.6.6); the matcher falls back to the snapshot for a
+        // gone subject.
+        let (mut state, home, _other, here_char, away_char, base) = while_here_setup();
+        let here_card = state.objects.get(&here_char).expect("object").top_instance().expect("top");
+        // The banishment dissolves the victim's object: from here on only
+        // the event's snapshot can place the victim.
+        state.objects.remove(&here_char);
+
+        let banished_victim = TriggerExpr::EventAtLocation {
+            subject: HereSubject::EventSource,
+            trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::Victim,
+                filter: None,
+            }),
+        };
+        let mark = crate::state::events::ChallengeDamageMark {
+            banisher: away_char,
+            victim_role: crate::state::events::ChallengeRole::Defender,
+        };
+        let banished_here = crate::state::events::EventRecord {
+            kind: EventKind::CharacterBanishedInChallenge,
+            source: Some(here_char),
+            affected_cards: vec![here_card],
+            challenge: Some(mark),
+            subject_at_location: Some(home),
+            ..base
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &banished_here,
+                &banished_victim,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a victim banished at the watching location matches through the snapshot"
+        );
+        // A victim with no recorded location was not "here".
+        let banished_elsewhere =
+            crate::state::events::EventRecord { subject_at_location: None, ..banished_here };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &banished_elsewhere,
+                &banished_victim,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a victim with no recorded location does not match"
+        );
+    }
+
+    #[test]
+    fn a_while_here_banisher_trigger_reads_the_challenge_provenance() {
+        // The Banisher subject reads the challenge provenance; the
+        // banisher is still in play, so the live relation answers. The
+        // victim's own dissolution is irrelevant to this reading.
+        let (mut state, home, other, here_char, away_char, base) = while_here_setup();
+        let here_card = state.objects.get(&here_char).expect("object").top_instance().expect("top");
+        state.objects.remove(&here_char);
+        let mark = crate::state::events::ChallengeDamageMark {
+            banisher: away_char,
+            victim_role: crate::state::events::ChallengeRole::Defender,
+        };
+        let banished_by_away = crate::state::events::EventRecord {
+            kind: EventKind::CharacterBanishedInChallenge,
+            source: Some(here_char),
+            affected_cards: vec![here_card],
+            challenge: Some(mark),
+            subject_at_location: Some(home),
+            ..base
+        };
+
+        let banishes_there = TriggerExpr::EventAtLocation {
+            subject: HereSubject::Banisher,
+            trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::Banisher,
+                filter: None,
+            }),
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &banished_by_away,
+                &banishes_there,
+                Some(other),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a banishment by the character at the watching location matches"
+        );
+        // Without challenge provenance the Banisher subject finds no
+        // character at all.
+        let plain_banishment =
+            crate::state::events::EventRecord { challenge: None, ..banished_by_away };
+        assert!(
+            !matching::event_matches_trigger(
+                &state,
+                &plain_banishment,
+                &banishes_there,
+                Some(other),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "a banishment without challenge provenance has no banisher subject"
+        );
+    }
+
+    #[test]
+    fn a_while_here_any_banishment_trigger_reads_the_victims_snapshot() {
+        // The "banished while here" shape: any banishment of the
+        // character at the watching location, over the effect-banishment
+        // event kind, reads the victim's snapshot.
+        let (mut state, home, _other, here_char, _away_char, base) = while_here_setup();
+        let here_card = state.objects.get(&here_char).expect("object").top_instance().expect("top");
+        state.objects.remove(&here_char);
+        let banished_anywhere = TriggerExpr::EventAtLocation {
+            subject: HereSubject::EventSource,
+            trigger: Box::new(TriggerExpr::CharacterBanished {
+                filter: BanishedCardFilter {
+                    source: BanishedCardSource::Any,
+                    owner: None,
+                    keyword: None,
+                    classifications: None,
+                    name: None,
+                },
+            }),
+        };
+        let effect_banishment = crate::state::events::EventRecord {
+            kind: EventKind::Banished,
+            source: Some(here_char),
+            affected_cards: vec![here_card],
+            challenge: None,
+            subject_at_location: Some(home),
+            ..base
+        };
+        assert!(
+            matching::event_matches_trigger(
+                &state,
+                &effect_banishment,
+                &banished_anywhere,
+                Some(home),
+                PlayerId::new(1)
+            )
+            .expect("match check"),
+            "an effect banishment of the character at the watching location matches"
+        );
+    }
+
     /// A location-watcher setup: two of p1's locations and a mover are in
     /// play, p1 moves their own character to their own location, and the
     /// move is recorded. Returns the state, the home location, the other
@@ -7123,8 +7422,7 @@ mod trigger_and_bag_tests {
         // characters challenges another character, you may draw a card."
         let watcher_def = watcher_with(
             TriggerExpr::ChallengeDeclared {
-                participation:
-                    crate::expression::values::ChallengeDeclarationParticipation::ControlledChallenger,
+                participation: ChallengeDeclarationParticipation::ControlledChallenger,
             },
             gain(1),
         );

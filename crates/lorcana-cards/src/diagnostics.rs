@@ -130,6 +130,9 @@ pub enum DiagnosticCode {
     /// the unconditional form, so another shape would silently apply as
     /// unconditional.
     InvalidEntryMarker,
+    /// A location-only operation is used by a definition that is not a
+    /// location.
+    LocationOnlyOperation,
 }
 
 impl DiagnosticCode {
@@ -186,6 +189,7 @@ impl DiagnosticCode {
             Self::EmptyAnyOfTarget => "empty-any-of-target",
             Self::InvalidValuePlayerScope => "invalid-value-player-scope",
             Self::InvalidEntryMarker => "invalid-entry-marker",
+            Self::LocationOnlyOperation => "location-only-operation",
         }
     }
 }
