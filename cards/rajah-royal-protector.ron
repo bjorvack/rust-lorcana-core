@@ -22,11 +22,28 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "STEADY GAZE",
-                kind: Static,
-                text: "While you have no cards in your hand, characters with cost 4 or less can\'t challenge this character.",
-            ),
+            Static(StaticAbility(
+                name: Some("STEADY GAZE"),
+                text: Some("While you have no cards in your hand, characters with cost 4 or less can\'t challenge this character."),
+                condition: Some(Predicate(ValueComparison(
+                    left: Count(Query(YourHand)),
+                    op: Equal,
+                    right: Fixed(0),
+                ))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventChallenge(
+                    challenger: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        cost: Some(PrintedCostFilter(
+                            op: LessOrEqual,
+                            value: 4,
+                        )),
+                    ),
+                    protected: Source,
+                ),
+            )),
         ],
     ),
 )

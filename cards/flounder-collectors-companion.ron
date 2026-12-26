@@ -25,11 +25,24 @@ CardFile(
             Support,
         ],
         abilities: [
-            Unencoded(
-                name: "I\'M NOT A GUPPY",
-                kind: Static,
-                text: "If you have a character named Ariel in play, you pay 1 {I} less to play this character.",
-            ),
+            Static(StaticAbility(
+                name: Some("I\'M NOT A GUPPY"),
+                text: Some("If you have a character named Ariel in play, you pay 1 {I} less to play this character."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Ariel",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: ThisCard,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

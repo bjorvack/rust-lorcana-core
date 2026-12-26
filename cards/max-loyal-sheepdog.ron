@@ -22,11 +22,24 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "HERE BOY",
-                kind: Static,
-                text: "If you have a character named Prince Eric in play, you pay 1 {I} less to play this character.",
-            ),
+            Static(StaticAbility(
+                name: Some("HERE BOY"),
+                text: Some("If you have a character named Prince Eric in play, you pay 1 {I} less to play this character."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Prince Eric",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: ThisCard,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

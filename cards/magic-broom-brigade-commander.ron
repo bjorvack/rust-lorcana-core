@@ -25,11 +25,35 @@ CardFile(
             Resist(1),
         ],
         abilities: [
-            Unencoded(
-                name: "ARMY OF BROOMS",
-                kind: Static,
-                text: "This character gets +2 {S} for each other character named Magic Broom you have in play.",
-            ),
+            Static(StaticAbility(
+                name: Some("ARMY OF BROOMS"),
+                text: Some("This character gets +2 {S} for each other character named Magic Broom you have in play."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Add(Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Magic Broom",
+                            mode: PrintedName,
+                        )),
+                        exclude: Some(Source),
+                    ))), Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Magic Broom",
+                            mode: PrintedName,
+                        )),
+                        exclude: Some(Source),
+                    )))),
+                ),
+            )),
         ],
     ),
 )

@@ -59,13 +59,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "anna-braving-the-storm",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 137",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "anna-true-hearted",
@@ -139,13 +137,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ariels-grotto-a-secret-place",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 169, 219",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state", "set_four_behavior::the_wall_border_fortress_protects_other_locations_while_exerted_character_is_here", "set_four_behavior::ursulas_garden_reduces_opposing_lore_while_exerted_character_is_here"],
         ),
         CoverageEntry(
             id: "atlantica-concert-hall",
@@ -209,13 +205,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "beast-wounded",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Damage],
+            status: Verified,
             reference: "SET4 103",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::characters_entering_play_with_damage_receive_their_printed_damage"],
         ),
         CoverageEntry(
             id: "belle-accomplished-mystic",
@@ -309,13 +303,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "chi-fu-imperial-advisor",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 177",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "chien-po-imperial-soldier",
@@ -539,13 +531,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "flounder-collectors-companion",
-            family: [
-                Support,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 144",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::named_character_payment_reductions_reduce_ink_while_condition_holds"],
         ),
         CoverageEntry(
             id: "flynn-rider-frenemy",
@@ -689,13 +679,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "hera-queen-of-the-gods",
-            family: [
-                Ward,
-            ],
-            status: Pending,
+            family: [KeywordGrant],
+            status: Verified,
             reference: "SET4 076",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::keyword_grant_statics_scope_to_named_and_classified_characters"],
         ),
         CoverageEntry(
             id: "hercules-beloved-hero",
@@ -831,10 +819,8 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "jetsam-ursulas-baby",
-            family: [
-                Challenger,
-            ],
-            status: Pending,
+            family: [KeywordGrant],
+            status: Encoded,
             reference: "SET4 046",
             interpretation: None,
             tests: [],
@@ -951,13 +937,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "luisa-madrigal-rock-of-the-family",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 184",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "lumiere-fiery-friend",
@@ -981,13 +965,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "magic-broom-brigade-commander",
-            family: [
-                Resist,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 186",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "magic-broom-illuminary-keeper",
@@ -1031,23 +1013,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "marshmallow-terrifying-snowman",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 051",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "max-loyal-sheepdog",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 014",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::named_character_payment_reductions_reduce_ink_while_condition_holds"],
         ),
         CoverageEntry(
             id: "medallion-weights",
@@ -1202,13 +1180,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "mulan-injured-soldier",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Damage],
+            status: Verified,
             reference: "SET4 116",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::characters_entering_play_with_damage_receive_their_printed_damage"],
         ),
         CoverageEntry(
             id: "mystical-rose",
@@ -1292,13 +1268,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "panic-immortal-sidekick",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 082",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::panic_immortal_sidekick_prevents_challenges_to_villains_while_exerted_with_pain"],
         ),
         CoverageEntry(
             id: "pascal-inquisitive-pet",
@@ -1372,14 +1346,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "peter-pan-shadow-finder",
-            family: [
-                Rush,
-                Evasive,
-            ],
-            status: Pending,
+            family: [KeywordGrant],
+            status: Verified,
             reference: "SET4 054",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::keyword_grant_statics_scope_to_named_and_classified_characters"],
         ),
         CoverageEntry(
             id: "philoctetes-no-nonsense-instructor",
@@ -1443,13 +1414,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "prince-eric-ursulas-groom",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [KeywordGrant],
+            status: Verified,
             reference: "SET4 022",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::conditional_self_keyword_grants_require_the_named_character"],
         ),
         CoverageEntry(
             id: "prince-phillip-gallant-defender",
@@ -1483,23 +1452,19 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "rajah-royal-protector",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 192",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::rajah_royal_protector_prevents_low_cost_challenges_with_an_empty_hand"],
         ),
         CoverageEntry(
             id: "rapunzel-appreciative-artist",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [KeywordGrant],
+            status: Verified,
             reference: "SET4 153",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::conditional_self_keyword_grants_require_the_named_character"],
         ),
         CoverageEntry(
             id: "raya-fierce-protector",
@@ -1624,13 +1589,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "sisu-emboldened-warrior",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 124",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "sisu-empowered-sibling",
@@ -1744,13 +1707,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "the-wall-border-fortress",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 203, 222",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state", "set_four_behavior::the_wall_border_fortress_protects_other_locations_while_exerted_character_is_here"],
         ),
         CoverageEntry(
             id: "thebes-the-big-olive",
@@ -1824,13 +1785,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "triton-champion-of-atlantica",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 158",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::static_conditional_stat_and_count_modifiers_track_state"],
         ),
         CoverageEntry(
             id: "triton-discerning-king",
@@ -1924,13 +1883,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ursula-sea-witch-queen",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Unclassified],
+            status: Verified,
             reference: "SET4 058, 208",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::ursula_sea_witch_queen_prevents_other_characters_from_singing"],
         ),
         CoverageEntry(
             id: "ursula-vanessa",
@@ -1944,13 +1901,11 @@ CoverageMatrix(
         ),
         CoverageEntry(
             id: "ursulas-garden-full-of-the-unfortunate",
-            family: [
-                Unclassified,
-            ],
-            status: Pending,
+            family: [Stats],
+            status: Verified,
             reference: "SET4 102",
             interpretation: None,
-            tests: [],
+            tests: ["set_four_behavior::ursulas_garden_reduces_opposing_lore_while_exerted_character_is_here"],
         ),
         CoverageEntry(
             id: "ursulas-lair-eye-of-the-storm",

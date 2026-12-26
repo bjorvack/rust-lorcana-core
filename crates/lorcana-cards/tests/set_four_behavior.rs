@@ -387,3 +387,363 @@ fn field_of_ice_grants_resist_to_played_characters_until_your_next_turn() {
     scenario.end_turn(P2);
     scenario.expect_keyword("played", KeywordKind::Resist, false);
 }
+
+/// Conditional and count-derived static statics recalculate from current
+/// state: a condition holds only while its predicate holds, and counts read
+/// the live board and hands (CR 6.4.2, CR 7.2).
+#[test]
+fn static_conditional_stat_and_count_modifiers_track_state() {
+    // Anna – Braving the Storm: +1 {L} while another Hero is in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario.card_in_play("anna", P1, "anna-braving-the-storm").begin_behavior();
+    scenario.expect_characteristic("anna", Characteristic::Lore, 1);
+    scenario.card_in_play("hero", P1, "li-shang-valorous-general");
+    scenario.expect_characteristic("anna", Characteristic::Lore, 2);
+
+    // Chi-Fu – Imperial Advisor: +2 {L} while undamaged.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("chi-fu", P1, "chi-fu-imperial-advisor")
+        .begin_behavior()
+        .expect_characteristic("chi-fu", Characteristic::Lore, 3);
+    scenario.arrange_object("chi-fu", ObjectArrangement::new().damage(1));
+    scenario.expect_characteristic("chi-fu", Characteristic::Lore, 1);
+
+    // Ariel's Grotto – A Secret Place: +2 {L} while you have 3+ items.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("grotto", P1, "ariels-grotto-a-secret-place")
+        .card_in_play("item1", P1, "field-of-ice")
+        .card_in_play("item2", P1, "field-of-ice")
+        .begin_behavior()
+        .expect_characteristic("grotto", Characteristic::Lore, 0);
+    scenario.card_in_play("item3", P1, "field-of-ice");
+    scenario.expect_characteristic("grotto", Characteristic::Lore, 2);
+
+    // Luisa Madrigal – Rock of the Family: +2 {S} while you have another
+    // character in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario.card_in_play("luisa", P1, "luisa-madrigal-rock-of-the-family").begin_behavior();
+    scenario.expect_characteristic("luisa", Characteristic::Strength, 2);
+    scenario.card_in_play("ally", P1, FILLER);
+    scenario.expect_characteristic("luisa", Characteristic::Strength, 4);
+
+    // Marshmallow – Terrifying Snowman: +1 {S} for each card in your hand.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("marshmallow", P1, "marshmallow-terrifying-snowman")
+        .card_in_hand("h1", P1, FILLER)
+        .card_in_hand("h2", P1, FILLER)
+        .begin_behavior()
+        .expect_characteristic("marshmallow", Characteristic::Strength, 2);
+
+    // Sisu – Emboldened Warrior: +1 {S} for each card in opponents' hands.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("sisu", P1, "sisu-emboldened-warrior")
+        .card_in_hand("e1", P2, FILLER)
+        .card_in_hand("e2", P2, FILLER)
+        .begin_behavior()
+        .expect_characteristic("sisu", Characteristic::Strength, 3);
+
+    // Magic Broom – Brigade Commander: +2 {S} for each other Magic Broom.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("commander", P1, "magic-broom-brigade-commander")
+        .card_in_play("broom", P1, "magic-broom-lively-sweeper")
+        .card_in_play("other", P1, FILLER)
+        .begin_behavior()
+        .expect_characteristic("commander", Characteristic::Strength, 4);
+
+    // Triton – Champion of Atlantica: opposing characters get -1 {S} for
+    // each location you have in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("triton", P1, "triton-champion-of-atlantica")
+        .card_in_play("loc1", P1, "ariels-grotto-a-secret-place")
+        .card_in_play("loc2", P1, "the-wall-border-fortress")
+        .card_in_play("opposing", P2, "hercules-beloved-hero")
+        .begin_behavior()
+        .expect_characteristic("opposing", Characteristic::Strength, 6 - 2);
+}
+
+fn place_at(scenario: &mut BehaviorScenario, character: &str, location: &str) {
+    let character = scenario.object(character);
+    let location = scenario.object(location);
+    scenario
+        .machine_mut()
+        .state_mut()
+        .set_character_location(character, location)
+        .expect("place the character at the location");
+}
+
+fn quoted_ink(scenario: &BehaviorScenario, label: &str) -> (u32, u32) {
+    let record = scenario
+        .machine()
+        .state()
+        .payments
+        .history
+        .iter()
+        .find(|record| record.source_instance == Some(scenario.card(label)))
+        .unwrap_or_else(|| panic!("payment record for {label}"));
+    (record.declared_ink, record.quoted_ink)
+}
+
+/// "Enters play with N damage" puts the damage counters on the character as
+/// its Play process resolves (CR 5.1, CR 8.8.1).
+#[test]
+fn characters_entering_play_with_damage_receive_their_printed_damage() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_hand("beast", P1, "beast-wounded")
+        .cards_in_inkwell(P1, FILLER, 3)
+        .active_player(P1)
+        .script([ChoiceScript::bag_from_source("beast")])
+        .begin_behavior()
+        .play_card("beast")
+        .expect_object_state("beast", true, true, 4);
+
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_hand("mulan", P1, "mulan-injured-soldier")
+        .cards_in_inkwell(P1, FILLER, 1)
+        .active_player(P1)
+        .script([ChoiceScript::bag_from_source("mulan")])
+        .begin_behavior()
+        .play_card("mulan")
+        .expect_object_state("mulan", true, true, 2);
+}
+
+/// Conditional 1-ink reductions apply while their named character is in
+/// play and disappear once the condition stops holding (CR 4.3.6).
+#[test]
+fn named_character_payment_reductions_reduce_ink_while_condition_holds() {
+    // Flounder – Collector's Companion costs 1 less with Ariel in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_hand("flounder", P1, "flounder-collectors-companion")
+        .cards_in_inkwell(P1, FILLER, 3)
+        .active_player(P1)
+        .begin_behavior()
+        .play_card("flounder");
+    assert_eq!(quoted_ink(&scenario, "flounder"), (3, 3));
+
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("ariel", P1, "ariel-singing-mermaid")
+        .card_in_hand("flounder", P1, "flounder-collectors-companion")
+        .cards_in_inkwell(P1, FILLER, 3)
+        .active_player(P1)
+        .begin_behavior()
+        .play_card("flounder");
+    assert_eq!(quoted_ink(&scenario, "flounder"), (3, 2));
+
+    // Max – Loyal Sheepdog costs 1 less with Prince Eric in play.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("eric", P1, "prince-eric-seafaring-prince")
+        .card_in_hand("max", P1, "max-loyal-sheepdog")
+        .cards_in_inkwell(P1, FILLER, 3)
+        .active_player(P1)
+        .begin_behavior()
+        .play_card("max");
+    assert_eq!(quoted_ink(&scenario, "max"), (3, 2));
+}
+
+/// Keyword-grant statics scope to the queried characters and switch off
+/// when their condition no longer holds (CR 6.2, CR 8.1.2).
+#[test]
+fn keyword_grant_statics_scope_to_named_and_classified_characters() {
+    // Hera grants Evasive to Hercules, not to everyone. (Her Ward grant to
+    // characters named Zeus awaits an encoded Zeus in this set's slice.)
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("hera", P1, "hera-queen-of-the-gods")
+        .card_in_play("hercules", P1, "hercules-beloved-hero")
+        .card_in_play("other", P1, FILLER)
+        .begin_behavior();
+    scenario
+        .expect_keyword("hercules", KeywordKind::Evasive, true)
+        .expect_keyword("other", KeywordKind::Ward, false)
+        .expect_keyword("other", KeywordKind::Evasive, false);
+
+    // Peter Pan – Shadow Finder grants Rush to other Evasive characters.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("pan", P1, "peter-pan-shadow-finder")
+        .card_in_play("pegasus", P1, "pegasus-flying-steed")
+        .card_in_play("other", P1, FILLER)
+        .begin_behavior();
+    scenario.expect_keyword("pegasus", KeywordKind::Rush, true).expect_keyword(
+        "other",
+        KeywordKind::Rush,
+        false,
+    );
+}
+
+/// Conditional keyword grants on Prince Eric – Ursula's Groom and Rapunzel –
+/// Appreciative Artist turn on only while the named character is in play.
+#[test]
+fn conditional_self_keyword_grants_require_the_named_character() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("eric", P1, "prince-eric-ursulas-groom")
+        .card_in_play("rapunzel", P1, "rapunzel-appreciative-artist")
+        .begin_behavior();
+    scenario
+        .expect_keyword("eric", KeywordKind::Bodyguard, false)
+        .expect_keyword("eric", KeywordKind::Resist, false)
+        .expect_keyword("rapunzel", KeywordKind::Ward, false);
+
+    scenario.card_in_play("ursula", P1, "ursula-vanessa");
+    scenario
+        .expect_keyword("eric", KeywordKind::Bodyguard, true)
+        .expect_keyword("eric", KeywordKind::Resist, true)
+        .expect_keyword("rapunzel", KeywordKind::Ward, false);
+    assert_eq!(
+        scenario.machine().state().resist_total(scenario.object("eric")).expect("resist total"),
+        2,
+        "Prince Eric gains Resist +2 while Ursula is in play"
+    );
+}
+
+/// Panic – Immortal Sidekick stops challenges to your Villain characters
+/// while Panic is exerted and Pain is in play (CR 4.6.4.3).
+#[test]
+fn panic_immortal_sidekick_prevents_challenges_to_villains_while_exerted_with_pain() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("panic", P1, "panic-immortal-sidekick")
+        .arrange_object("panic", ObjectArrangement::new().exerted().dry())
+        .card_in_play("pain", P1, "pain-immortal-sidekick")
+        .card_in_play("villain", P1, "hades-meticulous-plotter")
+        .arrange_object("villain", ObjectArrangement::new().exerted().dry())
+        .card_in_play("challenger", P2, "li-shang-valorous-general")
+        .arrange_object("challenger", ObjectArrangement::new().dry())
+        .active_player(P2)
+        .begin_behavior();
+    let rejection = scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("challenger"),
+        defender: scenario.object("villain"),
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
+        "Villain challenge prevention rejected the declaration, got {rejection:?}"
+    );
+    // Making Panic ready lifts the restriction.
+    scenario.arrange_object("panic", ObjectArrangement::new().ready());
+    scenario.challenge("challenger", "villain");
+    scenario.expect_object_state("villain", false, false, 3);
+}
+
+/// Rajah – Royal Protector keeps low-cost characters from challenging while
+/// you have no cards in hand (CR 4.6.4.3).
+#[test]
+fn rajah_royal_protector_prevents_low_cost_challenges_with_an_empty_hand() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("rajah", P1, "rajah-royal-protector")
+        .arrange_object("rajah", ObjectArrangement::new().exerted().dry())
+        .card_in_play("challenger", P2, "agustin-madrigal-clumsy-dad")
+        .arrange_object("challenger", ObjectArrangement::new().dry())
+        .active_player(P2)
+        .begin_behavior();
+    let rejection = scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("challenger"),
+        defender: scenario.object("rajah"),
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
+        "Rajah's cost restriction rejected the declaration, got {rejection:?}"
+    );
+    scenario.card_in_hand("card", P1, FILLER).challenge("challenger", "rajah");
+    scenario.expect_object_state("rajah", false, false, 2);
+}
+
+/// The Wall – Border Fortress protects your other locations from challenges
+/// while you have an exerted character here (CR 4.6.4.3, CR 4.6.8).
+#[test]
+fn the_wall_border_fortress_protects_other_locations_while_exerted_character_is_here() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("wall", P1, "the-wall-border-fortress")
+        .card_in_play("other-location", P1, "ariels-grotto-a-secret-place")
+        .card_in_play("guard", P1, "agustin-madrigal-clumsy-dad")
+        .arrange_object("guard", ObjectArrangement::new().exerted().dry())
+        .card_in_play("challenger", P2, "li-shang-valorous-general")
+        .arrange_object("challenger", ObjectArrangement::new().dry())
+        .active_player(P2)
+        .begin_behavior();
+    place_at(&mut scenario, "guard", "wall");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Challenge {
+        challenger: scenario.object("challenger"),
+        defender: scenario.object("other-location"),
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
+        "the location challenge prevention rejected the declaration, got {rejection:?}"
+    );
+    // The Wall itself is not protected.
+    scenario.challenge("challenger", "wall");
+    scenario.expect_object_state("wall", true, false, 3);
+}
+
+/// Ursula – Sea Witch Queen stops every other character from exerting to
+/// sing songs (CR 5.4.4.2, CR 6.2).
+#[test]
+fn ursula_sea_witch_queen_prevents_other_characters_from_singing() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("ursula", P1, "ursula-sea-witch-queen")
+        .arrange_object("ursula", ObjectArrangement::new().exerted().dry())
+        .card_in_play("singer", P1, "ariel-singing-mermaid")
+        .arrange_object("singer", ObjectArrangement::new().ready().dry())
+        .card_in_hand("song", P1, "seldom-all-they-seem")
+        .active_player(P1)
+        .begin_behavior();
+    let rejection = scenario.expect_command_rejected(TurnCommand::PlayCard {
+        card: scenario.card("song"),
+        option: Some(1),
+        shift_target: None,
+        enter_exerted: false,
+    });
+    assert!(
+        matches!(rejection.kind, RejectionKind::UnpayableCost { .. }),
+        "the singing prevention rejected the song, got {rejection:?}"
+    );
+
+    // Without Ursula in play the same ready singer can sing the song.
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("singer", P1, "ariel-singing-mermaid")
+        .arrange_object("singer", ObjectArrangement::new().ready().dry())
+        .card_in_hand("song", P1, "seldom-all-they-seem")
+        .active_player(P1)
+        .script([ChoiceScript::cards(&["singer"])])
+        .begin_behavior()
+        .play_card_with("song", Some(1), None);
+    scenario.expect_object_state("singer", false, false, 0).expect_in_zone(
+        "song",
+        Zone::Discard,
+        P1,
+    );
+}
+
+/// Ursula's Garden – Full of the Unfortunate drains opposing lore only
+/// while an exerted character of yours is at the location (CR 4.4.2, CR 5.6.6).
+#[test]
+fn ursulas_garden_reduces_opposing_lore_while_exerted_character_is_here() {
+    let mut scenario = BehaviorScenario::for_set(4);
+    scenario
+        .card_in_play("garden", P1, "ursulas-garden-full-of-the-unfortunate")
+        .card_in_play("other-location", P1, "ariels-grotto-a-secret-place")
+        .card_in_play("guard", P1, "agustin-madrigal-clumsy-dad")
+        .arrange_object("guard", ObjectArrangement::new().exerted().dry())
+        .card_in_play("opposing", P2, "hercules-beloved-hero")
+        .begin_behavior()
+        .expect_characteristic("opposing", Characteristic::Lore, 2);
+    place_at(&mut scenario, "guard", "garden");
+    scenario.expect_characteristic("opposing", Characteristic::Lore, 1);
+    place_at(&mut scenario, "guard", "other-location");
+    scenario.expect_characteristic("opposing", Characteristic::Lore, 2);
+}

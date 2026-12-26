@@ -49,11 +49,20 @@ CardFile(
                 ),
                 usage_policy: Unlimited,
             )),
-            Unencoded(
-                name: "YOU\'LL LISTEN TO ME!",
-                kind: Static,
-                text: "Other characters can\'t exert to sing songs.",
-            ),
+            Static(StaticAbility(
+                name: Some("YOU\'LL LISTEN TO ME!"),
+                text: Some("Other characters can\'t exert to sing songs."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Prevent(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    )),
+                    permission: SingSongs,
+                ),
+            )),
         ],
     ),
 )

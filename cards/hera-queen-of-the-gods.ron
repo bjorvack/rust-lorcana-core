@@ -26,16 +26,40 @@ CardFile(
             Ward,
         ],
         abilities: [
-            Unencoded(
-                name: "PROTECTIVE GODDESS",
-                kind: Static,
-                text: "Your characters named Zeus gain Ward.",
-            ),
-            Unencoded(
-                name: "YOU\'RE A TRUE HERO",
-                kind: Static,
-                text: "Your characters named Hercules gain Evasive. (Only characters with Evasive can challenge them.)",
-            ),
+            Static(StaticAbility(
+                name: Some("PROTECTIVE GODDESS"),
+                text: Some("Your characters named Zeus gain Ward."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Zeus",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    keyword: Ward,
+                ),
+            )),
+            Static(StaticAbility(
+                name: Some("YOU\'RE A TRUE HERO"),
+                text: Some("Your characters named Hercules gain Evasive. (Only characters with Evasive can challenge them.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Hercules",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    keyword: Evasive,
+                ),
+            )),
         ],
     ),
 )

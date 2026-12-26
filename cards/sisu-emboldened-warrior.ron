@@ -24,11 +24,21 @@ CardFile(
             "Dragon",
         ],
         abilities: [
-            Unencoded(
-                name: "SURGE OF POWER",
-                kind: Static,
-                text: "This character gets +1 {S} for each card in opponents\' hands.",
-            ),
+            Static(StaticAbility(
+                name: Some("SURGE OF POWER"),
+                text: Some("This character gets +1 {S} for each card in opponents\' hands."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Count(Query(CardQuery(
+                        zone: Hand,
+                        owner: Opponent,
+                        card_type: Any,
+                    ))),
+                ),
+            )),
         ],
     ),
 )

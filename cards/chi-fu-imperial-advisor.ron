@@ -22,11 +22,18 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "OVERLY CAUTIOUS",
-                kind: Static,
-                text: "While this character has no damage, he gets +2 {L}.",
-            ),
+            Static(StaticAbility(
+                name: Some("OVERLY CAUTIOUS"),
+                text: Some("While this character has no damage, he gets +2 {L}."),
+                condition: Some(Predicate(SourceState(Undamaged))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
         ],
     ),
 )

@@ -23,11 +23,18 @@ CardFile(
             "Princess",
         ],
         abilities: [
-            Unencoded(
-                name: "BATTLE WOUND",
-                kind: Static,
-                text: "This character enters play with 2 damage.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("BATTLE WOUND"),
+                text: Some("This character enters play with 2 damage."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: PutDamage(
+                    target: Referenced(Source),
+                    amount: Exactly(Fixed(2)),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

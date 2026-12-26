@@ -22,11 +22,34 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "REPORTING FOR DUTY",
-                kind: Static,
-                text: "While this character is exerted, if you have a character named Pain in play, your Villain characters can\'t be challenged.",
-            ),
+            Static(StaticAbility(
+                name: Some("REPORTING FOR DUTY"),
+                text: Some("While this character is exerted, if you have a character named Pain in play, your Villain characters can\'t be challenged."),
+                condition: Some(All([
+                    Predicate(SourceState(Exerted)),
+                    Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Pain",
+                            mode: PrintedName,
+                        )),
+                    ))),
+                ])),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventChallenge(
+                    challenger: AnyCharacter,
+                    protected: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Villain",
+                        ]),
+                    )),
+                ),
+            )),
         ],
     ),
 )

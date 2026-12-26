@@ -23,11 +23,24 @@ CardFile(
             "Princess",
         ],
         abilities: [
-            Unencoded(
-                name: "PERCEPTIVE PARTNER",
-                kind: Static,
-                text: "While you have a character named Pascal in play, this character gains Ward. (Opponents can\'t choose them except to challenge.)",
-            ),
+            Static(StaticAbility(
+                name: Some("PERCEPTIVE PARTNER"),
+                text: Some("While you have a character named Pascal in play, this character gains Ward. (Opponents can\'t choose them except to challenge.)"),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Pascal",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Source,
+                    keyword: Ward,
+                ),
+            )),
         ],
     ),
 )

@@ -25,11 +25,23 @@ CardFile(
             Challenger(2),
         ],
         abilities: [
-            Unencoded(
-                name: "OMINOUS PAIR",
-                kind: Static,
-                text: "Your characters named Flotsam gain Challenger +2.",
-            ),
+            Static(StaticAbility(
+                name: Some("OMINOUS PAIR"),
+                text: Some("Your characters named Flotsam gain Challenger +2."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Flotsam",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    keyword: Challenger(2),
+                ),
+            )),
         ],
     ),
 )

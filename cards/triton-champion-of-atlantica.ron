@@ -28,11 +28,21 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "IMPOSING PRESENCE",
-                kind: Static,
-                text: "Opposing characters get -1 {S} for each location you have in play.",
-            ),
+            Static(StaticAbility(
+                name: Some("IMPOSING PRESENCE"),
+                text: Some("Opposing characters get -1 {S} for each location you have in play."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(OpposingCharacter),
+                    characteristic: Strength,
+                    operation: Subtract,
+                    amount: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Location,
+                    ))),
+                ),
+            )),
         ],
     ),
 )

@@ -29,11 +29,27 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "UNDER VANESSA\'S SPELL",
-                kind: Static,
-                text: "While you have a character named Ursula in play, this character gains Bodyguard and gets +2 ⛉. (An opposing character who challenges one of your characters must choose one with Bodyguard if able.)",
-            ),
+            Static(StaticAbility(
+                name: Some("UNDER VANESSA\'S SPELL"),
+                text: Some("While you have a character named Ursula in play, this character gains Bodyguard and gets +2 ⛉. (An opposing character who challenges one of your characters must choose one with Bodyguard if able.)"),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Ursula",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeywords(
+                    target: Source,
+                    keywords: [
+                        Bodyguard,
+                        Resist(2),
+                    ],
+                ),
+            )),
         ],
     ),
 )

@@ -23,11 +23,26 @@ CardFile(
             "Queen",
         ],
         abilities: [
-            Unencoded(
-                name: "I WAS BORN READY",
-                kind: Static,
-                text: "If you have another Hero character in play, this character gets +1 {L}.",
-            ),
+            Static(StaticAbility(
+                name: Some("I WAS BORN READY"),
+                text: Some("If you have another Hero character in play, this character gets +1 {L}."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    classifications: Some([
+                        "Hero",
+                    ]),
+                    exclude: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Lore,
+                    operation: Add,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

@@ -23,11 +23,18 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "THAT HURTS!",
-                kind: Static,
-                text: "This character enters play with 4 damage.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("THAT HURTS!"),
+                text: Some("This character enters play with 4 damage."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: PutDamage(
+                    target: Referenced(Source),
+                    amount: Exactly(Fixed(4)),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

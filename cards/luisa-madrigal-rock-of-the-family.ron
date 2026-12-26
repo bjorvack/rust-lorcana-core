@@ -23,11 +23,23 @@ CardFile(
             "Madrigal",
         ],
         abilities: [
-            Unencoded(
-                name: "I\'M THE STRONG ONE",
-                kind: Static,
-                text: "While you have another character in play, this character gets +2 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("I\'M THE STRONG ONE"),
+                text: Some("While you have another character in play, this character gets +2 {S}."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    exclude: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
         ],
     ),
 )

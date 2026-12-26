@@ -19,11 +19,24 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "ABANDON HOPE",
-                kind: Static,
-                text: "While you have an exerted character here, opposing characters get -1 {L}.",
-            ),
+            Static(StaticAbility(
+                name: Some("ABANDON HOPE"),
+                text: Some("While you have an exerted character here, opposing characters get -1 {L}."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    state: Some(Exerted),
+                    at_location: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(OpposingCharacter),
+                    characteristic: Lore,
+                    operation: Subtract,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

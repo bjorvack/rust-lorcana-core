@@ -19,11 +19,27 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "PROTECT THE REALM",
-                kind: Static,
-                text: "While you have an exerted character here, your other locations can\'t be challenged.",
-            ),
+            Static(StaticAbility(
+                name: Some("PROTECT THE REALM"),
+                text: Some("While you have an exerted character here, your other locations can\'t be challenged."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    state: Some(Exerted),
+                    at_location: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PreventChallenge(
+                    challenger: AnyCharacter,
+                    protected: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Location,
+                        exclude: Some(Source),
+                    )),
+                ),
+            )),
         ],
     ),
 )

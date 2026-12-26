@@ -22,11 +22,17 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "BEHEMOTH",
-                kind: Static,
-                text: "This character gets +1 {S} for each card in your hand.",
-            ),
+            Static(StaticAbility(
+                name: Some("BEHEMOTH"),
+                text: Some("This character gets +1 {S} for each card in your hand."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Count(Query(YourHand)),
+                ),
+            )),
         ],
     ),
 )

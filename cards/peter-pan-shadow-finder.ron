@@ -26,11 +26,21 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "FLY, OF COURSE!",
-                kind: Static,
-                text: "Your other characters with Evasive gain Rush.",
-            ),
+            Static(StaticAbility(
+                name: Some("FLY, OF COURSE!"),
+                text: Some("Your other characters with Evasive gain Rush."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        keyword: Some(Evasive),
+                        exclude: Some(Source),
+                    )),
+                    keyword: Rush,
+                ),
+            )),
         ],
     ),
 )
