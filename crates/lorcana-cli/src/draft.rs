@@ -884,6 +884,7 @@ fn strength_qualifier(text: &str) -> Option<(StatFilter, &str)> {
         ModifierCharacteristic::Lore => Characteristic::Lore,
         ModifierCharacteristic::CanQuest
         | ModifierCharacteristic::CanChallenge
+        | ModifierCharacteristic::CanTakeChallengeDamage
         | ModifierCharacteristic::CanReady => return None,
     };
     let rest = symbol[symbol_len..].trim_start();

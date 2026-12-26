@@ -252,6 +252,9 @@ impl Resolver {
             ModifierCharacteristic::CanChallenge => {
                 Some(crate::expression::ability::Permission::Challenge)
             }
+            ModifierCharacteristic::CanTakeChallengeDamage => {
+                Some(crate::expression::ability::Permission::ChallengeDamage)
+            }
             ModifierCharacteristic::CanReady => Some(crate::expression::ability::Permission::Ready),
             ModifierCharacteristic::Strength
             | ModifierCharacteristic::Willpower
@@ -300,6 +303,7 @@ impl Resolver {
             ModifierCharacteristic::Lore => Characteristic::Lore,
             ModifierCharacteristic::CanQuest
             | ModifierCharacteristic::CanChallenge
+            | ModifierCharacteristic::CanTakeChallengeDamage
             | ModifierCharacteristic::CanReady => unreachable!("rule modifiers returned above"),
         };
         let operation = match operation {
@@ -634,6 +638,16 @@ impl Resolver {
         let mut removed_total: u32 = 0;
         let mut damaged_objects = Vec::new();
         for object in objects {
+            // CR 5.2.4: RemoveDamage prevention skips objects that cannot
+            // have their damage removed (covers RemoveDamage + MoveDamage
+            // from-side). Check prevention before get_mut to avoid borrowing
+            // conflicts.
+            if state
+                .prevention_applies(*object, crate::expression::ability::Permission::RemoveDamage)
+                .expect("prevention applies evaluates reliably")
+            {
+                continue;
+            }
             let Some(game_object) = state.objects.get_mut(object) else { continue };
             let removed = game_object.damage.min(limit);
             game_object.damage -= removed;

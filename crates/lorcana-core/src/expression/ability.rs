@@ -253,6 +253,15 @@ pub enum Permission {
     /// distinct from questing because the Singer keyword frames it as the
     /// character's own capability (CR 8.11.1).
     SingSongs,
+    /// Choosing a card for an ability or effect (CR 8.15.1); prevents
+    /// opponents from selecting your items/cards as choices.
+    Choose,
+    /// Removing damage from a character (CR 5.2.4); prevents damage
+    /// removal from targets.
+    RemoveDamage,
+    /// Taking challenge damage (CR 4.6.6.1); prevents characters from
+    /// taking challenge damage this turn.
+    ChallengeDamage,
 }
 
 /// A normally-illegal action a generated permission effect makes legal.

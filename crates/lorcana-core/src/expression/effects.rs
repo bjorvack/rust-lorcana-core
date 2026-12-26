@@ -72,6 +72,8 @@ pub enum ModifierCharacteristic {
     CanQuest,
     /// Permission to challenge.
     CanChallenge,
+    /// Permission to take challenge damage.
+    CanTakeChallengeDamage,
     /// Permission to ready during readiness phases.
     CanReady,
 }

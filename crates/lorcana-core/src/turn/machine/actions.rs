@@ -1383,6 +1383,19 @@ impl TurnMachine {
             if dealt == 0 {
                 continue;
             }
+            // CR 1.2.2: ChallengeDamage prevention supersedes permission.
+            // If the victim has ChallengeDamage prevention, skip dealing
+            // damage entirely (no mark, no event).
+            if self
+                .state
+                .prevention_applies(
+                    victim,
+                    crate::expression::ability::Permission::ChallengeDamage,
+                )
+                .expect("prevention applies evaluates reliably")
+            {
+                continue;
+            }
             let facts = crate::state::ProposedEventFacts {
                 kind: EventKind::DamageDealt,
                 victims: vec![victim],

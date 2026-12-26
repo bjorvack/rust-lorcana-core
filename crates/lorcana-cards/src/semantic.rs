@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use lorcana_core::expression::ability::{PaymentReductionTarget, StaticModifier, StaticTarget};
+use lorcana_core::expression::ability::{Permission, PaymentReductionTarget, StaticModifier, StaticTarget};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
@@ -1107,6 +1107,7 @@ impl KindContext {
             ModifierCharacteristic::Strength
             | ModifierCharacteristic::CanQuest
             | ModifierCharacteristic::CanChallenge
+            | ModifierCharacteristic::CanTakeChallengeDamage
             | ModifierCharacteristic::CanReady => self.is_character(),
             ModifierCharacteristic::Willpower | ModifierCharacteristic::Lore => {
                 matches!(self, Self::Character | Self::Location)
@@ -1576,14 +1577,14 @@ fn check_static_modifier(
                     | ModifierCharacteristic::CanReady
             ),
         ),
-        // Every keyword is character-shaped; granting one to a non-character
-        // kind never carries rules meaning. Questing, singing, and the
-        // challenge-ready grant are character actions, so preventing or
-        // granting them is character-only as well; a granted ability is
-        // exercised through character activation. Singing is a character
-        // action, so a singing-cost modification is character-shaped too.
-        StaticModifier::Prevent { target, .. }
-        | StaticModifier::GrantAbility { target, .. }
+        // Choose (aurora-lore-guardian PRESERVER) targets items; preventing
+        // item choice is not character-only. RemoveDamage and
+        // ChallengeDamage target characters and are character-only.
+        StaticModifier::Prevent { permission, target } => {
+            let character_only = !matches!(permission, Permission::Choose);
+            (target, character_only)
+        }
+        StaticModifier::GrantAbility { target, .. }
         | StaticModifier::GrantPermission { target, .. }
         | StaticModifier::SingingCost { target, .. } => (target, true),
         StaticModifier::GrantKeyword { target, keyword } => {
@@ -3931,6 +3932,43 @@ mod tests {
                 vec![DiagnosticCode::CharacterOnlyOperation]
             );
         }
+    }
+
+    #[test]
+    fn can_take_challenge_damage_statics_are_character_shaped() {
+        let challenge_damage = || {
+            StaticModifier::Prevent {
+                target: StaticTarget::Source,
+                permission: Permission::ChallengeDamage,
+            }
+        };
+
+        // A character carries the static clean.
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("SHAPE".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: challenge_damage(),
+        }))];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        // On an item, it is rejected as character-only.
+        let mut definition = item();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("MISPLACED".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: challenge_damage(),
+        }))];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::CharacterOnlyOperation]
+        );
     }
 
     #[test]
