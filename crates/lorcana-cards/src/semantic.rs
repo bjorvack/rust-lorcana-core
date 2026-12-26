@@ -13,7 +13,8 @@ use std::path::Path;
 use lorcana_core::expression::ability::{PaymentReductionTarget, StaticModifier, StaticTarget};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
-    BindingId, CardQuery, CardSelection, Duration, KindFilter, NameMatchMode, PlayerRef, Zone,
+    BindingId, CardQuery, CardSelection, Duration, EventQuery, KindFilter, NameMatchMode,
+    PlayerRef, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
@@ -721,12 +722,22 @@ fn read_value(path: &Path, value: &ValueExpr, scope: &Scope, diagnostics: &mut V
             read_value(path, then_value, scope, diagnostics);
             read_value(path, else_value, scope, diagnostics);
         }
+        ValueExpr::MaxStatInQuery { query, .. } | ValueExpr::MaxPlayerCount { query } => {
+            read_query(path, query, scope, diagnostics);
+        }
+        ValueExpr::PrintedCost(reference) => {
+            read_reference(path, reference, scope, diagnostics);
+        }
         // The proposed amount reads the replacement pipeline's scope, not
-        // any binding or reference; the rest carry no references at all.
-        ValueExpr::Fixed(_)
-        | ValueExpr::EventCount(_)
-        | ValueExpr::EventExists(_)
-        | ValueExpr::ProposedEventAmount => {}
+        // any binding or reference; the triggering-event amount reads the
+        // event log through the scope; the rest carry no references.
+        ValueExpr::EventCount(query) | ValueExpr::EventExists(query) => {
+            if let EventQuery::CountEvents { except: Some(reference), .. } = query {
+                read_reference(path, reference, scope, diagnostics);
+            }
+        }
+        ValueExpr::Fixed(_) | ValueExpr::ProposedEventAmount | ValueExpr::TriggeringEventAmount => {
+        }
         ValueExpr::ActualOutcome { effect, .. } => {
             if effect.get() >= scope.steps_available {
                 diagnostics.push(Diagnostic::at_file(
@@ -937,7 +948,8 @@ fn read_condition_inner(
             read_condition_inner(path, inner, scope, allow_proposed_event, diagnostics);
         }
         ConditionExpr::Predicate(predicate) => match predicate {
-            lorcana_core::expression::values::Predicate::CardExists(query) => {
+            lorcana_core::expression::values::Predicate::CardExists(query)
+            | lorcana_core::expression::values::Predicate::TriggeredCard { query } => {
                 read_query(path, query, scope, diagnostics);
             }
             lorcana_core::expression::values::Predicate::ValueComparison {
@@ -969,6 +981,10 @@ fn read_condition_inner(
                     ));
                 }
                 read_query(path, other, scope, diagnostics);
+            }
+            lorcana_core::expression::values::Predicate::CardNameEquals { of, name } => {
+                read_reference(path, of, scope, diagnostics);
+                check_resolved(path, name, scope, diagnostics);
             }
             lorcana_core::expression::values::Predicate::EventMatches(_)
             | lorcana_core::expression::values::Predicate::ControllerIsActive
@@ -1849,6 +1865,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -1975,6 +1992,7 @@ mod tests {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
             operation: ModifierOperation::Add,
             duration: Duration::ThisTurn,
+            unless: None,
         }];
         let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &stat_action);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
@@ -1986,6 +2004,7 @@ mod tests {
             amount: ValueTiming::Current(Box::new(ValueExpr::Fixed(0))),
             operation: ModifierOperation::Set,
             duration: Duration::ThisTurn,
+            unless: None,
         }];
         let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &permission_item);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
@@ -2153,6 +2172,7 @@ mod tests {
                             zone: Zone::Play,
                             owner: PlayerRef::Any,
                             card_type: KindFilter::Character,
+                            not_card_type: None,
                             classifications: None,
                             name: None,
                             inks: None,
@@ -2270,6 +2290,7 @@ mod tests {
                     zone: Zone::Hand,
                     owner: PlayerRef::You,
                     card_type: lorcana_core::expression::values::KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -2681,6 +2702,7 @@ mod tests {
                         zone: Zone::Play,
                         owner: PlayerRef::Opponent,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -2771,6 +2793,7 @@ mod tests {
                 zone,
                 owner: PlayerRef::You,
                 card_type: kind,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -2870,6 +2893,7 @@ mod tests {
                     zone: Zone::Hand,
                     owner: PlayerRef::You,
                     card_type: KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -3062,6 +3086,7 @@ mod tests {
                     zone: Zone::Hand,
                     owner: PlayerRef::You,
                     card_type: KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -3322,6 +3347,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::You,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -3435,6 +3461,7 @@ mod tests {
                     zone: Zone::Play,
                     owner: PlayerRef::You,
                     card_type: KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -3474,6 +3501,7 @@ mod tests {
                         zone: Zone::Play,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -3494,6 +3522,7 @@ mod tests {
                         zone: Zone::Play,
                         owner: PlayerRef::Opponent,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -3536,6 +3565,7 @@ mod tests {
                     zone: Zone::Play,
                     owner: PlayerRef::Opponent,
                     card_type: KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -3652,6 +3682,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -3811,6 +3842,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: class
                 .map(|value| vec![Classification::from_unchecked(value.to_owned())]),
             name: None,
@@ -3846,7 +3878,11 @@ mod tests {
             modifier: StaticModifier::GrantKeyword {
                 target: StaticTarget::AnyOf(vec![
                     play_character_query(Some("Prince")),
-                    CardQuery { card_type: KindFilter::Item, ..play_character_query(None) },
+                    CardQuery {
+                        card_type: KindFilter::Item,
+                        not_card_type: None,
+                        ..play_character_query(None)
+                    },
                 ]),
                 keyword: Keyword::Resist(1),
             },

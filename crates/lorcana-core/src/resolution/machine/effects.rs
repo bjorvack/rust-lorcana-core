@@ -10,8 +10,8 @@ use crate::expression::effects::{
 };
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
-    BindingId, Characteristic, Duration, EffectStepId, EventKind, PaymentPurpose, PlayerRef,
-    Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
+    BindingId, Characteristic, ConditionExpr, Duration, EffectStepId, EventKind, PaymentPurpose,
+    PlayerRef, Quantity, ReferenceExpr, SelectionVisibility, ValueExpr, Zone,
 };
 use crate::resolution::error::ResolutionError;
 use crate::resolution::step::{DamageDelivery, EffectCursor, ResolutionStep, SelectionAction};
@@ -243,6 +243,7 @@ impl Resolver {
         amount: &ValueTiming,
         operation: crate::expression::effects::ModifierOperation,
         duration: &Duration,
+        unless: Option<&ConditionExpr>,
         context: &EffectContext,
         state: &mut GameState,
     ) -> Result<(), ResolutionError> {
@@ -283,9 +284,15 @@ impl Resolver {
                     duration.clone(),
                     context.generation_event,
                     context.controller,
+                    unless.cloned(),
                 )?;
             }
             return Ok(());
+        }
+        if unless.is_some() {
+            return Err(ResolutionError::Unsupported(
+                "an escape condition only applies to rule preventions",
+            ));
         }
         let characteristic = match characteristic {
             ModifierCharacteristic::Strength => Characteristic::Strength,
@@ -499,13 +506,17 @@ impl Resolver {
                 Self::top_cards_of(objects, state).into_iter().collect();
             // An explicit damage source is the event's provenance; absent
             // one, the effect's own source is responsible for the damage.
-            Self::record_event_parts(
+            // The recorded amount is the pre-Resist dealt amount (CR 1.9):
+            // Resist reduces the counters placed, not the deal that the
+            // event reports.
+            Self::record_event_parts_with_amount(
                 state,
                 EventKind::DamageDealt,
                 source.or(context.source),
                 context,
                 affected_cards,
                 &[],
+                Some(amount),
             )?;
         }
         Ok(total)

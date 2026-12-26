@@ -562,7 +562,15 @@ fn the_reckless_probe_applies_the_full_challenge_legality() {
         machine.state_mut().exert_object(defender).expect("exert defender");
         machine
             .state_mut()
-            .add_rule_modifier(reckless, Permission::Challenge, None, Duration::ThisTurn, None, p1)
+            .add_rule_modifier(
+                reckless,
+                Permission::Challenge,
+                None,
+                Duration::ThisTurn,
+                None,
+                p1,
+                None,
+            )
             .expect("prevent challenge");
         machine
             .submit(TurnCommand::EndTurn { player: p1 })

@@ -137,6 +137,17 @@ impl GameState {
         controller: PlayerId,
         watermark: (u32, u32),
     ) -> Result<bool, GameStateError> {
+        // Exclusion references resolve through an evaluation scope, which
+        // duration bookkeeping does not carry; a query that needs one here
+        // fails loudly instead of silently counting excluded events.
+        if matches!(
+            query,
+            crate::expression::values::EventQuery::CountEvents { except: Some(_), .. }
+        ) {
+            return Err(GameStateError::UnsupportedValue(
+                "event query exclusions are not supported in duration positions",
+            ));
+        }
         for event in &self.events.log {
             if (event.turn_number, event.sequence) <= watermark {
                 continue;

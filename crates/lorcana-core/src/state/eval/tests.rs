@@ -281,6 +281,7 @@ mod query_tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -741,6 +742,7 @@ mod query_tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 classifications: None,
                 name: Some(NameFilter { name: name.to_owned(), mode: NameMatchMode::PrintedName }),
                 inks: None,
@@ -1510,6 +1512,7 @@ mod state_primitive_tests {
                         zone: Zone::Play,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -1658,6 +1661,7 @@ mod state_primitive_tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -1810,6 +1814,7 @@ mod player_value_and_state_filter_tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -1934,6 +1939,7 @@ mod location_relation_tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -2057,7 +2063,11 @@ mod location_relation_tests {
     #[test]
     fn kind_filter_location_matches_locations_only() {
         let (state, _visitor, _haven, _visitor_card, haven_card) = arranged();
-        let query = CardQuery { card_type: KindFilter::Location, ..character_query(None) };
+        let query = CardQuery {
+            card_type: KindFilter::Location,
+            not_card_type: None,
+            ..character_query(None)
+        };
         let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
         let matched = state.matching_cards(&query, &scope).expect("match");
         assert_eq!(matched, vec![haven_card], "only the location matches a location query");

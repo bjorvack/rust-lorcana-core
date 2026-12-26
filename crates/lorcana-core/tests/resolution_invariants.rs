@@ -215,6 +215,7 @@ fn identical_resolutions_replay_identically() {
                         zone: Zone::Hand,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Any,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,

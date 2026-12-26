@@ -1161,7 +1161,10 @@ impl TurnMachine {
             .objects
             .get(&attacker)
             .map_or_else(|| state.players.active(), |object| object.controller);
-        state.record_event(
+        // The event carries the pre-Resist dealt amount (CR 1.9) so a
+        // "the same amount of damage" trigger reads the deal, not the
+        // post-Resist counters placed.
+        state.record_event_with_amount(
             EventKind::DamageDealt,
             Some(attacker),
             EventCause::Command,
@@ -1173,6 +1176,7 @@ impl TurnMachine {
             None,
             None,
             None,
+            Some(dealt),
         )?;
         Ok(())
     }

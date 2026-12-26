@@ -158,7 +158,8 @@ impl Resolver {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context)
             .with_iterated(context.iterated_player)
-            .with_proposed_event(context.proposed_event.as_ref());
+            .with_proposed_event(context.proposed_event.as_ref())
+            .with_triggering_event(context.generation_event);
         Ok(state.evaluate_value_with(expr, &scope)?)
     }
 
@@ -171,7 +172,8 @@ impl Resolver {
         let scope = EvalScope::state_only(context.source, context.source, context.controller)
             .with_resolution(&self.context)
             .with_iterated(context.iterated_player)
-            .with_proposed_event(context.proposed_event.as_ref());
+            .with_proposed_event(context.proposed_event.as_ref())
+            .with_triggering_event(context.generation_event);
         Ok(state.evaluate_condition_with(condition, &scope)?)
     }
 
@@ -243,12 +245,36 @@ impl Resolver {
         affected_cards: Vec<CardInstanceId>,
         players: &[PlayerId],
     ) -> Result<(), ResolutionError> {
+        Self::record_event_parts_with_amount(
+            state,
+            kind,
+            source,
+            context,
+            affected_cards,
+            players,
+            None,
+        )
+    }
+
+    /// Records an event carrying a damage amount (CR 1.9), for the damage
+    /// seams whose pre-Resist amount a "the same amount of damage" trigger
+    /// must read back.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn record_event_parts_with_amount(
+        state: &mut GameState,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        context: &EffectContext,
+        affected_cards: Vec<CardInstanceId>,
+        players: &[PlayerId],
+        amount: Option<u32>,
+    ) -> Result<(), ResolutionError> {
         let controller = context.iterated_player.unwrap_or(context.controller);
         let generated_effect = match context.usage_key {
             Some(crate::state::UsageKey::Effect(effect)) => Some(effect),
             _ => None,
         };
-        state.record_event(
+        state.record_event_with_amount(
             kind,
             source,
             EventCause::Ability,
@@ -260,6 +286,7 @@ impl Resolver {
             None,
             generated_effect,
             None,
+            amount,
         )?;
         Ok(())
     }

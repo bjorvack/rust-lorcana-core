@@ -761,7 +761,14 @@ impl Resolver {
                 cursor.push_per_player_frame(scope, phased, per_player_bind);
                 Ok(ClauseFlow::Pushed)
             }
-            EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration } => {
+            EffectExpr::ApplyModifier {
+                target,
+                characteristic,
+                amount,
+                operation,
+                duration,
+                unless,
+            } => {
                 if let ObjectRef::Select(selection) = target {
                     return self.inline_selection_step(
                         &selection,
@@ -771,6 +778,7 @@ impl Resolver {
                             amount,
                             operation,
                             duration,
+                            unless,
                         },
                         cursor,
                         state,
@@ -783,6 +791,7 @@ impl Resolver {
                     &amount,
                     operation,
                     &duration,
+                    unless.as_ref(),
                     context,
                     state,
                 )?;

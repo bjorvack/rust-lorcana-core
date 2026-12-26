@@ -274,17 +274,21 @@ fn inline_single_selection(steps: Vec<EffectExpr>) -> Vec<EffectExpr> {
         |target: &ObjectRef| matches!(target, ObjectRef::Binding(name) if name == bind);
     let referenced_target = |target: &ObjectTarget| matches!(target, ObjectTarget::Referenced(reference) if referenced(reference));
     let inlined = match second {
-        EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration }
-            if referenced(target) =>
-        {
-            Some(EffectExpr::ApplyModifier {
-                target: ObjectRef::Select(selection.clone()),
-                characteristic: *characteristic,
-                amount: amount.clone(),
-                operation: *operation,
-                duration: duration.clone(),
-            })
-        }
+        EffectExpr::ApplyModifier {
+            target,
+            characteristic,
+            amount,
+            operation,
+            duration,
+            unless,
+        } if referenced(target) => Some(EffectExpr::ApplyModifier {
+            target: ObjectRef::Select(selection.clone()),
+            characteristic: *characteristic,
+            amount: amount.clone(),
+            operation: *operation,
+            duration: duration.clone(),
+            unless: unless.clone(),
+        }),
         EffectExpr::DealDamage { target, amount, source, bind } if referenced_target(target) => {
             Some(EffectExpr::DealDamage {
                 target: ObjectTarget::Select(selection.clone()),
@@ -415,6 +419,7 @@ fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(amount))),
             operation,
             duration: duration_for(clause),
+            unless: None,
         }]);
     }
     let (keyword, remainder) = keyword_at_with_rest(&after_verb)?;
@@ -512,6 +517,7 @@ fn iterated_hand_discard(count: u32) -> EffectExpr {
                     zone: Zone::Hand,
                     owner: PlayerRef::Iterated,
                     card_type: KindFilter::Any,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -544,6 +550,7 @@ fn controller_hand_discard(count: u32) -> EffectExpr {
                 zone: Zone::Hand,
                 owner: PlayerRef::You,
                 card_type: KindFilter::Any,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -579,6 +586,7 @@ fn object_clauses(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr
                 amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(amount))),
                 operation,
                 duration: duration_for(clause),
+                unless: None,
             },
         ]);
     }
@@ -773,6 +781,7 @@ fn descriptor_query(words: ObjectWords, owner: PlayerRef) -> Option<CardQuery> {
         zone: Zone::Play,
         owner,
         card_type: kind,
+        not_card_type: None,
         classifications: if words.classifications.is_empty() {
             None
         } else {
@@ -1151,6 +1160,7 @@ pub(crate) fn all_your_characters_query() -> CardQuery {
         zone: Zone::Play,
         owner: PlayerRef::You,
         card_type: KindFilter::Character,
+        not_card_type: None,
         classifications: None,
         name: None,
         inks: None,
@@ -1627,6 +1637,7 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
                 zone: Zone::Discard,
                 owner: PlayerRef::You,
                 card_type,
+                not_card_type: None,
                 classifications: None,
                 name,
                 inks: None,
@@ -1935,6 +1946,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: kind,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -1957,6 +1969,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -2193,6 +2206,7 @@ mod tests {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(3))),
             operation: ModifierOperation::Add,
             duration: Duration::ThisTurn,
+            unless: None,
         };
         assert_eq!(effect, &expected);
     }

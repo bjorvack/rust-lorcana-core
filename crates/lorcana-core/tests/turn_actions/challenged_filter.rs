@@ -35,6 +35,7 @@ fn last_stand_action() -> CardDefinition {
                         zone: Zone::Play,
                         owner: PlayerRef::Any,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,

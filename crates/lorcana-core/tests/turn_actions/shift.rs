@@ -72,6 +72,7 @@ fn a_card_that_changes_zones_during_its_own_play_completes_from_the_new_zone() {
                     zone: Zone::Hand,
                     owner: PlayerRef::You,
                     card_type: KindFilter::Any,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,

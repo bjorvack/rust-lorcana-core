@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::expression::ability::Permission;
-use crate::expression::values::{Characteristic, Duration, ValueExpr};
+use crate::expression::values::{Characteristic, ConditionExpr, Duration, ValueExpr};
 
 use super::id::{EffectInstanceId, EventId, ModifierId, ObjectInstanceId, PlayerId};
 /// How a modifier combines with the current characteristic value.
@@ -104,6 +104,11 @@ pub struct RuleModifier {
     pub generation_turn: u32,
     /// The event sequence position when the modifier was created.
     pub generation_sequence: u32,
+    /// An escape condition that lifts the prevention: while it holds for
+    /// the prevented object, the permission is not denied ("can't ready
+    /// unless at a location", CR 1.2.2). Evaluated state-only with the
+    /// prevented object as both source and target.
+    pub unless: Option<ConditionExpr>,
 }
 
 /// One generated permission on an in-play object: a normally-illegal

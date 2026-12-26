@@ -501,6 +501,41 @@ impl GameState {
         effect: Option<EffectInstanceId>,
         payment: Option<PaymentProvenance>,
     ) -> Result<EventId, GameStateError> {
+        self.record_event_with_amount(
+            kind,
+            source,
+            cause,
+            controller,
+            affected_cards,
+            affected_players,
+            origin,
+            destination,
+            ability,
+            effect,
+            payment,
+            None,
+        )
+    }
+
+    /// Records an event carrying a damage amount (CR 1.9): the amount a
+    /// [`EventKind::DamageDealt`] event applied before Resist, so a
+    /// "the same amount of damage" trigger can read it back.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn record_event_with_amount(
+        &mut self,
+        kind: EventKind,
+        source: Option<ObjectInstanceId>,
+        cause: EventCause,
+        controller: PlayerId,
+        affected_cards: Vec<CardInstanceId>,
+        affected_players: Vec<PlayerId>,
+        origin: Option<ZoneLocation>,
+        destination: Option<ZoneLocation>,
+        ability: Option<AbilityId>,
+        effect: Option<EffectInstanceId>,
+        payment: Option<PaymentProvenance>,
+        amount: Option<u32>,
+    ) -> Result<EventId, GameStateError> {
         self.record_event_parts(
             kind,
             source,
@@ -517,6 +552,7 @@ impl GameState {
             None,
             Vec::new(),
             None,
+            amount,
         )
     }
 
@@ -550,6 +586,7 @@ impl GameState {
             play_option,
             Vec::new(),
             None,
+            None,
         )
     }
 
@@ -580,6 +617,7 @@ impl GameState {
             challenge,
             None,
             subject_keywords,
+            None,
             None,
         )
     }
@@ -613,6 +651,7 @@ impl GameState {
             None,
             Vec::new(),
             Some(location),
+            None,
         )
     }
 
@@ -634,6 +673,7 @@ impl GameState {
         play_option: Option<PlayOptionKind>,
         subject_keywords: Vec<KeywordKind>,
         location: Option<ObjectInstanceId>,
+        amount: Option<u32>,
     ) -> Result<EventId, GameStateError> {
         let id = self.next_event_id()?;
         self.events.sequence += 1;
@@ -654,6 +694,7 @@ impl GameState {
             challenge,
             subject_keywords,
             location,
+            amount,
             turn_number: self.turn.number,
             sequence: self.events.sequence,
         };

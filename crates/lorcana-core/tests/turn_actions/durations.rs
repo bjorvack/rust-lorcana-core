@@ -68,7 +68,15 @@ fn a_generated_challenge_prevention_is_checked_at_challenge_declaration() {
     machine.state_mut().exert_object(defender).expect("exert defender");
     machine
         .state_mut()
-        .add_rule_modifier(prevented, Permission::Challenge, None, Duration::ThisTurn, None, p1)
+        .add_rule_modifier(
+            prevented,
+            Permission::Challenge,
+            None,
+            Duration::ThisTurn,
+            None,
+            p1,
+            None,
+        )
         .expect("add challenge prevention");
 
     let rejected =
@@ -100,6 +108,7 @@ fn a_generated_ready_prevention_skips_only_the_configured_ready_step() {
             Duration::DuringNextTurnOfTargetController,
             None,
             p1,
+            None,
         )
         .expect("add ready prevention");
 
@@ -309,6 +318,7 @@ fn dopey_always_playful() -> CardDefinition {
                 amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
                 operation: ModifierOperation::Add,
                 duration: Duration::UntilStartOfNextTurn(PlayerRef::You),
+                unless: None,
             },
             usage_policy: UsagePolicy::Unlimited,
         }))],

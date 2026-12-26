@@ -273,6 +273,12 @@ pub enum EffectExpr {
         operation: ModifierOperation,
         /// When the modifier ends.
         duration: Duration,
+        /// For rule preventions, an escape condition that lifts the
+        /// prevention while it holds for the prevented object ("can't
+        /// ready unless at a location"). Rejected on characteristic
+        /// modifiers, which carry no prevention.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unless: Option<ConditionExpr>,
     },
     /// Grant a complete named ability to the referenced objects.
     GrantAbility {

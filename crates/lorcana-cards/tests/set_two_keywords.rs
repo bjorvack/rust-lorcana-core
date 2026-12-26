@@ -129,6 +129,7 @@ fn choose_query(owner: PlayerRef, kind: KindFilter) -> CardQuery {
         zone: Zone::Play,
         owner,
         card_type: kind,
+        not_card_type: None,
         classifications: None,
         name: None,
         inks: None,

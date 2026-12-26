@@ -206,6 +206,7 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                         // is every character in play, any controller.
                         owner: PlayerRef::Any,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -234,6 +235,7 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                 })),
                 operation: ModifierOperation::Add,
                 duration: Duration::ThisTurn,
+                unless: None,
             },
         ])),
         bind_outcome: None,

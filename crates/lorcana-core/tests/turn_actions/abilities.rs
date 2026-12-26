@@ -156,6 +156,7 @@ fn an_ability_trigger_waits_for_the_action_barrier() {
                             zone: Zone::Hand,
                             owner: PlayerRef::You,
                             card_type: KindFilter::Any,
+                            not_card_type: None,
                             classifications: None,
                             name: None,
                             inks: None,

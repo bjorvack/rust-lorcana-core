@@ -778,6 +778,8 @@ mod tests {
                 ))),
                 operation: ModifierOperation::Add,
                 duration: Duration::ThisTurn,
+
+                unless: None,
             },
         ]);
         let mut resolver = Resolver::for_effect(effect, context_for(object));
@@ -991,6 +993,7 @@ mod tests {
                                 zone: Zone::Hand,
                                 owner: PlayerRef::You,
                                 card_type: KindFilter::Any,
+                                not_card_type: None,
                                 classifications: None,
                                 name: None,
                                 inks: None,
@@ -1101,6 +1104,7 @@ mod tests {
                         zone: Zone::Hand,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Any,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -1181,6 +1185,7 @@ mod tests {
                         zone: Zone::Hand,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Any,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -1323,6 +1328,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -1402,6 +1408,7 @@ mod tests {
                         zone: Zone::Play,
                         owner: PlayerRef::You,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -1705,6 +1712,7 @@ mod tests {
             zone: Zone::Play,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -1771,6 +1779,8 @@ mod tests {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
             operation: ModifierOperation::Add,
             duration: Duration::ThisTurn,
+
+            unless: None,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         resolver.run(&mut state).expect("applies without a subset choice");
@@ -1978,6 +1988,8 @@ mod tests {
                     amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
                     operation: ModifierOperation::Add,
                     duration: Duration::ThisTurn,
+
+                    unless: None,
                 },
                 _ => EffectExpr::Banish {
                     target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
@@ -2001,6 +2013,8 @@ mod tests {
             amount: ValueTiming::Current(Box::new(ValueExpr::Fixed(0))),
             operation: ModifierOperation::Set,
             duration: Duration::ThisTurn,
+
+            unless: None,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
@@ -2022,6 +2036,7 @@ mod tests {
                 &ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
                 ModifierOperation::Add,
                 &Duration::ThisTurn,
+                None,
                 &context_for(object),
                 &mut state,
             )
@@ -2032,6 +2047,7 @@ mod tests {
             &ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
             ModifierOperation::Set,
             &Duration::ThisTurn,
+            None,
             &context_for(object),
             &mut state,
         );
@@ -2128,6 +2144,8 @@ mod tests {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
             operation: ModifierOperation::Set,
             duration: Duration::ThisTurn,
+
+            unless: None,
         };
         let effect = EffectExpr::Sequence(vec![
             prevention(ModifierCharacteristic::CanQuest),
@@ -2152,6 +2170,8 @@ mod tests {
                 amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
                 operation,
                 duration: Duration::ThisTurn,
+
+                unless: None,
             };
             let mut resolver = Resolver::for_effect(effect, context_for(object));
             assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
@@ -2162,6 +2182,8 @@ mod tests {
             amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
             operation: ModifierOperation::Set,
             duration: Duration::ThisTurn,
+
+            unless: None,
         };
         let mut resolver = Resolver::for_effect(granting, context_for(object));
         assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
@@ -2175,6 +2197,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 keyword: None,
                 classifications: None,
                 name: None,
@@ -2195,6 +2218,8 @@ mod tests {
             amount: ValueTiming::Current(Box::new(count_in_play())),
             operation: ModifierOperation::Add,
             duration: Duration::ThisTurn,
+
+            unless: None,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         resolver.run(&mut state).expect("resolves");
@@ -2327,6 +2352,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 keyword: None,
                 classifications: None,
                 name: None,
@@ -2517,6 +2543,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -2551,6 +2578,7 @@ mod tests {
                 zone: Zone::Hand,
                 owner: PlayerRef::You,
                 card_type: KindFilter::Any,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,
@@ -3067,6 +3095,7 @@ mod choice_validation_tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -3087,6 +3116,7 @@ mod choice_validation_tests {
             zone: Zone::Hand,
             owner: PlayerRef::You,
             card_type: KindFilter::Any,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -4550,6 +4580,7 @@ mod trigger_and_bag_tests {
                 kind: EventKind::TurnAdvanced,
                 owner: PlayerRef::Any,
                 this_turn: false,
+                except: None,
             })),
             carry_bindings: Vec::new(),
         };
@@ -4896,6 +4927,7 @@ mod trigger_and_bag_tests {
                             zone: Zone::Hand,
                             owner: PlayerRef::You,
                             card_type: KindFilter::Any,
+                            not_card_type: None,
                             classifications: None,
                             name: Some(NameFilter {
                                 name: "test bear".to_owned(),
@@ -5340,6 +5372,7 @@ mod trigger_and_bag_tests {
                         zone: Zone::Hand,
                         owner: owner.clone(),
                         card_type: KindFilter::Any,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -5747,6 +5780,7 @@ mod trigger_and_bag_tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -6216,6 +6250,7 @@ mod trigger_and_bag_tests {
                         zone: Zone::Play,
                         owner: PlayerRef::Any,
                         card_type: KindFilter::Item,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,
@@ -6590,6 +6625,7 @@ mod trigger_and_bag_tests {
                     zone: Zone::Play,
                     owner: PlayerRef::You,
                     card_type: KindFilter::Character,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,
@@ -7142,6 +7178,7 @@ mod duration_and_replacement_tests {
             zone: Zone::Play,
             owner: PlayerRef::You,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,

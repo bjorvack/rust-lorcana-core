@@ -476,7 +476,14 @@ fn expand_inline_target(
         _ => None,
     };
     match effect {
-        EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration } => {
+        EffectExpr::ApplyModifier {
+            target,
+            characteristic,
+            amount,
+            operation,
+            duration,
+            unless,
+        } => {
             if let Some(selection) = inline_selection(&target) {
                 let name = next_binding(counter);
                 return vec![
@@ -487,10 +494,18 @@ fn expand_inline_target(
                         amount,
                         operation,
                         duration,
+                        unless,
                     },
                 ];
             }
-            vec![EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration }]
+            vec![EffectExpr::ApplyModifier {
+                target,
+                characteristic,
+                amount,
+                operation,
+                duration,
+                unless,
+            }]
         }
         EffectExpr::DealDamage { target, amount, source, bind } => {
             if let ObjectTarget::Select(selection) = &target {
@@ -602,15 +617,21 @@ fn rewrite_shallow(effect: EffectExpr, renames: &BTreeMap<String, String>) -> Ef
         other => other.clone(),
     };
     match effect {
-        EffectExpr::ApplyModifier { target, characteristic, amount, operation, duration } => {
-            EffectExpr::ApplyModifier {
-                target: rename_reference(&target),
-                characteristic,
-                amount,
-                operation,
-                duration,
-            }
-        }
+        EffectExpr::ApplyModifier {
+            target,
+            characteristic,
+            amount,
+            operation,
+            duration,
+            unless,
+        } => EffectExpr::ApplyModifier {
+            target: rename_reference(&target),
+            characteristic,
+            amount,
+            operation,
+            duration,
+            unless,
+        },
         EffectExpr::DealDamage { target, amount, source, bind } => EffectExpr::DealDamage {
             target: rename_object_target(&target, renames),
             amount,

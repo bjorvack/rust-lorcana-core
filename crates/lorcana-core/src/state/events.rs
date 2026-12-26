@@ -95,6 +95,11 @@ pub struct EventRecord {
     /// The destination location for [`EventKind::CharacterMovedToLocation`]
     /// (CR 4.7.4); `None` for every other event kind.
     pub location: Option<ObjectInstanceId>,
+    /// The amount a damage event applied, in damage counters (CR 1.9).
+    /// Recorded by the challenge-damage and effect-damage seams so a
+    /// "deal the same amount of damage" trigger can read it (CR 4.6.6);
+    /// `None` for every other event kind.
+    pub amount: Option<u32>,
     /// The turn number when the event happened.
     pub turn_number: u32,
     /// The sequence number within the turn.

@@ -127,6 +127,7 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
                     zone: Zone::Hand,
                     owner: PlayerRef::Any,
                     card_type: KindFilter::Any,
+                    not_card_type: None,
                     classifications: None,
                     name: None,
                     inks: None,

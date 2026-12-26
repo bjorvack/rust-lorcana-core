@@ -361,6 +361,9 @@ pub enum SelectionAction {
         operation: crate::expression::effects::ModifierOperation,
         /// How long the modifier lasts.
         duration: crate::expression::values::Duration,
+        /// The escape condition that lifts a rule prevention, when the
+        /// modifier is a rule prevention.
+        unless: Option<crate::expression::values::ConditionExpr>,
     },
     /// Grant a keyword to the answered objects.
     GrantKeyword {

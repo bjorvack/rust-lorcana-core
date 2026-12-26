@@ -340,6 +340,7 @@ mod tests {
                 zone,
                 owner: PlayerRef::You,
                 card_type: KindFilter::Any,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,

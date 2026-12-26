@@ -380,6 +380,7 @@ fn an_any_of_static_boosts_every_matching_classification_and_none_of_the_others(
         zone: Zone::Play,
         owner: PlayerRef::You,
         card_type: KindFilter::Character,
+        not_card_type: None,
         classifications: Some(vec![Classification::from_unchecked(class.to_owned())]),
         name: None,
         inks: None,

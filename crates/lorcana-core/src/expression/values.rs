@@ -446,6 +446,14 @@ pub enum EventKind {
     /// A character moved to a location (CR 4.7.4); `location` in the event
     /// record identifies the destination.
     CharacterMovedToLocation,
+    /// A card was chosen by an ability's selection, such as the character
+    /// a Support ability adds its strength to (CR 8.13.1). The event's
+    /// `ability` provenance names the choosing ability and its affected
+    /// cards are the chosen cards.
+    CardChosen,
+    /// A character sang a song: the song was played through its Sing
+    /// option (CR 5.4.4) and the exerted singer is the event's source.
+    CharacterSangSong,
 }
 
 /// The kind of resource used for a payment.
@@ -502,6 +510,12 @@ pub enum EventQuery {
         owner: PlayerRef,
         /// Whether to restrict to the current turn.
         this_turn: bool,
+        /// Cards whose own events do not count: "if no OTHER character has
+        /// quested this turn" excludes the source card's own events. The
+        /// reference resolves through the evaluation scope; only value
+        /// positions support it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        except: Option<Box<ReferenceExpr>>,
     },
     /// Whether a payment of the given kind was used for the given purpose.
     WasPaymentUsed {
@@ -557,6 +571,42 @@ pub enum ValueExpr {
         /// Whose damage.
         of: Box<ReferenceExpr>,
     },
+    /// The highest effective value of one characteristic among the cards
+    /// matching a query, or zero when nothing matches. Encodes the
+    /// comparative wordings whose ceiling is "each opposing character"
+    /// ("more {S} than each opposing character"): compare the source's own
+    /// stat against this maximum to require a strict lead over every
+    /// candidate.
+    MaxStatInQuery {
+        /// Which characteristic to compare.
+        characteristic: Characteristic,
+        /// The cards whose highest stat is read; the query must scan the
+        /// play zone.
+        query: Box<CardQuery>,
+    },
+    /// The largest number of cards matching a query held by any single
+    /// player the reference scopes to, or zero when no player is scoped.
+    /// Encodes "more … than each opponent" comparisons: the query's owner
+    /// must be [`PlayerRef::Opponent`], resolved per opponent of the
+    /// evaluating controller, and the maximum across those players is the
+    /// value.
+    MaxPlayerCount {
+        /// The cards counted per player; the query scans one zone and its
+        /// `owner` must be [`PlayerRef::Opponent`].
+        query: Box<CardQuery>,
+    },
+    /// The printed ink cost of the card a reference resolves to, read from
+    /// its definition. Unlike a payment quote this never reflects
+    /// modifiers: legality and "costs 3 or less" wordings read printed
+    /// cost (CR 1.5.4, CR 4.3.5). The reference must resolve to exactly
+    /// one card.
+    PrintedCost(Box<ReferenceExpr>),
+    /// The amount the triggering damage event applied, in damage counters
+    /// (CR 1.9). Encodes "deal the same amount of damage" wordings whose
+    /// ceiling is known only from the event that triggered the ability.
+    /// Only valid while resolving work created by a damage event; anything
+    /// else fails loudly instead of reading a stale amount.
+    TriggeringEventAmount,
     /// A previously bound value.
     BoundValue(BindingId),
     /// What an earlier effect step actually achieved, read through a metric.
@@ -664,6 +714,27 @@ pub enum Predicate {
     /// "while at a location" / "at this location" on a character source
     /// (CR 4.7, CR 5.6.6).
     SourceAtLocation(AtLocationFilter),
+    /// The card that caused the triggering event matches a state filter,
+    /// encoding wordings such as "if the challenging character has 6 {S}
+    /// or more" or "if they're a Hero character". The query's zone and
+    /// owner are ignored; its characteristic, classification, name,
+    /// keyword, and location filters read the triggering card as it is
+    /// when the condition is evaluated. Only valid while resolving work
+    /// created by a triggering event; anything else fails loudly.
+    TriggeredCard {
+        /// The filters the triggering card must satisfy.
+        query: Box<CardQuery>,
+    },
+    /// The card a reference resolves to carries the printed name bound to
+    /// a named choice, encoding "if it's the named card" wordings. The
+    /// binding must hold a name chosen by a name selection; the reference
+    /// must resolve to exactly one card.
+    CardNameEquals {
+        /// The card whose printed name is compared.
+        of: Box<ReferenceExpr>,
+        /// The binding holding the named card's name.
+        name: BindingId,
+    },
 }
 
 /// Boolean composition of predicates. An empty [`ConditionExpr::All`] is
@@ -696,6 +767,11 @@ pub struct CardQuery {
     pub owner: PlayerRef,
     /// Which kinds to match.
     pub card_type: KindFilter,
+    /// A kind the card must NOT have, encoding "a non-character card"
+    /// wordings. Applied after [`CardQuery::card_type`], so a query with
+    /// both filters narrows further; `None` excludes nothing. Serialized
+    /// through the manual query form, which skips it when `None`.
+    pub not_card_type: Option<KindFilter>,
     /// Required classifications, all of which must match.
     pub classifications: Option<Vec<Classification>>,
     /// A name filter with its matching mode.
@@ -780,6 +856,7 @@ impl CardQuery {
             zone,
             owner,
             card_type,
+            not_card_type: None,
             keyword: None,
             classifications: None,
             name: None,
@@ -815,6 +892,8 @@ enum ExplicitQueryForm<'a> {
         zone: &'a Zone,
         owner: &'a PlayerRef,
         card_type: &'a KindFilter,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        not_card_type: Option<&'a KindFilter>,
         #[serde(skip_serializing_if = "Option::is_none")]
         classifications: Option<&'a Vec<Classification>>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -858,6 +937,7 @@ impl Serialize for CardQuery {
             zone: &self.zone,
             owner: &self.owner,
             card_type: &self.card_type,
+            not_card_type: self.not_card_type.as_ref(),
             classifications: self.classifications.as_ref(),
             name: self.name.as_ref(),
             inks: self.inks.as_ref(),
@@ -903,6 +983,7 @@ struct ExplicitQueryFields {
     zone: Option<Zone>,
     owner: Option<PlayerRef>,
     card_type: Option<KindFilter>,
+    not_card_type: Option<KindFilter>,
     classifications: Option<Vec<Classification>>,
     name: Option<NameFilter>,
     inks: Option<InkSet>,
@@ -934,6 +1015,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
             "zone",
             "owner",
             "card_type",
+            "not_card_type",
             "classifications",
             "name",
             "inks",
@@ -952,6 +1034,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
                 "zone" => self.0.zone = Some(map.next_value()?),
                 "owner" => self.0.owner = Some(map.next_value()?),
                 "card_type" => self.0.card_type = Some(map.next_value()?),
+                "not_card_type" => self.0.not_card_type = Some(map.next_value()?),
                 "classifications" => self.0.classifications = map.next_value()?,
                 "name" => self.0.name = map.next_value()?,
                 "inks" => self.0.inks = map.next_value()?,
@@ -982,6 +1065,7 @@ fn explicit_query_from_fields(fields: ExplicitQueryFields) -> Result<CardQuery, 
         zone,
         owner,
         card_type,
+        not_card_type: fields.not_card_type,
         classifications: fields.classifications,
         name: fields.name,
         inks: fields.inks,
@@ -1036,6 +1120,7 @@ impl<'de> Deserialize<'de> for CardQuery {
                     "zone",
                     "owner",
                     "card_type",
+                    "not_card_type",
                     "classifications",
                     "name",
                     "inks",
@@ -1755,6 +1840,7 @@ mod tests {
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
                 card_type: KindFilter::Character,
+                not_card_type: None,
                 classifications: None,
                 name: None,
                 inks: None,

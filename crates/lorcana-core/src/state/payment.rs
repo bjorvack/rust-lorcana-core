@@ -472,6 +472,7 @@ mod tests {
             zone,
             owner: PlayerRef::You,
             card_type: kind,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,

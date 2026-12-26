@@ -421,6 +421,7 @@ impl Resolver {
                         amount,
                         operation,
                         duration,
+                        unless,
                     }) => {
                         let context = continuation.top_context();
                         let objects = Self::objects_of_cards(&cards, state);
@@ -430,6 +431,7 @@ impl Resolver {
                             amount,
                             *operation,
                             duration,
+                            unless.as_ref(),
                             &context,
                             state,
                         )?;
@@ -622,18 +624,8 @@ impl Resolver {
                 let _context = cursor.top_context();
                 Self::banish_selected_objects(&cards, state)?;
             }
-            SelectionAction::ApplyModifier { characteristic, amount, operation, duration } => {
-                let context = cursor.top_context();
-                let objects = Self::objects_of_cards(&cards, state);
-                self.apply_modifier_to_objects(
-                    objects,
-                    characteristic,
-                    &amount,
-                    operation,
-                    &duration,
-                    &context,
-                    state,
-                )?;
+            action @ SelectionAction::ApplyModifier { .. } => {
+                self.run_apply_modifier_selection(&cards, action, cursor, state)?;
             }
             SelectionAction::GrantKeyword { keyword, duration } => {
                 let context = cursor.top_context();
@@ -699,6 +691,35 @@ impl Resolver {
             }
         }
         Ok(None)
+    }
+
+    /// Applies the modifier a resolved selection's action carries, keeping
+    /// [`apply_immediate_selection_action`](Self::apply_immediate_selection_action)
+    /// within the line budget.
+    fn run_apply_modifier_selection(
+        &mut self,
+        cards: &[CardInstanceId],
+        action: SelectionAction,
+        cursor: &mut EffectCursor,
+        state: &mut GameState,
+    ) -> Result<(), ResolutionError> {
+        let SelectionAction::ApplyModifier { characteristic, amount, operation, duration, unless } =
+            action
+        else {
+            return Err(ResolutionError::Unsupported("apply-modifier selection action expected"));
+        };
+        let context = cursor.top_context();
+        let objects = Self::objects_of_cards(cards, state);
+        self.apply_modifier_to_objects(
+            objects,
+            characteristic,
+            &amount,
+            operation,
+            &duration,
+            unless.as_ref(),
+            &context,
+            state,
+        )
     }
 
     /// Enumerates a selection's candidates and yields the choice step that

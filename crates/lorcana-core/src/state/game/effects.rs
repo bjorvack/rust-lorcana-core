@@ -19,6 +19,7 @@ use crate::state::modifier::{
 use super::{
     GameState, GameStateError, GeneratedEffect, ReplacementEffect, ReplacementOrigin, TurnPhase,
 };
+use crate::state::EvalScope;
 
 impl GameState {
     /// Rebuilds printed replacements when an object's top card changes. Only
@@ -245,12 +246,8 @@ impl GameState {
                 i32::try_from(
                     self.evaluate_value_with(
                         &amount,
-                        &crate::state::eval::EvalScope::state_only(
-                            source_object,
-                            Some(target),
-                            controller,
-                        )
-                        .with_excluded(&[id]),
+                        &EvalScope::state_only(source_object, Some(target), controller)
+                            .with_excluded(&[id]),
                     )?,
                 )
                 .map_err(|_| GameStateError::IntegerOverflow)?,
@@ -282,7 +279,8 @@ impl GameState {
     ///
     /// Rule modifiers are target-captured at resolution and carry no amount:
     /// while one is active, the action is prevented regardless of effects or
-    /// rules that would otherwise permit it (CR 1.2.2).
+    /// rules that would otherwise permit it (CR 1.2.2). An optional escape
+    /// condition lifts the prevention while it holds for the target.
     ///
     /// # Errors
     ///
@@ -290,6 +288,7 @@ impl GameState {
     /// play, [`GameStateError::UnsupportedValue`] for consumption-tracked
     /// durations, [`GameStateError::UnknownEvent`] when `generation_event`
     /// is absent, or [`GameStateError::Id`] when identifiers are exhausted.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_rule_modifier(
         &mut self,
         target: ObjectInstanceId,
@@ -298,6 +297,7 @@ impl GameState {
         duration: Duration,
         generation_event: Option<EventId>,
         controller: PlayerId,
+        unless: Option<ConditionExpr>,
     ) -> Result<ModifierId, GameStateError> {
         if !self.objects.contains_key(&target) {
             return Err(GameStateError::UnknownObject(target));
@@ -325,6 +325,7 @@ impl GameState {
                 controller,
                 generation_turn: self.turn.number,
                 generation_sequence: self.events.sequence,
+                unless,
             },
         );
         Ok(id)
@@ -346,6 +347,20 @@ impl GameState {
                 && modifier.permission == permission
                 && self.is_rule_modifier_active(modifier)?
             {
+                // An escape condition lifts the prevention while it holds
+                // for the prevented object ("can't ready unless at a
+                // location"). It evaluates state-only, from the creating
+                // effect's perspective, against the prevented object.
+                if let Some(unless) = &modifier.unless {
+                    let controller = self
+                        .objects
+                        .get(&object)
+                        .map_or(modifier.controller, |object| object.controller);
+                    let scope = EvalScope::state_only(Some(object), Some(object), controller);
+                    if self.evaluate_condition_with(unless, &scope)? {
+                        continue;
+                    }
+                }
                 return Ok(true);
             }
         }

@@ -28,6 +28,7 @@ fn yours_query() -> CardQuery {
         zone: Zone::Play,
         owner: PlayerRef::You,
         card_type: KindFilter::Character,
+        not_card_type: None,
         classifications: None,
         name: None,
         inks: None,

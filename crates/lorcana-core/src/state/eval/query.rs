@@ -1,6 +1,6 @@
 //! Value, condition, predicate, and card-query evaluation.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::values::{
     BindingId, CardQuery, Characteristic, ConditionExpr, CountSource, EventKind, KindFilter,
@@ -119,6 +119,86 @@ impl GameState {
                 let r = self.evaluate_value_with(right, scope)?;
                 Ok(l.min(r))
             }
+            ValueExpr::MaxStatInQuery { characteristic, query } => {
+                // The ceiling of "more {S} than each opposing character":
+                // the highest effective stat among the query's cards. A
+                // match that is not in play has no effective stat to read;
+                // the query's zone filter normally keeps those out, and a
+                // stray non-play match contributes nothing rather than
+                // failing the comparison.
+                let mut max = 0i64;
+                for card in self.matching_cards(query, scope)? {
+                    let Some(object) = self.object_for_instance(card) else { continue };
+                    let value = self.raw_characteristic_with(
+                        object,
+                        *characteristic,
+                        scope.excluded,
+                        scope.depth + 1,
+                    )?;
+                    max = max.max(value);
+                }
+                Ok(max)
+            }
+            ValueExpr::MaxPlayerCount { query } => {
+                // "More ... than each opponent": the largest number of
+                // cards any single opponent holds among the query's
+                // matches. The query must be scoped to an opponent; the
+                // per-player split reads each match's owner.
+                if query.owner != PlayerRef::Opponent {
+                    return Err(GameStateError::UnsupportedValue(
+                        "max-player-count queries must be scoped to an opponent",
+                    ));
+                }
+                let mut per_player: BTreeMap<PlayerId, i64> = BTreeMap::new();
+                for card in self.matching_cards(query, scope)? {
+                    let Some(instance) = self.instances.get(&card) else { continue };
+                    *per_player.entry(instance.owner).or_insert(0) += 1;
+                }
+                Ok(per_player.values().copied().max().unwrap_or(0))
+            }
+            ValueExpr::PrintedCost(reference) => {
+                // Legality and "costs 3 or less" wordings read the printed
+                // cost (CR 1.5.4, CR 4.3.5), never a modified one: the
+                // reference resolves to exactly one card and the read comes
+                // from its definition.
+                let mut cards = self.reference_cards(reference, scope)?.into_iter();
+                let Some(card) = cards.next() else {
+                    return Err(GameStateError::UnsupportedValue(
+                        "printed-cost reference must resolve to exactly one card",
+                    ));
+                };
+                if cards.next().is_some() {
+                    return Err(GameStateError::UnsupportedValue(
+                        "printed-cost reference must resolve to exactly one card",
+                    ));
+                }
+                let instance =
+                    self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+                let definition =
+                    self.definitions.get(&instance.definition_id).ok_or_else(|| {
+                        GameStateError::UnknownDefinition(instance.definition_id.clone())
+                    })?;
+                Ok(i64::from(definition.cost))
+            }
+            ValueExpr::TriggeringEventAmount => {
+                // "Deal the same amount of damage": the amount the
+                // triggering damage event applied, recorded pre-Resist by
+                // the damage seams (CR 1.9). Only work created by a
+                // triggering event carries one; anything else fails loudly
+                // instead of reading a stale number.
+                let event_id = scope.triggering_event.ok_or(GameStateError::UnsupportedValue(
+                    "triggering-event amount without a triggering event",
+                ))?;
+                let event = self
+                    .events
+                    .log
+                    .iter()
+                    .find(|event| event.id == event_id)
+                    .ok_or(GameStateError::UnknownEvent(event_id))?;
+                event.amount.map(i64::from).ok_or(GameStateError::UnsupportedValue(
+                    "triggering event carries no damage amount",
+                ))
+            }
             ValueExpr::Conditional { condition, then_value, else_value } => {
                 if self.evaluate_condition_with(condition, scope)? {
                     self.evaluate_value_with(then_value, scope)
@@ -127,9 +207,9 @@ impl GameState {
                 }
             }
             ValueExpr::Count(source) => self.count_source(source, scope),
-            ValueExpr::EventCount(query) => self.count_events(query, scope.controller),
+            ValueExpr::EventCount(query) => self.count_events(query, scope),
             ValueExpr::EventExists(query) => {
-                self.count_events(query, scope.controller).map(|count| i64::from(count > 0))
+                self.count_events(query, scope).map(|count| i64::from(count > 0))
             }
             ValueExpr::BoundValue(name) => {
                 let context = scope.resolution_ctx()?;
@@ -331,7 +411,7 @@ impl GameState {
                 Ok(op.holds(l, r))
             }
             Predicate::CardExists(query) => Ok(self.count_query(query, scope)? > 0),
-            Predicate::EventMatches(query) => self.event_matches(query, scope.controller),
+            Predicate::EventMatches(query) => self.event_matches(query, scope),
             Predicate::ControllerIsActive => Ok(self.players.active() == scope.controller),
             Predicate::PlayedVia(filter) => {
                 // The source's own play: a card is played once per object
@@ -409,6 +489,8 @@ impl GameState {
                 ))?;
                 self.at_location_matches(source, filter, scope)
             }
+            Predicate::TriggeredCard { query } => self.triggered_card_matches(query, scope),
+            Predicate::CardNameEquals { of, name } => self.card_name_equals(of, name, scope),
             Predicate::InChallenge(role) => {
                 // The turn machine records the window from the challenge's
                 // declaration to its end step (CR 4.6.4-4.6.7); the source
@@ -686,6 +768,12 @@ impl GameState {
             return Ok(false);
         }
 
+        if let Some(excluded) = query.not_card_type {
+            if self.kind_matches(&instance.definition_id, excluded) {
+                return Ok(false);
+            }
+        }
+
         if let Some(required) = &query.classifications {
             let has_all = required
                 .iter()
@@ -910,7 +998,7 @@ impl GameState {
     /// reference gone vacuously excludes nothing. Characteristic reads
     /// (`Stat`) still fail loudly — a number for a gone object is not
     /// answerable.
-    fn reference_cards(
+    pub(super) fn reference_cards(
         &self,
         reference: &ReferenceExpr,
         scope: &EvalScope<'_>,
@@ -940,6 +1028,71 @@ impl GameState {
                 Err(GameStateError::UnsupportedValue("reference not supported by the state engine"))
             }
         }
+    }
+
+    /// "If the challenging character has 6 {S} or more": the filters read
+    /// the card that caused the triggering event. Zone and owner are
+    /// ignored; the card is read as it is at evaluation time, so a card
+    /// that has left play fails loudly instead of answering from a stale
+    /// copy.
+    fn triggered_card_matches(
+        &self,
+        query: &CardQuery,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        let event_id = scope.triggering_event.ok_or(GameStateError::UnsupportedValue(
+            "triggered-card predicate without a triggering event",
+        ))?;
+        let event = self
+            .events
+            .log
+            .iter()
+            .find(|event| event.id == event_id)
+            .ok_or(GameStateError::UnknownEvent(event_id))?;
+        let source = event
+            .source
+            .ok_or(GameStateError::UnsupportedValue("triggering event has no source card"))?;
+        let object = self.objects.get(&source).ok_or(GameStateError::UnknownObject(source))?;
+        let top = object
+            .stack
+            .top()
+            .ok_or(GameStateError::UnsupportedValue("triggering card has no card face to read"))?;
+        let mut filters = query.clone();
+        filters.zone = Zone::Play;
+        filters.owner = PlayerRef::Any;
+        self.card_matches_query(top.instance_id, Some(source), &filters, scope)
+    }
+
+    /// "If it's the named card": the name bound by a name selection equals
+    /// the printed name of the card the reference resolves to. Dual names
+    /// match on any name.
+    fn card_name_equals(
+        &self,
+        of: &ReferenceExpr,
+        name: &BindingId,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        let context = scope.resolution_ctx()?;
+        let bound = context.name_binding(name).ok_or(GameStateError::UnsupportedValue(
+            "card-name comparison requires a bound chosen name",
+        ))?;
+        let mut cards = self.reference_cards(of, scope)?.into_iter();
+        let Some(card) = cards.next() else {
+            return Err(GameStateError::UnsupportedValue(
+                "card-name comparison requires exactly one card",
+            ));
+        };
+        if cards.next().is_some() {
+            return Err(GameStateError::UnsupportedValue(
+                "card-name comparison requires exactly one card",
+            ));
+        }
+        let instance = self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+        let definition = self
+            .definitions
+            .get(&instance.definition_id)
+            .ok_or_else(|| GameStateError::UnknownDefinition(instance.definition_id.clone()))?;
+        Ok(definition.name.any_names().any(|candidate| candidate == bound))
     }
 
     /// The printed characteristic of the single card a named payment bound.
@@ -1109,6 +1262,7 @@ mod tests {
             zone,
             owner: PlayerRef::Any,
             card_type: KindFilter::Character,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,

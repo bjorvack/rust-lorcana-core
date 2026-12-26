@@ -1328,6 +1328,7 @@ mod tests {
             zone,
             owner,
             card_type,
+            not_card_type: None,
             classifications: None,
             name: None,
             inks: None,
@@ -2523,6 +2524,7 @@ mod tests {
             challenge: None,
             subject_keywords: Vec::new(),
             location: None,
+            amount: None,
             turn_number: 1,
             sequence: 1,
         });
@@ -2549,6 +2551,7 @@ mod tests {
             challenge: None,
             subject_keywords: Vec::new(),
             location: None,
+            amount: None,
             turn_number: 1,
             sequence: 2,
         });
@@ -2861,6 +2864,7 @@ mod tests {
                 Duration::ThisTurn,
                 Some(EventId::new(999)),
                 PlayerId::new(1),
+                None,
             ),
             Err(GameStateError::UnknownEvent(_))
         ));
@@ -2931,17 +2935,32 @@ mod tests {
         };
         let kind = EventKind::LoreGained;
         assert_eq!(
-            counts(EventQuery::CountEvents { kind, owner: PlayerRef::You, this_turn: false }),
+            counts(EventQuery::CountEvents {
+                kind,
+                owner: PlayerRef::You,
+                this_turn: false,
+                except: None
+            }),
             1,
             "your events count from your perspective"
         );
         assert_eq!(
-            counts(EventQuery::CountEvents { kind, owner: PlayerRef::Opponent, this_turn: false }),
+            counts(EventQuery::CountEvents {
+                kind,
+                owner: PlayerRef::Opponent,
+                this_turn: false,
+                except: None
+            }),
             0,
             "the opponent's events do not count"
         );
         assert_eq!(
-            counts(EventQuery::CountEvents { kind, owner: PlayerRef::Any, this_turn: true }),
+            counts(EventQuery::CountEvents {
+                kind,
+                owner: PlayerRef::Any,
+                this_turn: true,
+                except: None
+            }),
             1,
             "this-turn scoping keeps a current-turn event"
         );
@@ -2951,7 +2970,8 @@ mod tests {
             counts(EventQuery::CountEvents {
                 kind: EventKind::DamageDealt,
                 owner: PlayerRef::Any,
-                this_turn: false
+                this_turn: false,
+                except: None
             }),
             0
         );
@@ -2963,6 +2983,7 @@ mod tests {
                     kind: EventKind::LoreGained,
                     owner: PlayerRef::Iterated,
                     this_turn: false,
+                    except: None
                 }),
                 None,
                 None,

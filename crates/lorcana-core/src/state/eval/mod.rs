@@ -10,7 +10,7 @@ mod query;
 
 use super::context::ResolutionContext;
 use super::game::GameStateError;
-use super::id::{ModifierId, ObjectInstanceId, PlayerId};
+use super::id::{EventId, ModifierId, ObjectInstanceId, PlayerId};
 use crate::expression::values::EventKind;
 
 /// The challenge whose damage step proposed the event (CR 4.6.6). Only
@@ -73,6 +73,11 @@ pub struct EvalScope<'a> {
     /// The event node a replacement is about to rewrite, when the
     /// evaluation runs in the replacement pipeline or a rewrite clause.
     pub proposed_event: Option<&'a ProposedEventFacts>,
+    /// The event whose resolution created the work being evaluated, when
+    /// the evaluation runs inside the resolution machine. Expressions that
+    /// read the triggering event (such as a copied damage amount) resolve
+    /// through it.
+    pub triggering_event: Option<EventId>,
 }
 
 impl<'a> EvalScope<'a> {
@@ -91,7 +96,15 @@ impl<'a> EvalScope<'a> {
             resolution: None,
             iterated: None,
             proposed_event: None,
+            triggering_event: None,
         }
+    }
+
+    /// The same scope reading the triggering event's record, for
+    /// expressions that mirror what the event did.
+    pub(crate) fn with_triggering_event(mut self, event: Option<EventId>) -> Self {
+        self.triggering_event = event;
+        self
     }
 
     /// The same scope resolving player references for the iterated player.

@@ -96,6 +96,7 @@ fn query(zone: Zone, kind: KindFilter) -> CardQuery {
         zone,
         owner: PlayerRef::You,
         card_type: kind,
+        not_card_type: None,
         classifications: None,
         name: None,
         inks: None,
@@ -875,6 +876,7 @@ fn resolved_and_current_modifier_amounts_are_both_read() {
             amount: timing,
             operation: ModifierOperation::Add,
             duration: Duration::ThisTurn,
+            unless: None,
         }];
         assert_eq!(
             codes(&validate_references(Path::new("cards/x.ron"), &definition)),

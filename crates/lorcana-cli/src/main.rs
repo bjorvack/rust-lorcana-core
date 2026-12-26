@@ -795,6 +795,7 @@ fn query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
         zone,
         owner,
         card_type,
+        not_card_type: None,
         classifications: None,
         name: None,
         inks: None,
@@ -928,6 +929,7 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 amount: ValueTiming::Current(fixed(1)),
                 operation: ModifierOperation::Add,
                 duration: Duration::ThisTurn,
+                unless: None,
             },
         ),
         (
@@ -938,6 +940,7 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 amount: ValueTiming::Resolved(fixed(0)),
                 operation: ModifierOperation::Set,
                 duration: Duration::ThisTurn,
+                unless: None,
             },
         ),
         (
@@ -1144,6 +1147,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                             zone: Zone::Play,
                             owner: PlayerRef::You,
                             card_type: KindFilter::Character,
+                            not_card_type: None,
                             classifications: None,
                             name: Some(NameFilter {
                                 name: "Sample".to_owned(),
@@ -1180,6 +1184,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                         zone: Zone::Play,
                         owner: PlayerRef::Any,
                         card_type: KindFilter::Character,
+                        not_card_type: None,
                         classifications: None,
                         name: None,
                         inks: None,

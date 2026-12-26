@@ -592,15 +592,47 @@ impl GameState {
     pub(super) fn count_events(
         &self,
         query: &EventQuery,
-        controller: PlayerId,
+        scope: &EvalScope<'_>,
     ) -> Result<i64, GameStateError> {
+        // "If no OTHER character has quested this turn": the query's
+        // exclusion reference names the cards whose own events do not
+        // count. Only value positions carry an evaluation scope, so the
+        // exclusion resolves here and nowhere else.
+        let excluded = self.event_query_exclusions(query, scope)?;
         let mut count: i64 = 0;
         for event in &self.events.log {
-            if self.event_satisfies(event, query, controller)? {
-                count += 1;
+            if !self.event_satisfies(event, query, scope.controller)? {
+                continue;
             }
+            if let Some(exclusions) = &excluded {
+                if event.source.is_some_and(|source| exclusions.contains(&source)) {
+                    continue;
+                }
+            }
+            count += 1;
         }
         Ok(count)
+    }
+
+    /// The source objects an event query excludes, resolved from its
+    /// exclusion reference. Each resolved card contributes its in-play
+    /// object; cards that are not in play exclude nothing.
+    fn event_query_exclusions(
+        &self,
+        query: &EventQuery,
+        scope: &EvalScope<'_>,
+    ) -> Result<Option<BTreeSet<ObjectInstanceId>>, GameStateError> {
+        let EventQuery::CountEvents { except: Some(reference), .. } = query else {
+            return Ok(None);
+        };
+        let cards = self.reference_cards(reference, scope)?;
+        let mut sources = BTreeSet::new();
+        for card in cards {
+            if let Some(object) = self.object_for_instance(card) {
+                sources.insert(object);
+            }
+        }
+        Ok(Some(sources))
     }
 
     /// Whether one recorded event satisfies `query` from `controller`'s
@@ -612,7 +644,7 @@ impl GameState {
         controller: PlayerId,
     ) -> Result<bool, GameStateError> {
         match query {
-            EventQuery::CountEvents { kind, owner, this_turn } => {
+            EventQuery::CountEvents { kind, owner, this_turn, .. } => {
                 if event.kind != *kind {
                     return Ok(false);
                 }
@@ -674,9 +706,9 @@ impl GameState {
     pub(super) fn event_matches(
         &self,
         query: &EventQuery,
-        controller: PlayerId,
+        scope: &EvalScope<'_>,
     ) -> Result<bool, GameStateError> {
-        self.count_events(query, controller).map(|count| count > 0)
+        self.count_events(query, scope).map(|count| count > 0)
     }
 }
 
@@ -869,6 +901,7 @@ mod tests {
                 Duration::IndefiniteWhileSourceInPlay,
                 None,
                 PlayerId::new(1),
+                None,
             )
             .expect("add rule modifier");
         let modifier = state.modifier_registry.rule.get(&id).cloned().expect("stored");
@@ -890,6 +923,7 @@ mod tests {
                 Duration::IndefiniteWhileSourceInPlay,
                 None,
                 PlayerId::new(1),
+                None,
             )
             .expect("add sourceless rule modifier");
         assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
@@ -958,6 +992,7 @@ mod tests {
                 Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
                 None,
                 PlayerId::new(1),
+                None,
             )
             .expect("add rule modifier");
         assert!(state.rule_modifier_prevents(target, Permission::Challenge).expect("evaluated"));
@@ -1034,6 +1069,7 @@ mod tests {
                 Duration::DuringNextTurnOfTargetController,
                 None,
                 PlayerId::new(1),
+                None,
             )
             .expect("add rule modifier");
         state
@@ -1085,6 +1121,7 @@ mod tests {
             controller: player_one(),
             generation_turn: 1,
             generation_sequence: 0,
+            unless: None,
         };
         assert!(matches!(
             state.is_rule_modifier_active(&rule),
