@@ -201,11 +201,14 @@ pub fn static_modifier_name(modifier: &StaticModifier) -> &'static str {
         StaticModifier::GrantKeyword { .. } => "StaticGrantKeyword",
         StaticModifier::GrantKeywords { .. } => "StaticGrantKeywords",
         StaticModifier::GrantAbility { .. } => "StaticGrantAbility",
+        StaticModifier::GrantPermission { .. } => "StaticGrantPermission",
         StaticModifier::Prevent { .. } => "StaticPrevent",
         StaticModifier::PreventPlay { .. } => "StaticPreventPlay",
         StaticModifier::PreventChallenge { .. } => "StaticPreventChallenge",
         StaticModifier::PaymentReduction { .. } => "StaticPaymentReduction",
+        StaticModifier::SingingCost { .. } => "StaticSingingCost",
         StaticModifier::AdditionalInk { .. } => "StaticAdditionalInk",
+        StaticModifier::HandInkable { .. } => "StaticHandInkable",
         StaticModifier::EntersPlayExerted => "StaticEntersPlayExerted",
     }
 }

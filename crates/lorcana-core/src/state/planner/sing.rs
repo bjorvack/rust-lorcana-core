@@ -19,7 +19,9 @@ use super::{PaymentChoices, PaymentContext, PaymentOperation, PaymentPlan, Payme
 /// The effective cost a character counts as while singing.
 ///
 /// Singer N means the character counts as cost N only while singing
-/// (CR 8.11.1); "counts as +N to sing songs" effects are not modeled yet.
+/// (CR 8.11.1); "counts as having +N cost to sing songs" wordings are the
+/// continuous [`SingingCost`](crate::expression::ability::StaticModifier::SingingCost)
+/// static, summed in by [`effective_singing_cost_of`].
 #[must_use]
 pub fn effective_singing_cost(definition: &CardDefinition) -> u32 {
     let mut cost = u32::from(definition.cost);
@@ -34,26 +36,39 @@ pub fn effective_singing_cost(definition: &CardDefinition) -> u32 {
 /// The effective singing cost of an in-play object: its printed Singer
 /// value when configured (CR 8.1.2: the printed keyword outlasts any
 /// grant), otherwise an active granted Singer value, otherwise the printed
-/// ink cost.
+/// ink cost. Continuous [`SingingCost`](crate::expression::ability::StaticModifier::SingingCost)
+/// statics ("count as having +N cost to sing songs") modify that base and
+/// the total floors at zero.
 ///
 /// # Errors
 ///
-/// Returns [`GameStateError`] when a grant duration cannot be evaluated.
+/// Returns [`GameStateError`] when a grant duration, or a static's
+/// condition, target, or amount cannot be evaluated, or the modified total
+/// overflows.
 pub fn effective_singing_cost_of(
     state: &GameState,
     object: ObjectInstanceId,
 ) -> Result<u32, GameStateError> {
-    if let Some(definition) = state.definition_of_object(object) {
-        if definition.keywords.iter().any(|keyword| matches!(keyword, Keyword::Singer(_))) {
-            return Ok(effective_singing_cost(definition));
+    let base = match state.definition_of_object(object) {
+        Some(definition)
+            if definition.keywords.iter().any(|keyword| matches!(keyword, Keyword::Singer(_))) =>
+        {
+            effective_singing_cost(definition)
         }
-    }
-    for grant in state.active_keyword_grants(object)? {
-        if let Keyword::Singer(value) = &grant.keyword {
-            return Ok(*value);
-        }
-    }
-    state.definition_of_object(object).map_or(Ok(0), |definition| Ok(u32::from(definition.cost)))
+        Some(definition) => state
+            .active_keyword_grants(object)?
+            .into_iter()
+            .find_map(|grant| match &grant.keyword {
+                Keyword::Singer(value) => Some(*value),
+                _ => None,
+            })
+            .unwrap_or_else(|| u32::from(definition.cost)),
+        None => 0,
+    };
+    let modified = i64::from(base)
+        .checked_add(state.static_singing_cost_modification(object)?)
+        .ok_or(GameStateError::IntegerOverflow)?;
+    Ok(u32::try_from(modified.max(0)).unwrap_or(u32::MAX))
 }
 
 /// The characters of `controller` that can sing a song of `song_cost`:

@@ -470,6 +470,12 @@ a name match, so duplicate copies of one card each read their own state.
 
 `StaticModifier::AdditionalInk` increases only the normal ink turn-action allowance. The base allowance is one; duplicate active sources add independently. Uses are counted from command-caused `InkedCard` events in the current turn, so direct effect movement into the inkwell neither consumes nor refreshes the allowance, and replaying the source does not reset uses already taken.
 
+`StaticModifier::SingingCost` modifies the cost a character counts as while singing (CR 5.4.4.2): the effective singing cost is the printed ink cost or Singer value — the higher of the two — plus the sum of all active `SingingCost` modifications targeting the character, floored at zero. It is read at the singing-legality seam, so an increase can also shrink the singing candidates.
+
+`StaticModifier::HandInkable` grants the inkable property to every card in the scoped players' hands for as long as the static applies (CR 4.2.2). It feeds the ink turn-action's inkable check only; it does not change the printed card, and per-player sources apply once each.
+
+`StaticModifier::GrantPermission` continuously grants a `Permission` to the target for as long as the static applies — the continuous counterpart of the effect-side permission grant. The Piglet shape (granting the challenge-ready-character permission while a condition holds) and any other standing permission live here; the challenge-legality seam treats a statically granted permission exactly like an effect-granted one.
+
 `CardQuery::keyword` filters by keyword possession and shares one meaning
 across static targets, selections, and count queries. In play it reads the
 effective keyword set — printed keywords, active effect-created grants,

@@ -415,6 +415,89 @@ impl GameState {
         Ok(false)
     }
 
+    /// The total continuous singing-cost modification in-play statics apply
+    /// to `object` ("characters count as having +2 cost to sing songs while
+    /// here"), summed over every matching
+    /// [`StaticModifier::SingingCost`](crate::expression::ability::StaticModifier::SingingCost).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static's condition, target query,
+    /// or amount cannot be evaluated, or the sum overflows.
+    pub fn static_singing_cost_modification(
+        &self,
+        object_id: ObjectInstanceId,
+    ) -> Result<i64, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        let mut total = 0_i64;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::SingingCost { target, amount } = &static_ability.modifier else {
+                continue;
+            };
+            let scope = EvalScope::state_only(
+                Some(source_object.id),
+                Some(object_id),
+                source_object.controller,
+            );
+            if !self.static_target_matches(
+                static_ability,
+                target,
+                source_object,
+                object_id,
+                &scope,
+            )? {
+                continue;
+            }
+            total = total
+                .checked_add(self.evaluate_value_with(amount, &scope)?)
+                .ok_or(GameStateError::IntegerOverflow)?;
+        }
+        Ok(total)
+    }
+
+    /// Whether any in-play static permission grant permits `grant` on
+    /// `object` ("while you have no cards in your hand, this character can
+    /// challenge ready characters"). Mirrors [`Self::prevention_applies`]:
+    /// monotonic, one matching source is enough, and a fresh evaluation root
+    /// at depth zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static's condition or target query
+    /// cannot be evaluated.
+    pub fn static_permission_grant_applies(
+        &self,
+        object_id: ObjectInstanceId,
+        grant: crate::expression::ability::PermissionGrant,
+    ) -> Result<bool, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::GrantPermission { target, grant: granted } =
+                &static_ability.modifier
+            else {
+                continue;
+            };
+            if *granted != grant {
+                continue;
+            }
+            let scope = EvalScope::state_only(
+                Some(source_object.id),
+                Some(object_id),
+                source_object.controller,
+            );
+            if self.static_target_matches(
+                static_ability,
+                target,
+                source_object,
+                object_id,
+                &scope,
+            )? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Whether any in-play static prevention denies playing `definition` to
     /// `player`. Prevention supersedes permissions (CR 1.2.2): the denial is
     /// checked at the play's declaration like the other preventions, so an
@@ -525,6 +608,53 @@ impl GameState {
             }
         }
         Ok(allowance)
+    }
+
+    /// Whether any in-play static makes the given player's whole hand count
+    /// as inkable ("all cards in your hand count as having ◉", CR 4.2.2).
+    /// The ink action's legality check consults this for cards whose
+    /// printed definition is not inkable; one matching source is enough.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameStateError`] when a static's condition or player scope
+    /// cannot be evaluated.
+    pub fn hand_counts_as_inkable(&self, player: PlayerId) -> Result<bool, GameStateError> {
+        use crate::expression::ability::StaticModifier;
+        for (source_object, static_ability) in self.in_play_static_abilities() {
+            let StaticModifier::HandInkable { player: player_ref } = &static_ability.modifier
+            else {
+                continue;
+            };
+            if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
+                return Err(GameStateError::UnsupportedValue(
+                    "card static abilities with durations other than while-source-in-play",
+                ));
+            }
+            let scope =
+                EvalScope::state_only(Some(source_object.id), None, source_object.controller);
+            if let Some(condition) = &static_ability.condition {
+                if !self.evaluate_condition_with(condition, &scope)? {
+                    continue;
+                }
+            }
+            let applies = match player_ref {
+                PlayerRef::You => player == source_object.controller,
+                PlayerRef::Opponent => {
+                    self.players.opponents_of(source_object.controller)?.contains(&player)
+                }
+                PlayerRef::Any => true,
+                PlayerRef::Iterated | PlayerRef::OwnerOf(_) => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "binding and iterated player references are not valid in a hand-inkable static",
+                    ));
+                }
+            };
+            if applies {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Whether any continuous static challenge limiter prevents the

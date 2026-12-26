@@ -3,11 +3,17 @@
 
 #![expect(clippy::expect_used, reason = "integration fixtures stay loud by design")]
 
-use crate::support::{arrange_in_play, character, machine, player_ids, rejection};
+use crate::support::{
+    arrange_in_play, challenge_ready_static_grantor, character, machine, player_ids, rejection,
+    sidekick_character, sidekick_in_play,
+};
 use lorcana_core::expression::ability::{ConditionTiming, PermissionGrant, TriggeredAbility};
 use lorcana_core::expression::effects::EffectExpr;
-use lorcana_core::expression::values::{Duration, KindFilter, PlayerRef, TriggerExpr, UsagePolicy};
+use lorcana_core::expression::values::{
+    Duration, KindFilter, PlayerRef, TriggerExpr, UsagePolicy, Zone,
+};
 use lorcana_core::schema::CardDefinition;
+use lorcana_core::state::Visibility;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
 
 /// Cinderella – Stouthearted's shape: "Whenever you play a song, this
@@ -119,6 +125,66 @@ fn the_grant_expires_at_the_next_turn() {
     assert!(
         matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
         "the expired grant no longer waives the requirement"
+    );
+}
+
+#[test]
+fn a_static_grant_waives_the_ready_requirement_while_its_condition_holds() {
+    // The Piglet shape: a conditional continuous grant ("while your
+    // condition holds, this character can challenge ready characters")
+    // exists exactly while its source is in play and its condition holds.
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    let grantor = challenge_ready_static_grantor("static-grantor", Some(sidekick_in_play()));
+    machine.state_mut().add_definition(grantor.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &grantor);
+    machine.state_mut().add_definition(durable_defender());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &durable_defender());
+
+    // Without the Sidekick the condition fails and the requirement stands.
+    let rejection = rejection(machine.submit(TurnCommand::Challenge { challenger, defender }));
+    assert!(
+        matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
+        "the failed condition drops the continuous grant"
+    );
+
+    // The Sidekick arriving flips the gate; the same challenge is legal.
+    let sidekick = sidekick_character("sidekick-ally");
+    machine.state_mut().add_definition(sidekick.clone());
+    arrange_in_play(&mut machine, p1, &sidekick);
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender })
+        .expect("the static grant waives the exerted-defender requirement");
+    assert_eq!(
+        machine.state().objects.get(&defender).expect("object").damage,
+        2,
+        "the ready defender took the challenge damage"
+    );
+}
+
+#[test]
+fn the_static_grant_lapses_when_its_condition_stops_holding() {
+    let (p1, p2) = player_ids();
+    let (mut machine, _f) = machine();
+    let grantor = challenge_ready_static_grantor("static-grantor", Some(sidekick_in_play()));
+    machine.state_mut().add_definition(grantor.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &grantor);
+    let sidekick = sidekick_character("sidekick-ally");
+    machine.state_mut().add_definition(sidekick.clone());
+    let (_, sidekick_object) = arrange_in_play(&mut machine, p1, &sidekick);
+    machine.state_mut().add_definition(durable_defender());
+    let (_, defender) = arrange_in_play(&mut machine, p2, &durable_defender());
+
+    // The Sidekick leaving play ends the grant even though the granter
+    // itself stays in play.
+    machine
+        .state_mut()
+        .move_object(sidekick_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("the Sidekick leaves play");
+    let rejection = rejection(machine.submit(TurnCommand::Challenge { challenger, defender }));
+    assert!(
+        matches!(rejection.kind, RejectionKind::IllegalTarget { .. }),
+        "the lapsed condition drops the continuous grant"
     );
 }
 

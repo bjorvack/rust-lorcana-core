@@ -19,7 +19,9 @@ use lorcana_core::expression::values::{
     NameFilter, NameMatchMode, PlayedCardFilter, PlayerRef, PrintedCostFilter, Quantity,
     ReferenceExpr, SelectionVisibility, ShuffleScope, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
-use lorcana_core::expression::values::{ComparisonOp as Cmp, CountSource, Predicate, StatFilter};
+use lorcana_core::expression::values::{
+    ComparisonOp as Cmp, ConditionExpr, CountSource, Predicate, StatFilter,
+};
 use lorcana_core::resolution::ChoiceRequest;
 use lorcana_core::schema::Classification;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
@@ -204,7 +206,7 @@ pub(crate) fn fixtures() -> Fixtures {
             id: Some(AbilityId::new("printed_replacement").expect("ability id")),
             name: None,
             text: None,
-            applies_to: lorcana_core::expression::values::ConditionExpr::All(Vec::new()),
+            applies_to: ConditionExpr::All(Vec::new()),
             effect: EffectExpr::GainLore {
                 player: PlayerRef::You,
                 amount: Box::new(ValueExpr::Fixed(3)),
@@ -1165,6 +1167,85 @@ pub(crate) fn additional_ink_character(id: &str) -> CardDefinition {
     )
 }
 
+/// The Hidden Inkcaster shape: "All cards in your hand count as having ◉."
+pub(crate) fn hand_inkable_character(id: &str) -> CardDefinition {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier};
+    character(
+        id,
+        "Hidden Helper",
+        "Test",
+        2,
+        [1, 3, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::HandInkable { player: PlayerRef::You },
+        }))],
+    )
+}
+
+/// The Piglet shape: "While you have no cards in your hand, this character
+/// can challenge ready characters" — a continuous grant of the
+/// challenge-ready permission to the source, gated by `condition`.
+pub(crate) fn challenge_ready_static_grantor(
+    id: &str,
+    condition: Option<ConditionExpr>,
+) -> CardDefinition {
+    use lorcana_core::expression::ability::{
+        PermissionGrant, StaticAbility, StaticModifier, StaticTarget,
+    };
+    character(
+        id,
+        "Sturdy Swordsman",
+        "Test",
+        3,
+        [2, 4, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::GrantPermission {
+                target: StaticTarget::Source,
+                grant: PermissionGrant::ChallengeReadyCharacters,
+            },
+        }))],
+    )
+}
+
+/// "A character named Sidekick is in play": a board-state gate for the
+/// static-grantor fixture; tests flip it by arranging or removing the
+/// Sidekick.
+pub(crate) fn sidekick_in_play() -> ConditionExpr {
+    ConditionExpr::Predicate(Predicate::CardExists(Box::new(CardQuery {
+        keyword: None,
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Character,
+        not_card_type: None,
+        classifications: None,
+        name: Some(NameFilter { name: "Sidekick".to_owned(), mode: NameMatchMode::PrintedName }),
+        inks: None,
+        cost: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location: None,
+    })))
+}
+
+/// The Sidekick the gate condition looks for.
+pub(crate) fn sidekick_character(id: &str) -> CardDefinition {
+    character(id, "Sidekick", "Test", 1, [1, 2, 1], vec![])
+}
+
 #[expect(clippy::expect_used, reason = "scenario runner; failures stay loud by design")]
 pub(crate) fn run_primitive_integration() -> (Vec<EventKind>, u32, Vec<bool>, usize) {
     let (p1, p2) = player_ids();
@@ -1689,9 +1770,7 @@ pub(crate) fn captain_conditional_static(id: &str, stats: [i32; 3]) -> CardDefin
             id: None,
             name: None,
             text: None,
-            condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
-                Predicate::CardExists(Box::new(captains)),
-            )),
+            condition: Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(captains)))),
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Characteristic {
                 target: StaticTarget::Source,
@@ -1824,9 +1903,7 @@ pub(crate) fn active_turn_self_keyword_static(
             id: None,
             name: None,
             text: None,
-            condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
-                Predicate::ControllerIsActive,
-            )),
+            condition: Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::GrantKeyword { target: StaticTarget::Source, keyword },
         }))],
@@ -1847,9 +1924,7 @@ pub(crate) fn opposing_quest_preventer(id: &str, stats: [i32; 3]) -> CardDefinit
             id: None,
             name: None,
             text: None,
-            condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
-                Predicate::SourceState(StateFilter::Exerted),
-            )),
+            condition: Some(ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted))),
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::Prevent {
                 target: StaticTarget::Query(Box::new(play_query(PlayerRef::Opponent))),
@@ -1898,9 +1973,7 @@ pub(crate) fn ruthless_hook_like(id: &str, stats: [i32; 3]) -> CardDefinition {
             id: None,
             name: None,
             text: None,
-            condition: Some(lorcana_core::expression::values::ConditionExpr::Predicate(
-                Predicate::SourceState(StateFilter::Exerted),
-            )),
+            condition: Some(ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted))),
             duration: Duration::IndefiniteWhileSourceInPlay,
             modifier: StaticModifier::GrantKeyword {
                 target: StaticTarget::Query(Box::new(query)),

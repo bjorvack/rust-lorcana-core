@@ -779,7 +779,8 @@ fn read_duration(
 fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mut Vec<Diagnostic>) {
     let scope = Scope::default();
     match modifier {
-        StaticModifier::Characteristic { target, amount, .. } => {
+        StaticModifier::Characteristic { target, amount, .. }
+        | StaticModifier::SingingCost { target, amount } => {
             read_static_target(path, target, &scope, diagnostics);
             read_value(path, amount, &scope, diagnostics);
         }
@@ -794,6 +795,7 @@ fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mu
         }
         StaticModifier::GrantKeyword { target, .. }
         | StaticModifier::GrantAbility { target, .. }
+        | StaticModifier::GrantPermission { target, .. }
         | StaticModifier::Prevent { target, .. } => {
             read_static_target(path, target, &scope, diagnostics);
         }
@@ -808,9 +810,12 @@ fn read_static_modifier(path: &Path, modifier: &StaticModifier, diagnostics: &mu
             }
             check_granted_keyword_values(path, keywords, diagnostics);
         }
-        // No references: the allowance is a per-player constant, and an
-        // entry marker is read from the printed ability by the play paths.
-        StaticModifier::AdditionalInk { .. } | StaticModifier::EntersPlayExerted => {}
+        // No references: the allowance and the hand-inkable scope are
+        // per-player constants, and an entry marker is read from the
+        // printed ability by the play paths.
+        StaticModifier::AdditionalInk { .. }
+        | StaticModifier::HandInkable { .. }
+        | StaticModifier::EntersPlayExerted => {}
         // A play prevention scopes players, not cards: the iterated player
         // and binding owners have no meaning on a continuous static.
         StaticModifier::PreventPlay { players, .. } => {
@@ -1572,12 +1577,15 @@ fn check_static_modifier(
             ),
         ),
         // Every keyword is character-shaped; granting one to a non-character
-        // kind never carries rules meaning. Questing and singing are
-        // character actions, so preventing them is character-only as well;
-        // a granted ability is exercised through character activation.
-        StaticModifier::Prevent { target, .. } | StaticModifier::GrantAbility { target, .. } => {
-            (target, true)
-        }
+        // kind never carries rules meaning. Questing, singing, and the
+        // challenge-ready grant are character actions, so preventing or
+        // granting them is character-only as well; a granted ability is
+        // exercised through character activation. Singing is a character
+        // action, so a singing-cost modification is character-shaped too.
+        StaticModifier::Prevent { target, .. }
+        | StaticModifier::GrantAbility { target, .. }
+        | StaticModifier::GrantPermission { target, .. }
+        | StaticModifier::SingingCost { target, .. } => (target, true),
         StaticModifier::GrantKeyword { target, keyword } => {
             // The character-shaped target check below covers the rest.
             check_granted_resist_value(path, keyword, diagnostics);
@@ -1616,6 +1624,21 @@ fn check_static_modifier(
                     DiagnosticCode::InvalidTriggerScope,
                     path,
                     "additional-ink statics cannot scope to the iterated player",
+                ));
+            }
+            return;
+        }
+        // A hand-inkable grant scopes players, not cards: no target and no
+        // character-only concern, and the runtime resolves only the
+        // controller-relative references, so binding-derived owners fail
+        // loudly at validation instead.
+        StaticModifier::HandInkable { player, .. } => {
+            if matches!(player, PlayerRef::Iterated | PlayerRef::OwnerOf(_)) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "hand-inkable statics cannot scope to the iterated player or a bound \
+                     card's owner",
                 ));
             }
             return;
@@ -3864,6 +3887,86 @@ mod tests {
         }))];
         let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &finite);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidEntryMarker]);
+    }
+
+    #[test]
+    fn singing_cost_and_permission_grant_statics_are_character_shaped() {
+        let singing_cost = || StaticModifier::SingingCost {
+            target: StaticTarget::Source,
+            amount: Box::new(ValueExpr::Fixed(2)),
+        };
+        let grant = || StaticModifier::GrantPermission {
+            target: StaticTarget::Source,
+            grant: lorcana_core::expression::ability::PermissionGrant::ChallengeReadyCharacters,
+        };
+
+        // A character carries both continuous statics clean.
+        for modifier in [singing_cost(), grant()] {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("SHAPE".to_owned()),
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier,
+            }))];
+            assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+        }
+
+        // Singing and the challenge-ready grant are character actions: the
+        // same statics on an item are rejected.
+        for modifier in [singing_cost(), grant()] {
+            let mut definition = item();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("MISPLACED".to_owned()),
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier,
+            }))];
+            assert_eq!(
+                codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+                vec![DiagnosticCode::CharacterOnlyOperation]
+            );
+        }
+    }
+
+    #[test]
+    fn hand_inkable_statics_scope_players_and_kinds_freely() {
+        // The Hidden Inkcaster shape is an ITEM: a hand-inkable grant has
+        // no character-only concern.
+        let mut definition = item();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("FRESH INK".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::HandInkable { player: PlayerRef::You },
+        }))];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        // The iterated player and bound-card owners never resolve on a
+        // continuous static, so both scopes fail validation.
+        for player in
+            [PlayerRef::Iterated, PlayerRef::OwnerOf(BindingId::new("held").expect("valid"))]
+        {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("MISPLACED SCOPE".to_owned()),
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::HandInkable { player },
+            }))];
+            assert_eq!(
+                codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+                vec![DiagnosticCode::InvalidTriggerScope]
+            );
+        }
     }
 
     #[test]

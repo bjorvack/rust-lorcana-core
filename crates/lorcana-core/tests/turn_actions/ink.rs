@@ -2,7 +2,7 @@
 
 use crate::support::{
     action, additional_ink_character, arrange_in_play, deal_to_hand, exerted_inkwell_move_action,
-    inkwell, machine, player_ids, rejection,
+    hand_inkable_character, inkwell, machine, player_ids, rejection,
 };
 use lorcana_core::expression::values::Zone;
 use lorcana_core::state::Visibility;
@@ -40,6 +40,32 @@ fn inking_moves_the_card_facedown_and_is_limited_to_once_per_turn() {
     let second_ink_rejected = rejection(machine.submit(TurnCommand::Ink { card: second_inkable }));
     assert!(matches!(second_ink_rejected.kind, RejectionKind::AlreadyInkedThisTurn));
     assert_eq!(*machine.state(), before, "the second ink attempt commits nothing");
+}
+
+#[test]
+fn a_hand_inkable_static_lets_a_non_inkable_card_be_inked() {
+    // "All cards in your hand count as having ◉" (CR 4.2.2): the ink
+    // action's inkable check consults the continuous hand-inkable grant.
+    let (p1, _p2) = player_ids();
+    let source = hand_inkable_character("hand-inkable-source");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let not_inkable = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+
+    // Without the grant the tale stays rejected.
+    let rejected = rejection(machine.submit(TurnCommand::Ink { card: not_inkable }));
+    assert!(matches!(rejected.kind, RejectionKind::NotInkable));
+
+    // With the static in play the same card passes the check.
+    arrange_in_play(&mut machine, p1, &source);
+    machine.submit(TurnCommand::Ink { card: not_inkable }).expect("ink through the grant");
+    let instance = machine.state().instances.get(&not_inkable).expect("instance");
+    assert_eq!(
+        instance.location.map(|location| location.zone),
+        Some(Zone::Inkwell),
+        "the granted ink lands in the inkwell"
+    );
 }
 
 // ----------------------------------------------------------------------

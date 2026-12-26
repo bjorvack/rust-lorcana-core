@@ -19,9 +19,12 @@ use super::*;
 )]
 mod tests {
     use super::*;
+    use crate::expression::ability::{AbilityExpr, StaticAbility, StaticModifier, StaticTarget};
     use crate::expression::cost::{CounterId, CounterSelection, ShiftTargetRequirement};
     use crate::expression::keyword::Keyword;
-    use crate::expression::values::{Distinctness, Duration, SelectionVisibility, StateFilter};
+    use crate::expression::values::{
+        ConditionExpr, Distinctness, Duration, Predicate, SelectionVisibility, StateFilter,
+    };
     use crate::schema::{CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet};
     use crate::state::payment::PaymentModifierScope;
     use crate::state::player::Player;
@@ -1303,6 +1306,91 @@ mod tests {
             Vec::<ObjectInstanceId>::new(),
             "the expired grant no longer lets the character sing"
         );
+        Ok(())
+    }
+
+    /// A character carrying a continuous `SingingCost` static of `amount`
+    /// applied to every character in play — the atlantica-concert-hall
+    /// "characters count as having +N cost to sing songs while here" shape.
+    fn singing_cost_watcher(
+        id: &str,
+        amount: i32,
+        condition: Option<ConditionExpr>,
+    ) -> CardDefinition {
+        let mut definition = character(id, 0);
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("TEST SINGING COST".to_string()),
+            text: None,
+            condition,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::SingingCost {
+                target: StaticTarget::Query(Box::new(query(Zone::Play, KindFilter::Character))),
+                amount: Box::new(ValueExpr::Fixed(amount)),
+            },
+        }))];
+        definition
+    }
+
+    #[test]
+    fn a_singing_cost_static_raises_the_cost_characters_count_as() -> TestResult {
+        // CR 5.4.4.2: the continuous modification sums into the effective
+        // singing cost on top of the printed ink cost or Singer value.
+        let mut state = two_players();
+        load(&mut state, song("test-song", 4));
+        load(&mut state, character("test-singer", 2));
+        load(&mut state, character_with("test-bear", 2, vec![Keyword::Singer(5)]));
+        load(&mut state, singing_cost_watcher("test-watcher", 2, None));
+        let (_, singer) = in_play(&mut state, "test-singer".parse().expect("id"));
+        let (_, bear) = in_play(&mut state, "test-bear".parse().expect("id"));
+        let (_, watcher) = in_play(&mut state, "test-watcher".parse().expect("id"));
+
+        // The printed-2 singer counts as 4 and can now sing the cost-4
+        // song; the Singer-5 bear counts as 7 and joins it.
+        assert_eq!(effective_singing_cost_of(&state, singer)?, 4);
+        assert_eq!(effective_singing_cost_of(&state, bear)?, 7);
+        assert_eq!(singing_candidates(&state, PlayerId::new(1), 4)?, vec![singer, bear]);
+
+        // The watcher carries the static itself: its printed 0 raises to 2,
+        // still below the song's cost.
+        assert_eq!(effective_singing_cost_of(&state, watcher)?, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_gated_singing_cost_static_contributes_only_while_its_condition_holds() -> TestResult {
+        let mut state = two_players();
+        load(&mut state, character("test-singer", 2));
+        // A condition that never holds in a state-only scope: no character
+        // sits in any inkwell.
+        let never = Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(query(
+            Zone::Inkwell,
+            KindFilter::Character,
+        )))));
+        load(&mut state, singing_cost_watcher("test-watcher", 2, never));
+        let (_, singer) = in_play(&mut state, "test-singer".parse().expect("id"));
+        let (_, watcher) = in_play(&mut state, "test-watcher".parse().expect("id"));
+
+        assert_eq!(
+            effective_singing_cost_of(&state, singer)?,
+            2,
+            "the gated static contributes nothing"
+        );
+        assert_eq!(effective_singing_cost_of(&state, watcher)?, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn a_negative_singing_cost_static_floors_at_zero() -> TestResult {
+        // A reduction can never make a singing cost negative.
+        let mut state = two_players();
+        load(&mut state, character("test-singer", 2));
+        load(&mut state, singing_cost_watcher("test-watcher", -5, None));
+        let (_, singer) = in_play(&mut state, "test-singer".parse().expect("id"));
+        let (_, watcher) = in_play(&mut state, "test-watcher".parse().expect("id"));
+
+        assert_eq!(effective_singing_cost_of(&state, singer)?, 0);
+        assert_eq!(effective_singing_cost_of(&state, watcher)?, 0);
         Ok(())
     }
 

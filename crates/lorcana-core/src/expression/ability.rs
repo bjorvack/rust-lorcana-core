@@ -349,6 +349,18 @@ pub enum StaticModifier {
         /// The card kind that cannot be played.
         kind: KindFilter,
     },
+    /// A continuous permission grant: matching cards may take the granted
+    /// normally-illegal action while the static applies ("while you have no
+    /// cards in your hand, this character can challenge ready characters").
+    /// Like a continuous prevention this carries no runtime identity: it
+    /// exists exactly while the source is in play and the condition holds,
+    /// and grants never flow through the prevention checks (CR 1.2.2).
+    GrantPermission {
+        /// Which cards receive the permission.
+        target: StaticTarget,
+        /// The granted normally-illegal action.
+        grant: PermissionGrant,
+    },
     /// Reduces the amount paid to play matching cards. Continuous
     /// non-self-referential reductions evaluate while their source is in
     /// play; `ThisCard` reductions are self-referential and can apply while
@@ -360,6 +372,21 @@ pub enum StaticModifier {
         /// The continuously evaluated reduction amount.
         amount: Box<ValueExpr>,
     },
+    /// A continuous singing-cost modification: matching characters count as
+    /// having their singing cost changed by the amount, on top of the
+    /// Singer keyword or printed ink cost the singing cost otherwise reads
+    /// ("characters count as having +2 cost to sing songs while here", CR
+    /// 5.4.4.2). The total never drops below zero. Like every continuous
+    /// static this carries no runtime identity: it exists exactly while the
+    /// source is in play and the condition holds.
+    SingingCost {
+        /// Which characters the modification applies to. Singing is a
+        /// character action, so the target is character-shaped.
+        target: StaticTarget,
+        /// The continuously evaluated cost modification; signed, so a
+        /// reduction encodes as a negative amount.
+        amount: Box<ValueExpr>,
+    },
     /// Permits additional normal ink actions each turn. Direct effect
     /// movement into the inkwell is separate and never consumes this
     /// allowance (CR 4.2, CR 7.5.2).
@@ -368,6 +395,18 @@ pub enum StaticModifier {
         player: PlayerRef,
         /// How many additional normal ink actions are permitted each turn.
         amount: u32,
+    },
+    /// A continuous hand-wide inkable grant: every card in the scoped
+    /// player's hand counts as having the inkable property ("all cards in
+    /// your hand count as having ◉"), so the ink turn action accepts cards
+    /// whose printed definition is not inkable (CR 4.2.2). Only the ink
+    /// action consults it; effect-driven inkwell placement has no inkable
+    /// requirement, and a card that is already inkable is unchanged.
+    HandInkable {
+        /// Which player's hand counts as inkable. `You` and `Opponent`
+        /// resolve from the static source's controller; the iterated player
+        /// and binding owners have no meaning on a static and are rejected.
+        player: PlayerRef,
     },
     /// A continuous challenge restriction evaluated against the declared
     /// challenger/defender pair (CR 4.6.4.3). This is relational rather

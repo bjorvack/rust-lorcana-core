@@ -674,11 +674,15 @@ impl GameState {
         Ok(id)
     }
 
-    /// Whether any active permission grant permits `grant` on `object`.
+    /// Whether any active permission grant permits `grant` on `object`,
+    /// from generated grants or continuous
+    /// [`crate::expression::ability::StaticModifier::GrantPermission`]
+    /// statics while their source is in play and their condition holds.
     ///
     /// # Errors
     ///
-    /// Returns [`GameStateError`] when a duration cannot be evaluated.
+    /// Returns [`GameStateError`] when a duration or a static's condition or
+    /// target query cannot be evaluated.
     pub fn permission_grant_active(
         &self,
         object: ObjectInstanceId,
@@ -692,7 +696,7 @@ impl GameState {
                 return Ok(true);
             }
         }
-        Ok(false)
+        self.static_permission_grant_applies(object, grant)
     }
 
     /// Removes keyword grants whose durations have ended at the turn
