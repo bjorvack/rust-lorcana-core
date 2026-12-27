@@ -265,5 +265,79 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Mickey Mouse – Leader of the Band: "When you play this
+        // character, chosen character gains Support this turn." The play
+        // trigger grants the keyword for the turn (CR 4.3.7).
+        Scenario(
+            card: "mickey-mouse-leader-of-the-band",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "mickey-mouse-leader-of-the-band",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 4,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["target"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                Keyword(
+                    label: "target",
+                    kind: Support,
+                    present: true,
+                ),
+            ],
+        ),
+        // Mickey Mouse – Standard Bearer: "When you play this character,
+        // chosen character gains Challenger +2 this turn." The play trigger
+        // grants a valued Challenger for the turn (CR 8.7).
+        Scenario(
+            card: "mickey-mouse-standard-bearer",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "mickey-mouse-standard-bearer",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "magic-broom-aerial-cleaner",
+                    count: 2,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["target"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                Keyword(
+                    label: "target",
+                    kind: Challenger,
+                    present: true,
+                ),
+            ],
+        ),
     ],
 )
