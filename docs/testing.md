@@ -152,10 +152,12 @@ Every non-vanilla card should have at least one behavior test. Vanilla cards nee
 
 ### Set 1 status and gap evidence
 
-`cards/sets/set-1-coverage.ron` is the only committed per-card status source.
-Its `tests:` entries name real `module::function` tests, and a test counts as
-evidence for a card only when its body mentions that card's quoted definition
-ID. Statuses are checked against fresh evidence on every test run:
+Each set's `cards/sets/set-N-coverage.ron` is the committed per-card status
+source. Its `tests:` entries name real `module::function` tests or a
+`scenario::<card-id>` test synthesized from `cards/sets/set-N-behavior.ron`.
+A test counts as evidence for a card only when its body mentions that card's
+quoted definition ID. Statuses are checked against fresh evidence on every
+test run:
 
 - `Pending` means the card data contains an `Unencoded` placeholder;
 - `Encoded` means mechanics are encoded but no referenced test exercises the
@@ -303,7 +305,10 @@ real `TurnMachine` through the shared harness. The format is closed: unknown
 operations or fields fail to parse, an unrecognized file name fails, and a
 scenario with an empty `expect` is rejected at load time as bookkeeping rather
 than evidence. Scenario files use explicit `Some(...)` for `Option` fields,
-matching the rest of the RON catalog.
+matching the rest of the RON catalog. Each scenario contributes one
+`scenario::<card-id>` evidence body to coverage status checks, naming only
+the card under test; a card that merely appears in another scenario's setup
+earns no verification credit from it.
 
 ### 8. Golden expression matrix
 

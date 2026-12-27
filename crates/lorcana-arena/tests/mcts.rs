@@ -53,7 +53,10 @@ fn set_one_registry_with(strictness: Strictness) -> CardRegistry {
             let _ = stem;
             let printings = loader::load_printings_file(&path).expect("load printings");
             printings_files.push((path, printings));
-        } else if name.starts_with("set-") && !name.ends_with("-coverage.ron") {
+        } else if name.starts_with("set-")
+            && !name.ends_with("-coverage.ron")
+            && !name.ends_with("-behavior.ron")
+        {
             let manifest = loader::load_set_manifest(&path).expect("load manifest");
             manifests.push((path, manifest));
         }

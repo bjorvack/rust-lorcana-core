@@ -333,6 +333,17 @@ fn enchanted_printings_add_no_gameplay_definitions() {
     }
 }
 
+/// Every evidence body: the Rust test functions plus the declarative
+/// scenario tests constructed from `cards/sets/*-behavior.ron`.
+fn evidence_bodies() -> BTreeMap<String, String> {
+    let mut bodies = function_bodies(&test_sources().expect("read test sources"));
+    bodies.extend(
+        lorcana_cards::scenario::scenario_test_bodies(&cards_dir().expect("cards dir"))
+            .expect("scenario evidence"),
+    );
+    bodies
+}
+
 fn status_mismatches(
     entries: &[CoverageEntry],
     unencoded: &BTreeSet<String>,
@@ -375,7 +386,7 @@ fn coverage_matrix_covers_every_definition() {
 
     // Every referenced test must exist: a dangling reference silently
     // claims coverage that is not there.
-    let bodies = function_bodies(&test_sources().expect("read test sources"));
+    let bodies = evidence_bodies();
     for entry in &matrix.entries {
         for test in &entry.tests {
             assert!(
@@ -439,7 +450,7 @@ fn set_one_completeness_reports_outstanding_gaps() {
 
     let mut pending: Vec<String> = Vec::new();
     let mut encoded: Vec<String> = Vec::new();
-    let bodies = function_bodies(&test_sources().expect("read test sources"));
+    let bodies = evidence_bodies();
     for entry in &matrix.entries {
         match entry.observed_status(unencoded.contains(&entry.id), &bodies) {
             Status::Pending => pending.push(full_name_of(&entry.id)),

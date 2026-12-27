@@ -12,7 +12,7 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use lorcana_cards::scenario::{Act, Choice, Expect, Scenario, Setup};
+use lorcana_cards::scenario::{Act, Choice, Expect, Scenario, ScenarioFile, Setup};
 use lorcana_core::state::PlayerId;
 use support::{BehaviorScenario, ChoiceScript, ObjectArrangement};
 
@@ -55,13 +55,6 @@ fn load_scenarios() -> Vec<(u8, Scenario)> {
         }
     }
     loaded
-}
-
-/// The on-disk shape of one set's scenario catalog.
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ScenarioFile {
-    scenarios: Vec<Scenario>,
 }
 
 fn pid(id: u8) -> PlayerId {

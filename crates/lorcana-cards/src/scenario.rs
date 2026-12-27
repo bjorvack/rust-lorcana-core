@@ -19,6 +19,9 @@
 //! keyword, lore, an event, or a rejection. A scenario whose `expect` list
 //! is empty proves nothing and is rejected at load time.
 
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
 use lorcana_core::expression::keyword::KeywordKind;
 use lorcana_core::expression::values::{Characteristic, EventKind};
 use lorcana_core::state::Zone;
@@ -251,4 +254,86 @@ impl Scenario {
         }
         Ok(())
     }
+}
+
+/// The on-disk shape of one set's scenario catalog
+/// (`cards/sets/set-N-behavior.ron`).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScenarioFile {
+    /// Every scenario in the file, in order.
+    pub scenarios: Vec<Scenario>,
+}
+
+/// The coverage-matrix evidence key for the scenario verifying `card`.
+///
+/// Scenario tests are constructed from `cards/sets/*-behavior.ron`, so a
+/// coverage entry references one by this name rather than a Rust
+/// `module::function`.
+#[must_use]
+pub fn scenario_test_name(card: &str) -> String {
+    format!("scenario::{card}")
+}
+
+/// Loads every `cards/sets/set-N-behavior.ron` under `cards_dir` and returns
+/// one synthesized test body per scenario, keyed by [`scenario_test_name`].
+///
+/// The body quotes only the card under test, so a card that merely appears in
+/// another scenario's setup gains no evidence: each scenario's evidence is the
+/// behavior of the card in its `card` field.
+///
+/// # Errors
+///
+/// Returns a message when the sets directory cannot be read, when a behavior
+/// file name is not `set-N-behavior.ron`, when a scenario file cannot be
+/// parsed, when a scenario asserts nothing, or when two scenarios verify the
+/// same card.
+pub fn scenario_test_bodies(cards_dir: &Path) -> Result<BTreeMap<String, String>, String> {
+    let sets_dir = cards_dir.join("sets");
+    let entries = std::fs::read_dir(&sets_dir)
+        .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?;
+    let mut files: Vec<PathBuf> = Vec::new();
+    for entry in entries {
+        let entry =
+            entry.map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?;
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !name.ends_with("-behavior.ron") {
+            continue;
+        }
+        let recognized = name
+            .strip_prefix("set-")
+            .and_then(|rest| rest.strip_suffix("-behavior.ron"))
+            .is_some_and(|number| number.parse::<u32>().is_ok());
+        if !recognized {
+            return Err(format!("{}: unrecognized scenario file name", path.display()));
+        }
+        files.push(path);
+    }
+    files.sort();
+    let mut bodies = BTreeMap::new();
+    for path in files {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let file: ScenarioFile =
+            ron::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        for scenario in file.scenarios {
+            scenario.validate().map_err(|error| format!("{}: {error}", path.display()))?;
+            let key = scenario_test_name(&scenario.card);
+            let body = format!(
+                "scenario for \"{}\": {} setup steps, {} scripted choices, {} actions, {} expectations",
+                scenario.card,
+                scenario.setup.len(),
+                scenario.choices.len(),
+                scenario.act.len(),
+                scenario.expect.len(),
+            );
+            if bodies.insert(key.clone(), body).is_some() {
+                return Err(format!("duplicate scenario test {key}: {}", path.display()));
+            }
+        }
+    }
+    Ok(bodies)
 }

@@ -233,6 +233,7 @@ pub(crate) fn load_corpus(cards_dir: &Path) -> Result<Corpus, String> {
                         && name.ends_with(".ron")
                         && !name.ends_with("-printings.ron")
                         && !name.ends_with("-coverage.ron")
+                        && !name.ends_with("-behavior.ron")
                 })
         })
         .collect();
@@ -546,6 +547,7 @@ fn test_function_bodies(
             bodies.insert(format!("{module}::{name}"), body);
         }
     }
+    bodies.extend(lorcana_cards::scenario::scenario_test_bodies(&workspace.join("cards"))?);
     Ok(bodies)
 }
 

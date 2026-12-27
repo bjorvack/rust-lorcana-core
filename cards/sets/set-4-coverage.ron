@@ -12,10 +12,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 128",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::a-pirates-life",
+            ],
         ),
         CoverageEntry(
             id: "agustin-madrigal-clumsy-dad",
@@ -246,10 +248,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 130",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::brawl",
+            ],
         ),
         CoverageEntry(
             id: "bruno-madrigal-out-of-the-shadows",
@@ -334,10 +338,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 005",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::cogsworth-majordomo",
+            ],
         ),
         CoverageEntry(
             id: "cri-kee-lucky-cricket",
@@ -364,20 +370,24 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 007",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::daisy-duck-musketeer-spy",
+            ],
         ),
         CoverageEntry(
             id: "dang-hu-talon-chief",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 142",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::dang-hu-talon-chief",
+            ],
         ),
         CoverageEntry(
             id: "diablo-devoted-herald",
@@ -444,10 +454,12 @@ CoverageMatrix(
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 008",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::donald-duck-musketeer-soldier",
+            ],
         ),
         CoverageEntry(
             id: "elsa-storm-chaser",
@@ -802,10 +814,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 077",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::jaq-connoisseur-of-climbing",
+            ],
         ),
         CoverageEntry(
             id: "jasmine-desert-warrior",
@@ -900,10 +914,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 183",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::ling-imperial-soldier",
+            ],
         ),
         CoverageEntry(
             id: "look-at-this-family",
@@ -948,20 +964,24 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 113",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::lumiere-fiery-friend",
+            ],
         ),
         CoverageEntry(
             id: "magic-broom-aerial-cleaner",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 185",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::magic-broom-aerial-cleaner",
+            ],
         ),
         CoverageEntry(
             id: "magic-broom-brigade-commander",
@@ -1062,10 +1082,12 @@ CoverageMatrix(
             family: [
                 Support,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 015",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::mickey-mouse-leader-of-the-band",
+            ],
         ),
         CoverageEntry(
             id: "mickey-mouse-musketeer-captain",
@@ -1083,30 +1105,36 @@ CoverageMatrix(
             family: [
                 Resist,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 187, 225",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::mickey-mouse-playful-sorcerer",
+            ],
         ),
         CoverageEntry(
             id: "mickey-mouse-standard-bearer",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 188",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::mickey-mouse-standard-bearer",
+            ],
         ),
         CoverageEntry(
             id: "minnie-mouse-musketeer-champion",
             family: [
                 Bodyguard,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 017, 206",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::minnie-mouse-musketeer-champion",
+            ],
         ),
         CoverageEntry(
             id: "mirabel-madrigal-gift-of-the-family",
@@ -1173,10 +1201,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 115",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::mulan-enemy-of-entanglement",
+            ],
         ),
         CoverageEntry(
             id: "mulan-injured-soldier",
@@ -1357,10 +1387,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 190",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::philoctetes-no-nonsense-instructor",
+            ],
         ),
         CoverageEntry(
             id: "pico-helpful-toucan",
@@ -1445,10 +1477,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 088",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::prince-phillip-warden-of-the-woods",
+            ],
         ),
         CoverageEntry(
             id: "rajah-royal-protector",
@@ -1492,10 +1526,12 @@ CoverageMatrix(
                 Challenger,
                 Resist,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 193",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::raya-unstoppable-force",
+            ],
         ),
         CoverageEntry(
             id: "record-player",
@@ -1552,10 +1588,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 164",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::seldom-all-they-seem",
+            ],
         ),
         CoverageEntry(
             id: "sign-the-scroll",
@@ -1582,10 +1620,12 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 123",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::sisu-daring-visitor",
+            ],
         ),
         CoverageEntry(
             id: "sisu-emboldened-warrior",
@@ -1640,10 +1680,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 062",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::swing-into-action",
+            ],
         ),
         CoverageEntry(
             id: "the-fates-only-one-eye",
@@ -1670,10 +1712,12 @@ CoverageMatrix(
             family: [
                 Ward,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 090",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::the-muses-proclaimers-of-heroes",
+            ],
         ),
         CoverageEntry(
             id: "the-plank",
@@ -1768,10 +1812,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 157",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::transformed-chef-castle-stove",
+            ],
         ),
         CoverageEntry(
             id: "treasures-untold",
