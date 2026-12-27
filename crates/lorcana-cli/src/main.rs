@@ -66,6 +66,7 @@ mod import_anchors;
 mod import_set;
 mod mine_synergy;
 mod snapshot;
+mod triage_abilities;
 mod vocab;
 
 #[cfg(test)]
@@ -365,15 +366,25 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
     let mut status_filter = None;
     let mut family_filter = None;
     let mut set = 1;
+    let mut abilities = false;
+    let mut json = false;
+    let mut ability_sets: Vec<u16> = Vec::new();
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
+            "--abilities" => abilities = true,
+            "--json" => json = true,
             "--set" => {
                 index += 1;
                 let value = args.get(index).ok_or("--set requires a number")?;
-                set = value
+                let parsed = value
                     .parse()
                     .map_err(|_| format!("--set expects a number, found {value:?}"))?;
+                if abilities {
+                    ability_sets.push(parsed);
+                } else {
+                    set = parsed;
+                }
             }
             "--status" => {
                 index += 1;
@@ -396,6 +407,13 @@ fn triage(cards_dir: &Path, args: &[String]) -> Result<(), String> {
             other => return Err(format!("unknown triage option {other:?}")),
         }
         index += 1;
+    }
+    if abilities {
+        if ability_sets.is_empty() {
+            ability_sets = triage_abilities::manifested_sets(cards_dir)?;
+        }
+        print!("{}", triage_abilities::command(cards_dir, &ability_sets, json)?);
+        return Ok(());
     }
 
     let (registry, _) = load_catalog(cards_dir)?;

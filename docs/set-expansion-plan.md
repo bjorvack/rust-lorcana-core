@@ -46,13 +46,20 @@ encode → scenario-verify → flip coverage → regenerate status → full gate
   `resolve-inline-remove-damage-selections`, `enforce-trainable-vocabulary`.
 - **Track B — deterministic template extensions** (Sets 1/2 oracle gate):
   `extend-draft-templates-on-play-and-quest`, `extend-draft-templates-statics`,
-  `extend-draft-templates-songs-and-actions`, `extend-draft-templates-locations`.
+  `extend-draft-templates-songs-and-actions`, `extend-draft-templates-locations`,
+  plus the two the triage surfaced: `extend-draft-templates-activated-abilities`,
+  `extend-draft-templates-modal-effects`.
 - **Track C — triage and primitives**:
-  `report-pending-ability-triage` (pins every batch's membership), then the
-  confirmed gaps among `add-location-move-primitives`,
-  `add-location-condition-primitives`, `add-hand-inkability-modifier`,
-  `add-damage-removal-prevention`, `add-opponent-choice-effects`,
-  `add-once-per-turn-trigger-gate`, `add-deck-construction-copy-limits`, and
+  `report-pending-ability-triage` (landed: 261 placeholders — 1 template hit,
+  191 grammar extensions, 69 primitive needs, 0 interpretation needs; all
+  seven primitive candidates confirmed), then the confirmed gaps among
+  `add-location-move-primitives` (13 findings),
+  `add-location-condition-primitives` (40),
+  `add-hand-inkability-modifier` (3),
+  `add-damage-removal-prevention` (1),
+  `add-opponent-choice-effects` (8),
+  `add-once-per-turn-trigger-gate` (3), and
+  `add-deck-construction-copy-limits` (1), plus
   `extend-scenario-runner-for-locations`.
 - **Track D — Set 3 batches** (`encode-set3-01` … `encode-set3-22`):
   22 family-coherent batches covering all 128 pending cards.
