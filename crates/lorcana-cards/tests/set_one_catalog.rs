@@ -9,6 +9,8 @@
 //! standalone with
 //! `cargo test -p lorcana-cards --test set_one_catalog -- set_one_completeness --nocapture`.
 
+#![expect(clippy::expect_used, reason = "integration fixtures stay loud by design")]
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

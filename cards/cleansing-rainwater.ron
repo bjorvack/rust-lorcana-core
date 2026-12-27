@@ -22,11 +22,7 @@ CardFile(
                 usage_policy: Unlimited,
                 effect: RemoveDamage(
                     target: Select(CardSelection(
-                        query: CardQuery(
-                            zone: Play,
-                            owner: You,
-                            card_type: Character,
-                        ),
+                        query: YourCharacter,
                         quantity: AllMatching,
                         chooser: Controller,
                         visibility: Public,

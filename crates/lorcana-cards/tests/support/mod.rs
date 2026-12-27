@@ -662,9 +662,10 @@ impl BehaviorScenario {
         damage: u32,
     ) -> &Self {
         let object = self.object(label);
-        let state = self.machine.state().objects.get(&object).unwrap_or_else(|| {
-            panic!("label {label} does not identify a current in-play object")
-        });
+        let state =
+            self.machine.state().objects.get(&object).unwrap_or_else(|| {
+                panic!("label {label} does not identify a current in-play object")
+            });
         assert_eq!(
             (state.ready, state.drying, state.damage),
             (ready, drying, damage),
