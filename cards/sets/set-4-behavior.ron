@@ -563,5 +563,119 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Cogsworth – Majordomo: "Whenever this character quests, you may
+        // give chosen character -2 {S} until the start of your next
+        // turn." The quest trigger fires and the optional modifier lands
+        // (CR 4.3.5).
+        Scenario(
+            card: "cogsworth-majordomo",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "arges-the-cyclops",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Accept,
+                Cards(["target"]),
+            ],
+            act: [
+                Quest("source"),
+            ],
+            expect: [
+                // Arges prints 4 strength; the trigger subtracts 2.
+                Characteristic(
+                    label: "target",
+                    which: Strength,
+                    value: 2,
+                ),
+            ],
+        ),
+        // Daisy Duck – Musketeer Spy: "When you play this character, each
+        // opponent chooses and discards a card." The play trigger makes
+        // each opponent choose a card from their own hand (CR 4.3.7).
+        Scenario(
+            card: "daisy-duck-musketeer-spy",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "daisy-duck-musketeer-spy",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 4,
+                ),
+                InHand(
+                    label: "enemy-card",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["enemy-card"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                InZone(
+                    label: "enemy-card",
+                    zone: Discard,
+                    owner: 2,
+                ),
+            ],
+        ),
+        // Jaq – Connoisseur of Climbing: "When you play this character,
+        // chosen opposing character gains Reckless during their next
+        // turn." The play trigger grants the keyword to an opposing
+        // character (CR 4.3.7).
+        Scenario(
+            card: "jaq-connoisseur-of-climbing",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "jaq-connoisseur-of-climbing",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "gus-champion-of-cheese",
+                    count: 3,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "hades-meticulous-plotter",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("source"),
+                // Reckless lasts during the target controller's next
+                // turn, so the grant is only live once play passes to
+                // player 2.
+                EndTurn(1),
+            ],
+            expect: [
+                Keyword(
+                    label: "victim",
+                    kind: Reckless,
+                    present: true,
+                ),
+            ],
+        ),
     ],
 )
