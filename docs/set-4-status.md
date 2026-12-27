@@ -1,6 +1,6 @@
 # Set 4 — Ursula's Return: encoding status
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-27.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the
@@ -11,8 +11,8 @@ Last updated: 2026-12-26.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 69 |
-| Encoded | typed abilities, no test yet | 24 |
+| Verified | encoded and exercised by a behavior test | 93 |
+| Encoded | typed abilities, no test yet | 0 |
 | Pending | `Unencoded` placeholder remains | 111 |
 | Total | | 204 |
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-26.
 
 | Card | Behavior test |
 | --- | --- |
+| `a-pirates-life` | `scenario::a-pirates-life` |
 | `agustin-madrigal-clumsy-dad` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `aladdin-brave-rescuer` | `set_four_behavior::aladdin_brave_rescuer_banishes_a_chosen_item_on_quest` |
 | `aladdin-resolute-swordsman` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
@@ -32,9 +33,14 @@ Last updated: 2026-12-26.
 | `beast-thick-skinned` | `set_four_behavior::evasive_and_resist_representatives_resolve_challenges` |
 | `beast-wounded` | `set_four_behavior::characters_entering_play_with_damage_receive_their_printed_damage` |
 | `benja-bold-uniter` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `brawl` | `scenario::brawl` |
 | `chi-fu-imperial-advisor` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `chien-po-imperial-soldier` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
+| `cogsworth-majordomo` | `scenario::cogsworth-majordomo` |
 | `daisy-duck-lovely-lady` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `daisy-duck-musketeer-spy` | `scenario::daisy-duck-musketeer-spy` |
+| `dang-hu-talon-chief` | `scenario::dang-hu-talon-chief` |
+| `donald-duck-musketeer-soldier` | `scenario::donald-duck-musketeer-soldier` |
 | `fa-li-mulans-mother` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `felix-madrigal-fun-loving-family-man` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `field-of-ice` | `set_four_behavior::field_of_ice_grants_resist_to_played_characters_until_your_next_turn` |
@@ -46,20 +52,30 @@ Last updated: 2026-12-26.
 | `hercules-beloved-hero` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `hercules-clumsy-kid` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
 | `hercules-daring-demigod` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
+| `jaq-connoisseur-of-climbing` | `scenario::jaq-connoisseur-of-climbing` |
+| `jetsam-ursulas-baby` | `scenario::jetsam-ursulas-baby` |
 | `john-silver-terror-of-the-realm` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `khan-beloved-steed` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `li-shang-generals-son` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `li-shang-imperial-captain` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `li-shang-valorous-general` | `set_four_behavior::li_shang_valorous_general_buffs_characters_with_four_or_more_strength` |
+| `ling-imperial-soldier` | `scenario::ling-imperial-soldier` |
 | `luisa-madrigal-magically-strong-one` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
 | `luisa-madrigal-rock-of-the-family` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
+| `lumiere-fiery-friend` | `scenario::lumiere-fiery-friend` |
+| `magic-broom-aerial-cleaner` | `scenario::magic-broom-aerial-cleaner` |
 | `magic-broom-brigade-commander` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `magic-broom-lively-sweeper` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `magical-maid-feather-duster` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `marshmallow-terrifying-snowman` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `max-loyal-sheepdog` | `set_four_behavior::named_character_payment_reductions_reduce_ink_while_condition_holds` |
+| `mickey-mouse-leader-of-the-band` | `scenario::mickey-mouse-leader-of-the-band` |
+| `mickey-mouse-playful-sorcerer` | `scenario::mickey-mouse-playful-sorcerer` |
+| `mickey-mouse-standard-bearer` | `scenario::mickey-mouse-standard-bearer` |
+| `minnie-mouse-musketeer-champion` | `scenario::minnie-mouse-musketeer-champion` |
 | `mirabel-madrigal-prophecy-finder` | `set_four_behavior::keyword_representatives_carry_their_keywords` |
 | `mulan-armored-fighter` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `mulan-enemy-of-entanglement` | `scenario::mulan-enemy-of-entanglement` |
 | `mulan-injured-soldier` | `set_four_behavior::characters_entering_play_with_damage_receive_their_printed_damage` |
 | `nessus-river-guardian` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `olaf-carrot-enthusiast` | `set_four_behavior::olaf_carrot_enthusiast_gives_other_characters_his_strength_on_quest` |
@@ -70,18 +86,26 @@ Last updated: 2026-12-26.
 | `pegasus-gift-for-hercules` | `set_four_behavior::evasive_and_resist_representatives_resolve_challenges` |
 | `pete-rotten-guy` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `peter-pan-shadow-finder` | `set_four_behavior::keyword_grant_statics_scope_to_named_and_classified_characters` |
+| `philoctetes-no-nonsense-instructor` | `scenario::philoctetes-no-nonsense-instructor` |
 | `pico-helpful-toucan` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `prince-eric-seafaring-prince` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `prince-eric-ursulas-groom` | `set_four_behavior::conditional_self_keyword_grants_require_the_named_character` |
+| `prince-phillip-warden-of-the-woods` | `scenario::prince-phillip-warden-of-the-woods` |
 | `rajah-royal-protector` | `set_four_behavior::rajah_royal_protector_prevents_low_cost_challenges_with_an_empty_hand` |
 | `rapunzel-appreciative-artist` | `set_four_behavior::conditional_self_keyword_grants_require_the_named_character` |
+| `raya-unstoppable-force` | `scenario::raya-unstoppable-force` |
+| `seldom-all-they-seem` | `scenario::seldom-all-they-seem` |
+| `sisu-daring-visitor` | `scenario::sisu-daring-visitor` |
 | `sisu-emboldened-warrior` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `sisu-wise-friend` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `stitch-alien-dancer` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `swing-into-action` | `scenario::swing-into-action` |
+| `the-muses-proclaimers-of-heroes` | `scenario::the-muses-proclaimers-of-heroes` |
 | `the-wall-border-fortress` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `tick-tock-ever-present-pursuer` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `tong-survivor` | `set_four_behavior::keyword_representatives_carry_their_keywords` |
 | `tor-florist` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `transformed-chef-castle-stove` | `scenario::transformed-chef-castle-stove` |
 | `triton-champion-of-atlantica` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `tuk-tuk-curious-partner` | `set_four_behavior::evasive_and_resist_representatives_resolve_challenges` |
 | `ursula-mad-sea-witch` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
@@ -92,32 +116,7 @@ Last updated: 2026-12-26.
 
 ## Encoded, awaiting a behavior test
 
-| Card |
-| --- |
-| `a-pirates-life` |
-| `brawl` |
-| `cogsworth-majordomo` |
-| `daisy-duck-musketeer-spy` |
-| `dang-hu-talon-chief` |
-| `donald-duck-musketeer-soldier` |
-| `jaq-connoisseur-of-climbing` |
-| `jetsam-ursulas-baby` |
-| `ling-imperial-soldier` |
-| `lumiere-fiery-friend` |
-| `magic-broom-aerial-cleaner` |
-| `mickey-mouse-leader-of-the-band` |
-| `mickey-mouse-playful-sorcerer` |
-| `mickey-mouse-standard-bearer` |
-| `minnie-mouse-musketeer-champion` |
-| `mulan-enemy-of-entanglement` |
-| `philoctetes-no-nonsense-instructor` |
-| `prince-phillip-warden-of-the-woods` |
-| `raya-unstoppable-force` |
-| `seldom-all-they-seem` |
-| `sisu-daring-visitor` |
-| `swing-into-action` |
-| `the-muses-proclaimers-of-heroes` |
-| `transformed-chef-castle-stove` |
+_None — every encoded card is verified._
 
 ## Still needed
 

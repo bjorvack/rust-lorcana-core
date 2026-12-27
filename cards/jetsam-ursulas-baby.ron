@@ -36,7 +36,7 @@ CardFile(
                         card_type: Character,
                         name: Some(NameFilter(
                             name: "Flotsam",
-                            mode: PrintedName,
+                            mode: AnyName,
                         )),
                     )),
                     keyword: Challenger(2),

@@ -1,0 +1,138 @@
+// Declarative behavior scenarios for Set 3 (Into the Inklands), verified by
+// the generic runner in `crates/lorcana-cards/tests/behavior_scenarios.rs`.
+//
+// A scenario is behavioral evidence, not bookkeeping: the runner drives the
+// real TurnMachine and asserts observable outcomes. Every scenario must
+// carry at least one expectation, and every card named here must be free of
+// `Unencoded` placeholders.
+//
+// Hand-formatted like the other `cards/sets/*.ron` files; `lorcana-cli fmt`
+// never rewrites this directory.
+ScenarioFile(
+    scenarios: [
+        // Cleansing Rainwater: "Banish this item — Remove up to 2 damage
+        // from each of your characters." Every friendly character loses up
+        // to 2 damage, an opponent's character is untouched, and the item
+        // banishes itself to pay the cost.
+        Scenario(
+            card: "cleansing-rainwater",
+            setup: [
+                InHand(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 2,
+                ),
+                InPlay(
+                    label: "hurt-a",
+                    player: 1,
+                    card: "mr-snoops-inept-businessman",
+                ),
+                InPlay(
+                    label: "hurt-b",
+                    player: 1,
+                    card: "rolly-hungry-pup",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                Arrangement(
+                    label: "hurt-a",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 5,
+                ),
+                Arrangement(
+                    label: "hurt-b",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 3,
+                ),
+            ],
+            act: [
+                Play("item"),
+                Activate(
+                    label: "item",
+                    ability: "ancient_power",
+                ),
+            ],
+            expect: [
+                ObjectState(
+                    label: "hurt-a",
+                    ready: true,
+                    drying: false,
+                    damage: 3,
+                ),
+                ObjectState(
+                    label: "hurt-b",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                ObjectState(
+                    label: "enemy",
+                    ready: true,
+                    drying: false,
+                    damage: 3,
+                ),
+                InZone(
+                    label: "item",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Has Set My Heaaaaaaart . . .: "Banish chosen item." The only item
+        // in play is the chosen target, so it leaves play for the discard.
+        Scenario(
+            card: "has-set-my-heaaaaaaart",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "has-set-my-heaaaaaaart",
+                ),
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 2,
+                ),
+            ],
+            choices: [
+                Cards(["item"]),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                InZone(
+                    label: "item",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "action",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+    ],
+)

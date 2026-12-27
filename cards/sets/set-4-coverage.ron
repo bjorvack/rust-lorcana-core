@@ -834,10 +834,12 @@ CoverageMatrix(
         CoverageEntry(
             id: "jetsam-ursulas-baby",
             family: [KeywordGrant],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 046",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Dual-named characters count as being named both components, so \"characters named Flotsam\" uses any-name matching and reaches Flotsam & Jetsam through also_named."),
+            tests: [
+                "scenario::jetsam-ursulas-baby",
+            ],
         ),
         CoverageEntry(
             id: "john-silver-terror-of-the-realm",

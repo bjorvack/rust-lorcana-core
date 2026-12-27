@@ -14,11 +14,28 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "ANCIENT POWER",
-                kind: Activated,
-                text: "Remove up to 2 damage from each of your characters.",
-            ),
+            Activated(ActivatedAbility(
+                id: "ancient_power",
+                name: Some("ANCIENT POWER"),
+                text: Some("Banish this item — Remove up to 2 damage from each of your characters."),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: RemoveDamage(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    amount: UpTo(Fixed(2)),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

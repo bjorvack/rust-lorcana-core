@@ -165,15 +165,42 @@ ScenarioFile(
                 ),
             ],
         ),
-        // NOTE — jetsam-ursulas-baby ("Your characters named Flotsam gain
-        // Challenger +2.") is deliberately not scenario-covered yet. Its
-        // encoding uses NameFilter mode `PrintedName`, which matches only a
-        // card's main printed name. The only fully encoded Set 4 character
-        // named Flotsam is the dual-named "Flotsam & Jetsam"
-        // (flotsam-jetsam-entangling-eels, also_named ["Flotsam"]), which
-        // `PrintedName` does not match but `AnyName` would. Whether "named
-        // Flotsam" is meant to reach dual-named cards is an interpretation
-        // the coverage matrix must record before this can be verified.
+        // Jetsam – Ursula's "Baby": "Your characters named Flotsam gain
+        // Challenger +2." Dual-named characters count as being named both
+        // components (Future Compatibility: dual-named characters), so the
+        // name filter uses any-name matching and reaches "Flotsam & Jetsam".
+        Scenario(
+            card: "jetsam-ursulas-baby",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "jetsam-ursulas-baby",
+                ),
+                InPlay(
+                    label: "eels",
+                    player: 1,
+                    card: "flotsam-jetsam-entangling-eels",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "arges-the-cyclops",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "eels",
+                    kind: Challenger,
+                    present: true,
+                ),
+                Keyword(
+                    label: "other",
+                    kind: Challenger,
+                    present: false,
+                ),
+            ],
+        ),
 
         // Prince Phillip – Warden of the Woods: "Your other Hero
         // characters gain Ward." Ward reaches a Hero ally but not a

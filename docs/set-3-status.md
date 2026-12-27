@@ -1,6 +1,6 @@
 # Set 3 — Into the Inklands: encoding status
 
-Last updated: 2026-12-25.
+Last updated: 2026-12-27.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the
@@ -11,9 +11,9 @@ Last updated: 2026-12-25.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 74 |
-| Encoded | typed abilities, no test yet | 1 |
-| Pending | `Unencoded` placeholder remains | 129 |
+| Verified | encoded and exercised by a behavior test | 76 |
+| Encoded | typed abilities, no test yet | 0 |
+| Pending | `Unencoded` placeholder remains | 128 |
 | Total | | 204 |
 
 ## Done — verified
@@ -27,6 +27,7 @@ Last updated: 2026-12-25.
 | `bosss-orders` | `set_three_behavior::bosss_orders_grants_support_to_a_chosen_character` |
 | `captain-amelia-first-in-command` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
 | `chief-tui-proud-of-motunui` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `cleansing-rainwater` | `scenario::cleansing-rainwater` |
 | `cursed-merfolk-ursulas-handiwork` | `set_three_behavior::cursed_merfolk_makes_the_challengers_player_discard_when_challenged` |
 | `de-vil-manor-cruellas-estate` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `della-duck-unstoppable-mom` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
@@ -37,6 +38,7 @@ Last updated: 2026-12-25.
 | `flintheart-glomgold-lone-cheater` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
 | `forbidden-mountain-maleficents-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `has-set-my-heaaaaaaart` | `scenario::has-set-my-heaaaaaaart` |
 | `heal-what-has-been-hurt` | `set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws` |
 | `helga-sinclair-femme-fatale` | `set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character` |
 | `helga-sinclair-right-hand-woman` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
@@ -97,9 +99,7 @@ Last updated: 2026-12-25.
 
 ## Encoded, awaiting a behavior test
 
-| Card |
-| --- |
-| `has-set-my-heaaaaaaart` |
+_None — every encoded card is verified._
 
 ## Still needed
 
@@ -119,7 +119,6 @@ Last updated: 2026-12-25.
 | `captain-hooks-rapier` | _not yet triaged in detail_ |
 | `chernabog-evildoer` | _not yet triaged in detail_ |
 | `chernabogs-followers-creatures-of-evil` | _not yet triaged in detail_ |
-| `cleansing-rainwater` | _not yet triaged in detail_ |
 | `cubby-mighty-lost-boy` | _not yet triaged in detail_ |
 | `dalmatian-puppy-tail-wagger` | _not yet triaged in detail_ |
 | `diablo-faithful-pet` | _not yet triaged in detail_ |
