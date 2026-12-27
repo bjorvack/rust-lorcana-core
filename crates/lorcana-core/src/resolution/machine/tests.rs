@@ -3089,6 +3089,81 @@ mod choice_validation_tests {
         assert_eq!(exerted_events[0], exerted_events[1], "both forms record one exert event");
     }
 
+    #[test]
+    fn an_inline_remove_damage_selection_resolves_like_the_bound_form() {
+        // The bound form selects into "chosen" and removes damage from the
+        // binding; the inline form removes damage from the selection
+        // directly. Both must produce the same choice, event, and state,
+        // removing up to the amount and never below zero.
+        let bound = EffectExpr::Sequence(vec![
+            select_effect(play_query(), Quantity::Exactly(1), "chosen"),
+            EffectExpr::RemoveDamage {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                    BindingId::new("chosen").expect("valid"),
+                ))),
+                amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+                bind: None,
+            },
+        ]);
+        let inline = EffectExpr::RemoveDamage {
+            target: ObjectTarget::Select(Box::new(CardSelection {
+                query: play_query(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            })),
+            amount: AmountSpec::UpTo(Box::new(ValueExpr::Fixed(2))),
+            bind: None,
+        };
+
+        let mut removed_events = Vec::new();
+        let mut final_damage = Vec::new();
+        for effect in [bound, inline] {
+            let (mut state, _) = play_state();
+            let other = state
+                .create_instance(
+                    "test-bear".parse::<CardDefinitionId>().expect("id"),
+                    PlayerId::new(1),
+                )
+                .expect("create");
+            state
+                .place_card(
+                    other,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("play");
+            let other_object = state.object_for_instance(other).expect("object");
+            state.objects.get_mut(&other_object).expect("object").damage = 3;
+
+            let mut resolver = Resolver::for_effect(effect, context_for(other_object));
+            let outcome = resolver.run(&mut state).expect("runs to the choice");
+            assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+            resolver.submit_cards(&[other]).expect("choose the character");
+            resolver.run(&mut state).expect("the removal completes");
+
+            assert_eq!(
+                state.objects.get(&other_object).expect("object").damage,
+                1,
+                "the chosen object loses two of its three damage"
+            );
+            removed_events.push(
+                state
+                    .events
+                    .log
+                    .iter()
+                    .filter(|event| event.kind == EventKind::DamageRemoved)
+                    .count(),
+            );
+            final_damage.push(state.objects.get(&other_object).expect("object").damage);
+        }
+        assert_eq!(removed_events[0], removed_events[1], "both forms record one removal event");
+        assert_eq!(final_damage[0], final_damage[1]);
+    }
+
     fn play_query() -> CardQuery {
         CardQuery {
             keyword: None,

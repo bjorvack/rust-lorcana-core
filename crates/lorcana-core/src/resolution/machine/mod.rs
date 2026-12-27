@@ -17,7 +17,7 @@ use super::step::{
 use crate::expression::ability::{ConditionTiming, TriggeredAbility};
 use crate::expression::cost::CostExpr;
 use crate::expression::effects::{
-    EffectExpr, ObjectRef, ObjectTarget, OptionalOutcome, RevealSource,
+    AmountSpec, EffectExpr, ObjectRef, ObjectTarget, OptionalOutcome, RevealSource,
 };
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
@@ -1171,6 +1171,20 @@ impl Resolver {
                 Ok(ClauseFlow::Continue)
             }
             EffectExpr::RemoveDamage { target, amount, bind } => {
+                if let ObjectTarget::Select(selection) = target {
+                    let expr = match amount {
+                        AmountSpec::Exactly(expr) | AmountSpec::UpTo(expr) => expr,
+                    };
+                    let evaluated = self.evaluate_value(&expr, context, state)?;
+                    let limit = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+                    return self.inline_selection_step(
+                        &selection,
+                        bind,
+                        SelectionAction::RemoveDamage { amount: limit },
+                        cursor,
+                        state,
+                    );
+                }
                 let objects = self.resolve_object_target(&target, context, state)?;
                 let removed = self.remove_damage(&objects, &amount, context, state)?;
                 let affected_cards = Self::top_cards_of(&objects, state);

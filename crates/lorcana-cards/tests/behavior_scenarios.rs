@@ -47,12 +47,10 @@ fn load_scenarios() -> Vec<(u8, Scenario)> {
             .and_then(|number| number.parse().ok())
             .unwrap_or_else(|| panic!("{}: unrecognized scenario file name", path.display()));
         let text = std::fs::read_to_string(&path).expect("scenario file reads");
-        let file: ScenarioFile = ron::from_str(&text)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let file: ScenarioFile =
+            ron::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         for scenario in file.scenarios {
-            scenario
-                .validate()
-                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            scenario.validate().unwrap_or_else(|error| panic!("{}: {error}", path.display()));
             loaded.push((set, scenario));
         }
     }
@@ -163,13 +161,7 @@ fn check_expect(scenario: &BehaviorScenario, expect: &Expect) {
         Expect::Event(event) => {
             let expectation = support::EventExpectation::new()
                 .kind(event.kind)
-                .affected(
-                    &event
-                        .affected
-                        .iter()
-                        .map(String::as_str)
-                        .collect::<Vec<_>>(),
-                );
+                .affected(&event.affected.iter().map(String::as_str).collect::<Vec<_>>());
             let expectation = match &event.source {
                 Some(label) => expectation.source(label),
                 None => expectation,
@@ -190,8 +182,7 @@ fn every_committed_scenario_holds() {
         for setup in &scenario.setup {
             apply_setup(&mut harness, setup);
         }
-        let choices: Vec<ChoiceScript> =
-            scenario.choices.iter().map(choice_script).collect();
+        let choices: Vec<ChoiceScript> = scenario.choices.iter().map(choice_script).collect();
         harness.script(choices);
         harness.begin_behavior();
         for act in &scenario.act {

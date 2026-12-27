@@ -635,6 +635,17 @@ impl Resolver {
         };
         let evaluated = self.evaluate_value(expr, context, state)?;
         let limit = u32::try_from(evaluated.max(0)).unwrap_or(u32::MAX);
+        Self::remove_damage_up_to(objects, limit, context, state)
+    }
+
+    /// Removes up to `limit` damage from each object, recording one
+    /// provenance-bearing event per batch.
+    pub(super) fn remove_damage_up_to(
+        objects: &[ObjectInstanceId],
+        limit: u32,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<u32, ResolutionError> {
         let mut removed_total: u32 = 0;
         let mut damaged_objects = Vec::new();
         for object in objects {

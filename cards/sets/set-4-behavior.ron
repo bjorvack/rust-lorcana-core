@@ -677,5 +677,230 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Mickey Mouse – Playful Sorcerer: "When you play this character,
+        // deal damage to chosen character equal to the number of Broom
+        // characters you have in play." One Broom in play means one
+        // damage (CR 4.3.7).
+        Scenario(
+            card: "mickey-mouse-playful-sorcerer",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "mickey-mouse-playful-sorcerer",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "aladdin-brave-rescuer",
+                    count: 5,
+                ),
+                InPlay(
+                    label: "broom",
+                    player: 1,
+                    card: "magic-broom-aerial-cleaner",
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                ObjectState(
+                    label: "victim",
+                    ready: true,
+                    drying: false,
+                    damage: 1,
+                ),
+            ],
+        ),
+        // Mulan – Enemy of Entanglement: "Whenever you play an action,
+        // this character gets +2 {S} this turn." The action-play trigger
+        // boosts the source (CR 4.3.4).
+        Scenario(
+            card: "mulan-enemy-of-entanglement",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "mulan-enemy-of-entanglement",
+                ),
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "swing-into-action",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "magical-maid-feather-duster",
+                    count: 1,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+                BagFromSource("source"),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                // Mulan prints 1 strength; the trigger adds 2 this turn.
+                Characteristic(
+                    label: "source",
+                    which: Strength,
+                    value: 3,
+                ),
+            ],
+        ),
+        // Raya – Unstoppable Force: "During your turn, whenever this
+        // character banishes another character in a challenge, you may
+        // draw a card." Raya (3/6) challenges Aladdin (1/3): Aladdin is
+        // banished and the optional draw fires (CR 4.6, CR 4.3.6).
+        Scenario(
+            card: "raya-unstoppable-force",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "raya-unstoppable-force",
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                Arrangement(
+                    label: "victim",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Accept,
+            ],
+            act: [
+                Challenge(
+                    challenger: "source",
+                    defender: "victim",
+                ),
+            ],
+            expect: [
+                InZone(
+                    label: "victim",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                Event(
+                    EventExpectation(
+                        kind: CardDrawn,
+                    ),
+                ),
+            ],
+        ),
+        // The Muses – Proclaimers of Heroes: "Whenever you play a song,
+        // you may return chosen character with 2 {S} or less to their
+        // player's hand." The song-play trigger bounces a weak character
+        // (CR 4.3.4).
+        Scenario(
+            card: "the-muses-proclaimers-of-heroes",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "the-muses-proclaimers-of-heroes",
+                ),
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "seldom-all-they-seem",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "anna-braving-the-storm",
+                    count: 2,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                // The song's own effect chooses its target first.
+                Cards(["target"]),
+                // Then the song-play trigger fires.
+                BagFromSource("source"),
+                Accept,
+                Cards(["target"]),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "target",
+                    zone: Hand,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Transformed Chef Castle Stove: "When you play this character,
+        // remove up to 2 damage from chosen character." The play trigger
+        // cleans damage off the chosen character (CR 4.3.7).
+        Scenario(
+            card: "transformed-chef-castle-stove",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "transformed-chef-castle-stove",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "anna-braving-the-storm",
+                    count: 4,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                Arrangement(
+                    label: "victim",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 2,
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                ObjectState(
+                    label: "victim",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

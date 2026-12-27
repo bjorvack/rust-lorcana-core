@@ -401,6 +401,12 @@ impl Resolver {
                         Self::apply_damage(&objects, *amount, *source, *delivery, &context, state)?;
                         Ok(ChoiceFlow::Ran)
                     }
+                    Some(SelectionAction::RemoveDamage { amount }) => {
+                        let context = continuation.top_context();
+                        let objects = Self::objects_of_cards(&cards, state);
+                        Self::remove_damage_up_to(&objects, *amount, &context, state)?;
+                        Ok(ChoiceFlow::Ran)
+                    }
                     Some(SelectionAction::Exert) => {
                         let context = continuation.top_context();
                         Self::exert_selected_objects(&cards, &context, state)?;
@@ -611,6 +617,11 @@ impl Resolver {
                 let context = cursor.top_context();
                 let objects = Self::objects_of_cards(&cards, state);
                 Self::apply_damage(&objects, amount, source, delivery, &context, state)?;
+            }
+            SelectionAction::RemoveDamage { amount } => {
+                let context = cursor.top_context();
+                let objects = Self::objects_of_cards(&cards, state);
+                Self::remove_damage_up_to(&objects, amount, &context, state)?;
             }
             SelectionAction::Exert => {
                 let context = cursor.top_context();

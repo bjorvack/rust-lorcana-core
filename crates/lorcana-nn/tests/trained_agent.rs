@@ -57,20 +57,10 @@ fn definitions() -> BTreeMap<CardDefinitionId, CardDefinition> {
         // the vocabulary now spans every set including the still-encoding
         // ones, so only fully encoded definitions can seat a game.
         let encoded = file.definition.abilities.iter().all(|ability| {
-            !matches!(
-                ability,
-                lorcana_core::expression::ability::AbilityExpr::Unencoded { .. }
-            )
-        }) && file
-            .definition
-            .effects
-            .iter()
-            .all(|effect| {
-                !matches!(
-                    effect,
-                    lorcana_core::expression::effects::EffectExpr::Unencoded { .. }
-                )
-            });
+            !matches!(ability, lorcana_core::expression::ability::AbilityExpr::Unencoded { .. })
+        }) && file.definition.effects.iter().all(|effect| {
+            !matches!(effect, lorcana_core::expression::effects::EffectExpr::Unencoded { .. })
+        });
         if encoded {
             definitions.insert(file.definition.id.clone(), file.definition);
         }

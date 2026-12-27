@@ -345,6 +345,11 @@ pub enum SelectionAction {
         /// Whether the damage is dealt (Resist applies) or put (CR 8.8.3).
         delivery: DamageDelivery,
     },
+    /// Remove damage from the answered objects.
+    RemoveDamage {
+        /// The most damage each selected object loses.
+        amount: u32,
+    },
     /// Banish the answered objects.
     Banish,
     /// Exert the answered objects.

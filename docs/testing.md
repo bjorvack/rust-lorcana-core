@@ -286,6 +286,25 @@ and after a rejected command to prove the validation seam changed nothing.
 Complex timing interactions may still use bespoke `TurnMachine` access when the
 harness would hide the interaction being tested.
 
+### Declarative behavior scenarios
+
+A single card's verified behavior can be written as data in a per-set scenario
+file, `cards/sets/set-N-behavior.ron`. Each `Scenario` names the card under
+test, arranges the board with the same `Setup` operations the harness exposes
+(`InHand`, `InPlay`, `InDiscard`, `InDeck`, `Inkwell`, `Arrangement`,
+`ActivePlayer`, `Lore`), scripts its `Choice`s in offer order, drives the
+window with `Act`s (`Play`, `Quest`, `Challenge`, `Activate`, `EndTurn`), and
+asserts observable `Expect`s (`InZone`, `InPlay`, `ObjectState`, `Lore`,
+`Keyword`, `Characteristic`, `Event`). Static abilities need no `Act`.
+
+The generic runner in `crates/lorcana-cards/tests/behavior_scenarios.rs` loads
+every `set-N-behavior.ron`, validates each scenario, and plays it against the
+real `TurnMachine` through the shared harness. The format is closed: unknown
+operations or fields fail to parse, an unrecognized file name fails, and a
+scenario with an empty `expect` is rejected at load time as bookkeeping rather
+than evidence. Scenario files use explicit `Some(...)` for `Option` fields,
+matching the rest of the RON catalog.
+
 ### 8. Golden expression matrix
 
 Before expanding runtime behavior, validate the AST against high-risk official interactions. The completed matrix lives in [`golden-expression-matrix.md`](golden-expression-matrix.md).
