@@ -339,5 +339,79 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Sisu – Daring Visitor: "When you play this character, banish
+        // chosen opposing character with 1 {S} or less." The play trigger
+        // banishes one legal opposing target (CR 7.1).
+        Scenario(
+            card: "sisu-daring-visitor",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "sisu-daring-visitor",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "khan-beloved-steed",
+                    count: 3,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "chi-fu-imperial-advisor",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                InZone(
+                    label: "victim",
+                    zone: Discard,
+                    owner: 2,
+                ),
+            ],
+        ),
+        // Minnie Mouse – Musketeer Champion: "When you play this
+        // character, banish chosen opposing character with 5 {S} or
+        // more." The strength filter admits a strong target (CR 7.1).
+        Scenario(
+            card: "minnie-mouse-musketeer-champion",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "minnie-mouse-musketeer-champion",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                    count: 5,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "hercules-daring-demigod",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                InZone(
+                    label: "victim",
+                    zone: Discard,
+                    owner: 2,
+                ),
+            ],
+        ),
     ],
 )
