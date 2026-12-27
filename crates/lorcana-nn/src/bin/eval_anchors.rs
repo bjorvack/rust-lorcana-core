@@ -11,16 +11,16 @@ use std::path::{Path, PathBuf};
 
 use burn::prelude::*;
 
-use lorcana_cards::loader;
-use lorcana_cards::registry::{CardRegistry, Strictness};
+use lorcana_cards::registry::Strictness;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
+use lorcana_nn::catalog::{load_catalog, LoadedCatalog};
 use lorcana_nn::eval::{evaluate, load_anchors, AnchorDeck, EvalConfig, EvalReport};
 use lorcana_nn::{CardTable, PolicyDriver};
 
-type EvalInputs = (PolicyDriver, Encoder, Vec<Player>, Vec<CardDefinition>, CardRegistry);
+type EvalInputs = (PolicyDriver, Encoder, Vec<Player>, Vec<CardDefinition>, LoadedCatalog);
 
 fn main() {
     if let Err(message) = run() {
@@ -83,49 +83,10 @@ fn cards_dir() -> PathBuf {
     repo_root().join("cards")
 }
 
-/// The committed Set-1/Set-2 catalog, built strictly (the training
+/// The committed catalog across every imported set (the training
 /// runner's pattern).
-fn registry() -> Result<CardRegistry, String> {
-    let dir = cards_dir();
-    let mut files = Vec::new();
-    let entries = std::fs::read_dir(&dir)
-        .map_err(|error| format!("cannot read {}: {error}", dir.display()))?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("ron") {
-            continue;
-        }
-        let file = loader::load_card_file(&path)
-            .map_err(|diagnostic| format!("{}: {diagnostic}", path.display()))?;
-        files.push((path, file));
-    }
-    let mut manifests = Vec::new();
-    let mut printings_files = Vec::new();
-    for set in [1, 2] {
-        let manifest_path = dir.join("sets").join(format!("set-{set}.ron"));
-        if manifest_path.exists() {
-            let manifest = loader::load_set_manifest(&manifest_path)
-                .map_err(|diagnostic| format!("{}: {diagnostic}", manifest_path.display()))?;
-            manifests.push((manifest_path, manifest));
-            let printings_path = dir.join("sets").join(format!("set-{set}-printings.ron"));
-            let printings = loader::load_printings_file(&printings_path)
-                .map_err(|diagnostic| format!("{}: {diagnostic}", printings_path.display()))?;
-            printings_files.push((printings_path, printings));
-        }
-    }
-    // The catalog the harness declares is Sets 1-2: card files beyond the
-    // loaded printings (a later set imported into cards/) are not part of
-    // this registry, so their definitions cannot strand the strict build
-    // with a missing printing.
-    let printable: std::collections::BTreeSet<CardDefinitionId> = printings_files
-        .iter()
-        .flat_map(|(_, printings)| printings.printings.iter())
-        .map(|printing| printing.definition.clone())
-        .collect();
-    files.retain(|(_, file)| printable.contains(&file.definition.id));
-    CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict).map_err(
-        |diagnostics| diagnostics.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
-    )
+fn registry() -> Result<LoadedCatalog, String> {
+    load_catalog(&cards_dir(), Strictness::Lenient)
 }
 
 /// Loads the checkpoint, card table, encoder, and the game scaffolding
@@ -143,11 +104,10 @@ fn eval_inputs(args: &Args) -> Result<EvalInputs, String> {
     .map_err(|error| format!("cannot parse vocabulary: {error}"))?;
     vocabulary.verify().map_err(|error| format!("vocabulary: {error}"))?;
 
-    let registry = registry()?;
-    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> = registry
-        .definitions()
-        .map(|definition| (definition.id.clone(), definition.clone()))
-        .collect();
+    let catalog = registry()?;
+    let definitions: Vec<CardDefinition> = catalog.encoded_definitions();
+    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> =
+        definitions.iter().map(|definition| (definition.id.clone(), definition.clone())).collect();
     let encoder = Encoder::new(vocabulary.clone(), &definitions_map)
         .map_err(|error| format!("encoder: {error}"))?;
     let mut cards = BTreeMap::new();
@@ -164,24 +124,12 @@ fn eval_inputs(args: &Args) -> Result<EvalInputs, String> {
         .map_err(|error| format!("checkpoint {}: {error}", args.checkpoint.display()))?;
     let driver = PolicyDriver::new(policy, table, &device);
     let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
-    let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
-    Ok((driver, encoder, players, definitions, registry))
-}
-
-/// The training deck: the first 15 registry definitions, 4 copies each —
-/// exactly the deck the run trained on (design D5's v1 note: AI-built
-/// decks arrive with the deck-search change).
-fn training_deck(registry: &CardRegistry) -> Vec<CardDefinitionId> {
-    registry
-        .definitions()
-        .take(15)
-        .flat_map(|definition| std::iter::repeat(definition.id.clone()).take(4))
-        .collect()
+    Ok((driver, encoder, players, definitions, catalog))
 }
 
 fn run() -> Result<(), String> {
     let args = parse_args()?;
-    let (driver, encoder, players, definitions, registry) = eval_inputs(&args)?;
+    let (driver, encoder, players, definitions, catalog) = eval_inputs(&args)?;
     let anchors = load_anchors(&args.anchors_dir, &definitions)
         .map_err(|error| format!("anchors: {error}"))?;
     if anchors.is_empty() {
@@ -199,7 +147,7 @@ fn run() -> Result<(), String> {
 
     // Both seats carry the run's training deck; the anchor replaces only
     // the opponent seat's list inside each game (design D5).
-    let deck = training_deck(&registry);
+    let deck = catalog.training_deck()?;
     let decks = BTreeMap::from([(PlayerId::new(1), deck.clone()), (PlayerId::new(2), deck)]);
     let config = EvalConfig { games_per_opponent: args.games_per_anchor, seed: args.seed, anchors };
     let report = evaluate(&driver, &encoder, &config, None, &players, &definitions, &decks)

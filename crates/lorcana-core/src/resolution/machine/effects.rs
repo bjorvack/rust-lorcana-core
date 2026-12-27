@@ -643,8 +643,7 @@ impl Resolver {
             // from-side). Check prevention before get_mut to avoid borrowing
             // conflicts.
             if state
-                .prevention_applies(*object, crate::expression::ability::Permission::RemoveDamage)
-                .expect("prevention applies evaluates reliably")
+                .prevention_applies(*object, crate::expression::ability::Permission::RemoveDamage)?
             {
                 continue;
             }
@@ -934,6 +933,16 @@ impl Resolver {
         restrictions: &crate::expression::effects::EffectPlayRestrictions,
         state: &GameState,
     ) -> Result<(), ResolutionError> {
+        Self::check_card_shape(card, definition, restrictions)?;
+        self.check_play_costs(card, definition, restrictions, state)?;
+        self.check_same_name(card, definition, restrictions, state)
+    }
+
+    fn check_card_shape(
+        card: CardInstanceId,
+        definition: &crate::schema::CardDefinition,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+    ) -> Result<(), ResolutionError> {
         if let Some(kind) = restrictions.kind {
             let matches = match kind {
                 crate::expression::values::KindFilter::Any => true,
@@ -971,6 +980,16 @@ impl Resolver {
                 });
             }
         }
+        Ok(())
+    }
+
+    fn check_play_costs(
+        &self,
+        card: CardInstanceId,
+        definition: &crate::schema::CardDefinition,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+        state: &GameState,
+    ) -> Result<(), ResolutionError> {
         if let Some(cost) = &restrictions.printed_cost {
             if !cost.op.holds(i64::from(definition.cost), i64::from(cost.value)) {
                 return Err(ResolutionError::PlayRestrictionViolation {
@@ -980,32 +999,7 @@ impl Resolver {
             }
         }
         if let Some(bound) = &restrictions.at_most_cost_of {
-            let ceiling = match self.context.binding(bound) {
-                Some(Binding::Cards(cards)) if cards.len() == 1 => {
-                    let Some(bound_card) = cards.iter().next() else {
-                        return Err(ResolutionError::Unsupported(
-                            "an at-most-cost-of binding must hold exactly one card",
-                        ));
-                    };
-                    let instance =
-                        state.instances.get(bound_card).ok_or(ResolutionError::State(
-                            crate::state::GameStateError::UnknownCard(*bound_card),
-                        ))?;
-                    let bound_definition =
-                        state.definitions.get(&instance.definition_id).ok_or_else(|| {
-                            ResolutionError::State(crate::state::GameStateError::UnknownDefinition(
-                                instance.definition_id.clone(),
-                            ))
-                        })?;
-                    i64::from(bound_definition.cost)
-                }
-                Some(Binding::Cards(_)) => {
-                    return Err(ResolutionError::Unsupported(
-                        "an at-most-cost-of binding must hold exactly one card",
-                    ));
-                }
-                Some(_) | None => return Err(ResolutionError::UnknownBinding(bound.clone())),
-            };
+            let ceiling = self.bound_card_cost(bound, state)?;
             if i64::from(definition.cost) > ceiling {
                 return Err(ResolutionError::PlayRestrictionViolation {
                     card,
@@ -1015,6 +1009,71 @@ impl Resolver {
         }
         Ok(())
     }
+
+    fn check_same_name(
+        &self,
+        card: CardInstanceId,
+        definition: &crate::schema::CardDefinition,
+        restrictions: &crate::expression::effects::EffectPlayRestrictions,
+        state: &GameState,
+    ) -> Result<(), ResolutionError> {
+        let Some(binding) = &restrictions.same_name_as else {
+            return Ok(());
+        };
+        let Some(binding_val) = self.context.binding(binding) else {
+            return Err(ResolutionError::UnknownBinding(binding.clone()));
+        };
+        let Binding::Cards(cards) = binding_val else {
+            return Err(ResolutionError::Unsupported("a same-name-as binding must bind cards"));
+        };
+        let Some(bound_card) = (cards.len() == 1).then(|| cards.first()).flatten() else {
+            return Err(ResolutionError::Unsupported(
+                "a same-name-as binding must hold exactly one card",
+            ));
+        };
+        let bound_definition = bound_definition(*bound_card, state)?;
+        if definition.name.name != bound_definition.name.name {
+            return Err(ResolutionError::PlayRestrictionViolation {
+                card,
+                reason: "same-name binding",
+            });
+        }
+        Ok(())
+    }
+
+    fn bound_card_cost(
+        &self,
+        binding: &BindingId,
+        state: &GameState,
+    ) -> Result<i64, ResolutionError> {
+        let Some(binding_val) = self.context.binding(binding) else {
+            return Err(ResolutionError::UnknownBinding(binding.clone()));
+        };
+        let Binding::Cards(cards) = binding_val else {
+            return Err(ResolutionError::Unsupported("a bound-cost binding must bind cards"));
+        };
+        let Some(card) = (cards.len() == 1).then(|| cards.first()).flatten() else {
+            return Err(ResolutionError::Unsupported(
+                "a bound-cost binding must hold exactly one card",
+            ));
+        };
+        Ok(i64::from(bound_definition(*card, state)?.cost))
+    }
+}
+
+fn bound_definition(
+    card: CardInstanceId,
+    state: &GameState,
+) -> Result<&crate::schema::CardDefinition, ResolutionError> {
+    let instance = state
+        .instances
+        .get(&card)
+        .ok_or(ResolutionError::State(crate::state::GameStateError::UnknownCard(card)))?;
+    state.definitions.get(&instance.definition_id).ok_or_else(|| {
+        ResolutionError::State(crate::state::GameStateError::UnknownDefinition(
+            instance.definition_id.clone(),
+        ))
+    })
 }
 
 /// A payment-choices implementation that pays the branch a player chose.

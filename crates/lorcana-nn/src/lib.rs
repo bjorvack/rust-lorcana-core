@@ -27,6 +27,7 @@ pub mod agent;
 pub mod artifact;
 mod buffer;
 mod card_table;
+pub mod catalog;
 pub mod environment;
 pub mod eval;
 mod features;

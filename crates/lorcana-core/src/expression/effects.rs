@@ -141,6 +141,12 @@ pub struct EffectPlayRestrictions {
     /// hand; other zones are a loud engine error, not a silent widening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_zone: Option<Zone>,
+    /// The card the played card must have the same name as (for Hades
+    /// "play a character with the same name as the banished character"
+    /// wordings). The binding must hold exactly one card; anything else
+    /// fails loudly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_name_as: Option<BindingId>,
 }
 
 /// Where revealed or looked-at cards come from.

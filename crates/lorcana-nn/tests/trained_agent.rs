@@ -49,7 +49,29 @@ fn definitions() -> BTreeMap<CardDefinitionId, CardDefinition> {
     for path in files {
         let file = lorcana_cards::loader::load_card_file(&path)
             .unwrap_or_else(|diagnostic| panic!("{}: {diagnostic}", path.display()));
-        if vocabulary.definitions.iter().any(|entry| entry == file.definition.id.as_str()) {
+        if !vocabulary.definitions.iter().any(|entry| entry == file.definition.id.as_str()) {
+            continue;
+        }
+        // `TurnMachine::setup` refuses a definition carrying an `Unencoded`
+        // placeholder (CR: a missing ability is never a silent no-op), and
+        // the vocabulary now spans every set including the still-encoding
+        // ones, so only fully encoded definitions can seat a game.
+        let encoded = file.definition.abilities.iter().all(|ability| {
+            !matches!(
+                ability,
+                lorcana_core::expression::ability::AbilityExpr::Unencoded { .. }
+            )
+        }) && file
+            .definition
+            .effects
+            .iter()
+            .all(|effect| {
+                !matches!(
+                    effect,
+                    lorcana_core::expression::effects::EffectExpr::Unencoded { .. }
+                )
+            });
+        if encoded {
             definitions.insert(file.definition.id.clone(), file.definition);
         }
     }

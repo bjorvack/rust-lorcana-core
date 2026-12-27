@@ -1,6 +1,7 @@
 //! The time-boxed smoke training run (task 6.2 evidence, NOT the
 //! overnight batch): a few PPO iterations from the random baseline over
-//! the real Set-1/2 catalog, with eval-gate reports before and after.
+//! the real committed catalog across all sets, with eval-gate reports
+//! before and after.
 //!
 //! Run with:
 //! ```text
@@ -12,26 +13,22 @@
     reason = "the smoke script aborts loudly on setup failures; it is an operator-run binary, not library code"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use burn::prelude::*;
 
-use lorcana_cards::loader;
-use lorcana_cards::registry::{CardRegistry, Strictness};
+use lorcana_cards::registry::Strictness;
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 use lorcana_core::state::id::PlayerId;
 use lorcana_core::state::Player;
 use lorcana_encoding::{CardVocabulary, Encoder};
+use lorcana_nn::catalog::load_catalog;
 use lorcana_nn::{CardTable, EvalConfig, PlayPolicyConfig, PpoConfig, PpoTrainer};
 
 /// The smoke box: a handful of iterations, minutes not overnight.
 const ITERATIONS: usize = 10;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the smoke run is a linear script: load, baseline, iterate, evaluate, checkpoint"
-)]
 fn main() {
     let started = Instant::now();
     let cards_dir =
@@ -48,44 +45,10 @@ fn main() {
             .expect("vocab parses");
     vocabulary.verify().expect("committed vocabulary verifies");
 
-    let mut files = Vec::new();
-    for entry in std::fs::read_dir(&cards_dir).expect("cards dir").flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("ron") {
-            continue;
-        }
-        let file = loader::load_card_file(&path).expect("card file parses");
-        files.push((path, file));
-    }
-    let mut manifests = Vec::new();
-    let mut printings_files = Vec::new();
-    for set in [1, 2] {
-        let manifest_path = cards_dir.join("sets").join(format!("set-{set}.ron"));
-        if manifest_path.exists() {
-            let manifest = loader::load_set_manifest(&manifest_path).expect("manifest");
-            manifests.push((manifest_path, manifest));
-            let printings_path = cards_dir.join("sets").join(format!("set-{set}-printings.ron"));
-            let printings = loader::load_printings_file(&printings_path).expect("printings");
-            printings_files.push((printings_path, printings));
-        }
-    }
-    // The catalog the harness declares is Sets 1-2: card files beyond the
-    // loaded printings (a later set imported into cards/) are not part of
-    // this registry, so their definitions cannot strand the strict build
-    // with a missing printing.
-    let printable: BTreeSet<CardDefinitionId> = printings_files
-        .iter()
-        .flat_map(|(_, printings)| printings.printings.iter())
-        .map(|printing| printing.definition.clone())
-        .collect();
-    files.retain(|(_, file)| printable.contains(&file.definition.id));
-    let registry =
-        CardRegistry::build_with(&files, &manifests, &printings_files, Strictness::Strict)
-            .expect("catalog builds");
-    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> = registry
-        .definitions()
-        .map(|definition| (definition.id.clone(), definition.clone()))
-        .collect();
+    let catalog = load_catalog(&cards_dir, Strictness::Lenient).expect("full catalog loads");
+    let definitions: Vec<CardDefinition> = catalog.encoded_definitions();
+    let definitions_map: BTreeMap<CardDefinitionId, CardDefinition> =
+        definitions.iter().map(|definition| (definition.id.clone(), definition.clone())).collect();
     let encoder = Encoder::new(vocabulary.clone(), &definitions_map).expect("encoder builds");
     let cards: BTreeMap<_, _> = definitions_map
         .keys()
@@ -95,14 +58,9 @@ fn main() {
     let device = Device::autodiff(Device::flex());
     let policy = PlayPolicyConfig::from_table(&table).init(&device);
 
-    let deck: Vec<CardDefinitionId> = registry
-        .definitions()
-        .take(15)
-        .flat_map(|definition| std::iter::repeat(definition.id.clone()).take(4))
-        .collect();
+    let deck = catalog.training_deck().expect("training deck builds");
     let decks = BTreeMap::from([(PlayerId::new(1), deck.clone()), (PlayerId::new(2), deck)]);
     let players = vec![Player::new(PlayerId::new(1)), Player::new(PlayerId::new(2))];
-    let definitions: Vec<CardDefinition> = registry.definitions().cloned().collect();
 
     let config =
         PpoConfig { episodes_per_iteration: 12, workers: 2, ..PpoConfig::smoke(0x00C0_FFEE) };

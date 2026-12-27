@@ -760,10 +760,13 @@ impl Resolver {
                             .get(&object_id)
                             .is_some_and(|object| object.controller != chooser);
                         let prevented_against_chooser = opponent_owns
-                            && state
-                                .prevention_applies(object_id, crate::expression::ability::Permission::Choose)
-                                .expect("prevention applies evaluates reliably");
-                        opponent_owns && (state.has_keyword(object_id, KeywordKind::Ward)? || prevented_against_chooser)
+                            && state.prevention_applies(
+                                object_id,
+                                crate::expression::ability::Permission::Choose,
+                            )?;
+                        opponent_owns
+                            && (state.has_keyword(object_id, KeywordKind::Ward)?
+                                || prevented_against_chooser)
                     }
                     None => false,
                 };

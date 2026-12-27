@@ -10,7 +10,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use lorcana_core::expression::ability::{Permission, PaymentReductionTarget, StaticModifier, StaticTarget};
+use lorcana_core::expression::ability::{
+    PaymentReductionTarget, Permission, StaticModifier, StaticTarget,
+};
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
@@ -3936,11 +3938,9 @@ mod tests {
 
     #[test]
     fn can_take_challenge_damage_statics_are_character_shaped() {
-        let challenge_damage = || {
-            StaticModifier::Prevent {
-                target: StaticTarget::Source,
-                permission: Permission::ChallengeDamage,
-            }
+        let challenge_damage = || StaticModifier::Prevent {
+            target: StaticTarget::Source,
+            permission: Permission::ChallengeDamage,
         };
 
         // A character carries the static clean.
