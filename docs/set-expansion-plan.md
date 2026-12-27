@@ -50,17 +50,18 @@ encode → scenario-verify → flip coverage → regenerate status → full gate
   plus the two the triage surfaced: `extend-draft-templates-activated-abilities`,
   `extend-draft-templates-modal-effects`.
 - **Track C — triage and primitives**:
-  `report-pending-ability-triage` (landed: 261 placeholders — 1 template hit,
-  191 grammar extensions, 69 primitive needs, 0 interpretation needs; all
-  seven primitive candidates confirmed), then the confirmed gaps among
-  `add-location-move-primitives` (13 findings),
-  `add-location-condition-primitives` (40),
+  `report-pending-ability-triage` (landed, then retriaged after the
+  expressiveness probes: 261 placeholders — 1 template hit, 195 grammar
+  extensions, 21 primitive needs, 44 interpretation needs). Confirmed real:
+  `add-location-move-primitives` (15),
   `add-hand-inkability-modifier` (3),
-  `add-damage-removal-prevention` (1),
-  `add-opponent-choice-effects` (8),
-  `add-once-per-turn-trigger-gate` (3), and
+  `add-conditional-payment-reductions` (2),
   `add-deck-construction-copy-limits` (1), plus
-  `extend-scenario-runner-for-locations`.
+  `extend-scenario-runner-for-locations`. Discarded as already expressible:
+  the location-condition, once-per-turn, and opponent-choice candidates —
+  the machine probes pinned `StaticTarget::Query` over `at_location: Source`,
+  `TriggeredCard` location filters, `UsagePolicy::OncePerTurn`, and the
+  opponent-choice selection machinery.
 - **Track D — Set 3 batches** (`encode-set3-01` … `encode-set3-22`):
   22 family-coherent batches covering all 128 pending cards.
 - **Track E — Set 4 batches** (`encode-set4-01` … `encode-set4-20`):

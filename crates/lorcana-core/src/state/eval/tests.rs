@@ -2089,4 +2089,50 @@ mod location_relation_tests {
             "a location is not at a location"
         );
     }
+
+    /// The location-side "while here" static: a static modifier whose
+    /// target query filters `at_location: Source` applies to the
+    /// characters at the location and to no others, re-evaluating as
+    /// characters move. This is the composed path the triage's
+    /// expressiveness check relies on.
+    #[test]
+    fn a_while_here_static_targets_the_locations_visitors() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        use crate::expression::effects::{ModifierCharacteristic, ModifierOperation};
+        use crate::expression::values::{Characteristic, ValueExpr};
+        use crate::expression::AbilityExpr;
+
+        let (mut state, visitor, _haven, _visitor_card, _haven_card) = arranged();
+
+        let here_query = {
+            let mut query = character_query(Some(AtLocationFilter::Source));
+            query.owner = PlayerRef::Any;
+            query
+        };
+        let static_ability = StaticAbility {
+            id: None,
+            name: Some("WHILE HERE".to_owned()),
+            text: Some("Characters get +2 {S} while here.".to_owned()),
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(here_query)),
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(2)),
+            },
+        };
+        // The carrying location definition under the same id `arranged`
+        // registered, now with the static live.
+        let mut haven_definition = definition(
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 },
+            "test-haven",
+        );
+        haven_definition.abilities.push(AbilityExpr::Static(Box::new(static_ability)));
+        state.add_definition(haven_definition);
+
+        let strength =
+            state.effective_characteristic(visitor, Characteristic::Strength).expect("strength");
+        assert_eq!(strength, 4, "the visitor at the location reads the +2");
+    }
 }

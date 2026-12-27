@@ -159,20 +159,26 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
             Classification::Grammar { family: family.0, owner: family.1 }
         }
         UnencodedAbilityKind::Activated => {
-            if !lower.contains('—') {
-                // The research `effect` field drops the printed activation
-                // cost ("FOREST'S GIFT ⟳ — Deal 1 damage…" imports as
-                // "Deal 1 damage…"), so the cost cannot be parsed from the
-                // stored text. Recovering it from the official text is a
-                // recorded data decision, not a guess the grammar makes.
-                return Classification::Interpretation {
-                    reason: "activation cost missing from stored text",
+            if lower.contains('—') || contains_all(&lower, "may pay to") {
+                return Classification::Grammar {
+                    family: "activated",
+                    owner: Some("extend-draft-templates-activated-abilities"),
                 };
             }
-            Classification::Grammar {
-                family: "activated",
-                owner: Some("extend-draft-templates-activated-abilities"),
+            if contains_all(&lower, "less for the next") {
+                // "You pay N {I} less for the next X you play" is a
+                // next-play reduction static; the research kind says
+                // Activated. Rekindling is a recorded data decision.
+                return Classification::Interpretation {
+                    reason: "research kind Activated; wording is a next-play reduction",
+                };
             }
+            // The research `effect` field drops the printed activation
+            // cost ("FOREST'S GIFT ⟳ — Deal 1 damage…" imports as
+            // "Deal 1 damage…"), so the cost cannot be parsed from the
+            // stored text. Recovering it from the official text is a
+            // recorded data decision, not a guess the grammar makes.
+            Classification::Interpretation { reason: "activation cost missing from stored text" }
         }
         UnencodedAbilityKind::Triggered | UnencodedAbilityKind::Replacement => {
             if location_kind {
@@ -192,24 +198,22 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
     }
 }
 
-/// The primitive needles: every word of the group must appear, so a
-/// wording cannot straddle two families by one substring alone. Order is
-/// the priority: the first group with all words present wins.
+/// The primitive needles, confirmed against the engine's expression
+/// surface: each names a shape no current vocabulary carries. The location
+/// conditions ("while here", "at a location", "a character here") and the
+/// location-scoped triggers were confirmed expressible — `StaticTarget::
+/// Query` over an `at_location: Source` filter, `Predicate::Query` the same
+/// way, and a `TriggeredCard` condition — so they classify as grammar
+/// work, not primitives, and the location-condition change was discarded.
+/// Every word of the group must appear; the first group with all words
+/// present wins.
 const PRIMITIVE_NEEDLES: &[(&str, &str)] = &[
     ("copies in your deck", "add-deck-construction-copy-limits"),
-    ("can't be removed", "add-damage-removal-prevention"),
     ("count as having", "add-hand-inkability-modifier"),
-    ("once per turn", "add-once-per-turn-trigger-gate"),
-    ("each opponent chooses", "add-opponent-choice-effects"),
-    ("of your choice", "add-opponent-choice-effects"),
     ("move to a location", "add-location-move-primitives"),
     ("move to the same location", "add-location-move-primitives"),
     ("may move here", "add-location-move-primitives"),
-    ("while here", "add-location-condition-primitives"),
-    ("at a location", "add-location-condition-primitives"),
-    ("challenging a location", "add-location-condition-primitives"),
-    ("a character here", "add-location-condition-primitives"),
-    ("you have here", "add-location-condition-primitives"),
+    ("here less to play", "add-conditional-payment-reductions"),
 ];
 
 /// Whether every space-separated word of `needle` occurs in `text`.
