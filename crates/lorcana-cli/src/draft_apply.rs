@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use lorcana_core::expression::{AbilityExpr, EffectExpr};
 #[cfg(test)]
 use lorcana_core::expression::{
-    BindingId, CardSelection, ModifierOperation, ObjectRef, ObjectTarget, ReferenceExpr, ValueExpr,
-    ValueTiming,
+    AbilityId, BindingId, CardSelection, ModifierOperation, ObjectRef, ObjectTarget, ReferenceExpr,
+    ValueExpr, ValueTiming,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 
@@ -402,6 +402,20 @@ fn oracle_equal(produced: &AbilityExpr, committed: &AbilityExpr) -> bool {
             let mut copy = static_ability.clone();
             copy.text = copy.text.as_deref().map(collapse_text);
             AbilityExpr::Static(copy)
+        }
+        AbilityExpr::Activated(activated) => {
+            let mut copy = activated.clone();
+            copy.text = copy.text.as_deref().map(collapse_text);
+            copy.effect = canonical_effect(copy.effect.clone());
+            // The id is local identity, not behavior: the corpus carries
+            // legacy derivations (i_m_late vs the from_name rule), so both
+            // sides normalize to the name-derived id when the names match.
+            if let Some(name) = &copy.name {
+                if let Ok(derived) = AbilityId::from_name(name) {
+                    copy.id = derived;
+                }
+            }
+            AbilityExpr::Activated(copy)
         }
         other => other.clone(),
     };

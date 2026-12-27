@@ -11,12 +11,13 @@
 //! placeholders for hand rounds.
 
 use lorcana_core::expression::{
-    AbilityExpr, AtLocationFilter, BanishedCardFilter, BanishedCardSource, CardQuery,
-    ChallengeDeclarationParticipation, ChallengeParticipation, ChallengeRole, ComparisonOp,
-    ConditionExpr, ConditionTiming, Duration, EffectExpr, EventQuery, KindFilter, NameFilter,
-    NameMatchMode, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate,
-    PrintedCostFilter, ReferenceExpr, StateFilter, StaticAbility, StaticModifier, StaticTarget,
-    TriggerExpr, TriggeredAbility, UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
+    AbilityExpr, AbilityId, ActivatedAbility, AtLocationFilter, BanishedCardFilter,
+    BanishedCardSource, CardQuery, ChallengeDeclarationParticipation, ChallengeParticipation,
+    ChallengeRole, ComparisonOp, ConditionExpr, ConditionTiming, CostExpr, Duration, EffectExpr,
+    EventQuery, KindFilter, NameFilter, NameMatchMode, PlayOptionFilter, PlayedCardFilter,
+    PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter, ReferenceExpr, StateFilter,
+    StaticAbility, StaticModifier, StaticTarget, TriggerExpr, TriggeredAbility,
+    UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::schema::Classification;
 
@@ -53,8 +54,63 @@ pub(crate) fn exact_ability(
     match kind {
         UnencodedAbilityKind::Triggered => exact_triggered(name, text),
         UnencodedAbilityKind::Static => exact_static(name, text),
-        UnencodedAbilityKind::Activated | UnencodedAbilityKind::Replacement => None,
+        UnencodedAbilityKind::Activated => exact_activated(name, text),
+        UnencodedAbilityKind::Replacement => None,
     }
+}
+
+/// The activated ability a placeholder drafts as: the printed activation
+/// cost prefix plus an effect whose every clause matches. The ability id
+/// derives from the printed name, mirroring the hand encodings.
+fn exact_activated(name: &str, text: &str) -> Option<AbilityExpr> {
+    if name.trim().is_empty() {
+        return None;
+    }
+    let collapsed = collapse(text);
+    let (cost, effect_text) = parse_activation_cost(&collapsed)?;
+    let effect = strict_effect(effect_text)?;
+    let id = AbilityId::from_name(name).ok()?;
+    Some(AbilityExpr::Activated(Box::new(ActivatedAbility {
+        id,
+        name: Some(name.to_owned()),
+        text: Some(text.to_owned()),
+        cost,
+        usage_policy: UsagePolicy::default(),
+        effect,
+    })))
+}
+
+/// The printed activation cost: `{E} —`, `{E}, N {I} —`, or `N {I} —`,
+/// followed by the effect text. A single obligation stays bare (`ExertSource`,
+/// `Ink`); two or more compose under `All`, the committed corpus's shape.
+fn parse_activation_cost(text: &str) -> Option<(CostExpr, &str)> {
+    let dash = text.find('—')?;
+    let (prefix, rest) = (&text[..dash], &text[dash + '—'.len_utf8()..]);
+    let mut parts: Vec<CostExpr> = Vec::new();
+    let mut cursor = prefix.trim();
+    if let Some(after) = strip_ci(cursor, "{e}") {
+        parts.push(CostExpr::ExertSource);
+        cursor = after.trim_start();
+        cursor = strip_ci(cursor, ",").map_or(cursor, str::trim_start);
+    }
+    let digits_end = cursor.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(cursor.len());
+    if digits_end > 0 {
+        let count: u32 = cursor[..digits_end].parse().ok()?;
+        let after = cursor[digits_end..].trim_start();
+        if strip_ci(after, "{i}").is_some() {
+            parts.push(CostExpr::Ink(ValueExpr::Fixed(i32::try_from(count).ok()?)));
+            cursor = strip_ci(after, "{i}").map_or(after, str::trim_start);
+        }
+    }
+    if cursor.trim().is_empty() && !parts.is_empty() {
+        let cost = match parts.as_slice() {
+            [one] => one.clone(),
+            _ => CostExpr::All(parts),
+        };
+        let rest = rest.trim_start();
+        return Some((cost, rest));
+    }
+    None
 }
 
 /// The exact effect an action-effect placeholder drafts as, when every

@@ -40,14 +40,7 @@ pub(crate) enum Classification {
     Grammar { family: &'static str, owner: Option<&'static str> },
     /// The wording names an engine primitive no template can synthesize.
     Primitive { owner: &'static str },
-    /// The wording needs a recorded human decision. No needle targets
-    /// this class today: mechanically ambiguous printings surface at the
-    /// import seam, so the class stays reachable through recorded
-    /// decisions rather than detection.
-    #[expect(
-        dead_code,
-        reason = "the class is part of the closed taxonomy the report and JSON carry"
-    )]
+    /// The wording needs a recorded human decision.
     Interpretation { reason: &'static str },
 }
 
@@ -165,10 +158,22 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
             };
             Classification::Grammar { family: family.0, owner: family.1 }
         }
-        UnencodedAbilityKind::Activated => Classification::Grammar {
-            family: "activated",
-            owner: Some("extend-draft-templates-activated-abilities"),
-        },
+        UnencodedAbilityKind::Activated => {
+            if !lower.contains('—') {
+                // The research `effect` field drops the printed activation
+                // cost ("FOREST'S GIFT ⟳ — Deal 1 damage…" imports as
+                // "Deal 1 damage…"), so the cost cannot be parsed from the
+                // stored text. Recovering it from the official text is a
+                // recorded data decision, not a guess the grammar makes.
+                return Classification::Interpretation {
+                    reason: "activation cost missing from stored text",
+                };
+            }
+            Classification::Grammar {
+                family: "activated",
+                owner: Some("extend-draft-templates-activated-abilities"),
+            }
+        }
         UnencodedAbilityKind::Triggered | UnencodedAbilityKind::Replacement => {
             if location_kind {
                 return Classification::Grammar {
