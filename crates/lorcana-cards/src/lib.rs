@@ -10,6 +10,7 @@ pub mod legality;
 pub mod loader;
 pub mod migrate;
 pub mod registry;
+pub mod scenario;
 pub mod semantic;
 pub mod validation;
 

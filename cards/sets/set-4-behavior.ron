@@ -1,0 +1,169 @@
+// Declarative behavior scenarios for Set 4 (Ursula's Return), verified by
+// the generic runner in `crates/lorcana-cards/tests/behavior_scenarios.rs`.
+//
+// A scenario is behavioral evidence, not bookkeeping: the runner drives the
+// real TurnMachine and asserts observable outcomes. Every scenario must
+// carry at least one expectation, and every card named here must be free of
+// `Unencoded` placeholders.
+//
+// Hand-formatted like the other `cards/sets/*.ron` files; `lorcana-cli fmt`
+// never rewrites this directory.
+ScenarioFile(
+    scenarios: [
+        // Ling – Imperial Soldier: "Your Hero characters get +1 {S}."
+        // The grant is classification-scoped, so a Hero ally gains the
+        // bonus while a non-Hero ally does not (CR 6.2, CR 6.3).
+        Scenario(
+            card: "ling-imperial-soldier",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "ling-imperial-soldier",
+                ),
+                InPlay(
+                    label: "hero",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "ally",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+            ],
+            expect: [
+                // Aladdin is a Hero: 1 printed +1 from Ling.
+                Characteristic(
+                    label: "hero",
+                    which: Strength,
+                    value: 2,
+                ),
+                // Agustin is Storyborn/Mentor/Madrigal, not a Hero: unchanged.
+                Characteristic(
+                    label: "ally",
+                    which: Strength,
+                    value: 2,
+                ),
+            ],
+        ),
+        // Lumiere – Fiery Friend: "Your other characters get +1 {S}."
+        // "Other" excludes Lumiere himself but reaches every other
+        // character regardless of classification.
+        Scenario(
+            card: "lumiere-fiery-friend",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "lumiere-fiery-friend",
+                ),
+                InPlay(
+                    label: "first",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "second",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+            ],
+            expect: [
+                // Aladdin: 1 printed +1 from Lumiere.
+                Characteristic(
+                    label: "first",
+                    which: Strength,
+                    value: 2,
+                ),
+                // Agustin: 2 printed +1 from Lumiere.
+                Characteristic(
+                    label: "second",
+                    which: Strength,
+                    value: 3,
+                ),
+                // Lumiere himself is not "other": unchanged at 2.
+                Characteristic(
+                    label: "source",
+                    which: Strength,
+                    value: 2,
+                ),
+            ],
+        ),
+        // Brawl: "Banish chosen character with 2 {S} or less." The
+        // controller chooses one legal target and the banished character
+        // leaves play for its owner's discard (CR 7.1).
+        Scenario(
+            card: "brawl",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "brawl",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "lumiere-fiery-friend",
+                    count: 3,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                Cards(["victim"]),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                InZone(
+                    label: "victim",
+                    zone: Discard,
+                    owner: 2,
+                ),
+            ],
+        ),
+        // Donald Duck – Musketeer Soldier: "When you play this character,
+        // chosen character gets +1 {L} this turn." The play trigger fires
+        // and the controller's choice raises the target's lore for the
+        // turn (CR 4.3.7).
+        Scenario(
+            card: "donald-duck-musketeer-soldier",
+            setup: [
+                InHand(
+                    label: "source",
+                    player: 1,
+                    card: "donald-duck-musketeer-soldier",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 3,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                BagFromSource("source"),
+                Cards(["target"]),
+            ],
+            act: [
+                Play("source"),
+            ],
+            expect: [
+                // Aladdin prints 1 lore; the trigger adds 1 this turn.
+                Characteristic(
+                    label: "target",
+                    which: Lore,
+                    value: 2,
+                ),
+            ],
+        ),
+    ],
+)
