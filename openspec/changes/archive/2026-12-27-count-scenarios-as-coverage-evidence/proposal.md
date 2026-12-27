@@ -1,0 +1,240 @@
+# Proposal
+
+## Why
+
+The coverage matrices (`cards/sets/set-N-coverage.ron`) referenced Rust test names as evidence, so scenario-covered cards had no machine-checkable proof and the gap report undercounted. Landed with 0daa0b5: coverage entries may cite `scenario::<card-id>`, synthesized from the per-set behavior files.
+
+## What Changes
+
+- Coverage entries accept `scenario::<card-id>` test references synthesized from `cards/sets/set-N-behavior.ron`.
+- The CLI gap report and the catalog status checks share the scenario evidence source; scenario files are excluded from set-manifest scans.
+- The generated status pages list `scenario::<card-id>` as the behavior test for scenario-covered cards.
+
+## Capabilities
+
+### Modified Capabilities
+
+- card-catalog: scenario-based coverage evidence in the coverage matrix and gap reporting.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- a
+- r
+- d
+- s
+- /
+- s
+- r
+- c
+- /
+- s
+- c
+- e
+- n
+- a
+- r
+- i
+- o
+- .
+- r
+- s
+-  
+- (
+- e
+- v
+- i
+- d
+- e
+- n
+- c
+- e
+-  
+- s
+- y
+- n
+- t
+- h
+- e
+- s
+- i
+- s
+- )
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- a
+- r
+- d
+- s
+- /
+- t
+- e
+- s
+- t
+- s
+- /
+- s
+- e
+- t
+- _
+- o
+- n
+- e
+- _
+- c
+- a
+- t
+- a
+- l
+- o
+- g
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- l
+- i
+- /
+- s
+- r
+- c
+- /
+- m
+- a
+- i
+- n
+- .
+- r
+- s
+-  
+- (
+- g
+- a
+- p
+-  
+- r
+- e
+- p
+- o
+- r
+- t
+- )
+- ,
+-  
+- c
+- a
+- r
+- d
+- s
+- /
+- s
+- e
+- t
+- s
+- /
+- s
+- e
+- t
+- -
+- *
+- -
+- c
+- o
+- v
+- e
+- r
+- a
+- g
+- e
+- .
+- r
+- o
+- n
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- s
+- e
+- t
+- -
+- *
+- -
+- s
+- t
+- a
+- t
+- u
+- s
+- .
+- m
+- d
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- t
+- e
+- s
+- t
+- i
+- n
+- g
+- .
+- m
+- d
+- .

@@ -1,0 +1,212 @@
+# Proposal
+
+## Why
+
+Card verification was Rust-test-shaped: each encoding batch hand-wrote behavior tests, so coverage cost scaled with test code and lagged the encoding. The scenario system (landed in the unpushed Set 4 verification commits, e.g. 34c0574) expresses one card's verification as data: setup steps, scripted choices, actions, and expectations in `cards/sets/set-N-behavior.ron`, executed by a generic runner against the real `TurnMachine`.
+
+## What Changes
+
+- A closed `Scenario` format (setup / choices / act / expect) serialized as RON, one file per set.
+- A generic runner in `crates/lorcana-cards/tests/behavior_scenarios.rs` that drives the shared behavior harness; unrecognized operations and unmatched expectations fail loudly.
+- Evidence discipline: a scenario with empty expectations is rejected at load time; a scenario credits only the card in its `card` field.
+
+## Capabilities
+
+### Modified Capabilities
+
+- card-behavior-testing: declarative scenario catalogs, the closed format with loud failures, and per-card evidence.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- a
+- r
+- d
+- s
+- /
+- s
+- r
+- c
+- /
+- s
+- c
+- e
+- n
+- a
+- r
+- i
+- o
+- .
+- r
+- s
+-  
+- (
+- f
+- o
+- r
+- m
+- a
+- t
+-  
+- +
+-  
+- l
+- o
+- a
+- d
+- e
+- r
+- )
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- a
+- r
+- d
+- s
+- /
+- t
+- e
+- s
+- t
+- s
+- /
+- b
+- e
+- h
+- a
+- v
+- i
+- o
+- r
+- _
+- s
+- c
+- e
+- n
+- a
+- r
+- i
+- o
+- s
+- .
+- r
+- s
+-  
+- (
+- r
+- u
+- n
+- n
+- e
+- r
+- )
+- ,
+-  
+- c
+- a
+- r
+- d
+- s
+- /
+- s
+- e
+- t
+- s
+- /
+- s
+- e
+- t
+- -
+- *
+- -
+- b
+- e
+- h
+- a
+- v
+- i
+- o
+- r
+- .
+- r
+- o
+- n
+-  
+- (
+- c
+- a
+- t
+- a
+- l
+- o
+- g
+- s
+- )
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- t
+- e
+- s
+- t
+- i
+- n
+- g
+- .
+- m
+- d
+-  
+- (
+- f
+- o
+- r
+- m
+- a
+- t
+-  
+- r
+- e
+- f
+- e
+- r
+- e
+- n
+- c
+- e
+- )
+- .

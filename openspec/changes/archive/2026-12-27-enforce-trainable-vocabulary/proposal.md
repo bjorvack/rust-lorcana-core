@@ -1,0 +1,212 @@
+# Proposal
+
+## Why
+
+A set can be encoded while its definitions are missing from the trainable card vocabulary, which silently degrades RL encoding quality. Landed with 58d994a and the CI addition: `lorcana-cli vocab --check` fails when an encoded set is absent or stale, and the trained-agent test seats only fully encoded definitions.
+
+## What Changes
+
+- `vocab --check`: every encoded set must be represented in `fixtures/vocab/card-vocab.*`; a stale vocabulary fails.
+- The gate runs in CI and in `scripts/check.sh`.
+- The trained-agent test seats only fully encoded definitions; the NN catalog generates the vocabulary from the configured sets.
+
+## Capabilities
+
+### Modified Capabilities
+
+- rl-encoding: the generated card vocabulary must cover every encoded set, machine-checked.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- l
+- i
+- /
+- s
+- r
+- c
+- /
+- v
+- o
+- c
+- a
+- b
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- n
+- n
+- /
+- s
+- r
+- c
+- /
+- c
+- a
+- t
+- a
+- l
+- o
+- g
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- n
+- n
+- /
+- {
+- s
+- r
+- c
+- /
+- b
+- i
+- n
+- ,
+- e
+- x
+- a
+- m
+- p
+- l
+- e
+- s
+- ,
+- t
+- e
+- s
+- t
+- s
+- }
+- ,
+-  
+- f
+- i
+- x
+- t
+- u
+- r
+- e
+- s
+- /
+- v
+- o
+- c
+- a
+- b
+- /
+- c
+- a
+- r
+- d
+- -
+- v
+- o
+- c
+- a
+- b
+- .
+- {
+- j
+- s
+- o
+- n
+- ,
+- r
+- o
+- n
+- }
+- ,
+-  
+- .
+- g
+- i
+- t
+- h
+- u
+- b
+- /
+- w
+- o
+- r
+- k
+- f
+- l
+- o
+- w
+- s
+- /
+- c
+- i
+- .
+- y
+- m
+- l
+- ,
+-  
+- s
+- c
+- r
+- i
+- p
+- t
+- s
+- /
+- c
+- h
+- e
+- c
+- k
+- .
+- s
+- h
+- .

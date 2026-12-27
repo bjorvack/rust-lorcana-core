@@ -33,6 +33,37 @@ recommendation.
    `add-end-turn-requirements-and-rule-modifiers` as the remaining ability
    corpus requires.
 
+## Sets 1–4 verified queue (2026-12-27)
+
+The OpenSpec queue under `openspec/changes/` covers everything between the
+current state (Sets 1–2 complete; Set 3 76/204, Set 4 93/204) and Sets 1–4
+fully Verified, split into ~15-minute changes. Each batch is one sitting:
+encode → scenario-verify → flip coverage → regenerate status → full gate.
+
+- **Track A — landed work captured and archived** (2026-12-27):
+  `add-declarative-behavior-scenarios`, `count-scenarios-as-coverage-evidence`,
+  `add-permission-seams-for-ability-shapes`,
+  `resolve-inline-remove-damage-selections`, `enforce-trainable-vocabulary`.
+- **Track B — deterministic template extensions** (Sets 1/2 oracle gate):
+  `extend-draft-templates-on-play-and-quest`, `extend-draft-templates-statics`,
+  `extend-draft-templates-songs-and-actions`, `extend-draft-templates-locations`.
+- **Track C — triage and primitives**:
+  `report-pending-ability-triage` (pins every batch's membership), then the
+  confirmed gaps among `add-location-move-primitives`,
+  `add-location-condition-primitives`, `add-hand-inkability-modifier`,
+  `add-damage-removal-prevention`, `add-opponent-choice-effects`,
+  `add-once-per-turn-trigger-gate`, `add-deck-construction-copy-limits`, and
+  `extend-scenario-runner-for-locations`.
+- **Track D — Set 3 batches** (`encode-set3-01` … `encode-set3-22`):
+  22 family-coherent batches covering all 128 pending cards.
+- **Track E — Set 4 batches** (`encode-set4-01` … `encode-set4-20`):
+  20 family-coherent batches covering all 111 pending cards.
+- **Track F — closure**: `verify-set-3-complete`, `verify-set-4-complete`.
+
+Order: A → B ∥ C1 → confirmed C primitives → D/E interleaved by dependency →
+F. Every batch names its dependencies in its proposal; the triage report is
+the authority on batch membership and primitive gaps.
+
 ## What can be converted without engine work
 
 In Sets 1 and 2 (472 cards): 77 are vanilla (no abilities) and 53 carry only

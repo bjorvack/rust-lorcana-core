@@ -1,0 +1,206 @@
+# Proposal
+
+## Why
+
+Pending cards key statics and triggers on locations: "while this character is at a location", "if you have a character here", "while challenging a location", "whenever a character quests while here". The state/query vocabulary for here-conditions is unconfirmed; proceed only if C1's triage confirms the gap.
+
+## What Changes
+
+- State/query primitives: object-at-a-location, location-has-character, challenger-targets-location, quested-while-here.
+- Static conditions and trigger filters compose with the existing condition/filter machinery (same timing rules as other conditionals).
+- Semantic validation: location scoping requires a location source or named location; non-location sources fail loudly.
+
+## Capabilities
+
+### Modified Capabilities
+
+- expression-language: here-condition state filters and location-scoped trigger filters.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- /
+- {
+- v
+- a
+- l
+- u
+- e
+- s
+- ,
+- a
+- b
+- i
+- l
+- i
+- t
+- y
+- }
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- s
+- t
+- a
+- t
+- e
+- /
+- e
+- v
+- a
+- l
+- /
+- q
+- u
+- e
+- r
+- y
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- m
+- a
+- t
+- c
+- h
+- i
+- n
+- g
+- .
+- r
+- s
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- -
+- s
+- e
+- m
+- a
+- n
+- t
+- i
+- c
+- s
+- .
+- m
+- d
+- .

@@ -1,0 +1,187 @@
+# Proposal
+
+## Why
+
+Peter Pan - Lost Boy Leader ("Once per turn, when ...") needs a trigger-side once-per-turn gate. `OncePerTurn` bookkeeping exists for activated abilities; whether triggers can declare it is unconfirmed. Proceed only if C1's triage confirms the gap.
+
+## What Changes
+
+- A once-per-turn flag on triggered abilities reusing the existing per-turn bookkeeping.
+- The gate counts resolutions per turn per source ability, resetting at the turn advance.
+- Validation: only trigger declarations carry the flag; the first qualifying occurrence resolves, later ones in the same turn are refused.
+
+## Capabilities
+
+### Modified Capabilities
+
+- expression-language: triggered abilities can declare once-per-turn resolution.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- /
+- a
+- b
+- i
+- l
+- i
+- t
+- y
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- s
+- t
+- a
+- t
+- e
+- /
+- q
+- u
+- e
+- u
+- e
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- m
+- o
+- d
+- .
+- r
+- s
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- -
+- s
+- e
+- m
+- a
+- n
+- t
+- i
+- c
+- s
+- .
+- m
+- d
+- .

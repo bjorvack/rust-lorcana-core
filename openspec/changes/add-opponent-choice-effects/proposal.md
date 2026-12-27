@@ -1,0 +1,165 @@
+# Proposal
+
+## Why
+
+Triton's Decree ("each opponent chooses one of their characters and exerts it"), The Bare Necessities ("chosen opponent reveals their hand and discards a non-character card of your choice"), and We Don't Talk About Bruno need effects where the opponent is the actor under constraint. The choice machinery exists for the effect's controller; opponent-as-actor with controller-constrained outcomes is unconfirmed. Proceed only if C1's triage confirms the gap.
+
+## What Changes
+
+- Selection semantics where the choosing player is the opponent and the outcome is constrained by the effect (must exert the chosen character; must discard a card the controller selects from the revealed hand).
+- Choice routing through the existing pending-choice flow so scripted/automated answers work in tests and the trained agent.
+- Validation: an opponent-actor effect must constrain the outcome deterministically; unconstrained opponent choices fail loudly.
+
+## Capabilities
+
+### Modified Capabilities
+
+- expression-language: opponent-actor selection vocabulary.
+- effect-resolution: opponent choices resolve through the pending-choice flow with constrained outcomes.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- /
+- e
+- f
+- f
+- e
+- c
+- t
+- s
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- {
+- c
+- h
+- o
+- i
+- c
+- e
+- s
+- ,
+- r
+- e
+- f
+- e
+- r
+- e
+- n
+- c
+- e
+- s
+- }
+- .
+- r
+- s
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- -
+- s
+- e
+- m
+- a
+- n
+- t
+- i
+- c
+- s
+- .
+- m
+- d
+- .

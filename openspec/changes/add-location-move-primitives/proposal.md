@@ -1,0 +1,223 @@
+# Proposal
+
+## Why
+
+At least 10 pending cards move characters to locations ("move here for free", "move up to 2 characters of yours to the same location", "they may move to a location for free"). The location runtime exists (add-location-cards) but effect-level movement vocabulary is unconfirmed; proceed only if C1's triage confirms the gap.
+
+## What Changes
+
+- Typed move-to-location effects: chosen character/characters to a chosen or named location, with optional free-move (cost ignored) and optional riders.
+- Resolution through the normal move flow (move cost payment when not free, location arrival triggers firing).
+- Semantic validation: targets are locations, moved objects are characters, free-move skips the payment step without skipping arrival triggers.
+
+## Capabilities
+
+### Modified Capabilities
+
+- expression-language: move-to-location effect vocabulary.
+- effect-resolution: location movement resolves through the move flow with arrival triggers.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- /
+- e
+- f
+- f
+- e
+- c
+- t
+- s
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- e
+- f
+- f
+- e
+- c
+- t
+- s
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- t
+- u
+- r
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- a
+- c
+- t
+- i
+- o
+- n
+- s
+- .
+- r
+- s
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- -
+- s
+- e
+- m
+- a
+- n
+- t
+- i
+- c
+- s
+- .
+- m
+- d
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- e
+- n
+- g
+- i
+- n
+- e
+- -
+- m
+- o
+- d
+- e
+- l
+- .
+- m
+- d
+- .

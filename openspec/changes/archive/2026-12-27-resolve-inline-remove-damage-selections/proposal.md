@@ -1,0 +1,180 @@
+# Proposal
+
+## Why
+
+`RemoveDamage` with a `Select` target bypassed the choice machinery that `DealDamage`, `Banish`, and `Exert` use, so cards like Transformed Chef - Castle Stove could not ask which character heals. Landed with 6410382.
+
+## What Changes
+
+- A `SelectionAction::RemoveDamage` routing inline RemoveDamage selections through the shared choice work.
+- A shared `remove_damage_up_to` helper used by both the inline and bound forms.
+- A core regression test asserting the inline and bound forms agree on choice, event, and state.
+
+## Capabilities
+
+### Modified Capabilities
+
+- effect-resolution: inline RemoveDamage selections resolve through the shared selection machinery.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+- /
+- {
+- c
+- h
+- o
+- i
+- c
+- e
+- s
+- ,
+- e
+- f
+- f
+- e
+- c
+- t
+- s
+- ,
+- m
+- o
+- d
+- ,
+- t
+- e
+- s
+- t
+- s
+- }
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- r
+- e
+- s
+- o
+- l
+- u
+- t
+- i
+- o
+- n
+- /
+- s
+- t
+- e
+- p
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- n
+- n
+- /
+- t
+- e
+- s
+- t
+- s
+- /
+- t
+- r
+- a
+- i
+- n
+- e
+- d
+- _
+- a
+- g
+- e
+- n
+- t
+- .
+- r
+- s
+- .

@@ -1,0 +1,202 @@
+# Proposal
+
+## Why
+
+Hidden Inkcaster ("All cards in your hand count as having any ink type") needs a hand-wide inkability modifier; the payment/legality path reads inkability per card today. Proceed only if C1's triage confirms the gap.
+
+## What Changes
+
+- A static modifier characteristic expressing any-ink inkability for cards in their owner's hand.
+- Payment legality and dry-an-ink checks read the modifier, so any hand card can be inked while it holds.
+- Scope: hand only; cards in other zones are unaffected; the modifier expires with its condition like other statics.
+
+## Capabilities
+
+### Modified Capabilities
+
+- expression-language: a hand any-ink modifier characteristic.
+- payments: inkability checks read the modifier.
+
+## Impact
+
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- e
+- x
+- p
+- r
+- e
+- s
+- s
+- i
+- o
+- n
+- /
+- {
+- a
+- b
+- i
+- l
+- i
+- t
+- y
+- ,
+- v
+- a
+- l
+- u
+- e
+- s
+- }
+- .
+- r
+- s
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- o
+- r
+- e
+- /
+- s
+- r
+- c
+- /
+- t
+- u
+- r
+- n
+- /
+- m
+- a
+- c
+- h
+- i
+- n
+- e
+-  
+- (
+- i
+- n
+- k
+-  
+- a
+- c
+- t
+- i
+- o
+- n
+-  
+- l
+- e
+- g
+- a
+- l
+- i
+- t
+- y
+- )
+- ,
+-  
+- c
+- r
+- a
+- t
+- e
+- s
+- /
+- l
+- o
+- r
+- c
+- a
+- n
+- a
+- -
+- c
+- a
+- r
+- d
+- s
+- /
+- s
+- r
+- c
+- /
+- s
+- e
+- m
+- a
+- n
+- t
+- i
+- c
+- .
+- r
+- s
+- ,
+-  
+- d
+- o
+- c
+- s
+- /
+- c
+- o
+- s
+- t
+- s
+- -
+- a
+- n
+- d
+- -
+- p
+- a
+- y
+- m
+- e
+- n
+- t
+- s
+- .
+- m
+- d
+- .
