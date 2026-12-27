@@ -413,5 +413,155 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Dang Hu – Talon Chief: "Your other Villain characters gain
+        // Support." The grant is classification-scoped and excludes the
+        // source itself (CR 6.2, CR 6.3).
+        Scenario(
+            card: "dang-hu-talon-chief",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "dang-hu-talon-chief",
+                ),
+                InPlay(
+                    label: "villain",
+                    player: 1,
+                    card: "hades-meticulous-plotter",
+                ),
+                InPlay(
+                    label: "ally",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "villain",
+                    kind: Support,
+                    present: true,
+                ),
+                Keyword(
+                    label: "ally",
+                    kind: Support,
+                    present: false,
+                ),
+                Keyword(
+                    label: "source",
+                    kind: Support,
+                    present: false,
+                ),
+            ],
+        ),
+        // Swing into Action: "Chosen character gains Rush this turn."
+        // The controller's choice grants Rush to one character (CR 4.4).
+        Scenario(
+            card: "swing-into-action",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "swing-into-action",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "magical-maid-feather-duster",
+                    count: 1,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                Keyword(
+                    label: "target",
+                    kind: Rush,
+                    present: true,
+                ),
+            ],
+        ),
+        // Seldom All They Seem: "Chosen character gets -3 {S} this turn."
+        // The controller's choice lowers the target's strength (CR 4.4).
+        Scenario(
+            card: "seldom-all-they-seem",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "seldom-all-they-seem",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "anna-braving-the-storm",
+                    count: 2,
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "arges-the-cyclops",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                // Arges prints 4 strength; the action subtracts 3.
+                Characteristic(
+                    label: "target",
+                    which: Strength,
+                    value: 1,
+                ),
+            ],
+        ),
+        // A Pirate's Life: "Each opponent loses 2 lore. You gain 2
+        // lore." The sequence hits every opponent then the controller
+        // (CR 4.4).
+        Scenario(
+            card: "a-pirates-life",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "a-pirates-life",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "hercules-clumsy-kid",
+                    count: 6,
+                ),
+                Lore(
+                    player: 1,
+                    amount: 0,
+                ),
+                Lore(
+                    player: 2,
+                    amount: 4,
+                ),
+            ],
+            act: [
+                Play("action"),
+            ],
+            expect: [
+                Lore(
+                    player: 1,
+                    amount: 2,
+                ),
+                Lore(
+                    player: 2,
+                    amount: 2,
+                ),
+            ],
+        ),
     ],
 )
