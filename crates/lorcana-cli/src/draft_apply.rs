@@ -13,7 +13,10 @@ use std::path::{Path, PathBuf};
 
 use lorcana_core::expression::{AbilityExpr, EffectExpr};
 #[cfg(test)]
-use lorcana_core::expression::{BindingId, CardSelection, ObjectRef, ObjectTarget};
+use lorcana_core::expression::{
+    BindingId, CardSelection, ModifierOperation, ObjectRef, ObjectTarget, ReferenceExpr, ValueExpr,
+    ValueTiming,
+};
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 
 use crate::draft::{braced_symbols, draft as draft_report};
@@ -594,6 +597,45 @@ fn expand_inline_target(
             }
             vec![EffectExpr::GrantKeyword { target, keyword, duration }]
         }
+        EffectExpr::MoveCards {
+            selection,
+            destination,
+            placement,
+            destination_owner,
+            enter_exerted,
+            bind,
+        } => {
+            // The corpus spells a selected-card return two ways: an inline
+            // `MoveCards` over the selection, and a `Select` step plus a
+            // `MoveReferencedCards` bound to it (befuddle). Both move the
+            // selected cards, so the canonical form is the pair.
+            // A bound query group stays whole: it filters an earlier
+            // binding instead of selecting anew.
+            if selection.query.group.is_none() {
+                let name = next_binding(counter);
+                return vec![
+                    select_step(*selection.clone(), &name),
+                    EffectExpr::MoveReferencedCards {
+                        reference: ReferenceExpr::Binding(BindingId::new(&name).unwrap()),
+                        expected_zone: None,
+                        destination,
+                        placement,
+                        destination_owner,
+                        reveal: false,
+                        enter_exerted,
+                        bind: None,
+                    },
+                ];
+            }
+            vec![EffectExpr::MoveCards {
+                selection,
+                destination,
+                placement,
+                destination_owner,
+                enter_exerted,
+                bind,
+            }]
+        }
         other => vec![other],
     }
 }
@@ -624,14 +666,20 @@ fn rewrite_shallow(effect: EffectExpr, renames: &BTreeMap<String, String>) -> Ef
             operation,
             duration,
             unless,
-        } => EffectExpr::ApplyModifier {
-            target: rename_reference(&target),
-            characteristic,
-            amount,
-            operation,
-            duration,
-            unless,
-        },
+        } => {
+            // The two signed-amount spellings are arithmetically identical
+            // (adding a negative and subtracting a positive move the value
+            // the same way), so the canonical form unifies them.
+            let (operation, amount) = unify_signed_amount(operation, amount);
+            EffectExpr::ApplyModifier {
+                target: rename_reference(&target),
+                characteristic,
+                amount,
+                operation,
+                duration,
+                unless,
+            }
+        }
         EffectExpr::DealDamage { target, amount, source, bind } => EffectExpr::DealDamage {
             target: rename_object_target(&target, renames),
             amount,
@@ -671,6 +719,28 @@ fn rename_object_target(target: &ObjectTarget, renames: &BTreeMap<String, String
             }))
         }
         ObjectTarget::Select(selection) => ObjectTarget::Select(selection.clone()),
+    }
+}
+
+/// The canonical signed amount: `Add` with a negative value and `Subtract`
+/// with the positive magnitude are the same modifier, so both spell as
+/// `Subtract` of a positive amount.
+#[cfg(test)]
+fn unify_signed_amount(
+    operation: ModifierOperation,
+    amount: ValueTiming,
+) -> (ModifierOperation, ValueTiming) {
+    let ValueTiming::Resolved(value) = &amount else { return (operation, amount) };
+    let ValueExpr::Fixed(fixed) = value.as_ref() else { return (operation, amount) };
+    match (operation, *fixed) {
+        (ModifierOperation::Add, negative) if negative < 0 => (
+            ModifierOperation::Subtract,
+            ValueTiming::Resolved(Box::new(ValueExpr::Fixed(-negative))),
+        ),
+        (ModifierOperation::Subtract, negative) if negative < 0 => {
+            (ModifierOperation::Add, ValueTiming::Resolved(Box::new(ValueExpr::Fixed(-negative))))
+        }
+        _ => (operation, amount),
     }
 }
 
@@ -723,21 +793,17 @@ mod tests {
         }
     }
 
-    /// The oracle gate: whenever the templates claim a match on a committed
-    /// set 1 or 2 ability, the produced ability must equal the hand
-    /// encoding. A mismatch names the card and both shapes.
+    /// The parse oracle: whenever the grammar claims a match on a committed
+    /// ability or action effect in any configured set, the produced encoding
+    /// must equal the hand encoding. A mismatch names the card and both
+    /// shapes.
     #[test]
-    fn templates_reproduce_the_committed_set_one_and_two_encodings() {
+    fn the_parse_oracle_reproduces_the_committed_encodings() {
         let cards_dir = real_cards_dir();
         let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
-        let membership = set_membership(&cards_dir);
         let mut failures = Vec::new();
         let mut checked = 0usize;
         for definition in registry.definitions() {
-            let Some(sets) = membership.get(definition.id.as_str()) else { continue };
-            if !sets.contains(&1) && !sets.contains(&2) {
-                continue;
-            }
             for ability in &definition.abilities {
                 let Some(kind) = demoted_kind(ability) else { continue };
                 let text = ability_text(ability);
@@ -754,11 +820,37 @@ mod tests {
                     ));
                 }
             }
+            // An action's printed line survives encoding on the definition,
+            // so the oracle re-parses it against the committed effects. A
+            // placeholder effect has no committed encoding to equal yet and
+            // skips, as does a printed line the grammar does not cover.
+            let encoded = !definition.effects.is_empty()
+                && definition
+                    .effects
+                    .iter()
+                    .all(|effect| !matches!(effect, EffectExpr::Unencoded { .. }));
+            if !encoded || definition.text.trim().is_empty() {
+                continue;
+            }
+            let Some(produced) = crate::draft_templates::exact_effect(&definition.text) else {
+                continue;
+            };
+            checked += 1;
+            let committed = match definition.effects.as_slice() {
+                [one] => one.clone(),
+                many => EffectExpr::Sequence(many.to_vec()),
+            };
+            if canonical_effect(produced.clone()) != canonical_effect(committed.clone()) {
+                failures.push(format!(
+                    "{} (effect)\n  template: {produced:?}\n  committed: {committed:?}",
+                    definition.id
+                ));
+            }
         }
-        assert!(checked >= 50, "oracle ran against only {checked} abilities; corpus changed?");
+        assert!(checked >= 50, "oracle ran against only {checked} shapes; corpus changed?");
         assert!(
             failures.is_empty(),
-            "{} template encoding(s) differ from the committed hand encoding:\n{}",
+            "{} grammar encoding(s) differ from the committed hand encoding:\n{}",
             failures.len(),
             failures.join("\n")
         );
@@ -782,6 +874,88 @@ mod tests {
             AbilityExpr::Replacement(replacement) => replacement.name.as_deref(),
             AbilityExpr::Unencoded { name, .. } => Some(name),
         }
+    }
+
+    /// The grammar round-trip: every committed ability (and action effect)
+    /// the renderer covers must re-parse to the same typed encoding. The
+    /// printed text is display data and is carried through unchanged; the
+    /// semantic comparison is the oracle's canonical form.
+    #[test]
+    fn rendered_shapes_round_trip_to_the_committed_encoding() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        let mut covered = 0usize;
+        let mut failures = Vec::new();
+        for definition in registry.definitions() {
+            for ability in &definition.abilities {
+                let Some(kind) = demoted_kind(ability) else { continue };
+                let Some(name) = ability_name(ability) else { continue };
+                let Ok(rendered) = crate::grammar_render::render_ability(ability) else {
+                    // Outside the grammar's covered subset: skipped, never
+                    // paraphrased.
+                    continue;
+                };
+                covered += 1;
+                // The full pipeline: render, normalize, parse.
+                let normalized = crate::grammar_render::normalize_text(&rendered);
+                let Some(reparsed) = crate::draft_templates::exact_ability(name, kind, &normalized)
+                else {
+                    failures.push(format!(
+                        "{} / {name}: rendered text does not re-parse: {rendered}",
+                        definition.id
+                    ));
+                    continue;
+                };
+                // Rendering produces canonical phrasing; the printed line is
+                // display data and is carried through unchanged.
+                let reparsed = with_stored_text(reparsed, ability.text().unwrap_or_default());
+                if !oracle_equal(&reparsed, ability) {
+                    failures.push(format!(
+                        "{} / {name}\n  rendered:  {rendered}\n  roundtrip: {reparsed:?}\n  committed: {ability:?}",
+                        definition.id
+                    ));
+                }
+            }
+            for effect in &definition.effects {
+                let Ok(rendered) = crate::grammar_render::render_effect_expr(effect) else {
+                    continue;
+                };
+                covered += 1;
+                let Some(reparsed) = crate::draft_templates::exact_effect(&rendered) else {
+                    failures.push(format!(
+                        "{} (effect): rendered text does not re-parse: {rendered}",
+                        definition.id
+                    ));
+                    continue;
+                };
+                if canonical_effect(reparsed.clone()) != canonical_effect(effect.clone()) {
+                    failures.push(format!(
+                        "{} (effect)\n  rendered:  {rendered}\n  roundtrip: {reparsed:?}\n  committed: {effect:?}",
+                        definition.id
+                    ));
+                }
+            }
+        }
+        assert!(covered >= 100, "round-trip covered only {covered} shapes; the grammar shrank?");
+        assert!(
+            failures.is_empty(),
+            "{} rendered shape(s) do not round-trip:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+
+    /// The re-parsed ability with the committed printed text restored.
+    fn with_stored_text(mut ability: AbilityExpr, text: &str) -> AbilityExpr {
+        let stored = (!text.is_empty()).then(|| text.to_owned());
+        match &mut ability {
+            AbilityExpr::Triggered(triggered) => triggered.text = stored,
+            AbilityExpr::Static(static_ability) => static_ability.text = stored,
+            AbilityExpr::Activated(activated) => activated.text = stored,
+            AbilityExpr::Replacement(replacement) => replacement.text = stored,
+            AbilityExpr::Unencoded { .. } => {}
+        }
+        ability
     }
 
     /// Copies the committed cards tree into a temporary directory.

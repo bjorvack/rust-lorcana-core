@@ -310,6 +310,42 @@ matching the rest of the RON catalog. Each scenario contributes one
 the card under test; a card that merely appears in another scenario's setup
 earns no verification credit from it.
 
+### The card text grammar and its gates
+
+Card text is a controlled language, and the toolchain treats it as one. The
+read side is `crates/lorcana-cli/src/draft_templates.rs` (trigger prefixes and
+composed effect clauses) plus `crates/lorcana-cli/src/draft.rs`
+(`compose_effect`); the write side is
+`crates/lorcana-cli/src/grammar_render.rs`, which renders the covered subset
+of typed abilities back to canonical printed text and refuses anything else
+with a typed `RenderError` — never a paraphrase. The normalizer
+(`normalize_text`: whitespace collapse and apostrophe folding) is the one
+canonical text shape both sides compare on. The engine never parses or
+renders text; the grammar is authoring-time toolchain that produces committed
+data.
+
+Two gates pin the grammar to the committed corpus, both in
+`crates/lorcana-cli/src/draft_apply.rs`:
+
+- **Parse oracle** (`the_parse_oracle_reproduces_the_committed_encodings`):
+  whenever the grammar claims a match on any committed ability — or on an
+  action's definition-level printed text — the produced encoding must equal
+  the hand encoding in the oracle's canonical form (inline selections
+  expanded, bindings renamed positionally, self-references unified, signed
+  amounts unified, and a selected-card `MoveCards` unified with the
+  `Select` + bound-`MoveReferencedCards` pair). A divergence fails naming
+  the card and both shapes.
+- **Round-trip harness**
+  (`rendered_shapes_round_trip_to_the_committed_encoding`): every committed
+  ability and action effect the renderer covers must render, normalize,
+  re-parse, and compare equal in the canonical form, with the printed text
+  carried through unchanged. A minimum covered-shape floor keeps the gate
+  from rotting to vacuous when the grammar shrinks.
+
+The `draft` report prints each suggestion's canonical text next to its
+canonical RON, so the phrasing the applier would write is visible before it
+is applied.
+
 ### 8. Golden expression matrix
 
 Before expanding runtime behavior, validate the AST against high-risk official interactions. The completed matrix lives in [`golden-expression-matrix.md`](golden-expression-matrix.md).

@@ -29,7 +29,7 @@ const CHOSEN: &str = "chosen";
 
 /// The binding a look-at suggestion establishes, the name the corpus's
 /// look-at encoding carries.
-const LOOKED: &str = "looked";
+pub(crate) const LOOKED: &str = "looked";
 
 /// One placeholder's drafting verdict: where the clause lives, the printed
 /// text, and the typed suggestion when a pattern matched.
@@ -814,6 +814,32 @@ fn parse_chosen(text: &str) -> Option<(ChosenDescriptor, &str)> {
     Some((ChosenDescriptor { query, quantity: Quantity::Exactly(1) }, rest))
 }
 
+/// The all-matching object descriptor an `each ...` wording names: every
+/// matching object in play, with no selection quantity. The printed owner
+/// spelling "of your" is normalized here — the descriptor vocabulary spells
+/// it "of yours", and `object_words` reads that form.
+fn parse_each(text: &str) -> Option<(ChosenDescriptor, &str)> {
+    let after_each = strip_word(text.trim_start(), "each")?.trim_start();
+    let (after_owner, spelled_owner) = if let Some(rest) = strip_word(after_each, "of your") {
+        (rest.trim_start(), Some(PlayerRef::You))
+    } else {
+        (after_each, None)
+    };
+    let (mut words, rest) = object_words(after_owner);
+    if words.owner.is_none() {
+        words.owner = spelled_owner;
+    }
+    let owner = words.owner.clone().unwrap_or(PlayerRef::Any);
+    let query = descriptor_query(words, owner)?;
+    Some((ChosenDescriptor { query, quantity: Quantity::AllMatching }, rest))
+}
+
+/// The object descriptor at the text's start: a `chosen ...` selection or
+/// an `each ...` all-matching sweep.
+fn object_descriptor(text: &str) -> Option<(ChosenDescriptor, &str)> {
+    chosen_with_quantity(text).or_else(|| parse_each(text))
+}
+
 /// The chosen descriptor at the text's start, bare or behind a printed
 /// "up to `n`" quantity ("up to 2 chosen characters").
 fn chosen_with_quantity(text: &str) -> Option<(ChosenDescriptor, &str)> {
@@ -1264,7 +1290,7 @@ fn deal_damage_pattern(text: &str) -> Option<(ChosenDescriptor, Box<ValueExpr>)>
     let after_deal = after_any_word(text, &["deal "])?;
     let trimmed = after_deal.trim_start();
     if let Some(rest) = strip_ci(trimmed, "damage to ") {
-        let (chosen, tail) = chosen_with_quantity(rest.trim_start())?;
+        let (chosen, tail) = object_descriptor(rest.trim_start())?;
         let counted = strip_ci(tail.trim(), "equal to the number of ")?.trim_start();
         let query = counted_query(counted)?;
         return Some((
@@ -1281,7 +1307,7 @@ fn deal_damage_pattern(text: &str) -> Option<(ChosenDescriptor, Box<ValueExpr>)>
         return None;
     }
     let rest = strip_ci(trimmed[digits_end..].trim_start(), "damage to ")?;
-    let (chosen, tail) = chosen_with_quantity(rest.trim_start())?;
+    let (chosen, tail) = object_descriptor(rest.trim_start())?;
     if !tail.trim().is_empty() {
         return None;
     }
@@ -1319,7 +1345,7 @@ fn remove_damage_pattern(text: &str) -> Option<(ChosenDescriptor, i32)> {
         return None;
     }
     let rest = strip_ci(after_up_to[digits_end..].trim_start(), "damage from ")?;
-    let (chosen, tail) = chosen_with_quantity(rest.trim_start())?;
+    let (chosen, tail) = object_descriptor(rest.trim_start())?;
     if !tail.trim().is_empty() {
         return None;
     }
@@ -1333,7 +1359,7 @@ fn remove_damage_pattern(text: &str) -> Option<(ChosenDescriptor, i32)> {
 /// widens the printed selection.
 fn banish_pattern(text: &str) -> Option<ChosenDescriptor> {
     let after_banish = after_any_word(text, &["banish "])?;
-    let (chosen, rest) = chosen_with_quantity(after_banish.trim_start())?;
+    let (chosen, rest) = object_descriptor(after_banish.trim_start())?;
     if !rest.trim().is_empty() {
         return None;
     }
@@ -1347,7 +1373,7 @@ fn exert_pattern(text: &str) -> Option<ChosenDescriptor> {
         return None;
     }
     let after_exert = after_any_word(text, &["exert "])?;
-    let (chosen, rest) = chosen_with_quantity(after_exert.trim_start())?;
+    let (chosen, rest) = object_descriptor(after_exert.trim_start())?;
     if !rest.trim().is_empty() {
         return None;
     }
@@ -1360,7 +1386,7 @@ fn ready_pattern(text: &str) -> Option<ChosenDescriptor> {
         return None;
     }
     let after_ready = after_any_word(text, &["ready "])?;
-    let (chosen, rest) = chosen_with_quantity(after_ready.trim_start())?;
+    let (chosen, rest) = object_descriptor(after_ready.trim_start())?;
     if !rest.trim().is_empty() {
         return None;
     }
@@ -1869,6 +1895,24 @@ fn report(definition: &CardDefinition, drafts: &[Suggestion]) -> Result<String, 
                 let _ = writeln!(out, "  suggested clause (canonical RON):");
                 for line in rendered(clause)?.lines() {
                     let _ = writeln!(out, "    {line}");
+                }
+                // The grammar's canonical printed phrasing: what the
+                // round-trip gate reads back. An uncovered shape omits the
+                // line rather than paraphrasing.
+                let printed = match clause {
+                    SuggestedClause::Ability(ability) => {
+                        crate::grammar_render::render_ability(ability).ok()
+                    }
+                    SuggestedClause::Effect(effect) => {
+                        crate::grammar_render::render_effect_expr(effect).ok()
+                    }
+                };
+                if let Some(printed) = printed {
+                    let _ = writeln!(
+                        out,
+                        "  canonical text: {}",
+                        crate::grammar_render::normalize_text(&printed)
+                    );
                 }
             }
             None => {

@@ -61,6 +61,7 @@ mod crosscheck;
 mod draft;
 mod draft_apply;
 mod draft_templates;
+mod grammar_render;
 mod import_anchors;
 mod import_set;
 mod mine_synergy;
