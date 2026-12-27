@@ -165,5 +165,105 @@ ScenarioFile(
                 ),
             ],
         ),
+        // NOTE — jetsam-ursulas-baby ("Your characters named Flotsam gain
+        // Challenger +2.") is deliberately not scenario-covered yet. Its
+        // encoding uses NameFilter mode `PrintedName`, which matches only a
+        // card's main printed name. The only fully encoded Set 4 character
+        // named Flotsam is the dual-named "Flotsam & Jetsam"
+        // (flotsam-jetsam-entangling-eels, also_named ["Flotsam"]), which
+        // `PrintedName` does not match but `AnyName` would. Whether "named
+        // Flotsam" is meant to reach dual-named cards is an interpretation
+        // the coverage matrix must record before this can be verified.
+
+        // Prince Phillip – Warden of the Woods: "Your other Hero
+        // characters gain Ward." Ward reaches a Hero ally but not a
+        // non-Hero ally (CR 8.15.1).
+        Scenario(
+            card: "prince-phillip-warden-of-the-woods",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "prince-phillip-warden-of-the-woods",
+                ),
+                InPlay(
+                    label: "hero",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "ally",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "hero",
+                    kind: Ward,
+                    present: true,
+                ),
+                Keyword(
+                    label: "ally",
+                    kind: Ward,
+                    present: false,
+                ),
+            ],
+        ),
+        // Philoctetes – No-Nonsense Instructor: "Your Hero characters gain
+        // Challenger +1." The grant is classification-scoped (CR 6.3).
+        Scenario(
+            card: "philoctetes-no-nonsense-instructor",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "philoctetes-no-nonsense-instructor",
+                ),
+                InPlay(
+                    label: "hero",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "ally",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "hero",
+                    kind: Challenger,
+                    present: true,
+                ),
+                Keyword(
+                    label: "ally",
+                    kind: Challenger,
+                    present: false,
+                ),
+            ],
+        ),
+        // Magic Broom – Aerial Cleaner: "During your turn, this character
+        // gains Evasive." The grant is self-scoped and conditional on the
+        // controller being the active player (CR 6.2).
+        Scenario(
+            card: "magic-broom-aerial-cleaner",
+            setup: [
+                InPlay(
+                    label: "source",
+                    player: 1,
+                    card: "magic-broom-aerial-cleaner",
+                ),
+                ActivePlayer(1),
+            ],
+            expect: [
+                Keyword(
+                    label: "source",
+                    kind: Evasive,
+                    present: true,
+                ),
+            ],
+        ),
     ],
 )
