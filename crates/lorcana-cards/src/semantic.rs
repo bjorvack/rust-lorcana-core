@@ -1201,6 +1201,10 @@ fn validate_play_options(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one scope-check block per trigger family keeps the validation table scannable"
+)]
 fn validate_trigger(
     path: &Path,
     context: KindContext,
@@ -1255,6 +1259,18 @@ fn validate_trigger(
     }
     if let TriggerExpr::CardDrawn { player, .. } = trigger {
         validate_trigger_player_scope(path, player.as_ref(), "draw", diagnostics);
+    }
+    if let TriggerExpr::CardInked { inkwell, card } = trigger {
+        // Both scopes resolve against the ink event's own provenance — the
+        // destination inkwell's owner and the inked card's owner — so only
+        // the unresolvable binding-derived and iterated references are
+        // rejected.
+        validate_trigger_player_scope(path, inkwell.as_ref(), "inkwell", diagnostics);
+        validate_trigger_player_scope(path, card.as_ref(), "inked-card", diagnostics);
+    }
+    if let TriggerExpr::PaymentApplied { player, .. } = trigger {
+        // The payer resolves against the payment event's controller.
+        validate_trigger_player_scope(path, player.as_ref(), "payment", diagnostics);
     }
     if let TriggerExpr::ObjectReadied { card, player } = trigger {
         // A ready trigger can only ever be about the ability's own object:

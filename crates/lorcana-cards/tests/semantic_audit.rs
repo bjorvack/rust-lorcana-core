@@ -24,8 +24,8 @@ use lorcana_core::expression::values::{
     BanishedCardFilter, BanishedCardSource, BindingId, CardQuery, CardSelection,
     ChallengeDeclarationParticipation, Characteristic, Chooser, ComparisonOp, ConditionExpr,
     Distinctness, Duration, EffectStepId, KindFilter, NameFilter, NameMatchMode, OutcomeMetric,
-    PlayerRef, Predicate, Quantity, SelectionVisibility, StackPosition, StatFilter, TriggerExpr,
-    UsagePolicy, ValueExpr, Zone,
+    PaymentAmountBound, PaymentKind, PlayerRef, Predicate, Quantity, SelectionVisibility,
+    StackPosition, StatFilter, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ModifierOperation,
@@ -409,6 +409,66 @@ fn quest_triggers_reject_the_iterated_player_scope() {
     );
 
     definition.abilities = vec![AbilityExpr::Triggered(Box::new(quested(Some(PlayerRef::You))))];
+    assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+}
+
+#[test]
+fn inked_card_triggers_reject_the_iterated_player_scope() {
+    let inked = |inkwell: Option<PlayerRef>, card: Option<PlayerRef>| {
+        triggered(TriggerExpr::CardInked { inkwell, card }, gain_lore())
+    };
+
+    // Neither the inkwell scope nor the inked-card scope can resolve the
+    // iterated player at queue time, so each is rejected where it appears.
+    for (ability, expected) in [
+        (
+            inked(Some(PlayerRef::Iterated), None),
+            "inkwell triggers cannot scope to the iterated player",
+        ),
+        (
+            inked(None, Some(PlayerRef::Iterated)),
+            "inked-card triggers cannot scope to the iterated player",
+        ),
+    ] {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(ability))];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+        assert!(diagnostics[0].message.contains(expected), "{}", diagnostics[0].message);
+    }
+
+    // Resolvable scopes validate clean.
+    let mut definition = character();
+    definition.abilities =
+        vec![AbilityExpr::Triggered(Box::new(inked(Some(PlayerRef::You), Some(PlayerRef::You))))];
+    assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+}
+
+#[test]
+fn payment_triggers_reject_the_iterated_player_scope() {
+    let payment = |player: Option<PlayerRef>| {
+        triggered(
+            TriggerExpr::PaymentApplied {
+                player,
+                kind: PaymentKind::Ink,
+                amount: PaymentAmountBound::AtMost(2),
+            },
+            gain_lore(),
+        )
+    };
+
+    let mut definition = character();
+    definition.abilities =
+        vec![AbilityExpr::Triggered(Box::new(payment(Some(PlayerRef::Iterated))))];
+    let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+    assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidTriggerScope]);
+    assert!(
+        diagnostics[0].message.contains("payment triggers cannot scope to the iterated player"),
+        "{}",
+        diagnostics[0].message
+    );
+
+    definition.abilities = vec![AbilityExpr::Triggered(Box::new(payment(Some(PlayerRef::You))))];
     assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
 }
 

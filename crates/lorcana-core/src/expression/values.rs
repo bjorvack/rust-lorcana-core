@@ -486,6 +486,32 @@ pub enum PaymentPurpose {
     EffectCost,
 }
 
+/// The bound a payment trigger places on the total ink a payment consumed.
+///
+/// A "pay N {I} or less" wording bounds the ink paid toward the play; the
+/// bound reads the completed payment record's total (exerted ink cards plus
+/// removed ink drop counters, CR 4.3.2.4), never a single resource kind's
+/// subtotal, so a mixed payment cannot exceed the bound by hiding ink in
+/// the other resource.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+pub enum PaymentAmountBound {
+    /// The payment consumed exactly this much ink.
+    Exactly(u32),
+    /// The payment consumed at most this much ink.
+    AtMost(u32),
+}
+
+impl PaymentAmountBound {
+    /// Whether `total` ink paid satisfies the bound.
+    #[must_use]
+    pub fn satisfied_by(self, total: u32) -> bool {
+        match self {
+            PaymentAmountBound::Exactly(n) => total == n,
+            PaymentAmountBound::AtMost(n) => total <= n,
+        }
+    }
+}
+
 /// A query over recorded game events with provenance, used by historical
 /// expressions.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
@@ -1784,6 +1810,47 @@ pub enum TriggerExpr {
         /// Additional source-relation, owner, and kind filters.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter: Option<MovedCardFilter>,
+    },
+    /// A card was put into a player's inkwell (CR 4.2). The turn ink
+    /// action, effect-initiated inks, and zone moves into the inkwell all
+    /// record the [`EventKind::InkedCard`] event, one per inked card, so a
+    /// batch ink is one trigger opportunity per card. The `inkwell` scope
+    /// reads the destination inkwell's owner — the player whose inkwell
+    /// accepted the card — encoding "whenever a card is put into your
+    /// inkwell"; the `card` scope reads the inked card's owner, encoding
+    /// "whenever one of your cards is inked".
+    CardInked {
+        /// Whose inkwell the card entered, relative to the trigger
+        /// controller. `None` matches any inkwell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inkwell: Option<PlayerRef>,
+        /// Whose card was inked, relative to the trigger controller.
+        /// `None` matches any inked card.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<PlayerRef>,
+    },
+    /// A play cost was paid, watching the recorded
+    /// [`EventKind::PaymentApplied`] event and encoding "whenever you pay
+    /// N {I} or less to play a card". The trigger is fixed to play-purpose
+    /// payments — [`PaymentPurpose::PlayCard`] and
+    /// [`PaymentPurpose::PlayAction`] — so it matches normal plays of
+    /// characters, items, and actions; alternate costs (Shift, singing,
+    /// free plays) record [`PaymentPurpose::AlternateCost`] and never
+    /// match. The `player` scope reads the payer. The `kind` scope requires
+    /// the payment to have consumed at least one resource of that kind, and
+    /// the `amount` bound is measured against the total ink paid — exerted
+    /// ink cards plus removed ink drop counters (CR 4.3.2.4). A payment
+    /// made only of ink drop counters therefore does not match
+    /// `kind: Ink`, because CR 1.13.1.2 keeps the two resources distinct.
+    PaymentApplied {
+        /// Whose payment counts, relative to the trigger controller.
+        /// `None` matches any payer.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<PlayerRef>,
+        /// The resource kind the payment must have consumed.
+        kind: PaymentKind,
+        /// The bound on the total ink paid.
+        amount: PaymentAmountBound,
     },
     /// A character moved to a location (CR 4.7.4), encoding "whenever a
     /// character moves here" and "whenever you move a character here".

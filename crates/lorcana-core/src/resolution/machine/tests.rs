@@ -4075,8 +4075,8 @@ mod trigger_and_bag_tests {
     use crate::expression::values::{
         BanishedCardFilter, BanishedCardSource, CardQuery, ChallengeDeclarationParticipation,
         ChallengeParticipation, ComparisonOp, EventQuery, HereSubject, KindFilter, MovedCardFilter,
-        MovedCardSource, NameFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, Predicate,
-        TriggerExpr, UsagePolicy,
+        MovedCardSource, NameFilter, NameMatchMode, PaymentAmountBound, PaymentKind,
+        PlayedCardFilter, PlayedCardSource, Predicate, TriggerExpr, UsagePolicy,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -7968,6 +7968,209 @@ mod trigger_and_bag_tests {
             state.zones.bag(PlayerId::new(1)).expect("bag").len(),
             1,
             "a board-wide challenge watcher queues a trigger when a controlled character declares"
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Inkwell and payment triggers (add-inkwell-and-payment-triggers): one
+    // machine test per spec scenario, each driving a real recorded event.
+    // ------------------------------------------------------------------
+
+    /// Creates a card with a fresh definition owned by `owner` and deals it
+    /// to that owner's hand.
+    fn hand_card(state: &mut GameState, id: &str, owner: PlayerId) -> CardInstanceId {
+        let definition = plain_character(id);
+        state.add_definition(definition.clone());
+        let card = state.create_instance(definition.id.clone(), owner).expect("create");
+        state.place_card(card, Zone::Hand, owner, Visibility::FaceDown, None).expect("deal");
+        card
+    }
+
+    /// Creates a card with a fresh definition and places it ready in the
+    /// first player's inkwell, the state a funded inkwell starts from.
+    fn ink_card(state: &mut GameState, id: &str) {
+        let definition = plain_character(id);
+        state.add_definition(definition.clone());
+        let card = state.create_instance(definition.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(card, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("ink");
+    }
+
+    /// Moves a card into `owner`'s inkwell through the command seam, so a
+    /// real `InkedCard` event is recorded.
+    fn ink_through_command(state: &mut GameState, card: CardInstanceId, owner: PlayerId) {
+        state
+            .apply_command(&crate::state::Command::MoveCard {
+                instance_id: card,
+                destination: Zone::Inkwell,
+                destination_owner: owner,
+                visibility: Visibility::FaceDown,
+                controller: None,
+            })
+            .expect("ink the card");
+    }
+
+    /// Runs a trigger scan from `watermark` with a no-effect resolver, the
+    /// seam a turn action's checkpoint uses to queue triggers for the
+    /// events committed since the watermark.
+    fn scan_triggers(state: &mut GameState, source: ObjectInstanceId, watermark: usize) {
+        let mut resolver =
+            Resolver::for_effect_with_watermark(gain(0), context_for(source), watermark);
+        resolver.run(state).expect("scan");
+    }
+
+    #[test]
+    fn inked_card_trigger_queues_once_per_inked_card() {
+        // "Whenever a card is put into your inkwell": the watcher scopes to
+        // its own controller's inkwell, and each inked card is its own
+        // trigger opportunity (CR 4.2).
+        let (mut state, held, bear) = hand_state(watcher_with(
+            TriggerExpr::CardInked { inkwell: Some(PlayerRef::You), card: None },
+            gain(1),
+        ));
+        watcher_in_play(&mut state, held);
+
+        // Two cards inked one after the other, each recording its own
+        // InkedCard event into the watcher's controller's inkwell.
+        let first = hand_card(&mut state, "test-ink-a", PlayerId::new(1));
+        let second = hand_card(&mut state, "test-ink-b", PlayerId::new(1));
+        let watermark = state.events.log.len();
+        ink_through_command(&mut state, first, PlayerId::new(1));
+        ink_through_command(&mut state, second, PlayerId::new(1));
+
+        scan_triggers(&mut state, bear, watermark);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            2,
+            "each inked card queues its own trigger"
+        );
+    }
+
+    #[test]
+    fn inked_card_trigger_scoped_to_your_inkwell_ignores_an_opponents_ink() {
+        // "Whenever a card is put into your inkwell": an opponent inking a
+        // card does not trigger a watcher scoped to its own controller's
+        // inkwell.
+        let (mut state, held, bear) = hand_state(watcher_with(
+            TriggerExpr::CardInked { inkwell: Some(PlayerRef::You), card: None },
+            gain(1),
+        ));
+        watcher_in_play(&mut state, held);
+
+        // The opponent inks a card into their own inkwell.
+        let opponent_card = hand_card(&mut state, "test-ink-opponent", PlayerId::new(2));
+        let watermark = state.events.log.len();
+        ink_through_command(&mut state, opponent_card, PlayerId::new(2));
+
+        scan_triggers(&mut state, bear, watermark);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "an opponent's ink does not trigger a watcher scoped to your inkwell"
+        );
+    }
+
+    #[test]
+    fn payment_trigger_queues_for_a_play_within_the_bound() {
+        // "Whenever you pay 2 {I} or less to play a card": a 2-ink play by
+        // the watcher's controller queues the trigger, and the played card
+        // stays identifiable as the payment's provenance (CR 4.3.2.4).
+        let (mut state, held, bear) = hand_state(watcher_with(
+            TriggerExpr::PaymentApplied {
+                player: Some(PlayerRef::You),
+                kind: PaymentKind::Ink,
+                amount: PaymentAmountBound::AtMost(2),
+            },
+            gain(1),
+        ));
+        watcher_in_play(&mut state, held);
+
+        // Two ready ink cards fund the play; the played card sits in hand.
+        ink_card(&mut state, "test-pay-ink-a");
+        ink_card(&mut state, "test-pay-ink-b");
+        let played = hand_card(&mut state, "test-pay-played", PlayerId::new(1));
+
+        let ctx = crate::state::planner::PaymentContext::play(
+            PaymentPurpose::PlayCard,
+            PlayerId::new(1),
+            played,
+            EventCause::Command,
+        );
+        let watermark = state.events.log.len();
+        crate::state::planner::pay_cost(
+            &mut state,
+            &CostExpr::Ink(ValueExpr::Fixed(2)),
+            &ctx,
+            &mut crate::state::planner::DeterministicChoices,
+        )
+        .expect("pay the play cost");
+
+        scan_triggers(&mut state, bear, watermark);
+        assert_eq!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").len(),
+            1,
+            "a play within the bound queues the trigger"
+        );
+
+        // The played card is the payment's provenance: the event's payment
+        // id resolves to the record whose source instance is the played
+        // card.
+        let event = state
+            .events
+            .log
+            .iter()
+            .find(|event| event.kind == EventKind::PaymentApplied)
+            .expect("a payment event")
+            .clone();
+        let record = state
+            .payment_record(event.payment.expect("payment provenance").id)
+            .expect("the payment record");
+        assert_eq!(
+            record.source_instance,
+            Some(played),
+            "the played card is the payment's provenance"
+        );
+    }
+
+    #[test]
+    fn payment_trigger_does_not_queue_for_a_costlier_play() {
+        // "Whenever you pay 2 {I} or less to play a card": a 3-ink play
+        // exceeds the bound and does not queue the trigger.
+        let (mut state, held, bear) = hand_state(watcher_with(
+            TriggerExpr::PaymentApplied {
+                player: Some(PlayerRef::You),
+                kind: PaymentKind::Ink,
+                amount: PaymentAmountBound::AtMost(2),
+            },
+            gain(1),
+        ));
+        watcher_in_play(&mut state, held);
+
+        // Three ready ink cards fund a 3-ink play, above the bound of 2.
+        ink_card(&mut state, "test-costly-ink-a");
+        ink_card(&mut state, "test-costly-ink-b");
+        ink_card(&mut state, "test-costly-ink-c");
+        let played = hand_card(&mut state, "test-costly-played", PlayerId::new(1));
+
+        let ctx = crate::state::planner::PaymentContext::play(
+            PaymentPurpose::PlayCard,
+            PlayerId::new(1),
+            played,
+            EventCause::Command,
+        );
+        let watermark = state.events.log.len();
+        crate::state::planner::pay_cost(
+            &mut state,
+            &CostExpr::Ink(ValueExpr::Fixed(3)),
+            &ctx,
+            &mut crate::state::planner::DeterministicChoices,
+        )
+        .expect("pay the play cost");
+
+        scan_triggers(&mut state, bear, watermark);
+        assert!(
+            state.zones.bag(PlayerId::new(1)).expect("bag").is_empty(),
+            "a play above the bound does not queue the trigger"
         );
     }
 }

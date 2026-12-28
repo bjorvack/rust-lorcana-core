@@ -303,7 +303,12 @@ scan watermark on the resolver), evaluates trigger conditions with `AtTrigger` o
 and applies all lethal-damage results found in a pass together before
 repeating. Play events carry the created in-play object as event-time
 provenance, so trigger matching does not depend on where the card is when
-the check runs. State-based conditions cover lethal damage (damage at or
+the check runs. Ink and play-payment events are trigger sources too: an
+`InkedCard` event names the inkwell that accepted the card, and a
+`PaymentApplied` event carries payment provenance whose id resolves to the
+completed payment record — the seam that identifies the played card, since
+the event's affected cards are the payment resources rather than the card
+played. State-based conditions cover lethal damage (damage at or
 above effective willpower banishes, CR 1.8.1.4), the 20-lore victory
 (read from current totals when the check occurs, CR 1.8.1.1 with
 CR 1.8.5, several eligible players resolving in turn order per

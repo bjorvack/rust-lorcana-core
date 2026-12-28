@@ -4,8 +4,8 @@
 use crate::expression::effects::ObjectRef;
 use crate::expression::values::{
     CardQuery, ChallengeDeclarationParticipation, Characteristic, DiscardedCardFilter, EventKind,
-    HereSubject, KindFilter, NameMatchMode, PlayedCardFilter, PlayedCardSource, PlayerRef,
-    ReferenceExpr,
+    HereSubject, KindFilter, NameMatchMode, PaymentAmountBound, PaymentKind, PaymentPurpose,
+    PlayedCardFilter, PlayedCardSource, PlayerRef, ReferenceExpr,
 };
 use crate::resolution::error::ResolutionError;
 use crate::state::{CardInstanceId, EvalScope, GameState, ObjectInstanceId, PlayerId};
@@ -350,6 +350,93 @@ fn card_moved_trigger_matches(
     Ok(true)
 }
 
+/// Whether an ink event satisfies a `CardInked` trigger's inkwell and card
+/// scopes (CR 4.2). The inkwell scope reads the destination inkwell's owner
+/// — the player whose inkwell accepted the card — and the card scope reads
+/// the inked card's owner. An ink event without a destination can never
+/// satisfy an inkwell scope, which fails loudly.
+fn card_inked_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    inkwell: Option<&PlayerRef>,
+    card: Option<&PlayerRef>,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::InkedCard {
+        return Ok(false);
+    }
+    if let Some(inkwell) = inkwell {
+        let Some(destination) = &event.destination else {
+            return Err(ResolutionError::Unsupported(
+                "an inked-card event without a destination inkwell",
+            ));
+        };
+        if !trigger_player_matches(state, destination.owner, controller, inkwell)? {
+            return Ok(false);
+        }
+    }
+    if let Some(card) = card {
+        let Some(inked) = event.affected_cards.first() else {
+            return Ok(false);
+        };
+        let Some(instance) = state.instances.get(inked) else {
+            return Ok(false);
+        };
+        if !trigger_player_matches(state, instance.owner, controller, card)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether a payment event satisfies a `PaymentApplied` trigger's payer
+/// scope, resource kind, and amount bound. The trigger is fixed to
+/// play-purpose payments; the bound is measured against the total ink paid
+/// (exerted ink cards plus removed ink drop counters), read from the
+/// completed payment record. A payment event missing its provenance or
+/// record fails loudly instead of silently not matching.
+fn payment_applied_trigger_matches(
+    state: &GameState,
+    event: &crate::state::events::EventRecord,
+    player: Option<&PlayerRef>,
+    kind: PaymentKind,
+    amount: PaymentAmountBound,
+    controller: PlayerId,
+) -> Result<bool, ResolutionError> {
+    if event.kind != EventKind::PaymentApplied {
+        return Ok(false);
+    }
+    // The trigger watches play payments only; alternate costs (Shift,
+    // singing, free plays) and every other purpose never match.
+    let Some(provenance) = &event.payment else {
+        return Err(ResolutionError::Unsupported(
+            "a payment trigger requires payment provenance on the event",
+        ));
+    };
+    if !matches!(provenance.purpose, PaymentPurpose::PlayCard | PaymentPurpose::PlayAction) {
+        return Ok(false);
+    }
+    // The completed payment record carries the consumed resources and the
+    // played card; a missing record is a loud failure, never a silent no-op.
+    let record = state
+        .payment_record(provenance.id)
+        .ok_or(ResolutionError::Unsupported("a payment-applied event without a payment record"))?;
+    if !record.used_kind(kind) {
+        return Ok(false);
+    }
+    let paid_cards = u32::try_from(record.paid_ink_cards.len()).unwrap_or(u32::MAX);
+    let total_ink = paid_cards.saturating_add(record.removed_ink_drop_counters);
+    if !amount.satisfied_by(total_ink) {
+        return Ok(false);
+    }
+    if let Some(player) = player {
+        if !trigger_player_matches(state, event.controller, controller, player)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Whether an event satisfies a trigger expression. `CharacterQuested` and
 /// `ChallengeDeclared` match the events the turn actions record; turn
 /// boundaries match the phase-start events the turn machine records.
@@ -502,6 +589,17 @@ pub(super) fn event_matches_trigger(
             *to,
             filter.as_ref(),
             source,
+            controller,
+        ),
+        TriggerExpr::CardInked { inkwell, card } => {
+            card_inked_trigger_matches(state, event, inkwell.as_ref(), card.as_ref(), controller)
+        }
+        TriggerExpr::PaymentApplied { player, kind, amount } => payment_applied_trigger_matches(
+            state,
+            event,
+            player.as_ref(),
+            *kind,
+            *amount,
             controller,
         ),
         TriggerExpr::ChallengeDeclared { participation } => Ok(event.kind

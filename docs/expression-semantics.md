@@ -714,6 +714,17 @@ play" is `from: Play, to: Hand`, other-than-source, owner `You`, kind
 iteration, so `OwnerOf` and `Iterated` player references are validation
 errors in every trigger scope.
 
+Putting a card into the inkwell is its own watchable event:
+`TriggerExpr::CardInked { inkwell, card }` matches an `InkedCard` event,
+one per inked card, so inking a batch of cards is one trigger opportunity
+per card (CR 4.2). The turn ink action, effect-initiated inks, and zone
+moves into the inkwell all record this event. The `inkwell` scope reads
+the destination inkwell's owner — the player whose inkwell accepted the
+card — encoding "whenever a card is put into your inkwell"; the `card`
+scope reads the inked card's owner, encoding "whenever one of your cards
+is inked". Both scopes resolve against the trigger controller; `None`
+matches any inkwell or any card.
+
 Moves between locations are watchable too:
 `TriggerExpr::CharacterMovedToLocation { location, player }` matches a
 `CharacterMovedToLocation` event (CR 4.7.4), which the move turn action
@@ -752,6 +763,25 @@ object, so there is no live state and no keyword snapshot to read.
 Discards that a payment plan applies as a **cost** record no
 `CardDiscarded` event today (only `PaymentApplied`), so a discard trigger
 observes effect discards, not cost discards.
+
+Paying a card's play cost is observable too:
+`TriggerExpr::PaymentApplied { player, kind, amount }` matches a
+`PaymentApplied` event, encoding "whenever you pay N {I} or less to play
+a card" (CR 4.3.2). The trigger is fixed to play-purpose payments —
+`PlayCard` and `PlayAction` — so normal plays of characters, items, and
+actions all match, while alternate costs (Shift, singing, free plays)
+record `AlternateCost` and never match. The `player` scope reads the
+payer, the event's controller. The `kind` scope requires the payment to
+have consumed at least one resource of that kind, and the `amount` bound
+(`PaymentAmountBound::Exactly` or `AtMost`) is measured against the total
+ink paid — exerted ink cards plus removed ink drop counters (CR 4.3.2.4)
+— read from the completed payment record, so a mixed payment cannot
+exceed the bound by hiding ink in the other resource. Because CR 1.13.1.2
+keeps ink cards and ink drop counters distinct, a payment made only of
+ink drop counters does not match `kind: Ink`. The played card is not the
+event's affected card — those are the payment resources — but the
+provenance chain from the event's `payment.id` to the payment record's
+`source_instance` identifies it.
 
 Independent trigger clauses are separate trigger occurrences of one
 `TriggeredAbility`: `trigger` plus the entries of `triggers`. A John
