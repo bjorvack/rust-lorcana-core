@@ -20,4 +20,6 @@
 
 ## 4. Tests and gate
 
-- [ ] 4.1 Unit and machine-level tests per scenario, then `scripts/docker-run.sh ./scripts/check.sh` green.
+- [x] 4.1 Unit and machine-level tests per scenario, then `scripts/docker-run.sh ./scripts/check.sh` green.
+  - Machine: dedicated `HandInkable` scope-end and opponent-scope reads, plus the ink-obligation interplay (`an_ink_obligation_is_paid_from_the_inkwell_while_a_hand_inkable_static_holds`, `an_ink_obligation_ignores_hand_cards_even_under_a_hand_inkable_static`) in `tests/turn_actions/ink.rs`; runtime effect-created rejection `an_effect_created_inkable_modifier_fails_loudly` in `src/resolution/machine/tests.rs`. Unit: `hand_card_counts_as_inkable` per-player scope, per-card query matching, and the two loud-failure guards in `src/state/eval/tests.rs`.
+  - Gate (2026-12-28): openspec 101/101, fmt, clippy -D warnings, card fmt, vocab, rustdoc -D warnings green; `cargo test --workspace` green except the known-red stale-artifact `lorcana-nn trained_agent` VocabHash failures (`the_trained_agent_loads_and_decides_deterministically`, `two_trained_agents_drive_a_deterministic_episode`), which are outside this change.
