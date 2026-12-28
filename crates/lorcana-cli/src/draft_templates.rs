@@ -881,6 +881,63 @@ fn one_trigger_prefix(
             rest.to_owned(),
         ));
     }
+    if let Some(rest) = strip_prefix_word(text, "whenever this character challenges") {
+        return Some((
+            vec![TriggerExpr::ChallengeDeclared {
+                participation: ChallengeDeclarationParticipation::Challenger,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, " deals damage to another character in a challenge")
+    {
+        return Some((
+            vec![TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(
+        text,
+        " whenever this character deals damage to another character in a challenge",
+    ) {
+        return Some((
+            vec![TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) =
+        strip_prefix_word(text, " whenever this character deals damage to another character")
+    {
+        return Some((
+            vec![TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, " damage dealt to another character in a challenge")
+    {
+        return Some((
+            vec![TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, " damage dealt to another character") {
+        return Some((
+            vec![TriggerExpr::ChallengeDamageDealt { victim: Some(PlayerRef::Opponent) }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
     if let Some(rest) =
         strip_prefix_word(text, "whenever this character quests while at a location")
     {
@@ -989,6 +1046,14 @@ fn one_trigger_prefix(
         return Some((
             vec![TriggerExpr::ThisCardPlayed],
             Some(ConditionExpr::Predicate(Predicate::PlayedVia(PlayOptionFilter::Shift))),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever this character sings a song") {
+        return Some((
+            vec![TriggerExpr::CharacterSangSong { card: Some(Box::new(ReferenceExpr::Source)) }],
+            None,
             ConditionTiming::AtTrigger,
             rest.to_owned(),
         ));
@@ -1137,6 +1202,24 @@ fn play_trigger_prefix(
                 play: None,
             },
             at_trigger_boundary(&rest[end..])?,
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(rest, "another character") {
+        return Some((
+            played(
+                KindFilter::Character,
+                Some(PlayedCardFilter {
+                    source: PlayedCardSource::Any,
+                    classifications: None,
+                    name: None,
+                    cost: None,
+                    stat: None,
+                    play: None,
+                }),
+            ),
+            None,
+            ConditionTiming::AtTrigger,
+            at_trigger_boundary(rest)?,
         ));
     }
     if let Some(rest) = strip_prefix_word(rest, "character") {
