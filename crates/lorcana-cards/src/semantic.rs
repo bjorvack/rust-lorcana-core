@@ -1114,6 +1114,10 @@ impl KindContext {
             ModifierCharacteristic::Willpower | ModifierCharacteristic::Lore => {
                 matches!(self, Self::Character | Self::Location)
             }
+            // Inkability scopes a player's hand, and the card carrying the
+            // effect resolves in play: no card kind receives an
+            // effect-created inkable modifier on itself (CR 4.2.2).
+            ModifierCharacteristic::Inkable => false,
         }
     }
 
@@ -1570,15 +1574,23 @@ fn check_static_modifier(
 ) {
     use lorcana_core::expression::ability::{StaticModifier, StaticTarget};
     let (target, character_only) = match modifier {
-        StaticModifier::Characteristic { target, characteristic, .. } => (
-            target,
-            matches!(
-                characteristic,
-                ModifierCharacteristic::CanQuest
-                    | ModifierCharacteristic::CanChallenge
-                    | ModifierCharacteristic::CanReady
-            ),
-        ),
+        StaticModifier::Characteristic { target, characteristic, .. } => {
+            // The inkable rule modifier scopes a player's hand; any other
+            // target would grant inkability the ink action can never
+            // consult, so the scope fails validation (CR 4.2.2).
+            if matches!(characteristic, ModifierCharacteristic::Inkable) {
+                check_hand_inkable_target(path, target, diagnostics);
+            }
+            (
+                target,
+                matches!(
+                    characteristic,
+                    ModifierCharacteristic::CanQuest
+                        | ModifierCharacteristic::CanChallenge
+                        | ModifierCharacteristic::CanReady
+                ),
+            )
+        }
         // Choose (aurora-lore-guardian PRESERVER) targets items; preventing
         // item choice is not character-only. RemoveDamage and
         // ChallengeDamage target characters and are character-only.
@@ -1832,7 +1844,19 @@ fn walk_effect(
             }
         }
         EffectExpr::ApplyModifier { target, characteristic, .. } => {
-            if references_this_definition(target) {
+            // An effect-created inkable modifier has no object to attach
+            // to: hand cards are not in-play objects, so the hand-scoped
+            // continuous static is the only supported form. This
+            // diagnostic replaces the kind check, which would otherwise
+            // report a misleading character-only failure for every kind.
+            if matches!(characteristic, ModifierCharacteristic::Inkable) {
+                diagnostics.push(Diagnostic::at_file(
+                    DiagnosticCode::InvalidTriggerScope,
+                    path,
+                    "an inkable modifier is a hand-scoped continuous static, not an effect \
+                     modifier",
+                ));
+            } else if references_this_definition(target) {
                 check_characteristic(path, context, *characteristic, diagnostics);
             }
         }
@@ -1924,6 +1948,39 @@ fn check_characteristic(
             DiagnosticCode::CharacterOnlyOperation,
             path,
             format!("this card kind cannot receive a {characteristic:?} modifier"),
+        ));
+    }
+}
+
+/// The inkable rule modifier scopes a player's hand (CR 4.2.2): the target
+/// must be a single hand-zone query whose owner resolves against the static
+/// source — the iterated player and bound-card owners never resolve on a
+/// continuous static.
+fn check_hand_inkable_target(
+    path: &Path,
+    target: &StaticTarget,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let StaticTarget::Query(query) = target else {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "an inkable rule modifier requires a hand-zone query target",
+        ));
+        return;
+    };
+    if query.zone != Zone::Hand {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "an inkable rule modifier is scoped to the hand only",
+        ));
+    }
+    if matches!(query.owner, PlayerRef::Iterated | PlayerRef::OwnerOf(_)) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidTriggerScope,
+            path,
+            "inkable rule modifiers cannot scope to the iterated player or a bound card's owner",
         ));
     }
 }
@@ -4006,6 +4063,98 @@ mod tests {
                 vec![DiagnosticCode::InvalidTriggerScope]
             );
         }
+    }
+
+    #[test]
+    fn an_inkable_characteristic_static_scopes_the_hand_only() {
+        // The Hidden Inkcaster shape through the generic characteristic
+        // path: a hand-zone query over the controller's hand, carried by an
+        // item, is the valid form.
+        let mut definition = item();
+        definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some("UNEXPECTED TREASURE".to_owned()),
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(CardQuery::new(
+                    Zone::Hand,
+                    PlayerRef::You,
+                    KindFilter::Any,
+                ))),
+                characteristic: ModifierCharacteristic::Inkable,
+                operation: ModifierOperation::Set,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &definition), Vec::new());
+
+        // Any target outside a hand-zone query would grant inkability the
+        // ink action can never consult: a play-zone query, a source target,
+        // and an owner that cannot resolve on a continuous static all fail.
+        let scope = |target| {
+            let mut definition = item();
+            definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: Some("MISPLACED".to_owned()),
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target,
+                    characteristic: ModifierCharacteristic::Inkable,
+                    operation: ModifierOperation::Set,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                },
+            }))];
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition))
+        };
+        assert_eq!(
+            scope(StaticTarget::Query(Box::new(CardQuery::new(
+                Zone::Play,
+                PlayerRef::You,
+                KindFilter::Any,
+            )))),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+        assert_eq!(scope(StaticTarget::Source), vec![DiagnosticCode::InvalidTriggerScope]);
+        assert_eq!(
+            scope(StaticTarget::Query(Box::new(CardQuery::new(
+                Zone::Hand,
+                PlayerRef::Iterated,
+                KindFilter::Any,
+            )))),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+        assert_eq!(
+            scope(StaticTarget::Query(Box::new(CardQuery::new(
+                Zone::Hand,
+                PlayerRef::OwnerOf(BindingId::new("held").expect("valid")),
+                KindFilter::Any,
+            )))),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
+    }
+
+    #[test]
+    fn an_effect_created_inkable_modifier_is_rejected() {
+        // Hand cards are not in-play objects, so an effect-created inkable
+        // modifier has nothing to attach to; the hand-scoped continuous
+        // static is the only supported form.
+        let mut definition = action(false);
+        definition.effects = vec![EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic: ModifierCharacteristic::Inkable,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(1))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+            unless: None,
+        }];
+        assert_eq!(
+            codes(&validate_kind_semantics(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidTriggerScope]
+        );
     }
 
     #[test]

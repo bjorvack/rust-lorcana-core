@@ -160,10 +160,12 @@ impl TurnMachine {
             .state
             .definition(&definition_id)
             .ok_or_else(|| ActionRejection::new(RejectionKind::UnknownCard { card }))?;
-        if !definition.inkable && !self.state.hand_counts_as_inkable(player)? {
+        if !definition.inkable && !self.state.hand_card_counts_as_inkable(card, player)? {
             // CR 4.2.2: the card must be inkable, unless a continuous
             // static makes the player's hand count as inkable ("all cards
-            // in your hand count as having ◉").
+            // in your hand count as having ◉") — either the dedicated
+            // whole-hand grant or the generic inkable characteristic
+            // carried over a hand-zone query.
             return Err(RejectionKind::NotInkable.into());
         }
         // CR 4.2.3: the ink action is limited to once per turn. The action

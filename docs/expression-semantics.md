@@ -474,6 +474,8 @@ a name match, so duplicate copies of one card each read their own state.
 
 `StaticModifier::HandInkable` grants the inkable property to every card in the scoped players' hands for as long as the static applies (CR 4.2.2). It feeds the ink turn-action's inkable check only; it does not change the printed card, and per-player sources apply once each.
 
+The same wording is expressible through the generic static-characteristic path: `StaticModifier::Characteristic` carrying `ModifierCharacteristic::Inkable` over a hand-zone query (`YourHand`) grants the inkable property to every hand card the query matches, read by the same ink-action seam. The characteristic is hand-scoped by validation — a non-hand target, a source target, or an owner that cannot resolve on a continuous static fails validation — and an effect-created `ApplyModifier` with `Inkable` is rejected outright, because hand cards are not in-play objects a runtime modifier could attach to. The scope ends with the source: the check re-evaluates the in-play statics at every ink action, so a mismatched-ink hand card stops being inkable the moment the granting card leaves play or its condition expires.
+
 `StaticModifier::GrantPermission` continuously grants a `Permission` to the target for as long as the static applies — the continuous counterpart of the effect-side permission grant. The Piglet shape (granting the challenge-ready-character permission while a condition holds) and any other standing permission live here; the challenge-legality seam treats a statically granted permission exactly like an effect-granted one.
 
 `CardQuery::keyword` filters by keyword possession and shares one meaning

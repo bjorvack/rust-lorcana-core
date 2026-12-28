@@ -2,7 +2,8 @@
 
 use crate::support::{
     action, additional_ink_character, arrange_in_play, deal_to_hand, exerted_inkwell_move_action,
-    hand_inkable_character, inkwell, machine, player_ids, rejection,
+    hand_inkable_character, hand_inkable_characteristic_character, inkwell, machine, player_ids,
+    rejection,
 };
 use lorcana_core::expression::values::Zone;
 use lorcana_core::state::Visibility;
@@ -66,6 +67,49 @@ fn a_hand_inkable_static_lets_a_non_inkable_card_be_inked() {
         Some(Zone::Inkwell),
         "the granted ink lands in the inkwell"
     );
+}
+
+#[test]
+fn a_hand_inkable_characteristic_static_inks_while_held_and_stops_when_the_source_leaves() {
+    // The generic inkable rule characteristic over the YourHand query:
+    // "All cards in your hand count as having ◉" (CR 4.2.2) expressed as a
+    // static modifier characteristic instead of the dedicated grant. The
+    // scope must end exactly when the source leaves play.
+    let (p1, _p2) = player_ids();
+    let source = hand_inkable_characteristic_character("hand-inkable-characteristic-source");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let mut dealt = deal_to_hand(&mut machine, p1, &f.tale.id, 2);
+    let first = dealt.remove(0);
+    let second = dealt.remove(0);
+
+    // Without the source in play the tale stays rejected and commits
+    // nothing.
+    let before = machine.state().clone();
+    let rejected = rejection(machine.submit(TurnCommand::Ink { card: first }));
+    assert!(matches!(rejected.kind, RejectionKind::NotInkable));
+    assert_eq!(*machine.state(), before, "a rejected ink commits nothing");
+
+    // With the static in play the same card passes the check.
+    let (_, source_object) = arrange_in_play(&mut machine, p1, &source);
+    machine.submit(TurnCommand::Ink { card: first }).expect("ink under the characteristic");
+
+    // The scope ends with the source: after it leaves play the second
+    // tale is no longer inkable. NotInkable — not AlreadyInkedThisTurn —
+    // proves the once-per-turn limiter is not what rejects it.
+    machine
+        .state_mut()
+        .move_object(source_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves play");
+    let after = machine.state().clone();
+    let stopped = rejection(machine.submit(TurnCommand::Ink { card: second }));
+    assert!(
+        matches!(stopped.kind, RejectionKind::NotInkable),
+        "the inkable scope must end with its source, got {:?}",
+        stopped.kind
+    );
+    assert_eq!(*machine.state(), after, "a rejected ink commits nothing");
 }
 
 // ----------------------------------------------------------------------

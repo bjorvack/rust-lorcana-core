@@ -1189,6 +1189,39 @@ pub(crate) fn hand_inkable_character(id: &str) -> CardDefinition {
     )
 }
 
+/// The same "All cards in your hand count as having ◉" wording carried by
+/// the generic [`lorcana_core::expression::ability::StaticModifier::
+/// Characteristic`] static over the `YourHand` query, exercising the
+/// inkable rule characteristic instead of the dedicated whole-hand grant.
+pub(crate) fn hand_inkable_characteristic_character(id: &str) -> CardDefinition {
+    use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+    use lorcana_core::expression::effects::{ModifierCharacteristic, ModifierOperation};
+    character(
+        id,
+        "Hidden Helper",
+        "Test",
+        2,
+        [1, 3, 1],
+        vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Query(Box::new(CardQuery::new(
+                    Zone::Hand,
+                    PlayerRef::You,
+                    KindFilter::Any,
+                ))),
+                characteristic: ModifierCharacteristic::Inkable,
+                operation: ModifierOperation::Set,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            },
+        }))],
+    )
+}
+
 /// The Piglet shape: "While you have no cards in your hand, this character
 /// can challenge ready characters" — a continuous grant of the
 /// challenge-ready permission to the source, gated by `condition`.

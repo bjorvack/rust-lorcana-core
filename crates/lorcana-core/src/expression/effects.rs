@@ -76,6 +76,14 @@ pub enum ModifierCharacteristic {
     CanTakeChallengeDamage,
     /// Permission to ready during readiness phases.
     CanReady,
+    /// The inkable property: the bearer counts as having any ink type
+    /// (◉, CR 4.2.2), so the ink action accepts it even though its printed
+    /// definition is not inkable. The property is scoped to a player's
+    /// hand — hand cards are not in-play objects — so a continuous static
+    /// carries it over a hand-zone query target; an effect-created
+    /// [`EffectExpr::ApplyModifier`] form has no object to attach to and
+    /// fails loudly.
+    Inkable,
 }
 
 /// How a modifier combines with the current value.

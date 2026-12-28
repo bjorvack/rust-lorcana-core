@@ -256,6 +256,16 @@ impl Resolver {
                 Some(crate::expression::ability::Permission::ChallengeDamage)
             }
             ModifierCharacteristic::CanReady => Some(crate::expression::ability::Permission::Ready),
+            // The inkable property scopes a player's hand, and hand cards
+            // are not objects a runtime modifier could attach to: the
+            // continuous static over a hand-zone query is the supported
+            // form, so an effect-created one fails loudly (CR 4.2.2).
+            ModifierCharacteristic::Inkable => {
+                return Err(ResolutionError::Unsupported(
+                    "the inkable rule modifier is hand-scoped; effect-created inkability \
+                     modifiers are not supported",
+                ));
+            }
             ModifierCharacteristic::Strength
             | ModifierCharacteristic::Willpower
             | ModifierCharacteristic::Lore => None,
@@ -304,7 +314,8 @@ impl Resolver {
             ModifierCharacteristic::CanQuest
             | ModifierCharacteristic::CanChallenge
             | ModifierCharacteristic::CanTakeChallengeDamage
-            | ModifierCharacteristic::CanReady => unreachable!("rule modifiers returned above"),
+            | ModifierCharacteristic::CanReady
+            | ModifierCharacteristic::Inkable => unreachable!("rule modifiers returned above"),
         };
         let operation = match operation {
             crate::expression::effects::ModifierOperation::Add => {

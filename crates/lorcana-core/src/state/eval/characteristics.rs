@@ -5,7 +5,7 @@ use crate::expression::values::{CardQuery, Characteristic, Duration, KindFilter,
 use crate::schema::{CardDefinitionId, CardKind};
 
 use crate::state::game::{GameState, GameStateError};
-use crate::state::id::{ModifierId, ObjectInstanceId, PlayerId};
+use crate::state::id::{CardInstanceId, ModifierId, ObjectInstanceId, PlayerId};
 use crate::state::modifier::{AmountTiming, Modifier, ModifierOperation};
 
 use super::EvalScope;
@@ -610,21 +610,50 @@ impl GameState {
         Ok(allowance)
     }
 
-    /// Whether any in-play static makes the given player's whole hand count
-    /// as inkable ("all cards in your hand count as having ◉", CR 4.2.2).
-    /// The ink action's legality check consults this for cards whose
-    /// printed definition is not inkable; one matching source is enough.
+    /// Whether the hand card `card` of `player` counts as inkable under an
+    /// in-play static ("all cards in your hand count as having ◉", CR
+    /// 4.2.2). The ink action's legality check consults this for cards
+    /// whose printed definition is not inkable. Two static shapes grant it:
+    /// the dedicated whole-hand
+    /// [`crate::expression::ability::StaticModifier::HandInkable`], and the
+    /// generic [`crate::expression::ability::StaticModifier::Characteristic`]
+    /// carrying
+    /// [`crate::expression::effects::ModifierCharacteristic::Inkable`] over a
+    /// hand-zone query, which covers every hand card the query matches. One
+    /// matching source is enough.
     ///
     /// # Errors
     ///
-    /// Returns [`GameStateError`] when a static's condition or player scope
-    /// cannot be evaluated.
-    pub fn hand_counts_as_inkable(&self, player: PlayerId) -> Result<bool, GameStateError> {
-        use crate::expression::ability::StaticModifier;
+    /// Returns [`GameStateError`] when a static's condition, duration, or
+    /// scope cannot be evaluated.
+    pub fn hand_card_counts_as_inkable(
+        &self,
+        card: CardInstanceId,
+        player: PlayerId,
+    ) -> Result<bool, GameStateError> {
+        use crate::expression::ability::{StaticModifier, StaticTarget};
+        use crate::expression::effects::ModifierCharacteristic;
         for (source_object, static_ability) in self.in_play_static_abilities() {
-            let StaticModifier::HandInkable { player: player_ref } = &static_ability.modifier
-            else {
-                continue;
+            // `None` targets the whole hand (the dedicated grant); `Some`
+            // names the hand query an inkable characteristic static scopes.
+            let (player_ref, hand_query) = match &static_ability.modifier {
+                StaticModifier::HandInkable { player: player_ref } => (player_ref, None),
+                StaticModifier::Characteristic {
+                    target: StaticTarget::Query(query),
+                    characteristic: ModifierCharacteristic::Inkable,
+                    operation: crate::expression::effects::ModifierOperation::Set,
+                    ..
+                } => (&query.owner, Some(query)),
+                StaticModifier::Characteristic {
+                    characteristic: ModifierCharacteristic::Inkable,
+                    ..
+                } => {
+                    return Err(GameStateError::UnsupportedValue(
+                        "an inkable rule modifier needs a hand-zone query target and a set \
+                         operation",
+                    ));
+                }
+                _ => continue,
             };
             if static_ability.duration != Duration::IndefiniteWhileSourceInPlay {
                 return Err(GameStateError::UnsupportedValue(
@@ -638,7 +667,7 @@ impl GameState {
                     continue;
                 }
             }
-            let applies = match player_ref {
+            let covers_player = match player_ref {
                 PlayerRef::You => player == source_object.controller,
                 PlayerRef::Opponent => {
                     self.players.opponents_of(source_object.controller)?.contains(&player)
@@ -650,8 +679,22 @@ impl GameState {
                     ));
                 }
             };
-            if applies {
-                return Ok(true);
+            if !covers_player {
+                continue;
+            }
+            match hand_query {
+                // The dedicated grant covers the whole hand.
+                None => return Ok(true),
+                Some(query) => {
+                    if query.zone != Zone::Hand {
+                        return Err(GameStateError::UnsupportedValue(
+                            "the inkable rule modifier is scoped to the hand only",
+                        ));
+                    }
+                    if self.card_matches_query(card, None, query, &scope)? {
+                        return Ok(true);
+                    }
+                }
             }
         }
         Ok(false)

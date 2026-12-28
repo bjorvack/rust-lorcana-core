@@ -64,6 +64,12 @@ Official rule [CR 4.3.2.4](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-2
 
 Available ink is therefore the number of ready ink cards plus the removable ink drop counters.
 
+### Drying an ink
+
+Putting a card into the inkwell is the ink turn action (CR 4.2), not a cost payment. The card must be inkable ([CR 4.2.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-2-2)), and the ink action's legality check reads hand-inkability statics: `StaticModifier::HandInkable` grants the property to a scoped player's whole hand, and `StaticModifier::Characteristic` carrying `ModifierCharacteristic::Inkable` over a hand-zone query grants it to every matching hand card ("all cards in your hand count as having ◉"). Both are evaluated per ink action from the in-play statics, so the grant holds exactly while its source is in play and its condition holds.
+
+Ink-cost planning needs no separate inkability read: an ink obligation is paid by exerting ready ink cards already in the inkwell (or removing ink drop counters), and inkwell cards are inkable by construction. The once-per-turn limit and additional allowances (`StaticModifier::AdditionalInk`) live on the turn action, outside the payment algebra.
+
 ### Counters
 
 Official rule [CR 1.13.1](https://lorcana.gg/rules/comprehensive-rules/#r-1-13-1) defines exactly two counter kinds: damage counters on characters and locations, and ink drop counters in the Inkwell. `RemoveCounters` validates against these kinds; an unsupported counter kind fails loudly instead of degrading to a no-op.
