@@ -1081,6 +1081,32 @@ fn one_trigger_prefix(
             rest.to_owned(),
         ));
     }
+    // "Each opponent's turn" scopes through the documented negation of the
+    // controller-active predicate (the change's canonical composition, the
+    // one the turn-boundary engine tests pin); both apostrophe spellings
+    // the research sources print are accepted.
+    if let Some(rest) = strip_prefix_word_any(
+        text,
+        &["at the start of each opponent's turn", "at the start of each opponent\u{2019}s turn"],
+    ) {
+        return Some((
+            vec![TriggerExpr::StartOfTurn],
+            Some(opponents_turn_scope()),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word_any(
+        text,
+        &["at the end of each opponent's turn", "at the end of each opponent\u{2019}s turn"],
+    ) {
+        return Some((
+            vec![TriggerExpr::EndOfTurn],
+            Some(opponents_turn_scope()),
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
     if let Some(rest) = strip_prefix_word(text, "whenever you play a second action in a turn") {
         return Some((
             vec![TriggerExpr::CardPlayed {
@@ -1206,6 +1232,276 @@ fn trigger_boundary(rest: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// The opponent-turn scoping condition: the documented negation of the
+/// controller-active predicate, the composition the change's engine tests
+/// pin for "each opponent's turn" boundaries.
+fn opponents_turn_scope() -> ConditionExpr {
+    ConditionExpr::Not(Box::new(ConditionExpr::Predicate(Predicate::ControllerIsActive)))
+}
+
+/// The printed condition clause a turn-boundary wording states between the
+/// boundary prefix and the effect: `if <condition>, `. The condition text
+/// must be one of the pinned families (or their "and" conjunction); the
+/// effect text follows the condition's comma.
+fn boundary_condition_clause(rest: &str) -> Option<(ConditionExpr, String)> {
+    let rest = strip_ci(rest.trim_start(), "if ")?.trim_start();
+    let end = find_ci(rest, ",")?;
+    // The research sources print typographic apostrophes; the card files
+    // store the straight form the family matchers compare on.
+    let condition_text = rest[..end].trim().replace('\u{2019}', "'");
+    let effect_text = rest[end..].trim_start().strip_prefix(',')?.trim_start();
+    let condition = boundary_condition(&condition_text)?;
+    Some((condition, effect_text.to_owned()))
+}
+
+/// The condition families a turn-boundary wording states, in the exact
+/// forms the change pins or the committed corpus encodes. A two-family
+/// conjunction composes flat (the committed Tiana condition shape); a
+/// third conjunct, an "or" join, or an unknown family refuses — the
+/// condition is the gate the whole ability queues behind.
+fn boundary_condition(text: &str) -> Option<ConditionExpr> {
+    if let Some(condition) = single_boundary_condition(text) {
+        return Some(condition);
+    }
+    let position = find_ci(text, " and ")?;
+    let left = single_boundary_condition(text[..position].trim())?;
+    let right = single_boundary_condition(text[position + " and ".len()..].trim())?;
+    Some(ConditionExpr::All(vec![left, right]))
+}
+
+/// One condition family, exact-match: each parser must consume the whole
+/// condition text, so a qualifier the vocabulary cannot express strands
+/// and refuses.
+fn single_boundary_condition(text: &str) -> Option<ConditionExpr> {
+    for parse in [
+        exerted_state_condition as fn(&str) -> Option<ConditionExpr>,
+        played_this_turn_condition,
+        no_play_this_turn_condition,
+        opposing_damaged_condition,
+        missing_classification_condition,
+        other_characters_threshold_condition,
+    ] {
+        if let Some(condition) = parse(text) {
+            return Some(condition);
+        }
+    }
+    None
+}
+
+/// "this character is exerted" — the source-state predicate the change's
+/// engine tests pin on a boundary trigger (the Simba – Pride Protector
+/// family's wording).
+fn exerted_state_condition(text: &str) -> Option<ConditionExpr> {
+    if !whole_phrase(text, "this character is exerted") {
+        return None;
+    }
+    Some(ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted)))
+}
+
+/// "you played &lt;n&gt; or more &lt;kind&gt;s this turn" — the per-turn play count
+/// the committed Minnie Mouse – Wide-Eyed Diver trigger condition carries,
+/// read from the play events the log already records.
+fn played_this_turn_condition(text: &str) -> Option<ConditionExpr> {
+    let rest = strip_ci(text.trim(), "you played ")?.trim_start();
+    let (count, rest) = count_prefix(rest)?;
+    let rest = strip_prefix_word(rest.trim_start(), "or more")?.trim_start();
+    let (kind, rest) = played_kind_plural(rest)?;
+    let rest = strip_prefix_word(rest.trim_start(), "this turn")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(event_count_comparison(
+        EventQuery::CountKindPlayedThisTurn { kind },
+        ComparisonOp::GreaterOrEqual,
+        count,
+    ))
+}
+
+/// "you didn't play a &lt;kind&gt; this turn" — the negated per-turn count, read
+/// as the count-equals-zero comparison the committed zero shapes spell
+/// (Beast's Mirror, Belle – Bookworm, Rajah).
+fn no_play_this_turn_condition(text: &str) -> Option<ConditionExpr> {
+    let rest = strip_ci(text.trim(), "you didn't play ")?.trim_start();
+    let rest = strip_any_word_local(rest, &["a ", "an "])?.trim_start();
+    let (kind, rest) = played_kind_singular(rest)?;
+    let rest = strip_prefix_word(rest.trim_start(), "this turn")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(event_count_comparison(
+        EventQuery::CountKindPlayedThisTurn { kind },
+        ComparisonOp::Equal,
+        0,
+    ))
+}
+
+/// "an opposing character has damage" — the damaged-opponent existence,
+/// over the state-filtered query shapes the committed corpus carries (the
+/// Wall's exerted-here existence, Pack Tactics' damaged-opponent count).
+fn opposing_damaged_condition(text: &str) -> Option<ConditionExpr> {
+    if !whole_phrase(text, "an opposing character has damage") {
+        return None;
+    }
+    Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::Opponent,
+        card_type: KindFilter::Character,
+        not_card_type: None,
+        classifications: None,
+        name: None,
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: Some(StateFilter::Damaged),
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location: None,
+    }))))
+}
+
+/// "you don't have a &lt;class&gt; character in play" — the negated existence
+/// the committed Bashful and Tiana conditions spell as `Not` over
+/// `CardExists`.
+fn missing_classification_condition(text: &str) -> Option<ConditionExpr> {
+    let rest = strip_ci(text.trim(), "you don't have ")?.trim_start();
+    let rest = strip_any_word_local(rest, &["a ", "an "])?.trim_start();
+    let (classification, rest) = classification_at(rest)?;
+    let rest = strip_prefix_word(rest.trim_start(), "character")?;
+    let rest = strip_ci(rest.trim_start(), "in play")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(ConditionExpr::Not(Box::new(ConditionExpr::Predicate(Predicate::CardExists(Box::new(
+        CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            not_card_type: None,
+            classifications: Some(vec![classification]),
+            name: None,
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        },
+    ))))))
+}
+
+/// "you have &lt;n&gt; or more other characters in play" — the counted board
+/// threshold the committed Christopher Robin, Stitch, and Lucky trigger
+/// conditions carry: a play-zone count that excludes the source.
+fn other_characters_threshold_condition(text: &str) -> Option<ConditionExpr> {
+    let rest = strip_ci(text.trim(), "you have ")?.trim_start();
+    let (count, rest) = count_prefix(rest)?;
+    let rest = strip_prefix_word(rest.trim_start(), "or more")?.trim_start();
+    let rest = strip_prefix_word(rest, "other")?.trim_start();
+    let rest = strip_prefix_word(rest, "characters")?.trim_start();
+    let rest = strip_prefix_word(rest, "in play")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+        left: Box::new(ValueExpr::Count(Box::new(CountSource::Query(Box::new(CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: Some(Box::new(ReferenceExpr::Source)),
+            at_location: None,
+        }))))),
+        op: ComparisonOp::GreaterOrEqual,
+        right: Box::new(ValueExpr::Fixed(count)),
+    }))
+}
+
+/// Whether the text is exactly `phrase` (case-insensitive), with nothing
+/// left over.
+fn whole_phrase(text: &str, phrase: &str) -> bool {
+    strip_ci(text.trim(), phrase).is_some_and(|rest| rest.trim().is_empty())
+}
+
+/// The leading printed count, when the text starts with a positive number.
+fn count_prefix(text: &str) -> Option<(i32, &str)> {
+    let digits_end = text.find(|ch: char| !ch.is_ascii_digit())?;
+    if digits_end == 0 {
+        return None;
+    }
+    Some((text[..digits_end].parse::<i32>().ok()?, &text[digits_end..]))
+}
+
+/// The played-kind word a counted per-turn condition names, with the text
+/// after it.
+fn played_kind_plural(text: &str) -> Option<(KindFilter, &str)> {
+    for (word, kind) in [
+        ("characters", KindFilter::Character),
+        ("actions", KindFilter::Action),
+        ("songs", KindFilter::Song),
+        ("items", KindFilter::Item),
+    ] {
+        if let Some(rest) = strip_prefix_word(text, word) {
+            return Some((kind, rest));
+        }
+    }
+    None
+}
+
+/// The played-kind word a negated per-turn condition names behind its
+/// article, with the text after it.
+fn played_kind_singular(text: &str) -> Option<(KindFilter, &str)> {
+    for (word, kind) in [
+        ("character", KindFilter::Character),
+        ("action", KindFilter::Action),
+        ("song", KindFilter::Song),
+        ("item", KindFilter::Item),
+    ] {
+        if let Some(rest) = strip_prefix_word(text, word) {
+            return Some((kind, rest));
+        }
+    }
+    None
+}
+
+/// The count comparison a per-turn condition states: the event count on
+/// the left, the printed threshold on the right.
+fn event_count_comparison(query: EventQuery, op: ComparisonOp, count: i32) -> ConditionExpr {
+    ConditionExpr::Predicate(Predicate::ValueComparison {
+        left: Box::new(ValueExpr::EventCount(query)),
+        op,
+        right: Box::new(ValueExpr::Fixed(count)),
+    })
+}
+
+/// The boundary condition's flat composition: the prefix's player scoping
+/// first, then the printed condition's conjuncts — the committed flat
+/// `All` shape (Tiana), never a nested conjunction.
+fn flat_conjunction(scope: ConditionExpr, clause: ConditionExpr) -> ConditionExpr {
+    let mut conjuncts = vec![scope];
+    match clause {
+        ConditionExpr::All(more) => conjuncts.extend(more),
+        other => conjuncts.push(other),
+    }
+    ConditionExpr::All(conjuncts)
 }
 
 /// The "whenever you play a/an ..." family: a kind, or a classified,
@@ -1422,6 +1718,21 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
     }
     let trimmed = rest.trim_start();
     let trimmed = trimmed.strip_prefix(',').unwrap_or(trimmed).trim_start();
+    // A turn boundary's printed condition: "if <condition>, " between the
+    // boundary prefix and the effect. It composes flat with the prefix's
+    // player scoping and is evaluated when the trigger queues — the
+    // canonical AtTrigger composition the change's engine tests pin. A
+    // condition outside the pinned families refuses: it gates whether the
+    // ability queues at all, so a guessed shape would silently change
+    // when the ability fires.
+    let boundary_clause =
+        if matches!(occurrences.first(), Some(TriggerExpr::StartOfTurn | TriggerExpr::EndOfTurn))
+            && strip_ci(trimmed, "if ").is_some()
+        {
+            Some(boundary_condition_clause(trimmed)?)
+        } else {
+            None
+        };
     // The Shift continuation is optional: a play trigger without one passes
     // through untouched.
     let has_shift_continuation = [
@@ -1432,11 +1743,18 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
     ]
     .iter()
     .any(|phrase| strip_prefix_word(trimmed, phrase).is_some());
-    let (trimmed, mut occurrences) = if has_shift_continuation {
+    let (mut trimmed, mut occurrences) = if has_shift_continuation {
         played_via_continuation(trimmed, occurrences)?
     } else {
         (trimmed.to_owned(), occurrences)
     };
+    if let Some((clause_condition, effect_text)) = boundary_clause {
+        condition = Some(match condition.take() {
+            Some(scope) => flat_conjunction(scope, clause_condition),
+            None => clause_condition,
+        });
+        trimmed = effect_text;
+    }
     let (suffix_policy, rest) = usage_policy_suffix(&trimmed);
     let usage_policy =
         if usage_policy == UsagePolicy::OncePerTurn { usage_policy } else { suffix_policy };
@@ -1731,6 +2049,260 @@ mod tests {
             ability.effect,
             EffectExpr::ApplyModifier { target: ObjectRef::ThisCard, .. }
         ));
+    }
+
+    #[test]
+    fn a_start_of_each_opponents_turn_boundary_scopes_to_the_negated_predicate() {
+        let ability =
+            triggered_text("MISCHIEF", "At the start of each opponent's turn, gain 1 lore.")
+                .expect("match");
+        assert_eq!(ability.trigger, TriggerExpr::StartOfTurn);
+        assert_eq!(ability.condition, Some(opponents_turn_scope()));
+        assert_eq!(ability.condition_timing, ConditionTiming::AtTrigger);
+    }
+
+    #[test]
+    fn an_end_of_each_opponents_turn_boundary_scopes_to_the_negated_predicate() {
+        let ability = triggered_text("WATCH", "At the end of each opponent's turn, gain 1 lore.")
+            .expect("match");
+        assert_eq!(ability.trigger, TriggerExpr::EndOfTurn);
+        assert_eq!(ability.condition, Some(opponents_turn_scope()));
+        assert_eq!(ability.condition_timing, ConditionTiming::AtTrigger);
+    }
+
+    #[test]
+    fn an_exerted_state_condition_composes_with_the_turn_scope() {
+        let ability = triggered_text(
+            "RESTLESS",
+            "At the end of your turn, if this character is exerted, gain 1 lore.",
+        )
+        .expect("match");
+        assert_eq!(ability.trigger, TriggerExpr::EndOfTurn);
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::All(vec![
+                ConditionExpr::Predicate(Predicate::ControllerIsActive),
+                ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted)),
+            ]))
+        );
+        assert_eq!(ability.condition_timing, ConditionTiming::AtTrigger);
+    }
+
+    #[test]
+    fn a_per_turn_played_count_condition_carries_the_threshold_comparison() {
+        // The wording the change's engine tests pin ("if you played 2 or
+        // more characters this turn"), read from the play events the log
+        // records; the scoping stays the flat conjunction's first term.
+        let ability = triggered_text(
+            "MUSTER",
+            "At the end of your turn, if you played 2 or more characters this turn, gain 1 lore.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::All(vec![
+                ConditionExpr::Predicate(Predicate::ControllerIsActive),
+                event_count_comparison(
+                    EventQuery::CountKindPlayedThisTurn { kind: KindFilter::Character },
+                    ComparisonOp::GreaterOrEqual,
+                    2,
+                ),
+            ]))
+        );
+    }
+
+    #[test]
+    fn a_negated_per_turn_count_condition_carries_the_zero_comparison() {
+        // "Didn't play" reads as the count-equals-zero comparison the
+        // committed zero shapes spell (Beast's Mirror, Rajah).
+        let ability = triggered_text(
+            "SILENCE",
+            "At the end of your turn, if you didn't play a song this turn, gain 1 lore.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::All(vec![
+                ConditionExpr::Predicate(Predicate::ControllerIsActive),
+                event_count_comparison(
+                    EventQuery::CountKindPlayedThisTurn { kind: KindFilter::Song },
+                    ComparisonOp::Equal,
+                    0,
+                ),
+            ]))
+        );
+    }
+
+    #[test]
+    fn an_opposing_damaged_character_condition_carries_the_state_query() {
+        // The vision-slab wording: the damaged-opponent existence, composed
+        // with the turn scope.
+        let ability = triggered_text(
+            "DANGER REVEALED",
+            "At the start of your turn, if an opposing character has damage, gain 1 lore.",
+        )
+        .expect("match");
+        let conjuncts = boundary_conjuncts(&ability);
+        assert_eq!(conjuncts[0], ConditionExpr::Predicate(Predicate::ControllerIsActive));
+        let Some(ConditionExpr::Predicate(Predicate::CardExists(query))) = conjuncts.get(1) else {
+            panic!("existence conjunct expected");
+        };
+        assert_eq!(query.owner, PlayerRef::Opponent);
+        assert_eq!(query.state, Some(StateFilter::Damaged));
+        assert!(matches!(ability.effect, EffectExpr::GainLore { .. }));
+    }
+
+    #[test]
+    fn a_negated_classified_existence_condition_joins_the_conjunction() {
+        // The mr-smee compound condition, flat in the committed Tiana
+        // shape: scoping, exerted state, then the `Not` existence.
+        let ability = triggered_text(
+            "GRUMBLE",
+            "At the end of your turn, if this character is exerted and you don't have a Captain character in play, gain 1 lore.",
+        )
+        .expect("match");
+        let conjuncts = boundary_conjuncts(&ability);
+        assert_eq!(
+            conjuncts[1],
+            ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Exerted))
+        );
+        let Some(ConditionExpr::Not(negated)) = conjuncts.get(2) else {
+            panic!("negated existence conjunct expected");
+        };
+        let ConditionExpr::Predicate(Predicate::CardExists(query)) = negated.as_ref() else {
+            panic!("card-exists expected");
+        };
+        assert_eq!(query.owner, PlayerRef::You);
+        assert_eq!(query.card_type, KindFilter::Character);
+        assert_eq!(
+            query.classifications.as_deref(),
+            Some(&[Classification::from_unchecked("Captain".to_owned())][..])
+        );
+    }
+
+    #[test]
+    fn an_other_characters_threshold_condition_carries_the_counted_query() {
+        // The committed Christopher Robin / Stitch / Lucky trigger-condition
+        // shape: a play-zone count that excludes the source.
+        let ability = triggered_text(
+            "POPULAR",
+            "At the end of your turn, if you have 2 or more other characters in play, gain 1 lore.",
+        )
+        .expect("match");
+        let conjuncts = boundary_conjuncts(&ability);
+        let Some(ConditionExpr::Predicate(Predicate::ValueComparison { left, op, right })) =
+            conjuncts.get(1)
+        else {
+            panic!("value comparison expected");
+        };
+        let ValueExpr::Count(source) = left.as_ref() else {
+            panic!("count value expected");
+        };
+        let CountSource::Query(query) = source.as_ref() else {
+            panic!("query count expected");
+        };
+        assert_eq!(query.owner, PlayerRef::You);
+        assert_eq!(query.exclude, Some(Box::new(ReferenceExpr::Source)));
+        assert_eq!(*op, ComparisonOp::GreaterOrEqual);
+        assert_eq!(right.as_ref(), &ValueExpr::Fixed(2));
+    }
+
+    /// The boundary condition's conjuncts: the flat `All` the printed
+    /// condition composes into, scoped to the controller's turn.
+    fn boundary_conjuncts(ability: &TriggeredAbility) -> &[ConditionExpr] {
+        let Some(ConditionExpr::All(conjuncts)) = &ability.condition else {
+            panic!("flat conjunction expected");
+        };
+        conjuncts
+    }
+
+    #[test]
+    fn unknown_boundary_condition_shapes_refuse() {
+        // The Beast – Tragic Hero if/otherwise shape is an effect-level
+        // conditional the committed encoding reads through `If`; the Flynn
+        // comparative threshold needs the max-stat reading no committed
+        // condition pins; the location "here" gate belongs to the
+        // locations family. Each refuses rather than guessing.
+        assert!(triggered_text(
+            "IT'S BETTER THIS WAY",
+            "At the start of your turn, if this character has no damage, draw a card. \
+             Otherwise, he gets +4 {S} this turn.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "NARROW ADVANTAGE",
+            "At the start of your turn, if you have a character in play with more {S} \
+             than each opposing character, gain 3 lore.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "OUR HOME",
+            "At the start of your turn, if you have a character here gain 1 lore.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn boundary_conditions_beyond_the_pinned_shapes_refuse() {
+        // A threshold over a classified count, an unqualified ("not
+        // other") count, and an "or"-joined pair have no committed
+        // condition shape; each refuses rather than widening the family.
+        assert!(triggered_text(
+            "BROOMS",
+            "At the end of your turn, if you have 2 or more other Broom characters in play, \
+             gain 1 lore.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "CROWD",
+            "At the end of your turn, if you have 2 or more characters in play, gain 1 lore.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "EITHER",
+            "At the end of your turn, if this character is exerted or you have no cards in \
+             your hand, gain 1 lore.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn turn_boundary_wordings_with_uncovered_clauses_refuse() {
+        // The conditions parse but the effect clauses are outside the
+        // shared composer's vocabulary: a self-targeted banish, damage, or
+        // damage removal, and the "another chosen ... of yours" ready, are
+        // shapes the committed corpus encodes with references and
+        // optionality no template synthesizes. The opponent-turn window
+        // wording's trigger is the inner draw event (the task 1.2
+        // convention), which no trigger prefix covers yet.
+        assert!(triggered_text(
+            "STOLEN AWAY",
+            "At the end of your turn, if you didn't play a song this turn, banish this character.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "I'LL CHECK IT OUT",
+            "At the end of your turn, if this character is exerted, you may ready another \
+             chosen character of yours.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "OH DEAR, DEAR, DEAR",
+            "At the end of your turn, if this character is exerted and you don't have a \
+             Captain character in play, deal 1 damage to this character.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "GUARD DOG",
+            "At the start of your turn, remove up to 3 damage from this character.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "ODD JOB",
+            "During each opponent's turn, whenever they draw a card while this character is \
+             exerted, you may draw a card.",
+        )
+        .is_none());
     }
 
     #[test]
