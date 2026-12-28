@@ -280,7 +280,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 026",
             interpretation: None,
             tests: [],
@@ -414,7 +414,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 162",
             interpretation: None,
             tests: [],
@@ -516,7 +516,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 027",
             interpretation: None,
             tests: [],
@@ -754,7 +754,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 196",
             interpretation: None,
             tests: [],
@@ -764,7 +764,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 168",
             interpretation: None,
             tests: [],
@@ -928,7 +928,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 028, 207",
             interpretation: None,
             tests: [],
@@ -1469,7 +1469,7 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 087",
             interpretation: None,
             tests: [],
@@ -1570,7 +1570,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 154",
             interpretation: None,
             tests: [],
@@ -1642,7 +1642,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET4 125, 215",
             interpretation: None,
             tests: [],

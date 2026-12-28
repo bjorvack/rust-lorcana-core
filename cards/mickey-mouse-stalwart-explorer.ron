@@ -22,11 +22,21 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "LET\'S TAKE A LOOK",
-                kind: Static,
-                text: "This character gets +1 {S} for each location you have in play.",
-            ),
+            Static(StaticAbility(
+                name: Some("LET\'S TAKE A LOOK"),
+                text: Some("This character gets +1 {S} for each location you have in play."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Location,
+                    ))),
+                ),
+            )),
         ],
     ),
 )

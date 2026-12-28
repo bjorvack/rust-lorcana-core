@@ -22,11 +22,26 @@ CardFile(
             "Puppy",
         ],
         abilities: [
-            Unencoded(
-                name: "BARK",
-                kind: Activated,
-                text: "{E} — Chosen character gets -2 {S} until the start of your next turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "bark",
+                name: Some("BARK"),
+                text: Some("{E} — Chosen character gets -2 {S} until the start of your next turn."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(2)),
+                    operation: Subtract,
+                    duration: UntilStartOfNextTurn(You),
+                ),
+            )),
         ],
     ),
 )

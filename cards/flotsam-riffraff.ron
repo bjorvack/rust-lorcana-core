@@ -22,11 +22,25 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "EERIE PAIR",
-                kind: Static,
-                text: "Your characters named Jetsam get +3 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("EERIE PAIR"),
+                text: Some("Your characters named Jetsam get +3 {S}."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Jetsam",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(3),
+                ),
+            )),
         ],
     ),
 )

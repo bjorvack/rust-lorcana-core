@@ -17,8 +17,19 @@ CardFile(
         classifications: [],
         text: "Banish all items.",
         effects: [
-            Unencoded(
-                text: "Banish all items.",
+            Banish(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Item,
+                    ),
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
             ),
         ],
     ),

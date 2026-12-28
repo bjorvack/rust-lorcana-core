@@ -17,8 +17,16 @@ CardFile(
         classifications: [],
         text: "Remove up to 1 damage from each of your characters.",
         effects: [
-            Unencoded(
-                text: "Remove up to 1 damage from each of your characters.",
+            RemoveDamage(
+                target: Select(CardSelection(
+                    query: YourCharacter,
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                amount: UpTo(Fixed(1)),
+                bind: None,
             ),
         ],
     ),

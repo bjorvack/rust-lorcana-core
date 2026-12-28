@@ -22,11 +22,23 @@ CardFile(
             "Titan",
         ],
         abilities: [
-            Unencoded(
-                name: "BLIZZARD",
-                kind: Activated,
-                text: "{E} — Exert chosen character.",
-            ),
+            Activated(ActivatedAbility(
+                id: "blizzard",
+                name: Some("BLIZZARD"),
+                text: Some("{E} — Exert chosen character."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Exert(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

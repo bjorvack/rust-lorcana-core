@@ -14,11 +14,26 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "CHILLY LABOR",
-                kind: Activated,
-                text: "{E} — Chosen character gets -1 {S} this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "chilly_labor",
+                name: Some("CHILLY LABOR"),
+                text: Some("{E} — Chosen character gets -1 {S} this turn."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(1)),
+                    operation: Subtract,
+                    duration: ThisTurn,
+                ),
+            )),
         ],
     ),
 )

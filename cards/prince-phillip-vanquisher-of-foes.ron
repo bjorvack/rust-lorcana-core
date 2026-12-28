@@ -30,11 +30,28 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "SWIFT AND SURE",
-                kind: Triggered,
-                text: "When you play this character, banish all opposing damaged characters.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("SWIFT AND SURE"),
+                text: Some("When you play this character, banish all opposing damaged characters."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            state: Some(Damaged),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

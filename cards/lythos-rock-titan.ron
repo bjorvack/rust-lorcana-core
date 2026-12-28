@@ -25,11 +25,24 @@ CardFile(
             Resist(2),
         ],
         abilities: [
-            Unencoded(
-                name: "STONE SKIN",
-                kind: Activated,
-                text: "{E} — Chosen character gains Resist +2 this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "stone_skin",
+                name: Some("STONE SKIN"),
+                text: Some("{E} — Chosen character gains Resist +2 this turn."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Resist(2),
+                    duration: ThisTurn,
+                ),
+            )),
         ],
     ),
 )

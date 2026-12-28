@@ -23,11 +23,87 @@ CardFile(
             "Fairy",
         ],
         abilities: [
-            Unencoded(
-                name: "MAKE A NEW FRIEND",
-                kind: Triggered,
-                text: "When you play this character, look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("MAKE A NEW FRIEND"),
+                text: Some("When you play this character, look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 4,
+                            owner: You,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        bind: "looked",
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Character,
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: UpTo(1),
+                            chooser: Controller,
+                            visibility: PrivateToChooser,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "taken",
+                    ),
+                    Reveal(
+                        from: Group("taken"),
+                        visibility: Public,
+                        bind: None,
+                        per_player_bind: None,
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("taken"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                group: Some(GroupFilter(
+                                    group: "taken",
+                                    require_member: false,
+                                )),
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Bottom,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

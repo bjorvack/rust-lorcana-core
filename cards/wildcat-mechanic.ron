@@ -25,11 +25,27 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "DISASSEMBLE",
-                kind: Activated,
-                text: "{E} — Banish chosen item.",
-            ),
+            Activated(ActivatedAbility(
+                id: "disassemble",
+                name: Some("DISASSEMBLE"),
+                text: Some("{E} — Banish chosen item."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Item,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

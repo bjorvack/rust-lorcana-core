@@ -30,11 +30,32 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "I GOT THIS!",
-                kind: Triggered,
-                text: "When you play this character, banish all opposing characters with 2 {S} or less.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I GOT THIS!"),
+                text: Some("When you play this character, banish all opposing characters with 2 {S} or less."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Opponent,
+                            card_type: Character,
+                            stat: Some(StatFilter(
+                                characteristic: Strength,
+                                op: LessOrEqual,
+                                value: Fixed(2),
+                            )),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

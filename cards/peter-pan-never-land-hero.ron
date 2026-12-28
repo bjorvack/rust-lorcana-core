@@ -25,11 +25,26 @@ CardFile(
             Rush,
         ],
         abilities: [
-            Unencoded(
-                name: "OVER HERE, TINK",
-                kind: Static,
-                text: "While you have a character named Tinker Bell in play, this character gets +2 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("OVER HERE, TINK"),
+                text: Some("While you have a character named Tinker Bell in play, this character gets +2 {S}."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Tinker Bell",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
         ],
     ),
 )

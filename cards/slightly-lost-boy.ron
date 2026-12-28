@@ -25,11 +25,24 @@ CardFile(
             Evasive,
         ],
         abilities: [
-            Unencoded(
-                name: "THE FOX",
-                kind: Static,
-                text: "If you have a character named Peter Pan in play, you pay 1 {I} less to play this character.",
-            ),
+            Static(StaticAbility(
+                name: Some("THE FOX"),
+                text: Some("If you have a character named Peter Pan in play, you pay 1 {I} less to play this character."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    name: Some(NameFilter(
+                        name: "Peter Pan",
+                        mode: PrintedName,
+                    )),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: ThisCard,
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

@@ -364,7 +364,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 072",
             interpretation: None,
             tests: [],
@@ -566,7 +566,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 161",
             interpretation: None,
             tests: [],
@@ -596,7 +596,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 039",
             interpretation: None,
             tests: [],
@@ -666,7 +666,7 @@ CoverageMatrix(
             family: [
                 Ward,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 076",
             interpretation: None,
             tests: [],
@@ -896,7 +896,7 @@ CoverageMatrix(
             family: [
                 Resist,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 180",
             interpretation: None,
             tests: [],
@@ -936,7 +936,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 046",
             interpretation: None,
             tests: [],
@@ -1086,7 +1086,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 181",
             interpretation: None,
             tests: [],
@@ -1316,7 +1316,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 014",
             interpretation: None,
             tests: [],
@@ -1346,7 +1346,7 @@ CoverageMatrix(
             family: [
                 Rush,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 119",
             interpretation: None,
             tests: [],
@@ -1496,7 +1496,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 188",
             interpretation: None,
             tests: [],
@@ -1706,7 +1706,7 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 124",
             interpretation: None,
             tests: [],
@@ -1906,7 +1906,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 022",
             interpretation: None,
             tests: [],
@@ -1936,7 +1936,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 126",
             interpretation: None,
             tests: [],
@@ -2027,7 +2027,7 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 092",
             interpretation: None,
             tests: [],

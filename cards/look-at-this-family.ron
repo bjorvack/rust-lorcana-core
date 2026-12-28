@@ -20,9 +20,80 @@ CardFile(
             SingTogether(7),
         ],
         effects: [
-            Unencoded(
-                text: "Look at the top 5 cards of your deck. You may reveal up\nto 2 character cards and put them into your hand. Put the\nrest on the bottom of your deck in any order.",
-            ),
+            Sequence([
+                LookAt(
+                    from: TopOfDeck(
+                        count: 5,
+                        owner: You,
+                    ),
+                    quantity: AllMatching,
+                    chooser: Controller,
+                    bind: "looked",
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Character,
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: UpTo(2),
+                        chooser: Controller,
+                        visibility: PrivateToChooser,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "taken",
+                ),
+                Reveal(
+                    from: Group("taken"),
+                    visibility: Public,
+                    bind: None,
+                    per_player_bind: None,
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            filter_group: Some("taken"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+                MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Any,
+                            group: Some(GroupFilter(
+                                group: "taken",
+                                require_member: false,
+                            )),
+                            filter_group: Some("looked"),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Deck,
+                    placement: Bottom,
+                    destination_owner: EffectController,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

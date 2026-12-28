@@ -23,11 +23,18 @@ CardFile(
             "Captain",
         ],
         abilities: [
-            Unencoded(
-                name: "LOOKY HERE",
-                kind: Static,
-                text: "While this character has no damage, he gets +2 {S}.",
-            ),
+            Static(StaticAbility(
+                name: Some("LOOKY HERE"),
+                text: Some("While this character has no damage, he gets +2 {S}."),
+                condition: Some(Predicate(SourceState(Undamaged))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Source,
+                    characteristic: Strength,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
         ],
     ),
 )

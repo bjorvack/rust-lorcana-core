@@ -25,11 +25,23 @@ CardFile(
             Ward,
         ],
         abilities: [
-            Unencoded(
-                name: "EERIE PAIR",
-                kind: Static,
-                text: "Your characters named Flotsam gain Ward.",
-            ),
+            Static(StaticAbility(
+                name: Some("EERIE PAIR"),
+                text: Some("Your characters named Flotsam gain Ward."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeyword(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Flotsam",
+                            mode: PrintedName,
+                        )),
+                    )),
+                    keyword: Ward,
+                ),
+            )),
         ],
     ),
 )
