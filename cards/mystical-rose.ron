@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "DISPEL THE ENTANGLEMENT",
                 kind: Activated,
-                text: "Chosen character named Beast gets +2 {L} this turn. If you have a character named Belle in play, move up to 3 damage counters from chosen character to chosen opposing character.",
+                text: "Banish this item — Chosen character named Beast gets +2 {L} this turn. If you have a character named Belle in play, move up to 3 damage counters from chosen character to chosen opposing character.",
             ),
         ],
     ),

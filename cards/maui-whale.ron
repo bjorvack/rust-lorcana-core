@@ -31,7 +31,7 @@ CardFile(
             Unencoded(
                 name: "I GOT YOUR BACK",
                 kind: Activated,
-                text: "Ready this character. He can\'t quest for the rest of this turn.",
+                text: "2 {I} — Ready this character. He can\'t quest for the rest of this turn.",
             ),
         ],
     ),

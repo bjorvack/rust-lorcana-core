@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "EXTRACT OF RUBY",
                 kind: Activated,
-                text: "Chosen character gains Rush and gets +2 {S} this turn. (They can challenge the turn they\'re played.)",
+                text: "1 {I}, Banish this item — Chosen character gains Rush and gets +2 {S} this turn. (They can challenge the turn they\'re played.)",
             ),
         ],
     ),

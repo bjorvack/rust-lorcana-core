@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "BUSINESS EXPERTISE",
                 kind: Activated,
-                text: "You pay 1 {I} less for the next item you play this turn.",
+                text: "{E} — You pay 1 {I} less for the next item you play this turn.",
             ),
         ],
     ),

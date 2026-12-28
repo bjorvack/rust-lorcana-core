@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "GOOD AS NEW",
                 kind: Activated,
-                text: "Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order.",
+                text: "{E} — Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order.",
             ),
             Unencoded(
                 name: "PUPPY LOVE",

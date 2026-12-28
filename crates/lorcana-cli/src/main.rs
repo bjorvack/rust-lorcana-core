@@ -65,6 +65,7 @@ mod grammar_render;
 mod import_anchors;
 mod import_set;
 mod mine_synergy;
+mod repair_costs;
 mod snapshot;
 mod triage_abilities;
 mod vocab;
@@ -135,6 +136,21 @@ fn run(args: &[String]) -> Result<i32, String> {
             triage(&cards_dir, &rest[1..])?;
             Ok(0)
         }
+        "repair-costs" => {
+            let check = rest.iter().skip(1).any(|arg| arg == "--check");
+            let sets: Vec<u16> = rest
+                .iter()
+                .skip(1)
+                .enumerate()
+                .filter(|(index, _)| rest[*index] == "--set")
+                .filter_map(|(index, _)| rest.get(index + 1))
+                .filter_map(|value| value.parse().ok())
+                .collect();
+            let research_root = default_research_dir();
+            let report = repair_costs::command(&cards_dir, &research_root, &sets, check)?;
+            println!("{report}");
+            Ok(i32::from(check && !report.contains("0 text recoveries, 0 rekindle(s)")))
+        }
         "gaps" => {
             let strict = rest.iter().any(|arg| arg == "--strict");
             let gaps_remain = gaps(&cards_dir, &rest[1..])?;
@@ -179,6 +195,10 @@ fn run(args: &[String]) -> Result<i32, String> {
 
 pub(crate) fn default_cards_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("cards")
+}
+
+pub(crate) fn default_research_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("research").join("sets")
 }
 
 pub(crate) fn load_catalog(cards_dir: &Path) -> Result<(CardRegistry, BTreeSet<String>), String> {

@@ -27,7 +27,7 @@ CardFile(
             Unencoded(
                 name: "TEMPEST",
                 kind: Activated,
-                text: "Chosen character gains Challenger +2 and Rush this turn. (They get +2 {S} while challenging. They can challenge the turn they\'re played.)",
+                text: "{E} — Chosen character gains Challenger +2 and Rush this turn. (They get +2 {S} while challenging. They can challenge the turn they\'re played.)",
             ),
         ],
     ),

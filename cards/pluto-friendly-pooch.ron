@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "GOOD DOG",
                 kind: Activated,
-                text: "You pay 1 {I} less for the next character you play this turn.",
+                text: "{E} — You pay 1 {I} less for the next character you play this turn.",
             ),
         ],
     ),

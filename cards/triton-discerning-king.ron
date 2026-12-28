@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "CONSIGN TO THE DEPTHS",
                 kind: Activated,
-                text: "Gain 3 lore.",
+                text: "{E}, Banish one of your items — Gain 3 lore.",
             ),
         ],
     ),

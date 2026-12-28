@@ -30,7 +30,7 @@ CardFile(
             Unencoded(
                 name: "HEAD OF THE HOUSEHOLD",
                 kind: Activated,
-                text: "Ready chosen character named Mulan. She can\'t quest for the rest of this turn.",
+                text: "{E} — Ready chosen character named Mulan. She can\'t quest for the rest of this turn.",
             ),
         ],
     ),

@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "LIFE GIVER",
                 kind: Activated,
-                text: "You pay 2 {I} less for the next character you play this turn.",
+                text: "{E} — You pay 2 {I} less for the next character you play this turn.",
             ),
         ],
     ),

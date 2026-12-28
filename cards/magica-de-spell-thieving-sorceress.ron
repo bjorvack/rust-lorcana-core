@@ -26,7 +26,7 @@ CardFile(
             Unencoded(
                 name: "TELEKINESIS",
                 kind: Activated,
-                text: "Return chosen item with cost equal to or less than this character\'s {S} to its player\'s hand.",
+                text: "{E} — Return chosen item with cost equal to or less than this character\'s {S} to its player\'s hand.",
             ),
         ],
     ),

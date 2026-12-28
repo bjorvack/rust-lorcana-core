@@ -1567,15 +1567,34 @@ fn map_abilities(card: &LorcanaCard) -> CardResult<Vec<AbilityExpr>> {
         abilities.push(AbilityExpr::Unencoded {
             name: instance.name.clone().unwrap_or_default(),
             kind,
+            // The full printed line minus its name: the bare `effect` field
+            // drops the printed activation cost ("FOREST'S GIFT ⟳ — Deal 1
+            // damage…" would import as "Deal 1 damage…"), and the cost is
+            // printed text the templates must see. Falls back to the bare
+            // effect when the full line does not carry the name.
             text: instance
-                .effect
-                .clone()
-                .or_else(|| instance.full_text.clone())
-                .map(|text| braced_symbols(&text))
+                .full_text
+                .as_deref()
+                .and_then(|full| text_after_name(full, instance.name.as_deref()))
+                .or_else(|| instance.effect.clone())
+                .map(|text| collapse_whitespace(&braced_symbols(&text)))
                 .unwrap_or_default(),
         });
     }
     Ok(abilities)
+}
+
+/// The printed line after the ability's name, keeping the activation-cost
+/// prefix. The name must head the line (case-sensitively, as the research
+/// prints it); anything else returns `None` so the caller falls back to the
+/// bare effect field.
+pub(crate) fn text_after_name(full: &str, name: Option<&str>) -> Option<String> {
+    let name = name?.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let rest = full.strip_prefix(name)?.trim_start();
+    Some(rest.to_owned())
 }
 
 fn map_effects(card: &LorcanaCard, kind: &CardKind) -> CardResult<Vec<EffectExpr>> {

@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "SOUND THE CALL",
                 kind: Activated,
-                text: "Play a character for free.",
+                text: "{E}, 2 {I} — Play a character for free.",
             ),
         ],
     ),

@@ -22,7 +22,7 @@ CardFile(
             Unencoded(
                 name: "AWAKEN",
                 kind: Activated,
-                text: "Put a character card from your discard into your inkwell facedown and exerted.",
+                text: "{E} — Put a character card from your discard into your inkwell facedown and exerted.",
             ),
         ],
     ),

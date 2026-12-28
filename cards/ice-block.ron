@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "CHILLY LABOR",
                 kind: Activated,
-                text: "Chosen character gets -1 {S} this turn.",
+                text: "{E} — Chosen character gets -1 {S} this turn.",
             ),
         ],
     ),

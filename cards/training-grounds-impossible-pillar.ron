@@ -22,7 +22,7 @@ CardFile(
             Unencoded(
                 name: "STRENGTH OF MIND",
                 kind: Activated,
-                text: "Chosen character here gets +1 {S} this turn.",
+                text: "1 {I} — Chosen character here gets +1 {S} this turn.",
             ),
         ],
     ),

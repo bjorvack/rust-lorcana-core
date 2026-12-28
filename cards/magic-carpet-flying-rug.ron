@@ -28,7 +28,7 @@ CardFile(
             Unencoded(
                 name: "FIND THE WAY",
                 kind: Activated,
-                text: "Move a character of yours to a location for free.",
+                text: "{E} — Move a character of yours to a location for free.",
             ),
         ],
     ),

@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "INCREDIBLE ENERGY",
                 kind: Activated,
-                text: "Name a card, then reveal the top card of your deck. If it\'s the named card, put that card into your hand. Otherwise, put it on the top of your deck.",
+                text: "{E}, 1 {I} — Name a card, then reveal the top card of your deck. If it\'s the named card, put that card into your hand. Otherwise, put it on the top of your deck.",
             ),
         ],
     ),

@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "NUMBER ONE",
                 kind: Activated,
-                text: "Choose a character of yours and gain lore equal to their {L}.",
+                text: "{E}, 2 {I} — Choose a character of yours and gain lore equal to their {L}.",
             ),
         ],
     ),

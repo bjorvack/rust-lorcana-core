@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "REBUILD",
                 kind: Activated,
-                text: "Remove up to 2 damage from chosen location.",
+                text: "{E} — Remove up to 2 damage from chosen location.",
             ),
         ],
     ),

@@ -113,7 +113,11 @@ fn ability_clause(name: &str, kind: UnencodedAbilityKind, text: &str) -> Option<
     if let Some(ability) = crate::draft_templates::exact_ability(name, kind, text) {
         return Some(SuggestedClause::Ability(ability));
     }
-    if let Some(modifier) = static_modifier(text) {
+    // The fallback paths match effect clauses only: the printed activation
+    // cost prefix is cost, not effect, and the applier's activated
+    // templates already handled the cost-bearing forms above.
+    let effect_text = strip_activation_prefix(text);
+    if let Some(modifier) = static_modifier(effect_text) {
         return Some(SuggestedClause::Ability(AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
             name: Some(name.to_owned()),
@@ -121,11 +125,32 @@ fn ability_clause(name: &str, kind: UnencodedAbilityKind, text: &str) -> Option<
             // placeholder itself keeps the source's printed glyphs.
             text: Some(braced_symbols(text)),
             condition: None,
-            duration: duration_for(text),
+            duration: duration_for(effect_text),
             modifier,
         }))));
     }
-    effect_clause(text)
+    effect_clause(effect_text)
+}
+
+/// The text after a printed activation-cost prefix, or the text unchanged
+/// when no prefix heads it. The pre-dash side is a cost when it opens with
+/// the exert glyph, an ink amount, a source banishment, or a self-discard —
+/// the committed cost vocabulary's openings; whatever follows a comma is
+/// further obligations of the same cost.
+fn strip_activation_prefix(text: &str) -> &str {
+    let Some((prefix, rest)) = text.split_once('—') else { return text };
+    let prefix = prefix.trim();
+    let costed = strip_ci(prefix, "{e}").is_some()
+        || prefix
+            .find(|ch: char| ch.is_ascii_digit())
+            .is_some_and(|end| strip_ci(prefix[end..].trim_start(), "{i}").is_some())
+        || strip_ci(prefix, "banish this").is_some()
+        || strip_ci(prefix, "choose and discard").is_some();
+    if costed {
+        rest.trim_start()
+    } else {
+        text
+    }
 }
 
 /// The engine's braced stat, ink, and exert notation for the research

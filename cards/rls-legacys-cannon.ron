@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "BA-BOOM!",
                 kind: Activated,
-                text: "Deal 2 damage to chosen character or location.",
+                text: "{E}, 2 {I}, Discard a card — Deal 2 damage to chosen character or location.",
             ),
         ],
     ),

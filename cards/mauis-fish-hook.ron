@@ -22,7 +22,7 @@ CardFile(
             Unencoded(
                 name: "SHAPESHIFT",
                 kind: Activated,
-                text: "Choose one: • Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.) • Chosen character gets +3 {S} this turn.",
+                text: "{E}, 2 {I} — Choose one: • Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.) • Chosen character gets +3 {S} this turn.",
             ),
         ],
     ),

@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "I GOT TO BE GOING",
                 kind: Activated,
-                text: "If you\'ve played 2 or more actions this turn, draw a card.",
+                text: "{E} — If you\'ve played 2 or more actions this turn, draw a card.",
             ),
         ],
     ),

@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "DISCIPLINE AND STRENGTH",
                 kind: Activated,
-                text: "Chosen character gets +2 {S} this turn. Whenever they challenge another character this turn, you may draw a card.",
+                text: "{E}, 2 {I} — Chosen character gets +2 {S} this turn. Whenever they challenge another character this turn, you may draw a card.",
             ),
         ],
     ),

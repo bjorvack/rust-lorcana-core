@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "BLIZZARD",
                 kind: Activated,
-                text: "Exert chosen character.",
+                text: "{E} — Exert chosen character.",
             ),
         ],
     ),

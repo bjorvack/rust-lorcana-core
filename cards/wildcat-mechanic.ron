@@ -28,7 +28,7 @@ CardFile(
             Unencoded(
                 name: "DISASSEMBLE",
                 kind: Activated,
-                text: "Banish chosen item.",
+                text: "{E} — Banish chosen item.",
             ),
         ],
     ),

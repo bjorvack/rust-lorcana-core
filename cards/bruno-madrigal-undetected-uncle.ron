@@ -29,7 +29,7 @@ CardFile(
             Unencoded(
                 name: "YOU JUST HAVE TO SEE IT",
                 kind: Activated,
-                text: "Name a card, then reveal the top card of your deck. If it\'s the named card, put that card into your hand and gain 3 lore. Otherwise, put it on the top of your deck.",
+                text: "{E} — Name a card, then reveal the top card of your deck. If it\'s the named card, put that card into your hand and gain 3 lore. Otherwise, put it on the top of your deck.",
             ),
         ],
     ),

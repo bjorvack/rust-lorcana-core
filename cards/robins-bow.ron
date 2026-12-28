@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "FOREST\'S GIFT",
                 kind: Activated,
-                text: "Deal 1 damage to chosen damaged character or location.",
+                text: "{E} — Deal 1 damage to chosen damaged character or location.",
             ),
             Unencoded(
                 name: "A BIT OF A LARK",

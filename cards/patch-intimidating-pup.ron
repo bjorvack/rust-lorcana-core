@@ -25,7 +25,7 @@ CardFile(
             Unencoded(
                 name: "BARK",
                 kind: Activated,
-                text: "Chosen character gets -2 {S} until the start of your next turn.",
+                text: "{E} — Chosen character gets -2 {S} until the start of your next turn.",
             ),
         ],
     ),

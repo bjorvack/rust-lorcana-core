@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "ABUELA\'S GIFT",
                 kind: Activated,
-                text: "If you have 3 or more characters in play, gain 2 lore and remove up to 2 damage from chosen location.",
+                text: "Banish this item — If you have 3 or more characters in play, gain 2 lore and remove up to 2 damage from chosen location.",
             ),
         ],
     ),

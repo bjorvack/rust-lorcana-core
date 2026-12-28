@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "CYBERNETIC ARMOR",
                 kind: Activated,
-                text: "Chosen character gains Resist +2 until the start of your next turn. (Damage dealt to them is reduced by 2.)",
+                text: "Banish this item — Chosen character gains Resist +2 until the start of your next turn. (Damage dealt to them is reduced by 2.)",
             ),
         ],
     ),

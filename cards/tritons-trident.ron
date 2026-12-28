@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "SYMBOL OF POWER",
                 kind: Activated,
-                text: "Chosen character gets +1 {S} this turn for each card in your hand.",
+                text: "Banish this item — Chosen character gets +1 {S} this turn for each card in your hand.",
             ),
         ],
     ),

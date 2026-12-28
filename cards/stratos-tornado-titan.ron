@@ -28,7 +28,7 @@ CardFile(
             Unencoded(
                 name: "CYCLONE",
                 kind: Activated,
-                text: "Gain lore equal to the number of Titan characters you have in play.",
+                text: "{E} — Gain lore equal to the number of Titan characters you have in play.",
             ),
         ],
     ),

@@ -37,7 +37,7 @@ CardFile(
             Unencoded(
                 name: "ROYAL INVENTORY",
                 kind: Activated,
-                text: "Look at the top card of your deck and put it on either the top or the bottom of your deck.",
+                text: "{E} one of your items — Look at the top card of your deck and put it on either the top or the bottom of your deck.",
             ),
         ],
     ),

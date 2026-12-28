@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "CREATE LIFE",
                 kind: Activated,
-                text: "Put the top card of your deck into your inkwell facedown and exerted.",
+                text: "{E}, 2 {I} — Put the top card of your deck into your inkwell facedown and exerted.",
             ),
         ],
     ),

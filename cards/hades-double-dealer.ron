@@ -26,7 +26,7 @@ CardFile(
             Unencoded(
                 name: "HERE\'S THE TRADE-OFF",
                 kind: Activated,
-                text: "Play a character with the same name as the banished character for free.",
+                text: "{E}, Banish one of your other characters — Play a character with the same name as the banished character for free.",
             ),
         ],
     ),

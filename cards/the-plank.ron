@@ -17,7 +17,7 @@ CardFile(
             Unencoded(
                 name: "WALK!",
                 kind: Activated,
-                text: "Choose one: • Banish chosen Hero character. • Ready chosen Villain character. They can\'t quest for the rest of this turn.",
+                text: "2 {I}, Banish this item — Choose one: • Banish chosen Hero character. • Ready chosen Villain character. They can\'t quest for the rest of this turn.",
             ),
         ],
     ),

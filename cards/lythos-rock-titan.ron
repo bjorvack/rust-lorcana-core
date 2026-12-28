@@ -28,7 +28,7 @@ CardFile(
             Unencoded(
                 name: "STONE SKIN",
                 kind: Activated,
-                text: "Chosen character gains Resist +2 this turn.",
+                text: "{E} — Chosen character gains Resist +2 this turn.",
             ),
         ],
     ),

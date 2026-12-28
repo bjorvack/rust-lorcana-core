@@ -26,7 +26,7 @@ CardFile(
             Unencoded(
                 name: "NOW TRY TO KEEP UP",
                 kind: Activated,
-                text: "Put an item card from your discard on the top of your deck.",
+                text: "{E} — Put an item card from your discard on the top of your deck.",
             ),
         ],
     ),
