@@ -434,10 +434,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 142",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"You may put one into your hand\" is one UpTo(1) selection over the looked group (Gaston's committed flat shape, keeping the printed clause order); \"the rest\" is the looked group minus the taken group. Sisu's committed bottom-first Optional-take shape is rules-equivalent."),
+            tests: ["scenario::gramma-tala-keeper-of-ancient-stories"],
         ),
         CoverageEntry(
             id: "gramma-tala-spirit-of-the-ocean",
@@ -646,10 +646,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 041",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Put one on the top of your deck\" is a MoveCards to Deck/Top (Reflection's committed top-move primitive) composed into the Develop Your Brain look-at split; neither card leaves the deck. The template family refuses this top-and-bottom split (no committed precedent), so it is hand-encoded and the deck-position split is proven by a shared test, since scenarios assert zones, never positions."),
+            tests: ["set_three_behavior::jafar_lamp_thief_puts_the_chosen_card_on_top_and_the_other_on_the_bottom"],
         ),
         CoverageEntry(
             id: "jafar-striking-illusionist",
@@ -746,10 +746,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 007, 206",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"All characters\" spans both sides of the field and Kida herself (AnyCharacter, AllMatching); the -3 {S} is a resolved Strength Subtract modifier lasting UntilStartOfNextTurn(You)."),
+            tests: ["scenario::kida-protector-of-atlantis"],
         ),
         CoverageEntry(
             id: "kida-royal-warrior",
@@ -916,10 +916,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 044",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"You may exert chosen opposing character. They can't ready...\" is one optional clause (declining forgoes both); the can't-ready prevention targets the chosen character's binding even when the exert fails (already exerted), per Elsa – Spirit of Winter's committed exert+prevention pair. The Sorcerer gate is an Intervening CardExists classification query (Anna – Heir to Arendelle's shape)."),
+            tests: ["scenario::magic-broom-dancing-duster"],
         ),
         CoverageEntry(
             id: "magic-broom-swift-cleaner",

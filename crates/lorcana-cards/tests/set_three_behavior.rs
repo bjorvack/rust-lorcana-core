@@ -864,6 +864,38 @@ fn lucky_puppy_love_gives_other_characters_plus_one_lore_when_four_are_in_play()
     scenario.expect_characteristic("robin", Characteristic::Lore, 2);
 }
 
+/// Jafar's I AM YOUR MASTER NOW reorders the deck's top two: the chosen
+/// card lands on top and the other on the bottom, both staying in the
+/// deck. The closed scenario vocabulary asserts zones but never deck
+/// positions, so the split is proven here with an exact deck-order
+/// assertion: the deck zone's Vec end is the deck's top, so the chosen
+/// card must be the last element and the rest the first (CR 7.3).
+#[test]
+fn jafar_lamp_thief_puts_the_chosen_card_on_top_and_the_other_on_the_bottom() {
+    let p1 = p1();
+    let mut scenario = BehaviorScenario::for_set(3);
+    scenario
+        .card_in_hand("jafar", p1, "jafar-lamp-thief")
+        .cards_in_inkwell(p1, FILLER, 3)
+        .card_in_deck("deep", p1, "simba-scrappy-cub")
+        .card_in_deck("mid", p1, "robin-hood-beloved-outlaw")
+        .card_in_deck("crown", p1, "kida-atlantean")
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("jafar"), ChoiceScript::cards(&["mid"])])
+        .play_card("jafar");
+
+    // The looked-at top two were crown (top) and mid; choosing mid puts
+    // it on top and the rest (crown) on the bottom, with deep untouched
+    // in between. A no-op encoding fails both ends: crown would still
+    // be the top and the normalized opening hand the bottom.
+    let deck =
+        scenario.machine().state().zones.cards_in_zone(Zone::Deck, p1).expect("deck contents");
+    assert_eq!(deck.last(), Some(&scenario.card("mid")));
+    assert_eq!(deck.first(), Some(&scenario.card("crown")));
+    assert!(deck.contains(&scenario.card("deep")));
+}
+
 // ---------------------------------------------------------------- statics
 
 /// The "during your turn" Evasive statics apply only while the source's

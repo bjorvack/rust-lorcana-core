@@ -336,5 +336,164 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Gramma Tala – Keeper of Ancient Stories: "When you play this
+        // character, look at the top 2 cards of your deck. You may put one
+        // into your hand. Put the rest on the bottom of your deck in any
+        // order." The "may" is one UpTo(1) selection over the looked group
+        // (Gaston's committed flat shape, in printed clause order); the
+        // rest is the looked group minus the taken group (CR 7.3).
+        Scenario(
+            card: "gramma-tala-keeper-of-ancient-stories",
+            setup: [
+                InHand(
+                    label: "gramma",
+                    player: 1,
+                    card: "gramma-tala-keeper-of-ancient-stories",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 4,
+                ),
+                InDeck(
+                    label: "rest",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+                InDeck(
+                    label: "take",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+            ],
+            choices: [
+                BagFromSource("gramma"),
+                Cards(["take"]),
+            ],
+            act: [
+                Play("gramma"),
+            ],
+            expect: [
+                InZone(
+                    label: "take",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest",
+                    zone: Deck,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Note: Jafar – Lamp Thief ("look at the top 2 cards ... put one on
+        // the top of your deck and the other on the bottom") has no scenario
+        // here on purpose: the closed vocabulary asserts zones, never deck
+        // positions, and both cards stay in the deck, so a scenario could
+        // not distinguish the split. The shared test
+        // `jafar_lamp_thief_puts_the_chosen_card_on_top_and_the_other_on_the_bottom`
+        // proves the exact deck order instead.
+        //
+        // Kida – Protector of Atlantis: "When you play this character, all
+        // characters get -3 {S} until the start of your next turn." "All
+        // characters" spans both sides of the field and Kida herself
+        // (AnyCharacter, AllMatching); the resolved -3 strength modifier
+        // lasts until the start of the controller's next turn (CR 8.13).
+        Scenario(
+            card: "kida-protector-of-atlantis",
+            setup: [
+                InHand(
+                    label: "kida",
+                    player: 1,
+                    card: "kida-protector-of-atlantis",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 5,
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+            ],
+            choices: [
+                BagFromSource("kida"),
+            ],
+            act: [
+                Play("kida"),
+            ],
+            expect: [
+                Characteristic(
+                    label: "kida",
+                    which: Strength,
+                    value: 0,
+                ),
+                Characteristic(
+                    label: "enemy",
+                    which: Strength,
+                    value: 0,
+                ),
+            ],
+        ),
+        // Magic Broom – Dancing Duster: "When you play this character, if you
+        // have a Sorcerer character in play, you may exert chosen opposing
+        // character. They can't ready at the start of their next turn." The
+        // Sorcerer gate is an intervening existence check (Anna – Heir to
+        // Arendelle's committed shape); the exert and the can't-ready
+        // prevention are one optional clause over the chosen character (Elsa –
+        // Spirit of Winter's committed pair), so declining forgoes both. Two
+        // turn boundaries prove the prevention: the exerted enemy would
+        // otherwise ready at the start of its controller's turn (CR 3.2.1).
+        Scenario(
+            card: "magic-broom-dancing-duster",
+            setup: [
+                InHand(
+                    label: "broom",
+                    player: 1,
+                    card: "magic-broom-dancing-duster",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 6,
+                ),
+                InPlay(
+                    label: "sorcerer",
+                    player: 1,
+                    card: "the-queen-hateful-rival",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                BagFromSource("broom"),
+                Accept,
+                Cards(["enemy"]),
+            ],
+            act: [
+                Play("broom"),
+                EndTurn(1),
+                EndTurn(2),
+            ],
+            expect: [
+                ObjectState(
+                    label: "enemy",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

@@ -22,11 +22,47 @@ CardFile(
             "Broom",
         ],
         abilities: [
-            Unencoded(
-                name: "POWER CLEAN",
-                kind: Triggered,
-                text: "When you play this character, if you have a Sorcerer character in play, you may exert chosen opposing character. They can\'t ready at the start of their next turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("POWER CLEAN"),
+                text: Some("When you play this character, if you have a Sorcerer character in play, you may exert chosen opposing character. They can\'t ready at the start of their next turn."),
+                trigger: ThisCardPlayed,
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    classifications: Some([
+                        "Sorcerer",
+                    ]),
+                )))),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: OpposingCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "chosen",
+                        ),
+                        Exert(
+                            target: Binding("chosen"),
+                            bind: None,
+                        ),
+                        ApplyModifier(
+                            target: Binding("chosen"),
+                            characteristic: CanReady,
+                            amount: Resolved(Fixed(0)),
+                            operation: Set,
+                            duration: DuringNextTurnOfTargetController,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

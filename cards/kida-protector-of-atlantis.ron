@@ -29,11 +29,26 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "PERHAPS WE CAN SAVE OUR FUTURE",
-                kind: Triggered,
-                text: "When you play this character, all characters get -3 {S} until the start of your next turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("PERHAPS WE CAN SAVE OUR FUTURE"),
+                text: Some("When you play this character, all characters get -3 {S} until the start of your next turn."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Strength,
+                    amount: Resolved(Fixed(3)),
+                    operation: Subtract,
+                    duration: UntilStartOfNextTurn(You),
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

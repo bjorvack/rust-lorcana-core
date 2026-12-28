@@ -23,11 +23,81 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "I AM YOUR MASTER NOW",
-                kind: Triggered,
-                text: "When you play this character, look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("I AM YOUR MASTER NOW"),
+                text: Some("When you play this character, look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    LookAt(
+                        from: TopOfDeck(
+                            count: 2,
+                            owner: You,
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        bind: "looked",
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: PrivateToChooser,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "taken",
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("taken"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Top,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                group: Some(GroupFilter(
+                                    group: "taken",
+                                    require_member: false,
+                                )),
+                                filter_group: Some("looked"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Bottom,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

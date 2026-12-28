@@ -11,9 +11,9 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 82 |
+| Verified | encoded and exercised by a behavior test | 86 |
 | Encoded | typed abilities, no test yet | 14 |
-| Pending | `Unencoded` placeholder remains | 108 |
+| Pending | `Unencoded` placeholder remains | 104 |
 | Total | | 204 |
 
 ## Done — verified
@@ -41,16 +41,19 @@ Last updated: 2026-12-28.
 | `forbidden-mountain-maleficents-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `genie-supportive-friend` | `scenario::genie-supportive-friend` |
+| `gramma-tala-keeper-of-ancient-stories` | `scenario::gramma-tala-keeper-of-ancient-stories` |
 | `has-set-my-heaaaaaaart` | `scenario::has-set-my-heaaaaaaart` |
 | `heal-what-has-been-hurt` | `set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws` |
 | `helga-sinclair-femme-fatale` | `set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character` |
 | `helga-sinclair-right-hand-woman` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `huey-savvy-nephew` | `set_three_behavior::huey_draws_three_when_dewey_and_louie_are_in_play` |
 | `iago-pretty-polly` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `jafar-lamp-thief` | `set_three_behavior::jafar_lamp_thief_puts_the_chosen_card_on_top_and_the_other_on_the_bottom` |
 | `jim-hawkins-thrill-seeker` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `joshua-sweet-the-doctor` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `kakamora-menacing-sailor` | `set_three_behavior::kakamora_menacing_sailor_steals_lore_when_played` |
 | `kida-atlantean` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `kida-protector-of-atlantis` | `scenario::kida-protector-of-atlantis` |
 | `kida-royal-warrior` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `king-louie-bandleader` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `kit-cloudkicker-navigator` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
@@ -62,6 +65,7 @@ Last updated: 2026-12-28.
 | `louie-chill-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `lucky-the-15th-puppy` | `scenario::lucky-the-15th-puppy` |
 | `madame-medusa-the-boss` | `set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played` |
+| `magic-broom-dancing-duster` | `scenario::magic-broom-dancing-duster` |
 | `magica-de-spell-ambitious-witch` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `magica-de-spell-the-midas-touch` | `scenario::magica-de-spell-the-midas-touch` |
 | `maid-marian-delightful-dreamer` | `set_three_behavior::maid_marian_softens_a_chosen_character_when_played` |
@@ -146,7 +150,6 @@ Last updated: 2026-12-28.
 | `friar-tuck-priest-of-nottingham` | _not yet triaged in detail_ |
 | `friend-like-me` | _not yet triaged in detail_ |
 | `gizmosuit` | _not yet triaged in detail_ |
-| `gramma-tala-keeper-of-ancient-stories` | _not yet triaged in detail_ |
 | `gramma-tala-spirit-of-the-ocean` | _not yet triaged in detail_ |
 | `gustav-the-giant-terror-of-the-kingdom` | _not yet triaged in detail_ |
 | `gyro-gearloose-gadget-whiz` | _not yet triaged in detail_ |
@@ -159,17 +162,14 @@ Last updated: 2026-12-28.
 | `i-will-find-my-way` | _not yet triaged in detail_ |
 | `it-calls-me` | _not yet triaged in detail_ |
 | `ive-got-a-dream` | _not yet triaged in detail_ |
-| `jafar-lamp-thief` | _not yet triaged in detail_ |
 | `jafar-striking-illusionist` | _not yet triaged in detail_ |
 | `jim-hawkins-space-traveler` | _not yet triaged in detail_ |
 | `john-silver-greedy-treasure-seeker` | _not yet triaged in detail_ |
 | `jolly-roger-hooks-ship` | _not yet triaged in detail_ |
-| `kida-protector-of-atlantis` | _not yet triaged in detail_ |
 | `kuzcos-palace-home-of-the-emperor` | _not yet triaged in detail_ |
 | `little-john-resourceful-outlaw` | _not yet triaged in detail_ |
 | `lucky-dime` | _not yet triaged in detail_ |
 | `lyle-tiberius-rourke-cunning-mercenary` | _not yet triaged in detail_ |
-| `magic-broom-dancing-duster` | _not yet triaged in detail_ |
 | `magic-broom-swift-cleaner` | _not yet triaged in detail_ |
 | `magic-carpet-flying-rug` | _not yet triaged in detail_ |
 | `magica-de-spell-thieving-sorceress` | _not yet triaged in detail_ |
