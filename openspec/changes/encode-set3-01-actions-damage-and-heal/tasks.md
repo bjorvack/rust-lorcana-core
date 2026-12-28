@@ -11,8 +11,8 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Add one declarative scenario per card to `cards/sets/set-3-behavior.ron` (nonempty expectations, fail-loud ops only). (4 of 5 added and passing: `ba-boom`, `quick-patch`, `repair`, `bestow-a-gift`. `rise-of-the-titans` is blocked: its ChooseOne encoding yields a Mode choice the declarative format's closed Choice vocabulary cannot script; see its coverage interpretation.)
-- [ ] 3.2 Flip each coverage entry to Verified with `scenario::<card-id>` evidence. (4 of 5 flipped: `ba-boom`, `quick-patch`, `repair`, `bestow-a-gift`. `rise-of-the-titans` stays Encoded until Mode scripting exists in scenarios or the `not_card_type` serialization bug is fixed in `crates/lorcana-core`.)
+- [x] 3.1 Add one declarative scenario per card to `cards/sets/set-3-behavior.ron` (nonempty expectations, fail-loud ops only). (5 of 5 added and passing: `ba-boom`, `quick-patch`, `repair`, `bestow-a-gift`, and `rise-of-the-titans`. The last was unblocked by `fix-not-card-type-round-trip`: the card is re-encoded from ChooseOne to the faithful single-pool `Banish` over `card_type: Any` + `not_card_type: Some(Character)` on Play, so the scenario scripts a plain `Cards` choice — the Mode choice no longer exists.)
+- [x] 3.2 Flip each coverage entry to Verified with `scenario::<card-id>` evidence. (5 of 5 flipped: `ba-boom`, `quick-patch`, `repair`, `bestow-a-gift`, and `rise-of-the-titans` with `scenario::rise-of-the-titans`.)
 
 ## 4. Gate
 

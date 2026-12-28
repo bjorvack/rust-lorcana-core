@@ -11,8 +11,8 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 110 |
-| Encoded | typed abilities, no test yet | 2 |
+| Verified | encoded and exercised by a behavior test | 111 |
+| Encoded | typed abilities, no test yet | 1 |
 | Pending | `Unencoded` placeholder remains | 92 |
 | Total | | 204 |
 
@@ -104,6 +104,7 @@ Last updated: 2026-12-28.
 | `quick-patch` | `scenario::quick-patch` |
 | `razoul-palace-guard` | `scenario::razoul-palace-guard` |
 | `repair` | `scenario::repair` |
+| `rise-of-the-titans` | `scenario::rise-of-the-titans` |
 | `robin-hood-beloved-outlaw` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `robin-hood-champion-of-sherwood` | `set_three_behavior::robin_hood_champion_of_sherwood_gains_lore_after_a_banishing_challenge` |
 | `robin-hood-daydreamer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
@@ -136,7 +137,6 @@ Last updated: 2026-12-28.
 | Card |
 | --- |
 | `magic-broom-the-big-sweeper` |
-| `rise-of-the-titans` |
 
 ## Still needed
 
