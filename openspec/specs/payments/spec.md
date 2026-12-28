@@ -178,3 +178,26 @@ The system SHALL distinguish effect-initiated plays that require normal payment,
 #### Scenario: Free effect play strips ink obligations
 - **WHEN** an effect instructs a player to play a card for free
 - **THEN** the selected play does not pay its ink cost while any non-cost restrictions and additional mandatory costs still apply according to the free-play rules
+
+### Requirement: Conditional payment reductions
+The system SHALL let a created payment reduction carry a condition, and the reduction SHALL apply only while the condition holds, expiring without effect otherwise.
+
+#### Scenario: The reduction applies under its condition
+- **WHEN** a player would pay for a matching card and the reduction's condition holds
+- **THEN** the payment plan applies the reduction
+
+#### Scenario: The condition stops holding
+- **WHEN** the reduction's condition no longer holds
+- **THEN** the reduction applies no discount and expires per its duration
+
+### Requirement: Inkability reads hand modifiers
+
+The system SHALL evaluate hand inkability modifiers in the ink action's legality check. Ink-cost planning has no hand-inkability read: an ink obligation is paid by exerting ready inkwell cards, which are inkable by construction (CR 4.3.2.4), so hand cards — inkable or not — are never payment candidates.
+
+#### Scenario: Ink action reads modified hand cards
+- **WHEN** the ink action checks a hand card's inkability
+- **THEN** a card under an any-ink modifier counts as inkable while the modifier holds
+
+#### Scenario: Ink obligations are paid from the inkwell
+- **WHEN** the payment planner proposes ink candidates for an ink obligation
+- **THEN** only ready inkwell cards are offered, even while a hand card counts as inkable
