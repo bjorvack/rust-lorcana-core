@@ -15,10 +15,10 @@ use lorcana_core::expression::{
     BanishedCardSource, CardQuery, ChallengeDeclarationParticipation, ChallengeParticipation,
     ChallengeRole, Characteristic, ComparisonOp, ConditionExpr, ConditionTiming, CostExpr,
     CountSource, Duration, EffectExpr, EventQuery, KindFilter, NameFilter, NameMatchMode,
-    PaymentReductionTarget, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef,
-    Predicate, PrintedCostFilter, ReferenceExpr, StateFilter, StaticAbility, StaticModifier,
-    StaticTarget, TriggerExpr, TriggeredAbility, UnencodedAbilityKind, UsagePolicy, ValueExpr,
-    Zone,
+    PaymentAmountBound, PaymentKind, PaymentReductionTarget, PlayOptionFilter, PlayedCardFilter,
+    PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter, ReferenceExpr, StateFilter,
+    StaticAbility, StaticModifier, StaticTarget, TriggerExpr, TriggeredAbility,
+    UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::schema::Classification;
 
@@ -1147,6 +1147,38 @@ fn one_trigger_prefix(
             rest.to_owned(),
         ));
     }
+    if let Some(rest) = strip_prefix_word(text, "whenever a card is put into your inkwell") {
+        return Some((
+            vec![TriggerExpr::CardInked { inkwell: Some(PlayerRef::You), card: None }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_ci(text, "whenever you pay ") {
+        let digits_end = rest.find(|ch: char| !ch.is_ascii_digit())?;
+        if digits_end == 0 {
+            return None;
+        }
+        let amount = rest[..digits_end].parse::<u32>().ok()?;
+        let rest = rest[digits_end..].trim_start();
+        let rest = strip_ci(rest, "{i}")?.trim_start();
+        let (amount, rest) = if let Some(after) = strip_prefix_word(rest, "or less") {
+            (PaymentAmountBound::AtMost(amount), after.to_owned())
+        } else {
+            (PaymentAmountBound::Exactly(amount), rest.to_owned())
+        };
+        return Some((
+            vec![TriggerExpr::PaymentApplied {
+                player: Some(PlayerRef::You),
+                kind: PaymentKind::Ink,
+                amount,
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            at_trigger_boundary(&rest)?,
+        ));
+    }
     play_trigger_prefix(text)
 }
 
@@ -1334,12 +1366,24 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
     // Owned text: the prefix parsers return owned remainders, so loop state
     // must not borrow from a previous iteration's locals.
     let mut rest = text.to_owned();
+    let mut usage_policy = UsagePolicy::default();
     loop {
-        let stripped =
-            strip_ci(&rest, "during your turn, ").map(str::trim_start).map(str::to_owned);
-        let turn_scoped = stripped.is_some();
-        if let Some(after) = stripped {
+        let (turn_scoped, once_prefix, after_prefix) = if let Some(after) =
+            strip_ci(&rest, "once during your turn, ").map(str::trim_start).map(str::to_owned)
+        {
+            (true, true, Some(after))
+        } else if let Some(after) =
+            strip_ci(&rest, "during your turn, ").map(str::trim_start).map(str::to_owned)
+        {
+            (true, false, Some(after))
+        } else {
+            (false, false, None)
+        };
+        if let Some(after) = after_prefix {
             rest = after;
+        }
+        if once_prefix {
+            usage_policy = UsagePolicy::OncePerTurn;
         }
         let (trigger, prefix_condition, prefix_timing, after) = one_trigger_prefix(&rest)?;
         // The trigger prefix's remainder must start at its comma boundary
@@ -1393,7 +1437,9 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
     } else {
         (trimmed.to_owned(), occurrences)
     };
-    let (usage_policy, rest) = usage_policy_suffix(&trimmed);
+    let (suffix_policy, rest) = usage_policy_suffix(&trimmed);
+    let usage_policy =
+        if usage_policy == UsagePolicy::OncePerTurn { usage_policy } else { suffix_policy };
     let trigger = occurrences.remove(0);
     Some(ParsedTrigger {
         trigger,
@@ -2618,5 +2664,83 @@ mod tests {
             "Whenever this character quests, gain lore equal to the cost of one of your characters in play.",
         )
         .is_none());
+    }
+
+    #[test]
+    fn inkwell_trigger_prefix_maps_to_card_inked() {
+        // Precedent text: gramma-tala-spirit-of-the-ocean (set 3, pending)
+        // "Whenever a card is put into your inkwell, gain 1 lore." No
+        // committed CardInked encoding exists in the corpus, so the oracle
+        // cannot pin this yet; this synthetic pin fixes the mapping shape.
+        let ability = triggered_text(
+            "DO YOU KNOW WHO YOU ARE?",
+            "Whenever a card is put into your inkwell, gain 1 lore.",
+        )
+        .expect("inkwell trigger should match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::CardInked { inkwell: Some(PlayerRef::You), card: None }
+        );
+        assert_eq!(ability.condition, None);
+        assert_eq!(ability.usage_policy, UsagePolicy::Unlimited);
+        assert!(matches!(ability.effect, EffectExpr::GainLore { player: PlayerRef::You, .. }));
+    }
+
+    #[test]
+    fn payment_trigger_prefix_maps_to_payment_applied() {
+        // No committed card pins this wording; the synthetic test fixes the
+        // mapping per the add-inkwell-and-payment-triggers vocabulary.
+        let ability = triggered_text("PAYDAY", "Whenever you pay 3 {I}, gain 1 lore.")
+            .expect("payment trigger should match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::PaymentApplied {
+                player: Some(PlayerRef::You),
+                kind: PaymentKind::Ink,
+                amount: PaymentAmountBound::Exactly(3),
+            }
+        );
+        assert_eq!(ability.condition, None);
+        assert_eq!(ability.usage_policy, UsagePolicy::Unlimited);
+    }
+
+    #[test]
+    fn payment_trigger_prefix_supports_or_less_bound() {
+        // Synthetic pin: "or less" maps to AtMost, matching the core
+        // PaymentAmountBound shape (no committed wording precedent).
+        let ability = triggered_text("BARGAIN", "Whenever you pay 2 {I} or less, draw a card.")
+            .expect("payment trigger should match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::PaymentApplied {
+                player: Some(PlayerRef::You),
+                kind: PaymentKind::Ink,
+                amount: PaymentAmountBound::AtMost(2),
+            }
+        );
+    }
+
+    #[test]
+    fn once_during_your_turn_prefix_sets_once_per_turn_policy() {
+        // No committed card pins this wording; synthetic pin per the
+        // add-once-per-turn-trigger-frequency change (queue-side gating
+        // landed in e3c6a55).
+        let ability = triggered_text(
+            "STEADY",
+            "Once during your turn, whenever this character quests, gain 1 lore.",
+        )
+        .expect("once-during-your-turn prefix should match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::CharacterQuested {
+                card: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            }
+        );
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::ControllerIsActive))
+        );
+        assert_eq!(ability.usage_policy, UsagePolicy::OncePerTurn);
     }
 }
