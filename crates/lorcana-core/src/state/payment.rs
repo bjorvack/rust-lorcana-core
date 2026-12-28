@@ -949,8 +949,8 @@ mod tests {
     /// character at that location: the "a character here" arrangement.
     /// Returns the state, the hand candidate and its definition, the
     /// location object, and the visitor card.
-    fn here_state(
-    ) -> (GameState, CardInstanceId, CardDefinition, ObjectInstanceId, CardInstanceId) {
+    fn here_state() -> (GameState, CardInstanceId, CardDefinition, ObjectInstanceId, CardInstanceId)
+    {
         let (mut state, card, def) = hand_state();
         let haven = definition_with_kind(
             "test-haven",

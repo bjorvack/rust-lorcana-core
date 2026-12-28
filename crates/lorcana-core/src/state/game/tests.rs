@@ -3188,6 +3188,28 @@ mod tests {
         assert!(state.payments.modifiers.is_empty(), "both windows have ended");
     }
 
+    /// A payment modifier fixture for direct lifetime evaluation: a -1
+    /// adjustment for player 1, created this turn.
+    fn modifier_fixture(
+        id: u64,
+        source: Option<EffectInstanceId>,
+        duration: Duration,
+        scope: PaymentModifierScope,
+    ) -> PaymentModifier {
+        PaymentModifier {
+            id: PaymentModifierId::new(id),
+            adjustment: -1,
+            scope,
+            controller: PlayerId::new(1),
+            source,
+            duration,
+            created_turn: 1,
+            created_sequence: 0,
+            condition: None,
+            source_object: None,
+        }
+    }
+
     #[test]
     fn payment_modifier_with_a_source_dies_when_the_source_leaves_play() {
         let player = Player::new(PlayerId::new(1));
@@ -3239,46 +3261,20 @@ mod tests {
         // A dangling generated-effect reference never applies, while a
         // sourceless modifier outlives every object.
         let scope = PaymentModifierScope::NextCardPlayed { filter: None };
-        let dangling = PaymentModifier {
-            id: PaymentModifierId::new(9001),
-            adjustment: -1,
-            scope: scope.clone(),
-            controller: PlayerId::new(1),
-            source: Some(EffectInstanceId::new(999)),
-            duration: Duration::IndefiniteWhileSourceInPlay,
-            created_turn: 1,
-            created_sequence: 0,
-            condition: None,
-            source_object: None,
-        };
+        let dangling = modifier_fixture(
+            9001,
+            Some(EffectInstanceId::new(999)),
+            Duration::IndefiniteWhileSourceInPlay,
+            scope.clone(),
+        );
         assert!(!state.is_payment_modifier_active(&dangling).expect("evaluated"));
-        let sourceless = PaymentModifier {
-            id: PaymentModifierId::new(9002),
-            adjustment: -1,
-            scope: scope.clone(),
-            controller: PlayerId::new(1),
-            source: None,
-            duration: Duration::IndefiniteWhileSourceInPlay,
-            created_turn: 1,
-            created_sequence: 0,
-            condition: None,
-            source_object: None,
-        };
+        let sourceless =
+            modifier_fixture(9002, None, Duration::IndefiniteWhileSourceInPlay, scope.clone());
         assert!(state.is_payment_modifier_active(&sourceless).expect("evaluated"));
 
         // Durations whose drivers the payment layer does not model fail loudly.
-        let target_controller = PaymentModifier {
-            id: PaymentModifierId::new(9003),
-            adjustment: -1,
-            scope: scope.clone(),
-            controller: PlayerId::new(1),
-            source: None,
-            duration: Duration::DuringNextTurnOfTargetController,
-            created_turn: 1,
-            created_sequence: 0,
-            condition: None,
-            source_object: None,
-        };
+        let target_controller =
+            modifier_fixture(9003, None, Duration::DuringNextTurnOfTargetController, scope.clone());
         assert!(matches!(
             state.is_payment_modifier_active(&target_controller),
             Err(GameStateError::UnsupportedValue(_))
@@ -3287,18 +3283,12 @@ mod tests {
             state.is_payment_modifier_expired(&target_controller),
             Err(GameStateError::UnsupportedValue(_))
         ));
-        let conditioned = PaymentModifier {
-            id: PaymentModifierId::new(9004),
-            adjustment: -1,
+        let conditioned = modifier_fixture(
+            9004,
+            None,
+            Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
             scope,
-            controller: PlayerId::new(1),
-            source: None,
-            duration: Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
-            created_turn: 1,
-            created_sequence: 0,
-            condition: None,
-            source_object: None,
-        };
+        );
         assert!(matches!(
             state.is_payment_modifier_active(&conditioned),
             Err(GameStateError::UnsupportedValue(_))
@@ -3578,11 +3568,7 @@ mod tests {
             .iter()
             .find(|modifier| modifier.operation == ModifierOperation::Subtract)
             .expect("the debuff is visible");
-        assert_eq!(
-            debuff.amount,
-            Some(1),
-            "the amount is the magnitude; Subtract carries the sign"
-        );
+        assert_eq!(debuff.amount, Some(1), "amount is the magnitude; Subtract carries the sign");
 
         // A cost modifier: the quoted cost drops below the printed cost.
         state

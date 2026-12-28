@@ -474,14 +474,13 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
                 check_resolved(path, binding, scope, diagnostics);
             }
         }
-        EffectExpr::CreatePaymentReduction { condition, .. } => {
-            // The condition re-evaluates at quotation time, outside the
-            // effect sequence and without a resolution context, so it reads
-            // no effect bindings: it is validated from an empty scope, like
-            // ability conditions.
-            if let Some(condition) = condition {
-                read_condition(path, condition, &Scope::default(), diagnostics);
-            }
+        // Only a conditional reduction carries anything to validate: the
+        // condition re-evaluates at quotation time, outside the effect
+        // sequence and without a resolution context, so it reads no effect
+        // bindings and is validated from an empty scope, like ability
+        // conditions. An unconditional reduction has nothing to validate.
+        EffectExpr::CreatePaymentReduction { condition: Some(condition), .. } => {
+            read_condition(path, condition, &Scope::default(), diagnostics);
         }
         EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. } => {
             read_object_ref(path, target, scope, diagnostics);

@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 use crate::expression::values::{ConditionExpr, Duration};
 use crate::schema::CardDefinition;
 
-use crate::state::EvalScope;
 use crate::state::id::{
     CardInstanceId, EffectInstanceId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
 };
 use crate::state::payment::{PaymentModifier, PaymentModifierScope};
+use crate::state::EvalScope;
 
 use super::{GameState, GameStateError, TurnPhase};
 
@@ -41,6 +41,11 @@ impl GameState {
     /// turn sequencing, condition evaluation, or event tracking not yet
     /// modeled for payment modifiers, or [`GameStateError::Id`] when
     /// identifiers are exhausted.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the payment modifier record is constructed field by field at its single \
+                  creation funnel; bundling the condition fields would hide them from callers"
+    )]
     pub fn add_payment_modifier(
         &mut self,
         adjustment: i32,
