@@ -92,10 +92,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 196",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Printed text \"Deal 2 damage to chosen character or location.\" offers one combined choice. Encoded as a single Exactly(1) in-play selection over cards with willpower 1 or more: per the Comprehensive Rules only characters and locations have willpower (items have none, and the engine reads a missing stat as 0), so the pool is exactly characters and locations."),
+            tests: ["scenario::ba-boom"],
         ),
         CoverageEntry(
             id: "baloo-von-bruinwald-xiii",
@@ -132,10 +132,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 060",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Printed text \"Move 1 damage counter from chosen character to chosen opposing character.\" has no \"may\", so the move is mandatory; the moved amount is capped by the damage actually on the chosen character, so a chosen character with no damage moves nothing. Encoded as two Exactly(1) selections (AnyCharacter bound \"source\", OpposingCharacter bound \"target\") followed by MoveDamage Exactly(1), mirroring the committed Mama Odie shape."),
+            tests: ["scenario::bestow-a-gift"],
         ),
         CoverageEntry(
             id: "billy-bones-keeper-of-the-map",
@@ -1476,10 +1476,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 027",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::quick-patch"],
         ),
         CoverageEntry(
             id: "rafiki-mystical-fighter",
@@ -1506,19 +1506,19 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 162",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Printed text \"Remove up to 3 damage from one of your locations or characters.\" offers one combined choice over the controller's characters and locations. Encoded as a single Exactly(1) selection over the controller's in-play cards with willpower 1 or more: per the Comprehensive Rules only characters and locations have willpower (items have none, and the engine reads a missing stat as 0), so the pool is exactly the controller's locations and characters."),
+            tests: ["scenario::repair"],
         ),
         CoverageEntry(
             id: "rise-of-the-titans",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 198",
-            interpretation: None,
+            interpretation: Some("Printed text \"Banish chosen location or item.\" offers one combined choice over locations and items. The engine's only kind-exclusion filter (CardQuery not_card_type) cannot be used: its canonical serialized form (for example not_card_type: Some(Item)) is rejected by the engine's own query parser, so any card file carrying it fails the fmt --check gate. Encoded instead as ChooseOne between the location pool and the item pool, which preserves the exact target pool; the printed one-step choice resolves as mode-then-card. Not yet Verified: the declarative scenario format's closed Choice vocabulary cannot script the resulting Mode choice, and the shared-test seam is outside this change's file scope."),
             tests: [],
         ),
         CoverageEntry(

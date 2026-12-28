@@ -17,8 +17,25 @@ CardFile(
         classifications: [],
         text: "Remove up to 3 damage from one of your locations or characters.",
         effects: [
-            Unencoded(
-                text: "Remove up to 3 damage from one of your locations or\ncharacters.",
+            RemoveDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Any,
+                        stat: Some(StatFilter(
+                            characteristic: Willpower,
+                            op: GreaterOrEqual,
+                            value: Fixed(1),
+                        )),
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                amount: UpTo(Fixed(3)),
+                bind: None,
             ),
         ],
     ),

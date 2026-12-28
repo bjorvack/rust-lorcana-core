@@ -11,9 +11,9 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 106 |
-| Encoded | typed abilities, no test yet | 1 |
-| Pending | `Unencoded` placeholder remains | 97 |
+| Verified | encoded and exercised by a behavior test | 110 |
+| Encoded | typed abilities, no test yet | 2 |
+| Pending | `Unencoded` placeholder remains | 92 |
 | Total | | 204 |
 
 ## Done — verified
@@ -23,7 +23,9 @@ Last updated: 2026-12-28.
 | `agrabah-marketplace` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `ariel-adventurous-collector` | `set_three_behavior::ariel_adventurous_collector_grants_evasive_when_a_song_is_played` |
 | `audrey-ramirez-the-engineer` | `scenario::audrey-ramirez-the-engineer` |
+| `ba-boom` | `scenario::ba-boom` |
 | `baloo-von-bruinwald-xiii` | `set_three_behavior::baloo_von_bruinwald_gains_lore_when_banished` |
+| `bestow-a-gift` | `scenario::bestow-a-gift` |
 | `billy-bones-keeper-of-the-map` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `bosss-orders` | `set_three_behavior::bosss_orders_grants_support_to_a_chosen_character` |
 | `captain-amelia-first-in-command` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
@@ -99,7 +101,9 @@ Last updated: 2026-12-28.
 | `prince-john-phony-king` | `scenario::prince-john-phony-king` |
 | `pyros-lava-titan` | `set_three_behavior::pyros_lava_titan_readies_a_chosen_character_after_a_banishing_challenge` |
 | `queen-of-hearts-wonderland-empress` | `scenario::queen-of-hearts-wonderland-empress` |
+| `quick-patch` | `scenario::quick-patch` |
 | `razoul-palace-guard` | `scenario::razoul-palace-guard` |
+| `repair` | `scenario::repair` |
 | `robin-hood-beloved-outlaw` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `robin-hood-champion-of-sherwood` | `set_three_behavior::robin_hood_champion_of_sherwood_gains_lore_after_a_banishing_challenge` |
 | `robin-hood-daydreamer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
@@ -132,6 +136,7 @@ Last updated: 2026-12-28.
 | Card |
 | --- |
 | `magic-broom-the-big-sweeper` |
+| `rise-of-the-titans` |
 
 ## Still needed
 
@@ -142,10 +147,8 @@ Last updated: 2026-12-28.
 | `alice-tea-alchemist` | _not yet triaged in detail_ |
 | `and-then-along-came-zeus` | _not yet triaged in detail_ |
 | `aurelian-gyrosensor` | _not yet triaged in detail_ |
-| `ba-boom` | _not yet triaged in detail_ |
 | `belles-house-maurices-workshop` | _not yet triaged in detail_ |
 | `bernard-brand-new-agent` | _not yet triaged in detail_ |
-| `bestow-a-gift` | _not yet triaged in detail_ |
 | `captain-hook-master-swordsman` | _not yet triaged in detail_ |
 | `captain-hooks-rapier` | _not yet triaged in detail_ |
 | `chernabog-evildoer` | _not yet triaged in detail_ |
@@ -203,10 +206,7 @@ Last updated: 2026-12-28.
 | `pongo-determined-father` | _not yet triaged in detail_ |
 | `pride-lands-pride-rock` | _not yet triaged in detail_ |
 | `pua-potbellied-buddy` | _not yet triaged in detail_ |
-| `quick-patch` | _not yet triaged in detail_ |
 | `rafiki-mystical-fighter` | _not yet triaged in detail_ |
-| `repair` | _not yet triaged in detail_ |
-| `rise-of-the-titans` | _not yet triaged in detail_ |
 | `rls-legacy-solar-galleon` | _not yet triaged in detail_ |
 | `robins-bow` | _not yet triaged in detail_ |
 | `rufus-orphanage-cat` | _not yet triaged in detail_ |
