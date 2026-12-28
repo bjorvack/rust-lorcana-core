@@ -21,8 +21,9 @@ recommendation.
    mapping), and `--write` waits on the remaining shift-variant and Boost
    blockers because `--write` must refuse unsupported vocabulary.
 2. `add-shift-variants` implemented Set 4's discard-cost and either-name
-   target shapes; the 2026-12-28 all-sets dry run (`probe/report.md` in the
-   all-sets-probe worktree) measures 12 remaining named-keyword Shift
+   target shapes; the 2026-12-28 all-sets dry run (`probe/report.md`, preserved on branch
+   `all-sets-probe-archive`: `git show all-sets-probe-archive:probe/report.md`)
+   measures 12 remaining named-keyword Shift
    blockers (set 7 ×2, set 13 ×10) and `add-boost-and-card-stacks` owns 32
    Boost findings (sets 10 and 11) — the last two mechanic blockers.
 3. `add-dual-ink-and-dual-named-cards`: dual ink is already read from the
