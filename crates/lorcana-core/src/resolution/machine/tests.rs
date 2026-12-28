@@ -2231,6 +2231,26 @@ mod tests {
     }
 
     #[test]
+    fn an_effect_created_inkable_modifier_fails_loudly() {
+        // Hand cards are not in-play objects a runtime modifier could
+        // attach to; the hand-scoped continuous static is the only
+        // supported inkable form (CR 4.2.2), so a generated inkable
+        // modifier is rejected instead of becoming a no-op.
+        let (mut state, object) = play_state();
+        let effect = EffectExpr::ApplyModifier {
+            target: ObjectRef::Source,
+            characteristic: ModifierCharacteristic::Inkable,
+            amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
+            operation: ModifierOperation::Set,
+            duration: Duration::ThisTurn,
+
+            unless: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
     fn continuous_modifiers_reread_their_amount_from_state() {
         let (mut state, object) = play_state();
         let count_in_play = || {

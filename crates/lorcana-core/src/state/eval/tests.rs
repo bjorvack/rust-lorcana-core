@@ -1240,6 +1240,193 @@ mod duration_tests {
             "the true condition applies the modifier"
         );
     }
+
+    /// A non-inkable hand card: the shape an any-ink grant must cover.
+    fn hand_blocker(id: &str) -> CardDefinition {
+        let mut def = definition(id, 2, 2);
+        def.inkable = false;
+        def
+    }
+
+    /// `source` in play for player 1, with one instance of every listed
+    /// blocker dealt to each player's hand.
+    fn hand_inkable_state(
+        source: &CardDefinition,
+        p1_blockers: &[&CardDefinition],
+        p2_blockers: &[&CardDefinition],
+    ) -> (GameState, Vec<CardInstanceId>, Vec<CardInstanceId>, ObjectInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        state.add_definition(source.clone());
+        for blocker in p1_blockers.iter().chain(p2_blockers) {
+            state.add_definition((*blocker).clone());
+        }
+        let deal = |state: &mut GameState, blockers: &[&CardDefinition], owner: PlayerId| {
+            blockers
+                .iter()
+                .map(|blocker| {
+                    let card = state.create_instance(blocker.id.clone(), owner).expect("create");
+                    state
+                        .place_card(card, Zone::Hand, owner, Visibility::FaceDown, None)
+                        .expect("deal");
+                    card
+                })
+                .collect::<Vec<_>>()
+        };
+        let mine = deal(&mut state, p1_blockers, PlayerId::new(1));
+        let theirs = deal(&mut state, p2_blockers, PlayerId::new(2));
+        let source_card =
+            state.create_instance(source.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                source_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let object = state.object_for_instance(source_card).expect("object");
+        (state, mine, theirs, object)
+    }
+
+    #[test]
+    fn hand_inkable_static_covers_only_the_scoped_player_s_hand() {
+        use crate::expression::ability::{StaticAbility, StaticModifier};
+
+        let source = {
+            let mut def = definition("test-hand-inkable", 2, 2);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::HandInkable { player: PlayerRef::You },
+            }))];
+            def
+        };
+        let blocker = hand_blocker("test-hand-blocker");
+        let (state, mine, theirs, _) = hand_inkable_state(&source, &[&blocker], &[&blocker]);
+
+        assert!(state.hand_card_counts_as_inkable(mine[0], PlayerId::new(1)).expect("read"));
+        assert!(
+            !state.hand_card_counts_as_inkable(theirs[0], PlayerId::new(2)).expect("read"),
+            "\"your hand\" is the source controller's hand, not every player's"
+        );
+    }
+
+    #[test]
+    fn hand_inkable_characteristic_static_covers_only_hand_cards_the_query_matches() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        use crate::expression::effects::{ModifierCharacteristic, ModifierOperation};
+        use crate::expression::values::{NameFilter, NameMatchMode};
+
+        let mut query = CardQuery::new(Zone::Hand, PlayerRef::You, KindFilter::Any);
+        query.name = Some(NameFilter {
+            name: "Matching Blocker".to_owned(),
+            mode: NameMatchMode::PrintedName,
+        });
+        let source = {
+            let mut def = definition("test-inkable-characteristic", 2, 2);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Query(Box::new(query)),
+                    characteristic: ModifierCharacteristic::Inkable,
+                    operation: ModifierOperation::Set,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                },
+            }))];
+            def
+        };
+        let mut matching = hand_blocker("test-matching-blocker");
+        matching.name.name = "Matching Blocker".to_owned();
+        let mut other = hand_blocker("test-other-blocker");
+        other.name.name = "Other Blocker".to_owned();
+        let (state, mine, _, _) = hand_inkable_state(&source, &[&matching, &other], &[]);
+
+        assert!(
+            state.hand_card_counts_as_inkable(mine[0], PlayerId::new(1)).expect("read"),
+            "the matched hand card counts as inkable"
+        );
+        assert!(
+            !state.hand_card_counts_as_inkable(mine[1], PlayerId::new(1)).expect("read"),
+            "the hand card outside the query does not"
+        );
+    }
+
+    #[test]
+    fn a_hand_inkable_characteristic_static_with_a_non_hand_zone_fails_loudly() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        use crate::expression::effects::{ModifierCharacteristic, ModifierOperation};
+
+        // Semantic validation rejects this shape at encode time; the read
+        // still fails loudly instead of silently not applying if one ever
+        // reaches the engine.
+        let source = {
+            let mut def = definition("test-inkable-play-zone", 2, 2);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Query(Box::new(CardQuery::new(
+                        Zone::Play,
+                        PlayerRef::You,
+                        KindFilter::Any,
+                    ))),
+                    characteristic: ModifierCharacteristic::Inkable,
+                    operation: ModifierOperation::Set,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                },
+            }))];
+            def
+        };
+        let blocker = hand_blocker("test-hand-blocker");
+        let (state, mine, _, _) = hand_inkable_state(&source, &[&blocker], &[]);
+        assert!(matches!(
+            state.hand_card_counts_as_inkable(mine[0], PlayerId::new(1)),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
+
+    #[test]
+    fn a_hand_inkable_characteristic_static_with_a_non_query_target_fails_loudly() {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        use crate::expression::effects::{ModifierCharacteristic, ModifierOperation};
+
+        let source = {
+            let mut def = definition("test-inkable-source-target", 2, 2);
+            def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+                id: None,
+                name: None,
+                text: None,
+                condition: None,
+                duration: Duration::IndefiniteWhileSourceInPlay,
+                modifier: StaticModifier::Characteristic {
+                    target: StaticTarget::Source,
+                    characteristic: ModifierCharacteristic::Inkable,
+                    operation: ModifierOperation::Set,
+                    amount: Box::new(ValueExpr::Fixed(1)),
+                },
+            }))];
+            def
+        };
+        let blocker = hand_blocker("test-hand-blocker");
+        let (state, mine, _, _) = hand_inkable_state(&source, &[&blocker], &[]);
+        assert!(matches!(
+            state.hand_card_counts_as_inkable(mine[0], PlayerId::new(1)),
+            Err(GameStateError::UnsupportedValue(_))
+        ));
+    }
 }
 
 #[cfg(test)]

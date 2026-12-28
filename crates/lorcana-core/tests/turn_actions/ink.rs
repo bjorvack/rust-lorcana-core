@@ -112,6 +112,144 @@ fn a_hand_inkable_characteristic_static_inks_while_held_and_stops_when_the_sourc
     assert_eq!(*machine.state(), after, "a rejected ink commits nothing");
 }
 
+#[test]
+fn a_hand_inkable_static_stops_inking_when_its_source_leaves_play() {
+    // The dedicated whole-hand grant expires with its source exactly like
+    // the characteristic shape: after the source leaves play the same
+    // mismatched-ink hand card is rejected again.
+    let (p1, _p2) = player_ids();
+    let source = hand_inkable_character("hand-inkable-leaves");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let mut dealt = deal_to_hand(&mut machine, p1, &f.tale.id, 2);
+    let first = dealt.remove(0);
+    let second = dealt.remove(0);
+
+    let (_, source_object) = arrange_in_play(&mut machine, p1, &source);
+    machine.submit(TurnCommand::Ink { card: first }).expect("ink under the dedicated grant");
+
+    machine
+        .state_mut()
+        .move_object(source_object, Zone::Discard, p1, Visibility::FaceUp)
+        .expect("source leaves play");
+    let after = machine.state().clone();
+    let stopped = rejection(machine.submit(TurnCommand::Ink { card: second }));
+    assert!(
+        matches!(stopped.kind, RejectionKind::NotInkable),
+        "the dedicated grant must end with its source, got {:?}",
+        stopped.kind
+    );
+    assert_eq!(*machine.state(), after, "a rejected ink commits nothing");
+}
+
+#[test]
+fn an_opponent_s_hand_inkable_static_does_not_cover_your_hand() {
+    // "All cards in YOUR hand count as having ◉": the grant reads the
+    // source's controller, so a source on the opponent's board never
+    // covers the active player's own hand.
+    let (p1, p2) = player_ids();
+    let source = hand_inkable_character("hand-inkable-opponent");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let not_inkable = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+
+    arrange_in_play(&mut machine, p2, &source);
+    let rejected = rejection(machine.submit(TurnCommand::Ink { card: not_inkable }));
+    assert!(
+        matches!(rejected.kind, RejectionKind::NotInkable),
+        "an opponent-controlled grant must not cover the active player's hand, got {:?}",
+        rejected.kind
+    );
+}
+
+// ----------------------------------------------------------------------
+// Ink obligations and the payment planner
+// ----------------------------------------------------------------------
+
+#[test]
+fn an_ink_obligation_is_paid_from_the_inkwell_while_a_hand_inkable_static_holds() {
+    // Ink-cost planning has no hand-inkability read: an ink obligation is
+    // paid by exerting ready inkwell cards, which are inkable by
+    // construction (docs/costs-and-payments.md). The plan must exert the
+    // inkwell ink and never draft a hand card — inkable or not.
+    let (p1, _p2) = player_ids();
+    let source = hand_inkable_character("hand-inkable-payment");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+    let ink_card = machine
+        .state()
+        .ready_ink_cards(p1)
+        .expect("ready ink")
+        .next()
+        .expect("the inkwell holds ready ink");
+    arrange_in_play(&mut machine, p1, &source);
+    let not_inkable = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+    let cheap_card = deal_to_hand(&mut machine, p1, &f.quester.id, 1).remove(0);
+
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: cheap_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("the ink obligation is paid from the inkwell");
+
+    let payment = machine.state().payments.history.last().expect("payment record");
+    assert_eq!(
+        payment.paid_ink_cards,
+        vec![ink_card],
+        "the plan exerted the inkwell ink, never a hand card"
+    );
+    assert!(
+        machine.state().resources.exerted_ink.contains(&ink_card),
+        "the exerted inkwell ink is recorded"
+    );
+    let instance = machine.state().instances.get(&not_inkable).expect("instance");
+    assert_eq!(
+        instance.location.map(|location| location.zone),
+        Some(Zone::Hand),
+        "the non-inkable hand card stayed in hand"
+    );
+}
+
+#[test]
+fn an_ink_obligation_ignores_hand_cards_even_under_a_hand_inkable_static() {
+    // Hand cards under an any-ink modifier are not payment candidates:
+    // ink obligations are planned from ready inkwell cards only, so with
+    // an empty inkwell the play is unpayable however many hand cards
+    // "count as inkable".
+    let (p1, _p2) = player_ids();
+    let source = hand_inkable_character("hand-inkable-unpayable");
+    let (mut machine, f) = machine();
+    machine.state_mut().add_definition(source.clone());
+    arrange_in_play(&mut machine, p1, &source);
+    let not_inkable = deal_to_hand(&mut machine, p1, &f.tale.id, 1).remove(0);
+    let cheap_card = deal_to_hand(&mut machine, p1, &f.quester.id, 1).remove(0);
+
+    let before = machine.state().clone();
+    let rejected = rejection(machine.submit(TurnCommand::PlayCard {
+        card: cheap_card,
+        option: None,
+        shift_target: None,
+        enter_exerted: false,
+    }));
+    match rejected.kind {
+        RejectionKind::UnpayableCost { .. } => {}
+        other => panic!("expected an unpayable cost, got {other:?}"),
+    }
+    assert_eq!(*machine.state(), before, "a failed payment commits nothing");
+    let instance = machine.state().instances.get(&not_inkable).expect("instance");
+    assert_eq!(
+        instance.location.map(|location| location.zone),
+        Some(Zone::Hand),
+        "the non-inkable hand card was never drafted as payment"
+    );
+}
+
 // ----------------------------------------------------------------------
 // Inkwell movement facedown and exerted (CR 7.5.6)
 // ----------------------------------------------------------------------
