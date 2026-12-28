@@ -422,6 +422,81 @@ fn play_zone_tail(rest: &str) -> Option<String> {
     Some(rest.trim_start().to_owned())
 }
 
+/// The named-pair quest condition: ", if you have characters named X and Y
+/// in play" (huey-savvy-nephew). Exactly two printed names, "and"-joined,
+/// each on the subject-name character set; the condition ends at its comma,
+/// and the returned remainder keeps that comma (the trigger boundary's
+/// shape). A counted form ("4 or more other characters"), an "or"-joined
+/// pair, a three-name list, or a kind-less form declines rather than
+/// widening the condition.
+fn named_pair_condition(rest: &str) -> Option<(ConditionExpr, String)> {
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix(',')?.trim_start();
+    let rest = strip_ci(rest, "if you have characters named ")?;
+    // The first name runs to the " and " join; the second runs to " in play".
+    let join = find_ci(rest, " and ")?;
+    let first = rest[..join].trim();
+    let tail = &rest[join + " and ".len()..];
+    let boundary = find_ci(tail, " in play")?;
+    let second = tail[..boundary].trim();
+    if !is_name_candidate(first) || !is_name_candidate(second) {
+        return None;
+    }
+    // A third "and"-joined name ("named A and B and C") is not the committed
+    // two-name pair shape: the second name running into another "and" declines
+    // rather than silently widening the condition into a three-way gate.
+    if find_ci(second, " and ").is_some() {
+        return None;
+    }
+    // The boundary must be the condition's comma; the effect follows it.
+    let after = tail[boundary + " in play".len()..].trim_start();
+    if !after.starts_with(',') {
+        return None;
+    }
+    Some((
+        ConditionExpr::All(vec![
+            ConditionExpr::Predicate(Predicate::CardExists(Box::new(named_character_query(first)))),
+            ConditionExpr::Predicate(Predicate::CardExists(Box::new(named_character_query(
+                second,
+            )))),
+        ]),
+        after.to_owned(),
+    ))
+}
+
+/// Whether a printed name candidate is non-empty and on the subject-name
+/// character set: letters, spaces, apostrophes (straight or curly), and
+/// hyphens — the same rule the static named conditions carry.
+fn is_name_candidate(candidate: &str) -> bool {
+    !candidate.is_empty()
+        && candidate.chars().all(|ch: char| {
+            ch.is_alphanumeric() || ch == ' ' || ch == '\'' || ch == '\u{2019}' || ch == '-'
+        })
+}
+
+/// The play-zone character-existence query a printed name narrows (the
+/// committed huey-savvy-nephew condition shape).
+fn named_character_query(name: &str) -> CardQuery {
+    CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Character,
+        not_card_type: None,
+        classifications: None,
+        name: Some(NameFilter { name: name.to_owned(), mode: NameMatchMode::PrintedName }),
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location: None,
+    }
+}
+
 /// The subject a static's text opens with, and the text after it.
 fn static_subject(body: &str) -> Option<(Subject, String)> {
     // Named-character subjects first: "your characters named Jetsam" would
@@ -952,6 +1027,20 @@ fn one_trigger_prefix(
         ));
     }
     if let Some(rest) = strip_prefix_word(text, "whenever this character quests") {
+        // The named-pair condition (huey-savvy-nephew): ", if you have
+        // characters named X and Y in play" gates the quest trigger on two
+        // existence predicates, evaluated when the effect resolves.
+        if let Some((condition, rest)) = named_pair_condition(rest) {
+            return Some((
+                vec![TriggerExpr::CharacterQuested {
+                    card: Some(Box::new(ReferenceExpr::Source)),
+                    player: None,
+                }],
+                Some(condition),
+                ConditionTiming::Intervening,
+                rest,
+            ));
+        }
         return Some((
             vec![TriggerExpr::CharacterQuested {
                 card: Some(Box::new(ReferenceExpr::Source)),
@@ -1262,6 +1351,13 @@ fn parse_trigger(text: &str) -> Option<ParsedTrigger> {
         rest.clone_from(&after.trim_start().to_owned());
         if let Some(prefix_condition) = prefix_condition {
             condition = Some(prefix_condition);
+            // A prefix condition's timing travels with it: the named-pair
+            // quest condition is evaluated when the effect resolves
+            // (Intervening), the committed huey-savvy-nephew shape. The
+            // turn-scoped arm below owns the timing for its own condition.
+            if prefix_timing == ConditionTiming::Intervening {
+                condition_timing = ConditionTiming::Intervening;
+            }
         }
         if turn_scoped {
             condition = Some(ConditionExpr::Predicate(Predicate::ControllerIsActive));
@@ -2339,5 +2435,188 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    // ------------------------------------------------------------------
+    // On-play/quest families: each precedent's committed hand encoding is
+    // re-derived from its printed text by the exact templates and must equal
+    // the committed ability byte-for-byte. These name the precedents the
+    // generic oracle in `crate::draft_apply` also checks, pinning the
+    // wording-to-encoding contract per shape.
+    // ------------------------------------------------------------------
+
+    fn real_cards_dir() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cards")
+    }
+
+    /// The printed name a committed ability carries, for matching a precedent.
+    fn committed_ability_name(ability: &AbilityExpr) -> Option<&str> {
+        match ability {
+            AbilityExpr::Triggered(triggered) => triggered.name.as_deref(),
+            AbilityExpr::Static(static_ability) => static_ability.name.as_deref(),
+            AbilityExpr::Activated(activated) => activated.name.as_deref(),
+            AbilityExpr::Replacement(replacement) => replacement.name.as_deref(),
+            AbilityExpr::Unencoded { name, .. } => Some(name),
+        }
+    }
+
+    /// The printed text a committed ability carries, for re-derivation.
+    fn committed_ability_text(ability: &AbilityExpr) -> Option<&str> {
+        match ability {
+            AbilityExpr::Triggered(triggered) => triggered.text.as_deref(),
+            AbilityExpr::Static(static_ability) => static_ability.text.as_deref(),
+            AbilityExpr::Activated(activated) => activated.text.as_deref(),
+            AbilityExpr::Replacement(replacement) => replacement.text.as_deref(),
+            AbilityExpr::Unencoded { text, .. } => Some(text),
+        }
+    }
+
+    /// The unencoded kind a committed ability maps back to.
+    fn committed_ability_kind(ability: &AbilityExpr) -> UnencodedAbilityKind {
+        match ability {
+            AbilityExpr::Triggered(_) => UnencodedAbilityKind::Triggered,
+            AbilityExpr::Static(_) => UnencodedAbilityKind::Static,
+            AbilityExpr::Activated(_) => UnencodedAbilityKind::Activated,
+            _ => UnencodedAbilityKind::Replacement,
+        }
+    }
+
+    /// Re-derive the committed ability `ability_name` of card `card_id` from
+    /// its printed text: the templates must claim the wording (never skip it,
+    /// as the oracle would) and the produced encoding must equal the
+    /// committed one byte-for-byte.
+    fn rederive_committed(card_id: &str, ability_name: &str) {
+        let (registry, _) = crate::load_catalog(&real_cards_dir()).expect("catalog loads");
+        let definition = registry
+            .definitions()
+            .find(|definition| definition.id.to_string() == card_id)
+            .unwrap_or_else(|| panic!("card {card_id} is not in the catalog"));
+        let committed = definition
+            .abilities
+            .iter()
+            .find(|ability| committed_ability_name(ability) == Some(ability_name))
+            .unwrap_or_else(|| panic!("{card_id} carries no ability named {ability_name}"));
+        let text = committed_ability_text(committed).expect("the committed ability has text");
+        let produced = exact_ability(ability_name, committed_ability_kind(committed), text)
+            .unwrap_or_else(|| {
+                panic!("{card_id}/{ability_name}: the templates declined the committed wording")
+            });
+        assert_eq!(
+            &produced, committed,
+            "{card_id}/{ability_name}: the re-derived encoding differs from the committed one"
+        );
+    }
+
+    #[test]
+    fn chernabogs_followers_rederives_its_committed_paythen_encoding() {
+        // Precedent: chernabogs-followers-creatures-of-evil (RESTLESS SOULS),
+        // the corpus's only committed PayThen. "Whenever this character
+        // quests, you may banish them to draw a card." re-derives
+        // Optional(PayThen { BanishSource, Draw(You, 1) }).
+        rederive_committed("chernabogs-followers-creatures-of-evil", "RESTLESS SOULS");
+    }
+
+    #[test]
+    fn genie_rederives_its_committed_shuffle_then_draw_encoding() {
+        // Precedent: genie-supportive-friend (THREE WISHES). "Whenever this
+        // character quests, you may shuffle this card into your deck to draw
+        // 3 cards." re-derives Optional(Sequence([MoveReferencedCards(Source
+        // to the deck's top), Shuffle(Deck, You), Draw(You, 3)])).
+        rederive_committed("genie-supportive-friend", "THREE WISHES");
+    }
+
+    #[test]
+    fn huey_rederives_its_committed_named_pair_encoding() {
+        // Precedent: huey-savvy-nephew (THREE NEPHEWS). "Whenever this
+        // character quests, if you have characters named Dewey and Louie in
+        // play, you may draw 3 cards." re-derives the two CardExists
+        // predicates under Intervening timing and Optional(Draw(You, 3)).
+        rederive_committed("huey-savvy-nephew", "THREE NEPHEWS");
+    }
+
+    #[test]
+    fn lucky_rederives_its_committed_reveal_and_take_encoding() {
+        // Precedent: lucky-the-15th-puppy (GOOD AS NEW, an Activated
+        // ability). "{E} — Reveal the top 3 cards of your deck. You may put
+        // each character card with cost 2 or less into your hand. Put the
+        // rest on the bottom of your deck in any order." re-derives the
+        // four-step Sequence: Reveal bound "revealed", the cost-narrowed
+        // AnyNumber Select bound "taken", taken-to-hand, rest-to-bottom.
+        rederive_committed("lucky-the-15th-puppy", "GOOD AS NEW");
+    }
+
+    #[test]
+    fn magica_rederives_its_committed_cost_lore_encoding() {
+        // Precedent: magica-de-spell-the-midas-touch (ALL MINE). "Whenever
+        // this character quests, gain lore equal to the cost of one of your
+        // items in play." re-derives Sequence([Select bound "item", If(
+        // CardExists(item), GainLore(PrintedCost(Binding("item"))))]).
+        rederive_committed("magica-de-spell-the-midas-touch", "ALL MINE");
+    }
+
+    #[test]
+    fn banish_this_character_to_draw_refuses_without_a_precedent() {
+        // Refusal: magic-broom-illuminary-keeper's "you may banish this
+        // character to draw a card" names a different source than the only
+        // committed pay-then precedent ("banish them", chernabogs-followers).
+        // The pattern declines the unprecedented "this character" spelling
+        // rather than guessing its source reference.
+        assert!(exact_effect("you may banish this character to draw a card.").is_none());
+    }
+
+    #[test]
+    fn a_draw_less_shuffle_refuses() {
+        // Refusal: pua-potbellied-buddy's "you may shuffle this card into
+        // your deck." states no draw payoff. The shuffle-then-draw family is
+        // committed only as genie's "... to draw 3 cards", so the draw-less
+        // shuffle declines.
+        assert!(exact_effect("you may shuffle this card into your deck.").is_none());
+    }
+
+    #[test]
+    fn a_non_pair_named_quest_condition_refuses() {
+        // Refusal: the named-pair quest condition (huey-savvy-nephew) carries
+        // exactly two "and"-joined printed names. A three-name list and an
+        // "or"-joined pair both decline rather than widening the gate; the
+        // condition text then strands in the effect and the "if " guard
+        // refuses the whole ability.
+        assert!(triggered_text(
+            "THREE NEPHEWS",
+            "Whenever this character quests, if you have characters named Dewey, Louie and Huey in play, you may draw 3 cards.",
+        )
+        .is_none());
+        assert!(triggered_text(
+            "THREE NEPHEWS",
+            "Whenever this character quests, if you have characters named Dewey or Louie in play, you may draw 3 cards.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_reveal_take_outside_the_committed_shape_refuses() {
+        // Refusal: lucky-the-15th-puppy's take clause carries its printed
+        // cost filter ("with cost 2 or less"). A cost-less "put each <kind>
+        // card" and the "from among them" reordering both decline — the
+        // committed shape is the only one the family synthesizes.
+        assert!(exact_effect(
+            "Reveal the top 3 cards of your deck. You may put each character card into your hand. Put the rest on the bottom of your deck in any order."
+        )
+        .is_none());
+        assert!(exact_effect(
+            "Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less from among them into your hand. Put the rest on the bottom of your deck in any order."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn cost_lore_outside_items_refuses() {
+        // Refusal: magica-de-spell-the-midas-touch's cost-lore gain reads one
+        // of your *items*. Another kind has no committed precedent for the
+        // PrintedCost-as-lore shape, so it declines.
+        assert!(triggered_text(
+            "ALL MINE",
+            "Whenever this character quests, gain lore equal to the cost of one of your characters in play.",
+        )
+        .is_none());
     }
 }

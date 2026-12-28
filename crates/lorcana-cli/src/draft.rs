@@ -14,11 +14,12 @@ use std::path::Path;
 use lorcana_cards::format::to_canonical_ron;
 use lorcana_core::expression::{
     AbilityExpr, AmountSpec, BindingId, CardQuery, CardSelection, Characteristic, Chooser,
-    ComparisonOp, CountSource, DestinationOwner, Distinctness, Duration, EffectExpr, GroupFilter,
-    Keyword, KeywordKind, KindFilter, ModifierCharacteristic, ModifierOperation, ObjectRef,
-    ObjectTarget, PerPlayerScope, Placement, PlayerRef, PrintedCostFilter, Quantity, ReferenceExpr,
-    RevealSource, SelectionVisibility, StatFilter, StateFilter, StaticAbility, StaticModifier,
-    StaticTarget, UnencodedAbilityKind, ValueExpr, ValueTiming, Zone,
+    ComparisonOp, ConditionExpr, CostExpr, CountSource, DestinationOwner, Distinctness, Duration,
+    EffectExpr, GroupFilter, Keyword, KeywordKind, KindFilter, ModifierCharacteristic,
+    ModifierOperation, ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayerRef, Predicate,
+    PrintedCostFilter, Quantity, ReferenceExpr, RevealSource, SelectionVisibility, ShuffleScope,
+    StatFilter, StateFilter, StaticAbility, StaticModifier, StaticTarget, UnencodedAbilityKind,
+    ValueExpr, ValueTiming, Zone,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, Classification};
 
@@ -34,6 +35,20 @@ pub(crate) const LOOKED: &str = "looked";
 /// The binding the look-at family's hand selection establishes, the name
 /// the corpus's look-at encodings carry for the card taken into hand.
 const TAKEN: &str = "taken";
+
+/// The binding the reveal-and-take family's reveal step establishes, the
+/// name the corpus's reveal encodings carry for the revealed group
+/// (Lucky – The 15th Puppy). The canonicalizer renames `Select` binds
+/// positionally but not the group references inside `Reveal`/`MoveCards`
+/// queries, so the family must carry the committed spelling exactly.
+const REVEALED: &str = "revealed";
+
+/// The binding the cost-lore selection establishes, the name the corpus's
+/// Magica encoding carries for the selected item whose printed cost the
+/// lore gain reads. Like the reveal family's names, the `If`/`GainLore`
+/// carriers are not positionally renamed, so the committed spelling is
+/// load-bearing.
+const ITEM: &str = "item";
 
 /// One placeholder's drafting verdict: where the clause lives, the printed
 /// text, and the typed suggestion when a pattern matched.
@@ -199,6 +214,12 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
     // selection, the committed corpus's shape), not an Optional wrapper, so
     // the loop's mixed optional/mandatory rule does not describe it.
     if let Some(steps) = look_at_family(text) {
+        return Some(steps);
+    }
+    // The reveal-and-take family composes the same way: its "You may put
+    // each ..." clause states an AnyNumber selection over the revealed
+    // group (the committed Lucky shape), not an Optional wrapper.
+    if let Some(steps) = reveal_take_family(text) {
         return Some(steps);
     }
     let mut steps = Vec::new();
@@ -482,12 +503,21 @@ fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
             bind: None,
         }]);
     }
+    if let Some(steps) = cost_lore_pattern(clause) {
+        return Some(steps);
+    }
     if let Some(count) = draw_pattern(clause) {
         return Some(vec![EffectExpr::Draw {
             player: PlayerRef::You,
             count: Box::new(ValueExpr::Fixed(count)),
             bind: None,
         }]);
+    }
+    if let Some(effect) = banish_then_draw_pattern(clause) {
+        return Some(vec![effect]);
+    }
+    if let Some(steps) = shuffle_then_draw_pattern(clause) {
+        return Some(steps);
     }
     if let Some(amount) = lose_lore_pattern(clause) {
         return Some(vec![EffectExpr::ForEachPlayer {
@@ -1504,6 +1534,118 @@ fn card_count(text: &str) -> Option<u32> {
     Some(count)
 }
 
+/// The pay-then-draw pattern: `you may banish them to draw a card(s)`, the
+/// corpus's Chernabog's Followers shape — the source banished as the cost,
+/// the draw the payoff. The "you may" is required (the committed spelling),
+/// and "them" is the only pronoun with a committed instance: the Magic
+/// Broom "banish this character to draw" wording stays a placeholder until
+/// its own encoding is committed.
+fn banish_then_draw_pattern(clause: &str) -> Option<EffectExpr> {
+    if !starts_with_you_may(clause) {
+        return None;
+    }
+    let after = strip_ci(clause.trim_start(), "you may banish them to draw ")?;
+    let count = card_count(after)?;
+    Some(EffectExpr::PayThen {
+        cost: Box::new(CostExpr::BanishSource),
+        effect: Box::new(EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::Fixed(i32::try_from(count).ok()?)),
+            bind: None,
+        }),
+        bind_payment: None,
+    })
+}
+
+/// The shuffle-then-draw pattern: `you may shuffle this card into your deck
+/// to draw N cards`, the corpus's Genie shape — the source moves to the
+/// deck's top, the deck shuffles, then the draw resolves. The source
+/// reference is `Source` (the committed spelling; the canonicalizer does not
+/// unify `MoveReferencedCards` references, so it is load-bearing).
+fn shuffle_then_draw_pattern(clause: &str) -> Option<Vec<EffectExpr>> {
+    if !starts_with_you_may(clause) {
+        return None;
+    }
+    let after = strip_ci(clause.trim_start(), "you may shuffle this card into your deck to draw ")?;
+    let count = card_count(after)?;
+    Some(vec![
+        EffectExpr::MoveReferencedCards {
+            reference: ReferenceExpr::Source,
+            expected_zone: None,
+            destination: Zone::Deck,
+            placement: Placement::Top,
+            destination_owner: DestinationOwner::EffectController,
+            reveal: false,
+            enter_exerted: false,
+            bind: None,
+        },
+        EffectExpr::Shuffle { zone: Zone::Deck, owner: ShuffleScope::Player(PlayerRef::You) },
+        EffectExpr::Draw {
+            player: PlayerRef::You,
+            count: Box::new(ValueExpr::Fixed(i32::try_from(count).ok()?)),
+            bind: None,
+        },
+    ])
+}
+
+/// The cost-lore pattern: `gain lore equal to the cost of one of your items
+/// in play`, the corpus's Magica shape — select one item, then gain lore
+/// equal to its printed cost behind an existence guard (selecting from an
+/// empty zone yields nothing, so the gain is conditional). The kind is
+/// items only (the committed kind), and the binding name is the committed
+/// spelling `item`: the canonicalizer renames `Select` binds positionally
+/// but not the references inside `If`/`GainLore`, so the spelling is
+/// load-bearing.
+fn cost_lore_pattern(clause: &str) -> Option<Vec<EffectExpr>> {
+    let after = strip_ci(clause.trim_start(), "gain lore equal to the cost of one of your ")?;
+    let after = strip_word(after.trim_start(), "items")?;
+    let rest = strip_ci(after.trim_start(), "in play")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    let query = CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Item,
+        not_card_type: None,
+        classifications: None,
+        name: None,
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location: None,
+    };
+    Some(vec![
+        EffectExpr::Select {
+            selection: Box::new(CardSelection {
+                query: query.clone(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            }),
+            bind: BindingId::new(ITEM).ok()?,
+        },
+        EffectExpr::If {
+            condition: ConditionExpr::Predicate(Predicate::CardExists(Box::new(query))),
+            then_effect: Box::new(EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::PrintedCost(Box::new(ReferenceExpr::Binding(
+                    BindingId::new(ITEM).ok()?,
+                )))),
+                bind: None,
+            }),
+            else_effect: None,
+        },
+    ])
+}
+
 /// The lose-lore pattern: `each opponent loses `n` lore`, resolved once per
 /// opponent because a bare opponent reference only ever reaches the first.
 /// The wording must open the clause, so a compound clause never drops its
@@ -1638,7 +1780,7 @@ fn look_at_family(text: &str) -> Option<Vec<EffectExpr>> {
                 taken_select(quantity, kind)?,
                 taken_reveal()?,
                 taken_move(TAKEN_HAND)?,
-                rest_move(LOOKED_REST)?,
+                rest_move(LOOKED_REST, LOOKED)?,
             ])
         }
         // Develop Your Brain: one card joins the hand, the other goes to a
@@ -1649,7 +1791,7 @@ fn look_at_family(text: &str) -> Option<Vec<EffectExpr>> {
                 look_at_step(count)?,
                 taken_select(Quantity::Exactly(1), KindFilter::Any)?,
                 taken_move(TAKEN_HAND)?,
-                rest_move(destination)?,
+                rest_move(destination, LOOKED)?,
             ])
         }
         // Dig a Little Deeper: a counted few join the hand, the rest goes to
@@ -1663,7 +1805,7 @@ fn look_at_family(text: &str) -> Option<Vec<EffectExpr>> {
                 look_at_step(count)?,
                 taken_select(quantity, KindFilter::Any)?,
                 taken_move(TAKEN_HAND)?,
-                rest_move(LOOKED_REST)?,
+                rest_move(LOOKED_REST, LOOKED)?,
             ])
         }
         _ => None,
@@ -1814,7 +1956,7 @@ fn look_at_step(count: u32) -> Option<EffectExpr> {
 fn taken_select(quantity: Quantity, kind: KindFilter) -> Option<EffectExpr> {
     Some(EffectExpr::Select {
         selection: Box::new(CardSelection {
-            query: deck_group_query(kind, LOOKED, None)?,
+            query: deck_group_query(kind, LOOKED, None, None)?,
             quantity,
             chooser: Chooser::default(),
             visibility: SelectionVisibility::PrivateToChooser,
@@ -1840,7 +1982,7 @@ fn taken_move(destination: MoveDestination) -> Option<EffectExpr> {
     let (zone, placement, destination_owner, enter_exerted) = destination;
     Some(EffectExpr::MoveCards {
         selection: Box::new(CardSelection {
-            query: deck_group_query(KindFilter::Any, TAKEN, None)?,
+            query: deck_group_query(KindFilter::Any, TAKEN, None, None)?,
             quantity: Quantity::AllMatching,
             chooser: Chooser::default(),
             visibility: SelectionVisibility::default(),
@@ -1854,16 +1996,19 @@ fn taken_move(destination: MoveDestination) -> Option<EffectExpr> {
     })
 }
 
-/// The move that carries the looked-at rest — every looked card that is not
-/// taken — to a destination.
-fn rest_move(destination: MoveDestination) -> Option<EffectExpr> {
+/// The move that carries the looked-at or revealed rest — every looked or
+/// revealed card that is not taken — to a destination. `rest_group` is the
+/// group the rest is filtered from (`looked` for the look-at family,
+/// `revealed` for the reveal-and-take family).
+fn rest_move(destination: MoveDestination, rest_group: &str) -> Option<EffectExpr> {
     let (zone, placement, destination_owner, enter_exerted) = destination;
     Some(EffectExpr::MoveCards {
         selection: Box::new(CardSelection {
             query: deck_group_query(
                 KindFilter::Any,
-                LOOKED,
+                rest_group,
                 Some(GroupFilter { group: BindingId::new(TAKEN).ok()?, require_member: false }),
+                None,
             )?,
             quantity: Quantity::AllMatching,
             chooser: Chooser::default(),
@@ -1879,12 +2024,14 @@ fn rest_move(destination: MoveDestination) -> Option<EffectExpr> {
 }
 
 /// The family's deck query over a bound group: `filter_group` narrows the
-/// looked-at or taken group; `group` adds the taken group's membership test
-/// the rest move carries.
+/// looked-at or revealed group; `group` adds the taken group's membership
+/// test the rest move carries; `cost` narrows by printed cost (the
+/// reveal-and-take family's "with cost N or less" hole).
 fn deck_group_query(
     card_type: KindFilter,
     filter_group: &str,
     group: Option<GroupFilter>,
+    cost: Option<PrintedCostFilter>,
 ) -> Option<CardQuery> {
     Some(CardQuery {
         zone: Zone::Deck,
@@ -1894,7 +2041,7 @@ fn deck_group_query(
         classifications: None,
         name: None,
         inks: None,
-        cost: None,
+        cost,
         keyword: None,
         state: None,
         stack_position: None,
@@ -1903,6 +2050,87 @@ fn deck_group_query(
         filter_group: Some(BindingId::new(filter_group).ok()?),
         exclude: None,
         at_location: None,
+    })
+}
+
+/// The reveal-and-take family: the corpus's reveal-top-N shapes, composed
+/// as a whole because their middle clause states quantity optionality (an
+/// `AnyNumber` selection over the revealed group), not an `Optional` wrapper
+/// the clause loop's mixed optional/mandatory rule describes. Pinned by
+/// Lucky – The 15th Puppy (GOOD AS NEW): reveal the top N, put each `<kind>`
+/// card with cost `<n>` or less into hand, the rest to the deck's bottom. Any
+/// wording outside this shape declines, and the clause loop retries it
+/// clause by clause.
+fn reveal_take_family(text: &str) -> Option<Vec<EffectExpr>> {
+    let parts = clauses(text);
+    let clauses: Vec<&str> =
+        parts.iter().map(String::as_str).filter(|clause| !is_reminder_clause(clause)).collect();
+    if clauses.len() != 3 {
+        return None;
+    }
+    let count = reveal_head(clauses[0])?;
+    let (kind, cost) = each_cost_clause(clauses[1])?;
+    rest_clause(clauses[2])?;
+    Some(vec![
+        revealed_step(count)?,
+        each_taken_select(kind, cost)?,
+        taken_move(TAKEN_HAND)?,
+        rest_move(LOOKED_REST, REVEALED)?,
+    ])
+}
+
+/// The family's opening clause: `reveal the top <count> card(s) of your
+/// deck` at the clause's start.
+fn reveal_head(clause: &str) -> Option<u32> {
+    let after = strip_ci(clause.trim_start(), "reveal the top ")?;
+    let (count, rest) = top_count(after)?;
+    let rest = strip_word(rest.trim_start(), "of")?.trim_start();
+    let rest = strip_word(rest, "your deck")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(count)
+}
+
+/// The family's take clause: `you may put each <kind> card with cost <n> or
+/// less into your hand`. The printed "each" states an `AnyNumber` selection
+/// (the committed corpus's shape), never an `Optional` wrapper; the cost
+/// qualifier is required (the committed shape), and a cost-less
+/// `put each <kind> card` declines.
+fn each_cost_clause(clause: &str) -> Option<(KindFilter, PrintedCostFilter)> {
+    let after = strip_ci(clause.trim_start(), "you may put each ")?;
+    let (kind, rest) = reveal_kind(after.trim_start())?;
+    let (cost, rest) = cost_qualifier(rest.trim_start())?;
+    let rest = strip_word(rest.trim_start(), "into your hand")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some((kind, cost))
+}
+
+/// The family's `Reveal` step: the whole revealed group, bound `revealed`,
+/// shown publicly (Lucky – The 15th Puppy).
+fn revealed_step(count: u32) -> Option<EffectExpr> {
+    Some(EffectExpr::Reveal {
+        from: RevealSource::TopOfDeck { count, owner: PlayerRef::You },
+        visibility: SelectionVisibility::default(),
+        bind: Some(BindingId::new(REVEALED).ok()?),
+        per_player_bind: None,
+    })
+}
+
+/// The family's hand selection: the cost-narrowed kind taken out of the
+/// revealed group, public and bound `taken` (Lucky – The 15th Puppy).
+fn each_taken_select(kind: KindFilter, cost: PrintedCostFilter) -> Option<EffectExpr> {
+    Some(EffectExpr::Select {
+        selection: Box::new(CardSelection {
+            query: deck_group_query(kind, REVEALED, None, Some(cost))?,
+            quantity: Quantity::AnyNumber,
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }),
+        bind: BindingId::new(TAKEN).ok()?,
     })
 }
 
@@ -3572,9 +3800,13 @@ mod tests {
         // The floor dropped from 101 to 87 when trigger-led placeholder
         // texts stopped drafting as bare effects (the 99-puppies lossy
         // shape): the exact triggered templates now cover the fully
-        // matchable ones and the rest refuse honestly.
+        // matchable ones and the rest refuse honestly. It ratchets to the
+        // measured 89 here — the on-play/quest families land no new Set 2
+        // match (none of their five precedent wordings appear in the
+        // snapshot), so 89 pins the coverage the landed templates already
+        // reach against regression.
         assert!(
-            matched >= 87,
+            matched >= 89,
             "set-2 draft coverage regressed: {matched}/{total} placeholder texts matched"
         );
         println!("set-2 draft coverage: {matched}/{total} placeholder texts matched");

@@ -167,6 +167,27 @@ tests name them). The covered families as of `extend-draft-templates-statics`:
 - A subjectless payment reduction ("you pay 1 {I} less to play this
   character") and a trailing counted amount ("gets +1 {L} for each item you
   have in play").
+- On-play and on-quest trigger families (extend-draft-templates-on-play-and-quest):
+  - "Whenever this character quests, you may banish them to draw a card" (chernabogs-followers-creatures-of-evil)
+  - "Whenever this character quests, you may shuffle this card into your deck to draw 3 cards" (genie-supportive-friend)
+  - "Whenever this character quests, if you have characters named X and Y in play, you may draw 3 cards" (huey-savvy-nephew)
+  - "{E} — Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order" (lucky-the-15th-puppy GOOD AS NEW — the activated reveal-and-take family, composed as a whole like the look-at family)
+  - "Whenever this character quests, gain lore equal to the cost of one of your items in play" (magica-de-spell-the-midas-touch)
+
+The on-play/quest families' near-miss wordings refuse loudly with named
+regression tests: magic-broom's "you may banish this character to draw"
+(the only committed pay-then precedent is the source "banish them"),
+pua's draw-less "shuffle this card into your deck" (the committed shape
+carries a draw payoff), a three-name or "or"-joined named quest condition
+(the committed pair is exactly two "and"-joined names), a cost-less or
+"from among them" reveal-and-take (the committed clause carries its
+printed cost filter), and a cost-lore gain reading a kind other than
+items.
+
+audrey-ramirez-the-engineer's "ready one of your items" is deferred out of
+this batch rather than landed: the descriptor vocabulary carries "chosen"
+and "each", not the "one of your" single selection the shape needs, so the
+wording refuses and stays an `Unencoded` placeholder.
 
 Two spellings of one filter also compare equal in the oracle: the corpus
 encodes "your characters named X" name filters both as `PrintedName` and as
