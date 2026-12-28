@@ -1060,7 +1060,10 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
                 "zone" => self.0.zone = Some(map.next_value()?),
                 "owner" => self.0.owner = Some(map.next_value()?),
                 "card_type" => self.0.card_type = Some(map.next_value()?),
-                "not_card_type" => self.0.not_card_type = Some(map.next_value()?),
+                // The serializer writes the field as `Option<&KindFilter>`,
+                // so the canonical form is the `Some(..)` wrapper, not a
+                // bare `KindFilter`.
+                "not_card_type" => self.0.not_card_type = map.next_value()?,
                 "classifications" => self.0.classifications = map.next_value()?,
                 "name" => self.0.name = map.next_value()?,
                 "inks" => self.0.inks = map.next_value()?,

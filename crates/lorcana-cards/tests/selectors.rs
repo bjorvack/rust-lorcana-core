@@ -136,3 +136,15 @@ fn explicit_queries_keep_unknown_field_rejection() {
     assert_eq!(explicit.card_type, KindFilter::Character);
     assert!(ron::from_str::<CardQuery>("CardQuery(zone: Play, owner: Any, nope: 1)").is_err());
 }
+
+#[test]
+fn not_card_type_round_trips_through_the_canonical_option_form() {
+    let mut query = selector_query("OpposingCharacter").expect("expands");
+    query.not_card_type = Some(KindFilter::Item);
+    let written = ron::to_string(&query).expect("serializes");
+    // The serializer writes the field as `Option<&KindFilter>`, so the
+    // canonical form carries the `Some(..)` wrapper.
+    assert!(written.contains("Some(Item)"), "{written}");
+    let read: CardQuery = ron::from_str(&written).expect("canonical form parses back");
+    assert_eq!(read, query);
+}
