@@ -38,7 +38,8 @@ recommendation.
 ## Sets 1–4 verified queue (2026-12-27)
 
 The OpenSpec queue under `openspec/changes/` covers everything between the
-current state (Sets 1–2 complete; Set 3 76/204, Set 4 93/204) and Sets 1–4
+current state (Sets 1–2 complete; Set 3 111/204 Verified, Set 4 102/204
+Verified, as of 2026-12-28) and Sets 1–4
 fully Verified, split into ~15-minute changes. Each batch is one sitting:
 encode → scenario-verify → flip coverage → regenerate status → full gate.
 
