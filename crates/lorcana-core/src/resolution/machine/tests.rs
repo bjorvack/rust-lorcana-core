@@ -4560,6 +4560,67 @@ mod trigger_and_bag_tests {
     }
 
     #[test]
+    fn the_once_per_turn_queue_gate_skips_occurrences_after_resolution() {
+        // The queue-side gate: after the ability resolved this turn, a
+        // re-queued occurrence of the same event is skipped at queue time -
+        // the bag never holds an entry whose receipt is already spent.
+        let def = definition_with_trigger(
+            "test-queue-gate",
+            Some(condition_always(true)),
+            None,
+            UsagePolicy::OncePerTurn,
+            gain(1),
+        );
+        let (mut state, held, object) = hand_state(def);
+        play_held(&mut state, held);
+        let mut resolver = run_noop(&mut state, object);
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        resolver.submit_bag_ability(entry_id).expect("choose");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(state.lore_of(PlayerId::new(1)).expect("lore"), 1);
+
+        // A second play event commits. A fresh resolver rescans the whole
+        // log from event zero; both occurrences match ThisCardPlayed and
+        // the queue gate skips both - the receipt is spent - so the bag
+        // stays empty and nothing fails.
+        // The event's source is the played character's own object: the
+        // trigger watches its carrier's play, so a second occurrence must
+        // name the same object to match.
+        let played_object = state.object_for_instance(held).expect("played object");
+        state
+            .record_played_event(
+                Some(played_object),
+                EventCause::Command,
+                PlayerId::new(1),
+                vec![held],
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("record");
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        let queued = resolver
+            .queue_triggers_for_new_events(&mut state)
+            .expect("scan");
+        assert!(!queued, "both occurrences skip: the receipt is spent");
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), &[]);
+        assert_eq!(resolver.failures().len(), 0, "skipping is not a failure");
+
+        // The next turn the receipts are fresh: both events queue one
+        // entry each (the resolution-time gate consumes on the first).
+        state.advance_turn().expect("advance");
+        let mut resolver = Resolver::for_effect(gain(0), context_for(object));
+        let queued = resolver
+            .queue_triggers_for_new_events(&mut state)
+            .expect("scan");
+        assert!(queued, "a fresh turn queues again");
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 2);
+    }
+
+    #[test]
     fn once_per_resolution_is_spent_before_nested_work_and_later_bag_passes() {
         let def = definition_with_trigger(
             "test-once-resolution",

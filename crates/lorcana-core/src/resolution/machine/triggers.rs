@@ -278,6 +278,18 @@ impl Resolver {
             if !self.evaluate_guard(triggered.queue_condition(), &context, state)? {
                 continue;
             }
+            // Once-per-turn: if the ability's usage policy is OncePerTurn and
+            // it's already been used this turn, skip queuing this occurrence.
+            // Failed resolutions (condition failed, targets gone) do not
+            // consume the limit; the check at resolution time already handles
+            // that case, so we only short-circuit here when the guard passes.
+            if triggered.usage_policy == UsagePolicy::OncePerTurn {
+                if let Some(key) = context.usage_key {
+                    if state.usage_used_this_turn(key) {
+                        continue;
+                    }
+                }
+            }
             let entry = crate::state::BagEntry::new(
                 next_bag_entry_id(state)?,
                 crate::state::QueuedPayload::Ability(Box::new(triggered.clone())),
