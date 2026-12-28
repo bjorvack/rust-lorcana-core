@@ -1334,7 +1334,9 @@ fn strip_prefix_word_any<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
 mod tests {
     use super::*;
     use lorcana_core::expression::{
-        BindingId, Keyword, ModifierCharacteristic, ModifierOperation, ObjectRef,
+        BindingId, DestinationOwner, GroupFilter, Keyword, ModifierCharacteristic,
+        ModifierOperation, ObjectRef, ObjectTarget, Placement, Quantity, RevealSource,
+        SelectionVisibility,
     };
 
     fn triggered_text(name: &str, text: &str) -> Option<TriggeredAbility> {
@@ -1900,5 +1902,359 @@ mod tests {
     #[test]
     fn a_binding_id_stays_constructible_for_composed_selections() {
         assert!(BindingId::new("chosen").is_ok());
+    }
+
+    #[test]
+    fn the_look_at_reveal_family_composes_the_committed_shape() {
+        // Be Our Guest's committed shape, the oracle's pinned encoding:
+        // LookAt + bound taken selection + public reveal + two moves.
+        let effect = exact_effect(
+            "Look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        assert_eq!(steps.len(), 5);
+        let EffectExpr::LookAt { from, quantity, bind, .. } = &steps[0] else {
+            panic!("look expected");
+        };
+        let RevealSource::TopOfDeck { count, owner } = from else {
+            panic!("top-of-deck look expected");
+        };
+        assert_eq!(*count, 4);
+        assert_eq!(*owner, PlayerRef::You);
+        assert_eq!(*quantity, Quantity::AllMatching);
+        assert_eq!(bind.as_str(), "looked");
+        let EffectExpr::Select { selection, bind } = &steps[1] else {
+            panic!("select expected");
+        };
+        assert_eq!(selection.query.zone, Zone::Deck);
+        assert_eq!(selection.query.owner, PlayerRef::You);
+        assert_eq!(selection.query.card_type, KindFilter::Character);
+        assert_eq!(selection.query.filter_group.as_ref().map(BindingId::as_str), Some("looked"));
+        assert_eq!(selection.quantity, Quantity::UpTo(1));
+        assert_eq!(selection.visibility, SelectionVisibility::PrivateToChooser);
+        assert_eq!(bind.as_str(), "taken");
+        let EffectExpr::Reveal { from, visibility, .. } = &steps[2] else {
+            panic!("reveal expected");
+        };
+        assert_eq!(*from, RevealSource::Group(BindingId::new("taken").expect("binding")));
+        assert_eq!(*visibility, SelectionVisibility::Public);
+        let EffectExpr::MoveCards {
+            selection,
+            destination,
+            placement,
+            destination_owner,
+            enter_exerted,
+            ..
+        } = &steps[3]
+        else {
+            panic!("hand move expected");
+        };
+        assert_eq!(selection.query.filter_group.as_ref().map(BindingId::as_str), Some("taken"));
+        assert_eq!(*destination, Zone::Hand);
+        assert_eq!(*placement, Placement::Top);
+        assert_eq!(*destination_owner, DestinationOwner::EffectController);
+        assert!(!*enter_exerted);
+        let EffectExpr::MoveCards { selection, destination, placement, .. } = &steps[4] else {
+            panic!("rest move expected");
+        };
+        assert_eq!(
+            selection.query.group,
+            Some(GroupFilter {
+                group: BindingId::new("taken").expect("binding"),
+                require_member: false
+            })
+        );
+        assert_eq!(selection.query.filter_group.as_ref().map(BindingId::as_str), Some("looked"));
+        assert_eq!(*destination, Zone::Deck);
+        assert_eq!(*placement, Placement::Bottom);
+    }
+
+    #[test]
+    fn the_look_at_reveal_family_takes_a_counted_reveal() {
+        // Look at This Family's pending wording: "up to 2 character cards"
+        // and "them" state an UpTo(2) selection over the looked group.
+        let effect = exact_effect(
+            "Look at the top 5 cards of your deck. You may reveal up to 2 character cards and put them into your hand. Put the rest on the bottom of your deck in any order.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        let EffectExpr::Select { selection, .. } = &steps[1] else {
+            panic!("select expected");
+        };
+        assert_eq!(selection.quantity, Quantity::UpTo(2));
+        assert_eq!(selection.query.card_type, KindFilter::Character);
+    }
+
+    #[test]
+    fn the_look_at_reveal_family_composes_under_a_play_trigger() {
+        // Scuttle's pending triggered wording carries the item kind, the
+        // shape's committed character/song kinds' attested extension.
+        let ability = triggered_text(
+            "EXPERT ON HUMANS",
+            "When you play this character, look at the top 4 cards of your deck. You may reveal an item card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = &ability.effect else {
+            panic!("sequence expected");
+        };
+        let EffectExpr::Select { selection, .. } = &steps[1] else {
+            panic!("select expected");
+        };
+        assert_eq!(selection.query.card_type, KindFilter::Item);
+        assert_eq!(selection.quantity, Quantity::UpTo(1));
+    }
+
+    #[test]
+    fn the_look_at_split_family_composes_develop_your_brain() {
+        // Develop Your Brain's committed shape: one card to the hand, the
+        // other to the deck's bottom, no reveal step.
+        let effect = exact_effect(
+            "Look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of the deck.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        assert_eq!(steps.len(), 4);
+        let EffectExpr::Select { selection, .. } = &steps[1] else {
+            panic!("select expected");
+        };
+        assert_eq!(selection.quantity, Quantity::Exactly(1));
+        assert_eq!(selection.query.card_type, KindFilter::Any);
+        let EffectExpr::MoveCards { destination, placement, destination_owner, .. } = &steps[3]
+        else {
+            panic!("rest move expected");
+        };
+        assert_eq!(*destination, Zone::Deck);
+        assert_eq!(*placement, Placement::Bottom);
+        assert_eq!(*destination_owner, DestinationOwner::EffectController);
+    }
+
+    #[test]
+    fn the_look_at_split_family_sends_the_other_to_the_inkwell() {
+        // How Far I'll Go's pending wording: the inkwell destination the
+        // corpus spells Inkwell + Top + enter-exerted with the moved card's
+        // owner as destination (One Jump Ahead).
+        let effect = exact_effect(
+            "Look at the top 2 cards of your deck. Put one into your hand and the other into your inkwell facedown and exerted.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        let EffectExpr::MoveCards {
+            destination, placement, destination_owner, enter_exerted, ..
+        } = &steps[3]
+        else {
+            panic!("rest move expected");
+        };
+        assert_eq!(*destination, Zone::Inkwell);
+        assert_eq!(*placement, Placement::Top);
+        assert_eq!(*destination_owner, DestinationOwner::CardOwner);
+        assert!(*enter_exerted);
+    }
+
+    #[test]
+    fn the_look_at_put_family_composes_the_counted_hand() {
+        // Dig a Little Deeper's pending wording: a counted put plus the
+        // committed rest clause, every fragment attested.
+        let effect = exact_effect(
+            "Look at the top 7 cards of your deck. Put 2 into your hand. Put the rest on the bottom of your deck in any order.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        assert_eq!(steps.len(), 4);
+        let EffectExpr::Select { selection, .. } = &steps[1] else {
+            panic!("select expected");
+        };
+        assert_eq!(selection.quantity, Quantity::Exactly(2));
+        let EffectExpr::MoveCards { destination, placement, .. } = &steps[3] else {
+            panic!("rest move expected");
+        };
+        assert_eq!(*destination, Zone::Deck);
+        assert_eq!(*placement, Placement::Bottom);
+    }
+
+    #[test]
+    fn a_may_put_look_at_wording_refuses_the_contradictory_shapes() {
+        // Regression: the gaston/sisu/gramma-tala-keeper wording "You may
+        // put one into your hand. Put the rest ..." encodes two contradictory
+        // committed shapes (gaston: flat Select + two moves; sisu: rest move
+        // first, then an Optional selection). The family refuses instead of
+        // guessing, in both the action and the triggered form.
+        assert!(
+            exact_effect(
+                "Look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."
+            )
+            .is_none()
+        );
+        assert!(
+            triggered_text(
+                "KEEPER OF ANCIENT STORIES",
+                "When you play this character, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn a_free_choice_look_at_wording_refuses() {
+        // Regression: "Put any number of them on the top or the bottom"
+        // (The Boss Is On A Roll) states a free reordering the family's
+        // committed destinations do not carry.
+        assert!(
+            exact_effect(
+                "Look at the top 5 cards of your deck. Put any number of them on the top or the bottom of your deck in any order. Gain 1 lore."
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn a_bare_look_at_stays_a_single_clause() {
+        // The family composes whole effects; a lone look-at clause keeps the
+        // clause loop's bound LookAt suggestion.
+        let effect = exact_effect("Look at the top 3 cards of your deck.").expect("match");
+        let EffectExpr::LookAt { from, bind, .. } = effect else {
+            panic!("look expected");
+        };
+        let RevealSource::TopOfDeck { count, .. } = from else {
+            panic!("top-of-deck look expected");
+        };
+        assert_eq!(count, 3);
+        assert_eq!(bind.as_str(), "looked");
+    }
+
+    #[test]
+    fn an_all_banish_composes_the_committed_sweep() {
+        // Be Prepared's committed shape: the inline selection over every
+        // matching object in play, either side's.
+        let effect = exact_effect("Banish all characters.").expect("match");
+        let EffectExpr::Banish { target, bind } = effect else {
+            panic!("banish expected");
+        };
+        assert_eq!(bind, None);
+        let ObjectTarget::Select(selection) = target else {
+            panic!("inline selection expected");
+        };
+        assert_eq!(selection.query.zone, Zone::Play);
+        assert_eq!(selection.query.owner, PlayerRef::Any);
+        assert_eq!(selection.query.card_type, KindFilter::Character);
+        assert_eq!(selection.quantity, Quantity::AllMatching);
+    }
+
+    #[test]
+    fn an_all_banish_extends_to_the_pending_wordings() {
+        // I Find'em I Flatten'em's items sweep, and Prince Phillip's
+        // qualified sweep: each narrowing word the descriptor vocabulary
+        // already carries.
+        let effect = exact_effect("Banish all items.").expect("match");
+        let EffectExpr::Banish { target, .. } = effect else {
+            panic!("banish expected");
+        };
+        let ObjectTarget::Select(selection) = target else {
+            panic!("inline selection expected");
+        };
+        assert_eq!(selection.query.card_type, KindFilter::Item);
+        let ability = triggered_text(
+            "VANQUISHED",
+            "When you play this character, banish all opposing damaged characters.",
+        )
+        .expect("match");
+        let EffectExpr::Banish { target, .. } = ability.effect else {
+            panic!("banish expected");
+        };
+        let ObjectTarget::Select(selection) = target else {
+            panic!("inline selection expected");
+        };
+        assert_eq!(selection.query.owner, PlayerRef::Opponent);
+        assert_eq!(selection.query.state, Some(StateFilter::Damaged));
+    }
+
+    #[test]
+    fn a_counted_discard_return_refuses() {
+        // Regression: Treasures Untold's "Return up to 2 item cards from
+        // your discard into your hand." carries a quantity and a destination
+        // spelling the committed unnamed returns do not; the template
+        // refuses instead of widening.
+        assert!(
+            exact_effect("Return up to 2 item cards from your discard into your hand.").is_none()
+        );
+    }
+
+    #[test]
+    fn a_named_discard_return_refuses_in_exact_mode() {
+        // Regression: the named wording's committed encodings contradict
+        // (captain-hook vs nick-wilde); the exact path refuses as the
+        // suggestion path does.
+        assert!(exact_effect(
+            "you may return an item card named Pawpsicle from your discard to your hand."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn the_divergent_look_at_shapes_refuse() {
+        // Regression: the family's shape guards decline the corpus's
+        // divergent look-at wordings instead of forcing them into the
+        // committed reveal-and-take or split shapes — reflection's
+        // "put them back on the top" reordering (committed as its own
+        // LookAt-plus-move encoding) and the pending jafar top-and-bottom
+        // split ("Put one on the top ... and the other on the bottom").
+        assert!(
+            exact_effect(
+                "Look at the top 3 cards of your deck. Put them back on the top of your deck in any order."
+            )
+            .is_none()
+        );
+        assert!(
+            exact_effect(
+                "look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom."
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn the_song_sing_static_refuses_without_a_committed_precedent() {
+        // Regression: the change's proposal anticipated the sing static
+        // ("A character with cost N or more can exert to sing this song for
+        // free"), but no committed card encodes that wording and no pending
+        // snapshot card carries it, so the family stays unimplemented and
+        // refuses loudly.
+        assert!(static_text(
+            "SING",
+            "A character with cost 2 or more can exert to sing this song for free."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_per_opponent_choose_and_x_refuses() {
+        // Regression: the "each opponent chooses and <verb> ..." sweeps
+        // (be-king-undisputed and siblings) have no committed precedent —
+        // the corpus's per-opponent patterns are lose-lore and
+        // choose-and-discard — so the family refuses rather than guessing
+        // the per-opponent scope.
+        assert!(
+            exact_effect("Each opponent chooses and banishes one of their characters.").is_none()
+        );
+        assert!(exact_effect(
+            "Each opponent chooses one of their characters and deals 2 damage to them."
+        )
+        .is_none());
+        assert!(
+            exact_effect(
+                "Each opponent chooses and exerts one of their characters. Those characters can't ready at the start of their next turn."
+            )
+            .is_none()
+        );
     }
 }

@@ -14,11 +14,11 @@ use std::path::Path;
 use lorcana_cards::format::to_canonical_ron;
 use lorcana_core::expression::{
     AbilityExpr, AmountSpec, BindingId, CardQuery, CardSelection, Characteristic, Chooser,
-    ComparisonOp, CountSource, DestinationOwner, Distinctness, Duration, EffectExpr, Keyword,
-    KeywordKind, KindFilter, ModifierCharacteristic, ModifierOperation, NameFilter, NameMatchMode,
-    ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayerRef, PrintedCostFilter, Quantity,
-    ReferenceExpr, RevealSource, SelectionVisibility, StatFilter, StateFilter, StaticAbility,
-    StaticModifier, StaticTarget, UnencodedAbilityKind, ValueExpr, ValueTiming, Zone,
+    ComparisonOp, CountSource, DestinationOwner, Distinctness, Duration, EffectExpr, GroupFilter,
+    Keyword, KeywordKind, KindFilter, ModifierCharacteristic, ModifierOperation, ObjectRef,
+    ObjectTarget, PerPlayerScope, Placement, PlayerRef, PrintedCostFilter, Quantity, ReferenceExpr,
+    RevealSource, SelectionVisibility, StatFilter, StateFilter, StaticAbility, StaticModifier,
+    StaticTarget, UnencodedAbilityKind, ValueExpr, ValueTiming, Zone,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, Classification};
 
@@ -30,6 +30,10 @@ const CHOSEN: &str = "chosen";
 /// The binding a look-at suggestion establishes, the name the corpus's
 /// look-at encoding carries.
 pub(crate) const LOOKED: &str = "looked";
+
+/// The binding the look-at family's hand selection establishes, the name
+/// the corpus's look-at encodings carry for the card taken into hand.
+const TAKEN: &str = "taken";
 
 /// One placeholder's drafting verdict: where the clause lives, the printed
 /// text, and the typed suggestion when a pattern matched.
@@ -190,6 +194,13 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
         // the modes as a sequence would silently resolve all of them.
         return None;
     }
+    // The look-at family composes as a whole before the clause loop: its
+    // "You may reveal/put ..." clause states quantity optionality (an UpTo
+    // selection, the committed corpus's shape), not an Optional wrapper, so
+    // the loop's mixed optional/mandatory rule does not describe it.
+    if let Some(steps) = look_at_family(text) {
+        return Some(steps);
+    }
     let mut steps = Vec::new();
     let mut selections = 0usize;
     let mut optional_clauses = 0usize;
@@ -217,8 +228,8 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
         if starts_with_you_may(&clause) {
             optional_clauses += 1;
         }
-        let matched = clause_effect(&clause, selections, strict)
-            .or_else(|| and_split_player_clauses(&clause));
+        let matched =
+            clause_effect(&clause, selections).or_else(|| and_split_player_clauses(&clause));
         let Some(clause_steps) = matched else {
             if strict {
                 return None;
@@ -259,8 +270,8 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
 fn and_split_player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
     let position = find_word_ci(clause, " and ")?;
     let (left, right) = (&clause[..position], clause[position + " and ".len()..].trim_start());
-    let left_steps = player_clauses(left.trim(), true)?;
-    let right_steps = player_clauses(right, true)?;
+    let left_steps = player_clauses(left.trim())?;
+    let right_steps = player_clauses(right)?;
     if left_steps
         .iter()
         .chain(right_steps.iter())
@@ -411,12 +422,8 @@ fn push_clause(out: &mut Vec<String>, clause: &str) {
 /// selections inside damage effects do not resolve yet. `selection_index`
 /// numbers the selections already composed, so a second object clause binds
 /// a distinct name instead of overwriting the first.
-pub(crate) fn clause_effect(
-    clause: &str,
-    selection_index: usize,
-    strict: bool,
-) -> Option<Vec<EffectExpr>> {
-    player_clauses(clause, strict)
+pub(crate) fn clause_effect(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr>> {
+    player_clauses(clause)
         .or_else(|| self_modifier_clause(clause))
         .or_else(|| object_clauses(clause, selection_index))
 }
@@ -460,7 +467,7 @@ fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
 
 /// The player-level clauses: effects that need no game-object selection.
 #[allow(clippy::too_many_lines)] // one arm per pattern family, all alike
-fn player_clauses(clause: &str, strict: bool) -> Option<Vec<EffectExpr>> {
+fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
     if let Some(amount) = gain_lore_fixed(clause) {
         return Some(vec![EffectExpr::GainLore {
             player: PlayerRef::You,
@@ -528,7 +535,7 @@ fn player_clauses(clause: &str, strict: bool) -> Option<Vec<EffectExpr>> {
             duration,
         }]);
     }
-    return_pattern(clause, strict).map(|effect| vec![effect])
+    return_pattern(clause).map(|effect| vec![effect])
 }
 
 /// The per-opponent discard the corpus's Sudden Chill carries: each
@@ -1378,18 +1385,33 @@ fn remove_damage_pattern(text: &str) -> Option<(ChosenDescriptor, i32)> {
     Some((chosen, amount))
 }
 
-/// The banishing pattern: `banish chosen ...`, matched case-insensitively
-/// and only as a complete clause. Narrowings parse into the descriptor when
-/// the query language can express them (classifications, damage state,
-/// strength or cost bounds); anything else refuses, so a suggestion never
-/// widens the printed selection.
+/// The banishing pattern: `banish chosen ...` or `banish all ...`, matched
+/// case-insensitively and only as a complete clause. Narrowings parse into
+/// the descriptor when the query language can express them (classifications,
+/// damage state, strength or cost bounds); anything else refuses, so a
+/// suggestion never widens the printed selection.
 fn banish_pattern(text: &str) -> Option<ChosenDescriptor> {
     let after_banish = after_any_word(text, &["banish "])?;
-    let (chosen, rest) = object_descriptor(after_banish.trim_start())?;
+    let after_banish = after_banish.trim_start();
+    // The all-sweep reads through `parse_all` here and only here: the
+    // committed corpus carries one all-matching banish precedent (Be
+    // Prepared), so deal/exert/ready keep refusing "all" wording.
+    let (chosen, rest) = parse_all(after_banish).or_else(|| object_descriptor(after_banish))?;
     if !rest.trim().is_empty() {
         return None;
     }
     Some(chosen)
+}
+
+/// The all-matching object descriptor an `all ...` wording names: every
+/// matching object in play, either side's (Be Prepared's "Banish all
+/// characters." encodes `AnyCharacter`, so the owner defaults to Any).
+fn parse_all(text: &str) -> Option<(ChosenDescriptor, &str)> {
+    let after_all = strip_word(text.trim_start(), "all")?.trim_start();
+    let (words, rest) = object_words(after_all);
+    let owner = words.owner.clone().unwrap_or(PlayerRef::Any);
+    let query = descriptor_query(words, owner)?;
+    Some((ChosenDescriptor { query, quantity: Quantity::AllMatching }, rest))
 }
 
 /// The exert pattern: `exert chosen ...` as effect wording. The `{E} —`
@@ -1575,13 +1597,322 @@ fn top_of_deck(text: &str) -> Option<(u32, &str)> {
     Some((count, rest))
 }
 
+/// One committed move destination: zone, placement, destination owner, and
+/// whether the card enters exerted.
+type MoveDestination = (Zone, Placement, DestinationOwner, bool);
+
+/// The family's taken-card destination: the effect controller's hand, on
+/// top (Be Our Guest, Develop Your Brain).
+const TAKEN_HAND: MoveDestination =
+    (Zone::Hand, Placement::Top, DestinationOwner::EffectController, false);
+
+/// The family's rest destination: the deck's bottom, the effect
+/// controller's (Be Our Guest, Develop Your Brain).
+const LOOKED_REST: MoveDestination =
+    (Zone::Deck, Placement::Bottom, DestinationOwner::EffectController, false);
+
+/// The look-at family: the corpus's look-at-top-N shapes, composed as a
+/// whole because their middle clause states quantity optionality (an `UpTo`
+/// selection over the looked group), not an `Optional` wrapper the clause
+/// loop's mixed optional/mandatory rule describes. Three committed shapes
+/// pin it: Be Our Guest and Ariel – Spectacular Singer (look, reveal a
+/// card into hand, the rest to the bottom) and Develop Your Brain (look,
+/// one to hand, the other to a stated destination). Any wording outside
+/// these shapes declines, and the clause loop retries it clause by clause.
+fn look_at_family(text: &str) -> Option<Vec<EffectExpr>> {
+    let parts = clauses(text);
+    let clauses: Vec<&str> =
+        parts.iter().map(String::as_str).filter(|clause| !is_reminder_clause(clause)).collect();
+    if clauses.len() < 2 {
+        return None;
+    }
+    let count = look_at_head(clauses[0])?;
+    match clauses.len() {
+        // Be Our Guest / Ariel – Spectacular Singer: a revealed card joins
+        // the hand, the rest goes to the deck's bottom.
+        3 if starts_with_you_may(clauses[1]) => {
+            let (quantity, kind) = reveal_clause(clauses[1])?;
+            rest_clause(clauses[2])?;
+            Some(vec![
+                look_at_step(count)?,
+                taken_select(quantity, kind)?,
+                taken_reveal()?,
+                taken_move(TAKEN_HAND)?,
+                rest_move(LOOKED_REST)?,
+            ])
+        }
+        // Develop Your Brain: one card joins the hand, the other goes to a
+        // stated destination.
+        2 => {
+            let destination = put_one_clause(clauses[1])?;
+            Some(vec![
+                look_at_step(count)?,
+                taken_select(Quantity::Exactly(1), KindFilter::Any)?,
+                taken_move(TAKEN_HAND)?,
+                rest_move(destination)?,
+            ])
+        }
+        // Dig a Little Deeper: a counted few join the hand, the rest goes to
+        // the deck's bottom. Only the mandatory wording composes — the
+        // gaston/sisu "you may put one into your hand" wording encodes two
+        // contradictory committed shapes and declines.
+        3 => {
+            let quantity = put_count_clause(clauses[1])?;
+            rest_clause(clauses[2])?;
+            Some(vec![
+                look_at_step(count)?,
+                taken_select(quantity, KindFilter::Any)?,
+                taken_move(TAKEN_HAND)?,
+                rest_move(LOOKED_REST)?,
+            ])
+        }
+        _ => None,
+    }
+}
+
+/// The family's opening clause: `look at the top <count> card(s) of your
+/// deck` at the clause's start. A mid-text "you may look at ..." wording
+/// declines here; only the clause-opening shape composes.
+fn look_at_head(clause: &str) -> Option<u32> {
+    let after = strip_ci(clause.trim_start(), "look at the top ")?;
+    let (count, rest) = top_count(after)?;
+    let rest = strip_word(rest.trim_start(), "of")?.trim_start();
+    let rest = strip_word(rest, "your deck")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(count)
+}
+
+/// The reveal-and-take clause: `you may reveal <qty> <kind> card(s) and put
+/// it/them into your hand`. The printed quantity is the selection's (an
+/// `UpTo`, the committed corpus's shape), never an `Optional` wrapper; a bare
+/// printed number without "up to" declines.
+fn reveal_clause(clause: &str) -> Option<(Quantity, KindFilter)> {
+    let after = strip_ci(clause.trim_start(), "you may reveal ")?;
+    let after = after.trim_start();
+    if let Some(rest) = strip_word(after, "a").or_else(|| strip_word(after, "an")) {
+        let (kind, rest) = reveal_kind(rest.trim_start())?;
+        let rest = strip_word(rest.trim_start(), "and put it into your hand")?;
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some((Quantity::UpTo(1), kind));
+    }
+    let after_up_to = strip_ci(after, "up to ")?;
+    let digits_end = after_up_to.find(|ch: char| !ch.is_ascii_digit())?;
+    if digits_end == 0 {
+        return None;
+    }
+    let count: u32 = after_up_to[..digits_end].parse().ok()?;
+    if count == 0 {
+        return None;
+    }
+    let (kind, rest) = reveal_kind(after_up_to[digits_end..].trim_start())?;
+    let rest = strip_word(rest.trim_start(), "and put them into your hand")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some((Quantity::UpTo(count), kind))
+}
+
+/// The kind word a reveal clause's `<qty> <kind> card(s)` tail names. The
+/// committed corpus carries character (Be Our Guest) and song (Ariel);
+/// item and action extend the same attested shape.
+fn reveal_kind(rest: &str) -> Option<(KindFilter, &str)> {
+    for (token, kind) in [
+        ("character cards", KindFilter::Character),
+        ("character card", KindFilter::Character),
+        ("song cards", KindFilter::Song),
+        ("song card", KindFilter::Song),
+        ("item cards", KindFilter::Item),
+        ("item card", KindFilter::Item),
+        ("action cards", KindFilter::Action),
+        ("action card", KindFilter::Action),
+    ] {
+        if let Some(rest) = strip_word(rest, token) {
+            return Some((kind, rest));
+        }
+    }
+    None
+}
+
+/// The rest clause: `put the rest on the bottom of your deck in any order`,
+/// the committed corpus's exact wording (Be Our Guest, Ariel).
+fn rest_clause(clause: &str) -> Option<()> {
+    let rest =
+        strip_ci(clause.trim_start(), "put the rest on the bottom of your deck in any order")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(())
+}
+
+/// Develop Your Brain's split clause: `put one into your hand and the other
+/// <destination>`. The destination vocabulary is the committed corpus's:
+/// the deck bottom, or the inkwell facedown and exerted — a move the corpus
+/// spells Inkwell + Top + enter-exerted ("facedown" is implicit in the
+/// zone), with the moved card's owner as destination (One Jump Ahead, the
+/// corpus's only "your inkwell" encoding).
+fn put_one_clause(clause: &str) -> Option<MoveDestination> {
+    let after = strip_ci(clause.trim_start(), "put one into your hand and the other ")?;
+    if let Some(rest) = strip_ci(after, "on the bottom of the deck") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some(LOOKED_REST);
+    }
+    if let Some(rest) = strip_ci(after, "into your inkwell facedown and exerted") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some((Zone::Inkwell, Placement::Top, DestinationOwner::CardOwner, true));
+    }
+    None
+}
+
+/// The counted put clause: `put <count> into your hand`, mandatory (the
+/// "you may put ..." wording declines — see the family's third arm). The
+/// count is a printed number or "one".
+fn put_count_clause(clause: &str) -> Option<Quantity> {
+    let after = strip_ci(clause.trim_start(), "put ")?;
+    let after = after.trim_start();
+    if let Some(rest) = strip_word(after, "one") {
+        let rest = strip_word(rest.trim_start(), "into your hand")?;
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some(Quantity::Exactly(1));
+    }
+    let digits_end = after.find(|ch: char| !ch.is_ascii_digit())?;
+    if digits_end == 0 {
+        return None;
+    }
+    let count: u32 = after[..digits_end].parse().ok()?;
+    if count == 0 {
+        return None;
+    }
+    let rest = strip_word(after[digits_end..].trim_start(), "into your hand")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(Quantity::Exactly(count))
+}
+
+/// The family's `LookAt` step: the whole looked-at group, bound `looked`.
+fn look_at_step(count: u32) -> Option<EffectExpr> {
+    Some(EffectExpr::LookAt {
+        from: RevealSource::TopOfDeck { count, owner: PlayerRef::You },
+        quantity: Quantity::AllMatching,
+        chooser: Chooser::default(),
+        bind: BindingId::new(LOOKED).ok()?,
+    })
+}
+
+/// The family's hand selection: cards taken out of the looked group,
+/// private to the chooser, bound `taken` (the corpus's name for the group).
+fn taken_select(quantity: Quantity, kind: KindFilter) -> Option<EffectExpr> {
+    Some(EffectExpr::Select {
+        selection: Box::new(CardSelection {
+            query: deck_group_query(kind, LOOKED, None)?,
+            quantity,
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::PrivateToChooser,
+            distinct_by: Distinctness::default(),
+        }),
+        bind: BindingId::new(TAKEN).ok()?,
+    })
+}
+
+/// The family's reveal step: the taken group, shown publicly (Be Our Guest,
+/// Ariel).
+fn taken_reveal() -> Option<EffectExpr> {
+    Some(EffectExpr::Reveal {
+        from: RevealSource::Group(BindingId::new(TAKEN).ok()?),
+        visibility: SelectionVisibility::default(),
+        bind: None,
+        per_player_bind: None,
+    })
+}
+
+/// The move that carries the taken cards to a destination.
+fn taken_move(destination: MoveDestination) -> Option<EffectExpr> {
+    let (zone, placement, destination_owner, enter_exerted) = destination;
+    Some(EffectExpr::MoveCards {
+        selection: Box::new(CardSelection {
+            query: deck_group_query(KindFilter::Any, TAKEN, None)?,
+            quantity: Quantity::AllMatching,
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }),
+        destination: zone,
+        placement,
+        destination_owner,
+        enter_exerted,
+        bind: None,
+    })
+}
+
+/// The move that carries the looked-at rest — every looked card that is not
+/// taken — to a destination.
+fn rest_move(destination: MoveDestination) -> Option<EffectExpr> {
+    let (zone, placement, destination_owner, enter_exerted) = destination;
+    Some(EffectExpr::MoveCards {
+        selection: Box::new(CardSelection {
+            query: deck_group_query(
+                KindFilter::Any,
+                LOOKED,
+                Some(GroupFilter { group: BindingId::new(TAKEN).ok()?, require_member: false }),
+            )?,
+            quantity: Quantity::AllMatching,
+            chooser: Chooser::default(),
+            visibility: SelectionVisibility::default(),
+            distinct_by: Distinctness::default(),
+        }),
+        destination: zone,
+        placement,
+        destination_owner,
+        enter_exerted,
+        bind: None,
+    })
+}
+
+/// The family's deck query over a bound group: `filter_group` narrows the
+/// looked-at or taken group; `group` adds the taken group's membership test
+/// the rest move carries.
+fn deck_group_query(
+    card_type: KindFilter,
+    filter_group: &str,
+    group: Option<GroupFilter>,
+) -> Option<CardQuery> {
+    Some(CardQuery {
+        zone: Zone::Deck,
+        owner: PlayerRef::You,
+        card_type,
+        not_card_type: None,
+        classifications: None,
+        name: None,
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group,
+        filter_group: Some(BindingId::new(filter_group).ok()?),
+        exclude: None,
+        at_location: None,
+    })
+}
+
 /// The return-to-hand pattern, mirroring the corpus's encodings exactly:
 /// `return chosen ... to ... hand` is an inline `MoveCards`
 /// (Mother Knows Best), `return this card to your hand` references the
 /// carrying card, and `return [a] <kind> card [named N] [with K] from your
 /// discard` reads the discard pile (Do It Again, Part of Your World). A
 /// purpose clause ("... to return ...") prices another effect and refuses.
-fn return_pattern(text: &str, strict: bool) -> Option<EffectExpr> {
+fn return_pattern(text: &str) -> Option<EffectExpr> {
     if find_ci(text, " to return ").is_some() {
         return None;
     }
@@ -1622,12 +1953,10 @@ fn return_pattern(text: &str, strict: bool) -> Option<EffectExpr> {
             bind: None,
         });
     }
-    // The discard-to-hand return's destination owner is spelled two ways in
-    // the committed corpus (CardOwner in set 1, EffectController in set 2);
-    // the applier never guesses between them.
-    if strict {
-        return None;
-    }
+    // The unnamed discard-to-hand return: every committed instance (set 1
+    // and set 2 alike) spells the destination owner CardOwner, so the
+    // template emits that shape in both modes. The named wording refuses
+    // inside `discard_return` — its committed encodings contradict.
     discard_return(after_return)
 }
 
@@ -1643,8 +1972,8 @@ fn hand_destination(text: &str) -> Option<&str> {
     None
 }
 
-/// `return [a|an] <kind> card [named <name>] [with <keyword>] from your
-/// discard to ... hand` — the discard-to-hand return shape.
+/// `return [a|an] <kind> card [with <keyword>] from your discard to ...
+/// hand` — the unnamed discard-to-hand return shape.
 fn discard_return(text: &str) -> Option<EffectExpr> {
     let after_article = strip_word(text, "a").or_else(|| strip_word(text, "an"))?.trim_start();
     let (card_type, rest) = strip_word(after_article, "character card")
@@ -1654,22 +1983,14 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
             strip_word(after_article, "action card").map(|rest| (KindFilter::Action, rest))
         })?;
     let mut rest = rest.trim_start();
-    let mut name = None;
-    if let Some(after_named) = strip_word(rest, "named") {
-        let tail = after_named.trim_start();
-        let end = find_ci(tail, " from")?;
-        let candidate = tail[..end].trim();
-        // Only printable name prose is carried; anything else refuses
-        // rather than storing a mangled filter.
-        if candidate.is_empty()
-            || !candidate.chars().all(|ch| {
-                ch.is_alphanumeric() || ch == ' ' || ch == '\'' || ch == '\u{2019}' || ch == '-'
-            })
-        {
-            return None;
-        }
-        name = Some(NameFilter { name: candidate.to_owned(), mode: NameMatchMode::PrintedName });
-        rest = tail[end..].trim_start();
+    // A named discard return refuses in both modes: the committed corpus
+    // spells the wording two contradictory ways — Captain Hook's flat
+    // MoveCards over a CardOwner destination, Nick Wilde's bound Select plus
+    // an EffectController move — and the flat shape no parseable committed
+    // card carries. A hand round picks the shape per card; the template
+    // must not guess.
+    if strip_word(rest, "named").is_some() {
+        return None;
     }
     let mut keyword = None;
     if let Some(after_with) = strip_word(rest, "with") {
@@ -1692,7 +2013,7 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
                 card_type,
                 not_card_type: None,
                 classifications: None,
-                name,
+                name: None,
                 inks: None,
                 cost: None,
                 keyword,
@@ -2769,7 +3090,13 @@ mod tests {
     }
 
     #[test]
-    fn a_named_discard_return_wording_carries_the_name_filter() {
+    fn a_named_discard_return_wording_refuses_the_contradictory_shapes() {
+        // Regression: the committed corpus spells a named discard return two
+        // contradictory ways — captain-hook's flat MoveCards over a
+        // CardOwner destination, nick-wilde's bound Select plus an
+        // EffectController move — and the flat shape no parseable committed
+        // card carries. The template refuses in both modes instead of
+        // guessing one.
         let card = definition(
             vec![],
             vec![effect_placeholder(
@@ -2777,19 +3104,7 @@ mod tests {
             )],
         );
         let drafts = suggestions(&card);
-        let Some(SuggestedClause::Effect(EffectExpr::Optional { effect, .. })) = &drafts[0].clause
-        else {
-            panic!("optional move expected");
-        };
-        let EffectExpr::MoveCards { selection, .. } = effect.as_ref() else {
-            panic!("move expected");
-        };
-        assert_eq!(selection.query.card_type, KindFilter::Item);
-        let Some(name) = &selection.query.name else {
-            panic!("name filter expected");
-        };
-        assert_eq!(name.name, "Pawpsicle");
-        assert_eq!(name.mode, NameMatchMode::PrintedName);
+        assert_eq!(drafts[0].clause, None);
     }
 
     #[test]
@@ -2807,6 +3122,43 @@ mod tests {
             panic!("move expected");
         };
         assert_eq!(selection.query.keyword, Some(KeywordKind::Support));
+    }
+
+    #[test]
+    fn an_unnamed_discard_return_composes_in_exact_mode() {
+        // The exact template emits the shape the whole unnamed committed
+        // corpus carries (Part of Your World): a flat CardOwner move over
+        // the discard pile, one card.
+        let effect = crate::draft_templates::exact_effect(
+            "Return a character card from your discard to your hand.",
+        )
+        .expect("match");
+        let EffectExpr::MoveCards { selection, destination_owner, .. } = effect else {
+            panic!("move expected");
+        };
+        assert_eq!(selection.query.zone, Zone::Discard);
+        assert_eq!(selection.query.owner, PlayerRef::You);
+        assert_eq!(selection.query.card_type, KindFilter::Character);
+        assert_eq!(selection.quantity, Quantity::Exactly(1));
+        assert_eq!(destination_owner, DestinationOwner::CardOwner);
+    }
+
+    #[test]
+    fn a_discard_return_then_remove_damage_composes_both_clauses() {
+        // Brunos Return's wording: the unnamed discard return plus the
+        // remove-damage clause, each matching its committed pattern, kept
+        // as one sequence.
+        let effect = crate::draft_templates::exact_effect(
+            "Return a character card from your discard to your hand. Then remove up to 2 damage from chosen character.",
+        )
+        .expect("match");
+        let EffectExpr::Sequence(steps) = effect else {
+            panic!("sequence expected");
+        };
+        assert_eq!(steps.len(), 3);
+        assert!(matches!(steps[0], EffectExpr::MoveCards { .. }));
+        assert!(matches!(steps[1], EffectExpr::Select { .. }));
+        assert!(matches!(steps[2], EffectExpr::RemoveDamage { .. }));
     }
 
     #[test]
@@ -3156,7 +3508,7 @@ mod tests {
             vec![ability_placeholder(
                 "BANISHER",
                 UnencodedAbilityKind::Triggered,
-                "banish all opposing characters",
+                "banish every opposing character",
             )],
             vec![effect_placeholder("banish a chosen character")],
         );

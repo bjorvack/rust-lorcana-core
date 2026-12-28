@@ -242,10 +242,12 @@ fn write_draft_corpus(dir: &Path) {
             // modifier pattern.
             unencoded_ability("VAGUE BOOST", UnencodedAbilityKind::Static, "gets + {S}"),
             unencoded_ability("WORDY", UnencodedAbilityKind::Static, "gets +2 willpower"),
+            // "every" is outside the sweep vocabulary ("all"/"each"/
+            // "chosen"), so this banish wording matches no pattern.
             unencoded_ability(
                 "BANISHER",
                 UnencodedAbilityKind::Triggered,
-                "banish all opposing characters",
+                "banish every opposing character",
             ),
         ],
         effects: vec![],

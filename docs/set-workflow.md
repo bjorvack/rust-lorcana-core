@@ -159,6 +159,45 @@ encodes "your characters named X" name filters both as `PrintedName` and as
 `AnyName`, and no committed card carries additional names, so the oracle
 unifies the modes instead of failing on the human's choice.
 
+### Song and action effect families
+
+The exact templates for action effects and effect clauses follow the same
+precedent discipline: a family lands only when the committed set 1/2 corpus
+carries the wording, and the oracle re-derives every committed encoding the
+templates now claim. The families as of
+`extend-draft-templates-songs-and-actions`:
+
+- The look-at family composes the corpus's look-at-top-N shapes as a whole,
+  because their middle clause states an `UpTo` selection rather than an
+  `Optional` wrapper the clause loop's mixed-optional rule describes:
+  reveal-and-take with the rest to the deck bottom (Be Our Guest, Ariel –
+  Spectacular Singer), one card to hand with the other to a stated
+  destination (Develop Your Brain — the deck bottom, or the inkwell facedown
+  and exerted in the corpus's One Jump Ahead spelling), and a counted put
+  ahead of the committed rest clause. The kind vocabulary extends the
+  attested character and song kinds with item and action.
+- The unnamed discard-to-hand return: every committed instance, set 1 and
+  set 2 alike, spells the destination owner `CardOwner`, so the flat move
+  composes in both modes.
+- The all-matching banish sweep (Be Prepared): "banish all <qualifiers>
+  <kind>" reads through the descriptor vocabulary, and only the banish
+  pattern consults it — deal, exert, and ready keep refusing "all".
+
+Wordings the corpus encodes contradictorily or without precedent refuse
+loudly, with named regression tests: a named discard return (Captain
+Hook's flat `CardOwner` move against Nick Wilde's bound `EffectController`
+selection), the "you may put one into your hand" look-at shape (Gaston and
+Sisu carry the identical wording under two different encodings), free
+reordering ("put any number of them on the top or the bottom"), counted
+discard returns ("return up to 2 item cards ... into your hand"), the
+per-opponent choose-and-X sweeps ("each opponent chooses and banishes one
+of their characters" — the corpus's per-opponent precedents are lose-lore
+and choose-and-discard only), the proposal's sing static ("a character with
+cost N or more can exert to sing this song for free" — no committed card
+encodes it and no pending snapshot card carries it), and the other
+look-at shapes the corpus spells divergently (top-and-bottom splits, "put
+them back on the top", per-opponent decks, conditional reveals).
+
 The retired Python pipeline once pasted unreviewed drafts straight into card
 files; that path stays closed — everything `--apply` writes is provably the
 same encoding the oracle pinned, and the `git diff` of an apply run is the
