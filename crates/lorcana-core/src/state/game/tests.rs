@@ -559,6 +559,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -576,6 +577,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -1721,6 +1723,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         state.add_definition(item_def.clone());
         let item_card =

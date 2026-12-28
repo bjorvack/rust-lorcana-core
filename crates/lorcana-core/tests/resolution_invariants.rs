@@ -41,6 +41,7 @@ fn character(id: &str, cost: u8, willpower: i32) -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 

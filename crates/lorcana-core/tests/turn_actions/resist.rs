@@ -160,6 +160,7 @@ fn bulwark_pair() -> (CardDefinition, CardDefinition) {
         abilities: vec![],
         effects: vec![],
         play_options: vec![shift_option()],
+        deck_copy_limit: None,
     };
     let mut plain = resistant.clone();
     plain.id = "bulwark-plain-shift".parse::<CardDefinitionId>().expect("valid id");

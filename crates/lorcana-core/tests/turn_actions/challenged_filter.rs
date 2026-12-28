@@ -63,6 +63,7 @@ fn last_stand_action() -> CardDefinition {
             },
         ])],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 

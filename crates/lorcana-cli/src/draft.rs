@@ -1996,6 +1996,7 @@ mod tests {
             abilities,
             effects,
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 

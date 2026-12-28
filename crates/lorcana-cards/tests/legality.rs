@@ -93,6 +93,7 @@ fn item(id: &str, ink: Ink, classifications: &[&str]) -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -120,6 +121,7 @@ fn character(id: &str, inks: &[Ink], classifications: &[&str]) -> CardDefinition
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -468,6 +470,149 @@ fn chained_modifications_converge_and_the_round_bound_is_enforced() {
     assert!(codes(&diagnostics).contains(&DeckDiagnosticCode::RuleModifierCycle));
 
     rules.validate(&snapshot, &catalog.registry, &list).expect("the chain converges");
+}
+
+// --- Definition-declared deck copy limits ---------------------------------
+
+/// 99 Puppies pattern: the definition declares its own deck copy limit;
+/// the deck is legal up to the declared amount and nowhere past it.
+#[test]
+fn a_declared_deck_copy_limit_is_honored_up_to_its_amount() {
+    let mut definitions: Vec<CardDefinition> =
+        (1..=15).map(|index| item(&format!("filler-{index}"), Ink::Amber, &[])).collect();
+    let mut puppies = item("dalmatian-puppy-tail-wagger", Ink::Amber, &[]);
+    puppies.deck_copy_limit = Some(99);
+    definitions.push(puppies);
+    let catalog = Catalog::build(&definitions);
+    let snapshot = all_legal_snapshot(&catalog.registry, "test");
+
+    // Five copies: over the default four, within the declared 99.
+    let five = DeckList {
+        inks: vec![Ink::Amber],
+        entries: (1..=14)
+            .map(|index| DeckEntry { definition: def_id(&format!("filler-{index}")), copies: 4 })
+            .chain([DeckEntry { definition: def_id("dalmatian-puppy-tail-wagger"), copies: 5 }])
+            .collect(),
+    };
+    assert_eq!(five.entries.iter().map(|entry| entry.copies).sum::<u32>(), 61);
+    FormatRules::standard()
+        .validate(&snapshot, &catalog.registry, &five)
+        .expect("five copies are within the declared limit");
+
+    // Exactly the declared amount is still legal.
+    let at_limit = deck(&[Ink::Amber], &[("dalmatian-puppy-tail-wagger", 99)]);
+    FormatRules::standard()
+        .validate(&snapshot, &catalog.registry, &at_limit)
+        .expect("the declared limit itself is legal");
+
+    // One past it is not.
+    let over = deck(&[Ink::Amber], &[("dalmatian-puppy-tail-wagger", 100)]);
+    let diagnostics = FormatRules::standard()
+        .validate(&snapshot, &catalog.registry, &over)
+        .expect_err("past the declared limit");
+    assert!(codes(&diagnostics).contains(&DeckDiagnosticCode::CopyLimit));
+}
+
+/// The declared limit is per definition: a card without one keeps the
+/// 4-copy default even in a deck that also carries a declared-limit card.
+#[test]
+fn a_definition_without_a_declared_limit_keeps_the_default() {
+    let mut definitions: Vec<CardDefinition> =
+        (1..=14).map(|index| item(&format!("filler-{index}"), Ink::Amber, &[])).collect();
+    let mut puppies = item("dalmatian-puppy-tail-wagger", Ink::Amber, &[]);
+    puppies.deck_copy_limit = Some(99);
+    definitions.push(puppies);
+    definitions.push(item("plain-filler", Ink::Amber, &[]));
+    let catalog = Catalog::build(&definitions);
+    let snapshot = all_legal_snapshot(&catalog.registry, "test");
+
+    let list = deck(
+        &[Ink::Amber],
+        &[
+            ("dalmatian-puppy-tail-wagger", 5),
+            ("plain-filler", 5),
+            ("filler-1", 4),
+            ("filler-2", 4),
+            ("filler-3", 4),
+            ("filler-4", 4),
+            ("filler-5", 4),
+            ("filler-6", 4),
+            ("filler-7", 4),
+            ("filler-8", 4),
+            ("filler-9", 4),
+            ("filler-10", 4),
+            ("filler-11", 4),
+            ("filler-12", 4),
+            ("filler-13", 4),
+        ],
+    );
+    assert_eq!(list.entries.iter().map(|entry| entry.copies).sum::<u32>(), 62);
+    let diagnostics = FormatRules::standard()
+        .validate(&snapshot, &catalog.registry, &list)
+        .expect_err("five copies of the undeclared card exceed the default");
+    assert!(codes(&diagnostics).contains(&DeckDiagnosticCode::CopyLimit));
+    assert!(diagnostics.iter().any(|diagnostic| diagnostic.message.contains("plain-filler")));
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.message.contains("dalmatian-puppy-tail-wagger") }),
+        "the declared-limit card is within its allowance"
+    );
+}
+
+/// CR 1.10.1.3 seed rule: a declared allowance applies only if the card
+/// could be included in the first place — a foreign-ink carrier grants no
+/// relaxation, so its copies over the default are reported too.
+#[test]
+fn a_declared_limit_outside_the_deck_inks_grants_no_relaxation() {
+    let mut puppies = item("dalmatian-puppy-tail-wagger", Ink::Steel, &[]);
+    puppies.deck_copy_limit = Some(99);
+    let definitions = vec![item("amber-filler", Ink::Amber, &[]), puppies];
+    let catalog = Catalog::build(&definitions);
+    let snapshot = all_legal_snapshot(&catalog.registry, "test");
+
+    let list = deck(&[Ink::Amber], &[("amber-filler", 55), ("dalmatian-puppy-tail-wagger", 5)]);
+    let diagnostics = FormatRules::standard()
+        .validate(&snapshot, &catalog.registry, &list)
+        .expect_err("the carrier is foreign-ink");
+    let found = codes(&diagnostics);
+    assert!(found.contains(&DeckDiagnosticCode::InkColor));
+    assert!(
+        found.contains(&DeckDiagnosticCode::CopyLimit),
+        "the inactive allowance must not relax the default limit"
+    );
+    assert!(diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.message.contains("dalmatian-puppy-tail-wagger")));
+}
+
+/// Chaining: once an ink exemption admits a declared-limit card, its own
+/// declared limit applies.
+#[test]
+fn a_declared_limit_applies_once_an_exemption_admits_the_card() {
+    let mut rules = FormatRules::standard();
+    rules.minimum_deck_size = 3;
+    let mut stacker = item("ally-stacker", Ink::Steel, &[EXEMPTED]);
+    stacker.deck_copy_limit = Some(99);
+    let definitions = vec![
+        character("Party Host__Al", &[Ink::Amber, Ink::Sapphire], &[]),
+        stacker,
+        item("amber-filler", Ink::Amber, &[]),
+    ];
+    let catalog = Catalog::build(&definitions);
+    let snapshot = all_legal_snapshot(&catalog.registry, "test");
+    rules.card_modifications.insert(
+        def_id("party-host-al"),
+        vec![DeckModification::InkExemption { classification: EXEMPTED.to_owned() }],
+    );
+
+    let list = deck(
+        &[Ink::Amber, Ink::Sapphire],
+        &[("party-host-al", 1), ("ally-stacker", 6), ("amber-filler", 1)],
+    );
+    rules
+        .validate(&snapshot, &catalog.registry, &list)
+        .expect("the exemption admits the stacker, whose declared limit then applies");
 }
 
 // --- Real catalog + committed snapshots ----------------------------------

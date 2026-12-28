@@ -735,6 +735,14 @@ pub struct CardDefinition {
     /// Alternate ways to play the card, such as Shift or singing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub play_options: Vec<PlayOption>,
+    /// The deck-construction copy limit this definition declares for
+    /// itself, overriding the format's default ("You may have up to 99
+    /// copies of this card in your deck", CR 1.10.1.3). Absent means the
+    /// format default applies. Deck legality enforces the limit per full
+    /// printed name, so errata siblings sharing the name share the
+    /// declared allowance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_copy_limit: Option<u32>,
 }
 
 impl CardDefinition {
@@ -973,6 +981,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         assert_eq!(
             definition.rules_text(),
@@ -1076,6 +1085,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         assert_eq!(definition.full_name(), "Ariel \u{2013} Spectacular Singer");
         assert_eq!(
@@ -1113,6 +1123,7 @@ mod tests {
             }],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         assert_eq!(
             character.rules_text(),
@@ -1133,6 +1144,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         assert_eq!(
             song.rules_text(),
@@ -1165,6 +1177,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         assert_eq!(definition.full_name(), "Smash");
         assert_eq!(definition.expected_id(), Ok(definition.id.clone()));

@@ -93,6 +93,7 @@ fn definition_of(entry: &NameEntry) -> Result<CardDefinition, Box<dyn std::error
         abilities: vec![],
         effects: vec![],
         play_options: Vec::<PlayOption>::new(),
+        deck_copy_limit: None,
     })
 }
 

@@ -73,6 +73,7 @@ fn character(
         abilities,
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -96,6 +97,7 @@ fn action_card(name: &str, cost: u8, text: &str, effects: Vec<EffectExpr>) -> Ca
         abilities: vec![],
         effects,
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -113,6 +115,7 @@ fn item_card(name: &str, cost: u8) -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 

@@ -57,6 +57,7 @@ fn definition_of_kind(kind: CardKind) -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 

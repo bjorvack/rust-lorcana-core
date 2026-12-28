@@ -269,6 +269,14 @@ fn validate_definition(
         ));
     }
 
+    if definition.deck_copy_limit == Some(0) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::NumericBound,
+            path,
+            "deck copy limit must be at least one when present",
+        ));
+    }
+
     validate_kind(path, &definition.kind, diagnostics);
     validate_keywords(path, &definition.keywords, diagnostics);
     validate_play_option_costs(path, definition, diagnostics);
@@ -465,6 +473,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -579,6 +588,18 @@ mod tests {
         *strength = MAX_STAT + 1;
         let diagnostics = validate_card_file(path, &card_file(definition));
         assert!(codes(&diagnostics).contains(&DiagnosticCode::NumericBound));
+    }
+
+    #[test]
+    fn deck_copy_limits_validate_when_present() {
+        let path = Path::new("cards/parse-proof-healer.ron");
+        let mut definition = character_definition();
+        definition.deck_copy_limit = Some(99);
+        assert_eq!(validate_card_file(path, &card_file(definition.clone())), Vec::new());
+
+        definition.deck_copy_limit = Some(0);
+        let diagnostics = validate_card_file(path, &card_file(definition));
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::NumericBound]);
     }
 
     #[test]

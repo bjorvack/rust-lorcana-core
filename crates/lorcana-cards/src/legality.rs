@@ -12,8 +12,10 @@
 //! Legality is format-relative: a dated, content-hashed snapshot assigns
 //! every definition a per-format status, so rotation (`not_legal`) stays
 //! distinct from an explicit ban. Modifier data enters through
-//! [`FormatRules::card_modifications`]; when the first official
-//! modification card is encoded, that map is populated from definitions.
+//! [`FormatRules::card_modifications`] and, for a definition's own deck
+//! copy limit, through the definition's `deck_copy_limit` field; when the
+//! first official adjustment card beyond that is encoded, its entry is
+//! populated in that map from the definition.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -168,6 +170,8 @@ pub struct FormatRules {
     /// (CR 1.10.1.1: "can't contain more than two ink types").
     pub max_distinct_inks: Option<usize>,
     /// Card-defined deck modifications keyed by the adjusting definition.
+    /// A definition's own declared deck copy limit (`deck_copy_limit`) is
+    /// read from the registry instead and needs no entry here.
     pub card_modifications: BTreeMap<CardDefinitionId, Vec<DeckModification>>,
     /// The modification-application round bound; exceeding it reports
     /// [`DeckDiagnosticCode::RuleModifierCycle`].
@@ -347,21 +351,20 @@ impl EffectiveAdjustments {
     ) -> Self {
         let mut adjustments = Self::default();
         for id in active {
-            let Some(mods) = modifications.get(id) else { continue };
             let Some(definition) = registry.definition(id) else { continue };
             let full_name = definition.full_name();
+            // A definition-declared deck copy limit ("You may have up to N
+            // copies of this card in your deck") is the card's own
+            // CR 1.10.1.3 adjustment. It keys on the full printed name, so
+            // errata siblings sharing the name share the allowance.
+            if let Some(limit) = definition.deck_copy_limit {
+                adjustments.raise_copy_limit(&full_name, Some(limit));
+            }
+            let Some(mods) = modifications.get(id) else { continue };
             for modification in mods {
                 match modification {
                     DeckModification::CopyLimitOverride { limit } => {
-                        let entry =
-                            adjustments.copy_overrides.entry(full_name.clone()).or_insert(*limit);
-                        // The most permissive override wins: unlimited beats
-                        // any bound, and higher bounds beat lower ones.
-                        match (*limit, *entry) {
-                            (None, _) | (_, None) => *entry = None,
-                            (Some(new), Some(current)) if new > current => *entry = Some(new),
-                            _ => {}
-                        }
+                        adjustments.raise_copy_limit(&full_name, *limit);
                     }
                     DeckModification::InkExemption { classification } => {
                         adjustments.exempt_classifications.insert(classification.clone());
@@ -370,6 +373,18 @@ impl EffectiveAdjustments {
             }
         }
         adjustments
+    }
+
+    /// Raises the copy limit for one full printed name to the most
+    /// permissive of the values gathered so far: unlimited beats any
+    /// bound, and higher bounds beat lower ones.
+    fn raise_copy_limit(&mut self, full_name: &str, limit: Option<u32>) {
+        let entry = self.copy_overrides.entry(full_name.to_owned()).or_insert(limit);
+        match (limit, *entry) {
+            (None, _) | (_, None) => *entry = None,
+            (Some(new), Some(current)) if new > current => *entry = Some(new),
+            _ => {}
+        }
     }
 
     /// The effective copy limit for one full printed name.
@@ -439,8 +454,10 @@ impl FormatRules {
     /// Resolves the active modifier set by bounded fixed-point
     /// (CR 1.10.1.3): a modification applies only while its adjusting card
     /// is in the deck and passes every check its own adjustments do not
-    /// relax. Failures the resolution surfaces are appended to
-    /// `diagnostics`.
+    /// relax. Modifier candidates are the cards with
+    /// [`FormatRules::card_modifications`] entries plus every present
+    /// definition declaring its own deck copy limit. Failures the
+    /// resolution surfaces are appended to `diagnostics`.
     fn apply_modifications(
         &self,
         snapshot: &FormatSnapshot,
@@ -450,8 +467,20 @@ impl FormatRules {
     ) -> EffectiveAdjustments {
         let present: BTreeSet<CardDefinitionId> =
             deck.entries.iter().map(|entry| entry.definition.clone()).collect();
-        let modifier_ids: Vec<&CardDefinitionId> =
-            self.card_modifications.keys().filter(|id| present.contains(*id)).collect();
+        let declared_limits: BTreeSet<&CardDefinitionId> = present
+            .iter()
+            .filter(|id| {
+                registry
+                    .definition(id)
+                    .is_some_and(|definition| definition.deck_copy_limit.is_some())
+            })
+            .collect();
+        let modifier_ids: BTreeSet<&CardDefinitionId> = self
+            .card_modifications
+            .keys()
+            .filter(|id| present.contains(*id))
+            .chain(declared_limits)
+            .collect();
 
         let mut active: BTreeSet<CardDefinitionId> = BTreeSet::new();
         for round in 0..=self.max_modifier_rounds {
@@ -509,11 +538,15 @@ impl FormatRules {
         if !Self::inks_ok(definition, deck, adjustments) {
             return false;
         }
-        let own_override = self.card_modifications.get(id).is_some_and(|mods| {
-            mods.iter().any(|modification| {
-                matches!(modification, DeckModification::CopyLimitOverride { .. })
-            })
-        });
+        // A declared or modified copy limit for the card's own name
+        // governs its own quantity, so the seed check does not re-check
+        // the copies against the unrelaxed limit (CR 1.10.1.3).
+        let own_override = definition.deck_copy_limit.is_some()
+            || self.card_modifications.get(id).is_some_and(|mods| {
+                mods.iter().any(|modification| {
+                    matches!(modification, DeckModification::CopyLimitOverride { .. })
+                })
+            });
         if own_override {
             return true;
         }

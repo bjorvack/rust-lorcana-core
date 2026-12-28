@@ -36,6 +36,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -272,6 +273,7 @@ mod query_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -787,6 +789,7 @@ mod duration_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -805,6 +808,7 @@ mod duration_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -1260,6 +1264,7 @@ mod state_primitive_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -1407,6 +1412,7 @@ mod state_primitive_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -1717,6 +1723,7 @@ mod player_value_and_state_filter_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -1885,6 +1892,7 @@ mod location_relation_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 

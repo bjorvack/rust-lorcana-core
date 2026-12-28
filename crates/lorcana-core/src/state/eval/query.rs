@@ -1254,6 +1254,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 

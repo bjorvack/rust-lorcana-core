@@ -53,6 +53,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -685,6 +686,7 @@ mod tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         state.add_definition(item_definition.clone());
         let item_card = state
@@ -2970,6 +2972,7 @@ mod choice_validation_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -4077,6 +4080,7 @@ mod trigger_and_bag_tests {
             }))],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -4268,6 +4272,7 @@ mod trigger_and_bag_tests {
             }))],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         }
     }
 
@@ -4970,6 +4975,7 @@ mod trigger_and_bag_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         });
         let played = state
             .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), PlayerId::new(1))
@@ -5841,6 +5847,7 @@ mod trigger_and_bag_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         state.add_definition(definition.clone());
         let card = state.create_instance(definition.id.clone(), controller).expect("create");
@@ -7588,6 +7595,7 @@ mod duration_and_replacement_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         let id = def.id.clone();
         state.add_definition(def);
@@ -7990,6 +7998,7 @@ mod duration_and_replacement_tests {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         };
         state.add_definition(definition.clone());
         let card = state.create_instance(definition.id.clone(), controller).expect("create");

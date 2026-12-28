@@ -860,6 +860,7 @@ fn map_card(
             abilities,
             effects,
             play_options: Vec::new(),
+            deck_copy_limit: None,
         },
         printings,
         collectors,

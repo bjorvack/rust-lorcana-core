@@ -250,6 +250,7 @@ fn write_draft_corpus(dir: &Path) {
         ],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     };
     let verse = CardDefinition {
         id: "draft-sample-verse".parse::<CardDefinitionId>().expect("valid id"),
@@ -271,6 +272,7 @@ fn write_draft_corpus(dir: &Path) {
             EffectExpr::Unencoded { text: "chosen character gets +1 {W} this turn".to_owned() },
         ],
         play_options: vec![],
+        deck_copy_limit: None,
     };
     for (name, definition) in [("draft-sample-hero", hero), ("draft-sample-verse", verse)] {
         let file = CardFile { schema_version: SchemaVersion::CURRENT, definition };

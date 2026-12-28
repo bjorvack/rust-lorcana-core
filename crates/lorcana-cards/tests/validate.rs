@@ -44,6 +44,7 @@ fn healer_definition() -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -283,6 +284,26 @@ fn empty_ink_collections_are_rejected_through_the_transparent_path() {
     let diagnostics = validation::validate_card_file(Path::new("cards/empty-inks.ron"), &card);
     assert_eq!(codes(&diagnostics), vec![DiagnosticCode::InvalidInkSet]);
     assert!(diagnostics[0].message.contains("must not be empty"), "{}", diagnostics[0].message);
+}
+
+#[test]
+fn deck_copy_limits_load_from_ron_as_optional_data() {
+    let file = |limit: &str| {
+        ron::from_str::<CardFile>(&format!(
+            "CardFile(schema_version: 2, definition: CardDefinition(id: \"limited-puppy\", \
+             name: CardName(name: \"Limited Puppy\", also_named: []), inks: [Amber], cost: 1, \
+             inkable: true, kind: Item, classifications: [], text: \"\", keywords: [], \
+             abilities: [], effects: [], play_options: []{limit}))"
+        ))
+        .unwrap()
+    };
+
+    let declared = file(", deck_copy_limit: Some(99)");
+    assert_eq!(declared.definition.deck_copy_limit, Some(99));
+
+    // The field is additive: files without it keep loading.
+    let absent = file("");
+    assert_eq!(absent.definition.deck_copy_limit, None);
 }
 
 #[test]

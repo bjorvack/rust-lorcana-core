@@ -94,6 +94,7 @@ pub(crate) fn character(
         abilities,
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -118,6 +119,7 @@ pub(crate) fn action(
         abilities: vec![],
         effects,
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 
@@ -1362,6 +1364,7 @@ pub(crate) fn item(id: &str, name: &str, cost: u8) -> CardDefinition {
         abilities: vec![],
         effects: vec![],
         play_options: vec![],
+        deck_copy_limit: None,
     }
 }
 

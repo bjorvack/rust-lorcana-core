@@ -28,6 +28,7 @@ fn character(id: &str, cost: u8, lore: i32) -> CardDefinition {
         abilities: Vec::new(),
         effects: Vec::new(),
         play_options: Vec::new(),
+        deck_copy_limit: None,
     }
 }
 

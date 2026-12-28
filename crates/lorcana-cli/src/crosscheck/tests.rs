@@ -36,6 +36,7 @@ fn definitions() -> Vec<CardDefinition> {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         },
         CardDefinition {
             id: "test-song".parse::<CardDefinitionId>().expect("valid id"),
@@ -50,6 +51,7 @@ fn definitions() -> Vec<CardDefinition> {
             abilities: vec![],
             effects: vec![],
             play_options: vec![],
+            deck_copy_limit: None,
         },
     ]
 }
