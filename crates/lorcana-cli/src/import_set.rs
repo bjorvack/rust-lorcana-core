@@ -5,9 +5,11 @@
 //! The import writes only unambiguous typed data — identity, names, inks,
 //! cost, inkable, kind statistics, classifications, song flag, keywords
 //! with values, printings, and `Unencoded` placeholders for every
-//! non-keyword ability and action effect. Encoded abilities, effects, and
-//! play options are never written: existing files and matrix entries are
-//! compared against the snapshot and reported, never modified.
+//! non-keyword ability and action effect — plus the set manifest a set
+//! has no manifest for yet, derived from the snapshot's set metadata.
+//! Encoded abilities, effects, and play options are never written:
+//! existing files, matrix entries, and set manifests are compared against
+//! the snapshot and reported, never modified.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
@@ -23,8 +25,11 @@ use lorcana_core::expression::{
 };
 use lorcana_core::schema::{
     slug_from_full_name, CardDefinition, CardDefinitionId, CardFile, CardKind, CardName,
-    Classification, Ink, InkSet, PrintingEntry, PrintingsFile, Rarity, SchemaVersion,
+    Classification, Ink, InkSet, PrintingEntry, PrintingsFile, Rarity, SchemaVersion, SetDef,
+    SetNumber,
 };
+use lorcana_core::sha256::sha256_hex;
+use serde::Deserialize;
 
 use crate::draft::braced_symbols;
 use crate::snapshot::{
@@ -312,6 +317,90 @@ fn set_code(cards_dir: &Path, set: u16) -> Result<String, String> {
         .map_or_else(|| format!("SET{set}"), |code| code.as_str().to_uppercase()))
 }
 
+/// The set-level metadata of a `LorcanaJSON` setdata payload: the fields
+/// the written set manifest derives from. Every pinned snapshot carries
+/// it above the `cards` array; the `LorcanaSet` model parses only the
+/// cards, so the metadata is read from the same hash-verified bytes here.
+#[derive(Deserialize)]
+struct SetMetadata {
+    /// The set's official number.
+    number: u16,
+    /// The set's official name.
+    name: String,
+    /// The set's official release date, `YYYY-MM-DD`.
+    #[serde(rename = "releaseDate")]
+    release_date: String,
+    /// The set's card counts, when the source carries the block.
+    #[serde(rename = "cardCounts", default)]
+    card_counts: Option<CardCounts>,
+}
+
+/// The card-count block of a setdata payload.
+#[derive(Deserialize)]
+struct CardCounts {
+    /// The base gameplay card count, when the source states one.
+    base: Option<u32>,
+}
+
+/// Loads the setdata metadata for the snapshot directory `dir`.
+///
+/// `load_snapshot` hash-verified `abilities.json` before the import read
+/// it; the digest recorded in `SOURCE.ron` is checked again here so the
+/// metadata reaches the import from exactly the verified bytes.
+///
+/// # Errors
+///
+/// Returns an error message when the file cannot be read, its digest no
+/// longer matches the recorded one, or it carries no usable set metadata.
+fn load_set_metadata(dir: &Path, snapshot: &Snapshot) -> Result<SetMetadata, String> {
+    let path = dir.join("abilities.json");
+    let bytes =
+        std::fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let recorded = snapshot
+        .source
+        .files
+        .iter()
+        .find(|file| file.name == "abilities.json")
+        .ok_or_else(|| format!("{}: the snapshot records no abilities.json", path.display()))?;
+    let expected = recorded.sha256.to_ascii_lowercase();
+    let actual = sha256_hex(&bytes)?;
+    if actual != expected {
+        return Err(format!(
+            "{}: SHA-256 mismatch (recorded {expected}, found {actual}); refusing to import a modified snapshot",
+            path.display()
+        ));
+    }
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("{}: invalid set metadata: {error}", path.display()))
+}
+
+/// The set manifest `--write` authors for a set with no manifest yet: the
+/// snapshot's set metadata, with the code left unset. The vendor codes
+/// disagree for later sets, so a code is authored by hand only where one
+/// is verified; the `SET<N>` matrix label covers the gap until then.
+///
+/// # Errors
+///
+/// Returns an error message when the metadata's set number differs from
+/// the requested set, or the set number is not a valid official set
+/// number.
+fn derive_set_manifest(set: u16, metadata: &SetMetadata) -> Result<SetDef, String> {
+    if metadata.number != set {
+        return Err(format!(
+            "snapshot metadata records set {}, but set {set} was requested",
+            metadata.number
+        ));
+    }
+    Ok(SetDef {
+        schema_version: SchemaVersion::CURRENT,
+        number: SetNumber::new(set).map_err(|error| format!("set {set}: {error}"))?,
+        code: None,
+        name: metadata.name.clone(),
+        release_date: metadata.release_date.clone(),
+        expected_gameplay_cards: metadata.card_counts.as_ref().and_then(|counts| counts.base),
+    })
+}
+
 /// Imports one snapshot: maps it, compares it with the committed catalog,
 /// and (only with `write`) creates missing files. The report is returned,
 /// not printed, so tests can assert on it; `command` prints it.
@@ -328,10 +417,16 @@ fn run(
     check: bool,
 ) -> Result<ImportOutcome, String> {
     let snapshot = load_snapshot(research_root, set)?;
+    let snapshot_dir = research_root.join(format!("set-{set}"));
+    // The set manifest is authored from the snapshot's set metadata, so a
+    // snapshot that cannot yield one fails the run before any write.
+    let metadata = load_set_metadata(&snapshot_dir, &snapshot)?;
+    let derived_manifest = derive_set_manifest(set, &metadata)?;
     let (imported, blockers) = map_snapshot_with_findings(&snapshot);
     let committed = load_committed(cards_dir, set)?;
     let code = set_code(cards_dir, set)?;
-    let snapshot_dir = research_root.join(format!("set-{set}"));
+    let manifest_path = cards_dir.join("sets").join(format!("set-{set}.ron"));
+    let manifest_exists = manifest_path.exists();
 
     let committed_printings: BTreeMap<&str, Vec<&PrintingEntry>> = committed
         .printings
@@ -373,6 +468,8 @@ fn run(
     let mut report = RunReport {
         set,
         snapshot_dir: &snapshot_dir,
+        manifest_path: &manifest_path,
+        manifest: if manifest_exists { ManifestState::Present } else { ManifestState::Missing },
         fetched: &snapshot.source.fetched,
         files: &snapshot.source.files,
         code: &code,
@@ -410,7 +507,11 @@ fn run(
             &report.new_cards,
             &printing_additions,
             &matrix_additions,
+            if manifest_exists { None } else { Some(&derived_manifest) },
         )?;
+        if !manifest_exists {
+            report.manifest = ManifestState::Written;
+        }
     }
 
     let exit_code = i32::from(matches!(report.mode, RunMode::Check) && !report.missing.is_empty());
@@ -418,8 +519,9 @@ fn run(
     Ok(ImportOutcome { exit_code, report: report_text })
 }
 
-/// Writes new card files, printings, and matrix entries after the blocker
-/// check has passed. Returns the number of card files created.
+/// Writes the set manifest (when the set has none yet), new card files,
+/// printings, and matrix entries after the blocker check has passed.
+/// Returns the number of card files created.
 fn apply_writes(
     cards_dir: &Path,
     set: u16,
@@ -427,6 +529,7 @@ fn apply_writes(
     new_cards: &[&ImportedCard],
     printing_additions: &[PrintingEntry],
     matrix_additions: &[CoverageEntry],
+    manifest: Option<&SetDef>,
 ) -> Result<usize, String> {
     let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
     for card in new_cards {
@@ -437,6 +540,13 @@ fn apply_writes(
     }
     std::fs::create_dir_all(cards_dir).map_err(|error| error.to_string())?;
     let sets_dir = cards_dir.join("sets");
+    if let Some(manifest) = manifest {
+        // The manifest anchors the printings join, so it is authored before
+        // anything that pairs with it: a failure here leaves no unpaired
+        // printings file behind.
+        std::fs::create_dir_all(&sets_dir).map_err(|error| error.to_string())?;
+        write_set_manifest(&sets_dir.join(format!("set-{set}.ron")), manifest)?;
+    }
     for card in new_cards {
         write_card_file(cards_dir, card)?;
     }
@@ -486,10 +596,24 @@ enum RunMode {
     Check,
 }
 
+/// The state of a set's manifest (`cards/sets/set-N.ron`) for one run.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum ManifestState {
+    /// The manifest exists; the run reports it and leaves it untouched.
+    Present,
+    /// No manifest exists; the report names it as a finding and `--write`
+    /// authors it from the snapshot.
+    Missing,
+    /// This run's `--write` authored the manifest from the snapshot.
+    Written,
+}
+
 /// What one import run observed, rendered as its printed report.
 struct RunReport<'a> {
     set: u16,
     snapshot_dir: &'a Path,
+    manifest_path: &'a Path,
+    manifest: ManifestState,
     fetched: &'a str,
     files: &'a [crate::snapshot::SnapshotFile],
     code: &'a str,
@@ -542,6 +666,21 @@ impl RunReport<'_> {
             self.printing_additions, self.committed_printings
         );
         let _ = writeln!(report, "new matrix entries: {}", self.matrix_additions);
+        match self.manifest {
+            ManifestState::Present => {
+                let _ = writeln!(report, "set manifest: present (left untouched)");
+            }
+            ManifestState::Missing => {
+                let _ = writeln!(
+                    report,
+                    "set manifest: missing ({}; --write authors it from the snapshot)",
+                    self.manifest_path.display()
+                );
+            }
+            ManifestState::Written => {
+                let _ = writeln!(report, "set manifest: wrote {}", self.manifest_path.display());
+            }
+        }
         let _ = writeln!(report, "vocabulary blockers: {}", self.blockers.len());
         let mut by_category: BTreeMap<&'static str, usize> = BTreeMap::new();
         for finding in &self.blockers {
@@ -1849,6 +1988,19 @@ fn write_card_file(cards_dir: &Path, card: &ImportedCard) -> Result<(), String> 
         .map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
+/// Writes a new set manifest in the canonical committed shape. An existing
+/// manifest is refused: committed set data is never rewritten.
+fn write_set_manifest(path: &Path, manifest: &SetDef) -> Result<(), String> {
+    if path.exists() {
+        return Err(format!("{}: refusing to overwrite an existing set manifest", path.display()));
+    }
+    let mut text = to_canonical_ron(manifest)?;
+    // The committed manifests end with a newline after the closing paren;
+    // the canonical renderer does not add one.
+    text.push('\n');
+    std::fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
+}
+
 fn write_printings(
     path: &Path,
     existing: Option<&PrintingsFile>,
@@ -1924,8 +2076,10 @@ mod tests {
     use std::path::Path;
 
     use lorcana_cards::coverage::{CoverageEntry, Status};
+    use lorcana_cards::diagnostics::DiagnosticCode;
     use lorcana_cards::format::{format_card_file_text, to_canonical_ron};
     use lorcana_cards::loader;
+    use lorcana_cards::registry::{CardRegistry, Strictness};
     use lorcana_core::expression::{
         AbilityExpr, ConditionTiming, CostExpr, EffectExpr, Keyword, PlayerRef,
         ShiftTargetRequirement, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr,
@@ -1956,7 +2110,8 @@ mod tests {
          "text":"","keywords":[],"collector_number":"9","rarity":"Common"}
     ]"#;
 
-    const ABILITIES_JSON: &str = r#"{"cards":[
+    // The setdata metadata above `cards` feeds the written set manifest.
+    const ABILITIES_JSON: &str = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":3},"cards":[
         {"fullName":"Test Action","rarity":"Uncommon",
          "abilities":[{"type":"static","effect":"A character with cost 3 or more may sing this song."}],
          "effects":["Deal 3 damage to chosen character."]},
@@ -2016,9 +2171,9 @@ mod tests {
          "text":"","keywords":[],"collector_number":"12","rarity":"Common"}
     ]"#;
 
-    const LOCATION_ABILITIES_JSON: &str = r#"{"cards":[
-        {"fullName":"Test Location - Quiet Corner","rarity":"Common","abilities":[],"effects":[]}
-    ]}"#;
+    const LOCATION_ABILITIES_JSON: &str = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":1},"cards":[
+            {"fullName":"Test Location - Quiet Corner","rarity":"Common","abilities":[],"effects":[]}
+        ]}"#;
 
     /// One action whose Lorcast display text lags an official card-text
     /// errata, and one dual-named character carrying the printed identity
@@ -2034,7 +2189,7 @@ mod tests {
          "text":"","keywords":[],"collector_number":"14","rarity":"Common"}
     ]"#;
 
-    const ERRATA_ABILITIES_JSON: &str = r#"{"cards":[
+    const ERRATA_ABILITIES_JSON: &str = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":2},"cards":[
         {"fullName":"Test Errata","rarity":"Common","abilities":[],
          "effects":["Return chosen character with cost 1 or less to\ntheir player's hand."],
          "errata":["Card Text\nPrinted text:\nReturn a character with cost 1 or less to their player's hand.\nUpdated text:\nReturn chosen character with cost 1 or less to their player's hand."]},
@@ -2337,6 +2492,101 @@ mod tests {
         cleanup(&[&research_dir, &cards_dir]);
     }
 
+    /// The hand-authored manifest shape a written manifest must match: the
+    /// committed `cards/sets/set-N.ron` layout with the code left unset,
+    /// exactly as the probe's hand-authored later-set manifests carry it.
+    #[test]
+    fn write_authors_the_set_manifest_in_the_hand_authored_shape() {
+        let (research_dir, cards_dir) = write_fixture("manifest-shape");
+        let outcome = run(&cards_dir, &research_dir, 1, true, false).expect("runs");
+        assert!(outcome.report.contains("set manifest: wrote"), "{}", outcome.report);
+
+        let path = cards_dir.join("sets").join("set-1.ron");
+        let text = std::fs::read_to_string(&path).expect("manifest file");
+        assert_eq!(
+            text,
+            "SetDef(\n    schema_version: 2,\n    number: 1,\n    code: None,\n    name: \"Test Set\",\n    release_date: \"2024-01-01\",\n    expected_gameplay_cards: Some(3),\n)\n",
+            "the written manifest must match the hand-authored shape byte-for-byte"
+        );
+        let manifest = loader::load_set_manifest(&path).expect("manifest parses");
+        assert_eq!(manifest.number.get(), 1);
+        assert_eq!(manifest.code, None);
+        assert_eq!(manifest.name, "Test Set");
+        assert_eq!(manifest.release_date, "2024-01-01");
+        assert_eq!(manifest.expected_gameplay_cards, Some(3));
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn written_set_loads_as_a_catalog_with_membership() {
+        let (research_dir, cards_dir) = write_fixture("manifest-loads");
+        run(&cards_dir, &research_dir, 1, true, false).expect("write");
+
+        // The probe's measured failure: a written catalog without its
+        // manifest refused to load with 1051 MissingPrinting plus 6
+        // UnknownSetReference diagnostics across six sets.
+        let (files, manifests, printings) = crate::load_corpus(&cards_dir).expect("corpus loads");
+        let registry =
+            CardRegistry::build_with(&files, &manifests, &printings, Strictness::Lenient)
+                .expect("the written catalog loads without a hand-authored manifest");
+        assert!(registry.set(1).is_some_and(|set| set.name == "Test Set"));
+        let membership: Vec<String> =
+            registry.printings_in_set(1).map(|(definition, _)| definition.id.to_string()).collect();
+        assert_eq!(membership, ["test-action", "test-character-brave", "test-character-plain"]);
+
+        // The negative control: without the manifest the printings join
+        // fails exactly as the probe measured.
+        std::fs::remove_file(cards_dir.join("sets").join("set-1.ron")).expect("remove manifest");
+        let error = CardRegistry::build_with(&files, &[], &printings, Strictness::Lenient)
+            .expect_err("a manifest-less catalog refuses to load");
+        assert!(
+            error.iter().any(|diagnostic| diagnostic.code == DiagnosticCode::UnknownSetReference),
+            "{error:?}"
+        );
+        assert!(
+            error.iter().any(|diagnostic| diagnostic.code == DiagnosticCode::MissingPrinting),
+            "{error:?}"
+        );
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn re_running_write_leaves_an_existing_manifest_untouched() {
+        let (research_dir, cards_dir) = write_fixture("manifest-idempotence");
+        run(&cards_dir, &research_dir, 1, true, false).expect("first write");
+        let manifest_path = cards_dir.join("sets").join("set-1.ron");
+        let authored = std::fs::read_to_string(&manifest_path).expect("manifest");
+
+        // The re-run is idempotent: the manifest is reported, not rewritten,
+        // and no new card files appear.
+        let re_run = run(&cards_dir, &research_dir, 1, true, false).expect("re-run");
+        assert!(re_run.report.contains("set manifest: present"), "{}", re_run.report);
+        assert!(re_run.report.contains("wrote 0 card files"), "{}", re_run.report);
+        assert_eq!(std::fs::read_to_string(&manifest_path).expect("manifest"), authored);
+
+        // A hand-authored manifest that departs from the derivation (a
+        // verified code, a different name) is still never modified.
+        let hand_authored = "SetDef(\n    schema_version: 2,\n    number: 1,\n    code: Some(\"tst\"),\n    name: \"Hand Authored\",\n    release_date: \"2024-01-01\",\n    expected_gameplay_cards: None,\n)\n";
+        std::fs::write(&manifest_path, hand_authored).expect("hand-author");
+        let third = run(&cards_dir, &research_dir, 1, true, false).expect("third run");
+        assert!(third.report.contains("set manifest: present"), "{}", third.report);
+        assert_eq!(std::fs::read_to_string(&manifest_path).expect("manifest"), hand_authored);
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
+    #[test]
+    fn dry_run_and_check_report_a_missing_manifest_as_a_finding() {
+        let (research_dir, cards_dir) = write_fixture("manifest-finding");
+        let dry = run(&cards_dir, &research_dir, 1, false, false).expect("dry run");
+        assert!(dry.report.contains("set manifest: missing"), "{}", dry.report);
+        assert!(dry.report.contains("set-1.ron"), "{}", dry.report);
+
+        let checked = run(&cards_dir, &research_dir, 1, false, true).expect("check");
+        assert!(checked.report.contains("set manifest: missing"), "{}", checked.report);
+        assert!(!cards_dir.exists(), "reporting writes no files");
+        cleanup(&[&research_dir, &cards_dir]);
+    }
+
     #[test]
     fn action_text_strips_both_ordinary_and_sing_together_reminders() {
         let printing: LorcastPrinting = serde_json::from_str(
@@ -2474,7 +2724,7 @@ mod tests {
              "ink":"Ruby","classifications":[],"text":"Gain 1 ◊.","keywords":[],
              "collector_number":"1","rarity":"Common"}
         ]"#;
-        const ABILITIES: &str = r#"{"cards":[
+        const ABILITIES: &str = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":1},"cards":[
             {"fullName":"Glyph Action","rarity":"Common",
              "abilities":[{"type":"static","name":"GLYPHS",
                "effect":"This character gets +2 ¤ for each 1 damage on him."}],
@@ -2882,7 +3132,7 @@ mod tests {
              "lore":1,"text":"SOMETHING happens.","keywords":["Challenger"],
              "collector_number":"16","rarity":"Common"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":16},"cards":[
             {"fullName":"Zero Challenger - Weak","rarity":"Common","abilities":[
                 {"type":"keyword","keyword":"Challenger","keywordValueNumber":0}]},
             {"fullName":"Huge Challenger - Mighty","rarity":"Common","abilities":[
@@ -2962,7 +3212,7 @@ mod tests {
              "ink":"Amber","classifications":[],"strength":2,"willpower":2,"lore":1,
              "text":"","keywords":[],"collector_number":"2","rarity":"Common"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":3},"cards":[
             {"fullName":"Merge One - A","rarity":"Common","abilities":[]},
             {"fullName":"Merge Two - B","rarity":"Common","abilities":[]},
             {"fullName":"Merge Three - C","rarity":"Rare","abilities":[]}
@@ -3415,7 +3665,7 @@ mod tests {
              "inks":["Amber","Steel"],"classifications":["Hero"],"strength":5,"willpower":5,"lore":2,
              "text":"","keywords":[],"collector_number":"3a","rarity":"Uncommon"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":3},"cards":[
             {"fullName":"Boosted Hero - Strong","rarity":"Rare","abilities":[
                 {"type":"keyword","keyword":"Boost"}]}
         ]}"#;
@@ -3463,7 +3713,7 @@ mod tests {
              "inks":["Amber","Steel"],"classifications":["Hero"],"strength":5,"willpower":5,"lore":2,
              "text":"","keywords":[],"collector_number":"3f","rarity":"Enchanted"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":1},"cards":[
             {"fullName":"Dual Ink Hero - Bold","rarity":"Uncommon","abilities":[]}
         ]}"#;
         fixture::write_snapshot(&research_dir.join("set-1"), 1, cards, abilities).expect("fixture");
@@ -3490,7 +3740,7 @@ mod tests {
              "strength":2,"willpower":3,"lore":1,
              "text":"HIDE AND SEEK","keywords":[],"collector_number":"20","rarity":"Rare"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":1},"cards":[
             {"fullName":"Russell - Finding Adventure","rarity":"Rare","abilities":[
                 {"type":"triggered","name":"HIDE AND SEEK","effect":"Draw a card."}]}
         ]}"#;
@@ -3537,7 +3787,7 @@ mod tests {
              "keywords":[],"move_cost":2,"willpower":6,
              "collector_number":"45","rarity":"Rare"}
         ]"#;
-        let abilities = r#"{"cards":[
+        let abilities = r#"{"name":"Test Set","number":1,"releaseDate":"2024-01-01","cardCounts":{"base":2},"cards":[
             {"fullName":"Never Land - Mermaid Lagoon","rarity":"Common","abilities":[]},
             {"fullName":"Atlantica - Concert Hall","rarity":"Rare","abilities":[
                 {"type":"static","name":"UNDERWATER ACOUSTICS",

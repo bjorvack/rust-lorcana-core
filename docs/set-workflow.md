@@ -66,7 +66,7 @@ the same data feeds).
 
 | Mode | Writes | Reports |
 | --- | --- | --- |
-| default (dry-run) | nothing | New definitions, printings, and matrix entries; aggregated vocabulary blockers with card names and owning changes; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
+| default (dry-run) | nothing | New definitions, printings, and matrix entries; the set manifest's state (present, missing, or written); aggregated vocabulary blockers with card names and owning changes; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
 | `--write` | new files and entries only | The same findings; refuses all writes when any vocabulary blocker exists; differences against existing files, reported but never applied |
 | `--check` | nothing | Ability findings; exits non-zero on any `missing-ability` |
 
@@ -80,6 +80,14 @@ the same data feeds).
   imported files carry the same convention as the committed corpus —
   the decided convention from set 2 onward; the raw glyph text stays
   readable in the pinned snapshot.
+- The set manifest `cards/sets/set-N.ron` when the set has none yet,
+  derived from the snapshot's setdata metadata: the set number, official
+  name, release date, and expected base gameplay card count, with `code`
+  left unset — the vendor codes disagree for later sets, so a code is
+  authored by hand only where one is verified, and the `SET<N>` matrix
+  label covers the gap until then. Without the manifest the printings
+  join cannot pair the written printings file with a set, and the
+  catalog refuses to load.
 - The per-set printings file `cards/sets/set-N-printings.ron`, created or
   extended with the snapshot's printings.
 - `Pending` matrix entries for the new IDs, appended to
@@ -87,13 +95,19 @@ the same data feeds).
 
 ### What the import never writes
 
-- Any change to an existing card file or an existing matrix entry:
-  differences against committed data are reported field by field instead, so
-  hand-authored abilities, interpretations, and test references survive
-  every re-import.
+- Any change to an existing card file, an existing matrix entry, or an
+  existing set manifest: differences against committed data are reported
+  field by field instead, so hand-authored abilities, interpretations,
+  test references, and verified set codes survive every re-import.
 - Encoded abilities, effects, or play options — placeholders only.
 - Drafts: no command writes drafts into card files.
 - Anything at all in dry-run or `--check` mode.
+
+A written set adds definitions the committed vocabulary fixture does not
+know yet, so the gate's vocabulary step fails with drift until
+`lorcana-cli vocab --write` regenerates `fixtures/vocab/card-vocab.ron`
+and its JSON twin. Refresh the fixture as the follow-up step after every
+`--write` run, before the quality gate.
 
 On every run the import also compares each card's source ability names
 (case-insensitive, ignoring punctuation) with its encoded and placeholder
