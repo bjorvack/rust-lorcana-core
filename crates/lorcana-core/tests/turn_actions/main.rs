@@ -30,6 +30,7 @@ mod static_legality;
 mod statics;
 mod support;
 mod triggers;
+mod turn_boundary;
 mod turn_structure;
 mod unnamed_abilities;
 mod zones;

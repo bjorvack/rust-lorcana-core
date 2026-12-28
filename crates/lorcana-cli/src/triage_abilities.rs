@@ -187,6 +187,12 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
                     owner: Some("extend-draft-templates-locations"),
                 };
             }
+            if starts_with_turn_boundary_prefix(&lower) {
+                return Classification::Grammar {
+                    family: "turn-boundary",
+                    owner: Some("add-turn-boundary-triggers"),
+                };
+            }
             if starts_with_trigger_prefix(&lower) {
                 return Classification::Grammar {
                     family: "on-play-and-quest",
@@ -242,6 +248,30 @@ fn starts_with_trigger_prefix(lower: &str) -> bool {
     ]
     .iter()
     .any(|prefix| lower.starts_with(prefix))
+}
+
+/// The turn-boundary prefixes the `add-turn-boundary-triggers` family
+/// owns: your-turn and each-opponent's-turn start/end boundaries, plus
+/// the opponent-turn window qualifier. The change's Step 0 probe
+/// confirmed these wordings are engine-expressible with the existing
+/// vocabulary — the bare boundary triggers plus the documented
+/// `ControllerIsActive` composition — so they classify as grammar work,
+/// not primitives, and leave the unowned bucket. "During your turn"
+/// wordings are not here: their trigger is the inner event, owned by the
+/// inner wording's family.
+const TURN_BOUNDARY_PREFIXES: &[&str] = &[
+    "at the start of your turn",
+    "at the end of your turn",
+    "at the start of each opponent's turn",
+    "at the end of each opponent's turn",
+    "during an opponent's turn",
+    "during each opponent's turn",
+    "during opponents' turns",
+];
+
+/// Whether the wording opens with a turn-boundary prefix.
+fn starts_with_turn_boundary_prefix(lower: &str) -> bool {
+    TURN_BOUNDARY_PREFIXES.iter().any(|prefix| lower.starts_with(prefix))
 }
 
 /// Removes balanced parenthesized groups: reminder text is generated, never
@@ -458,6 +488,47 @@ mod tests {
             false,
         );
         assert!(matches!(classified, Classification::TemplateHit));
+    }
+
+    #[test]
+    fn turn_boundary_wordings_route_to_the_turn_boundary_family() {
+        // The measured turn-boundary prefixes leave the unowned bucket for
+        // the family the all-sets probe assigned them to.
+        let expected = Classification::Grammar {
+            family: "turn-boundary",
+            owner: Some("add-turn-boundary-triggers"),
+        };
+        for text in [
+            "At the start of your turn, if you have a location in play, gain 1 lore.",
+            "At the end of each opponent's turn, if they have more than 3 cards in their hand, they discard until they have 3 cards in their hand.",
+            "During an opponent's turn, whenever one of your characters is banished, you may draw a card.",
+            "During opponents' turns, whenever one of your characters is banished, you may return a character to their player's hand.",
+        ] {
+            assert_eq!(
+                classify("TEST", UnencodedAbilityKind::Triggered, text, false),
+                expected,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn your_turn_window_wordings_stay_out_of_the_turn_boundary_family() {
+        // "During your turn" scopes the inner event trigger, not a boundary;
+        // the inner wording's family owns it, so it must not route here.
+        let classified = classify(
+            "TEST",
+            UnencodedAbilityKind::Triggered,
+            "During your turn, whenever a card is put into your inkwell, this character gets +1 {S}.",
+            false,
+        );
+        assert_ne!(
+            classified,
+            Classification::Grammar {
+                family: "turn-boundary",
+                owner: Some("add-turn-boundary-triggers")
+            }
+        );
     }
 
     #[test]

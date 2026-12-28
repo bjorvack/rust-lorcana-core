@@ -554,13 +554,22 @@ or free move costs are not implemented and fail loudly. The Bodyguard
 limiter names characters only (CR 8.3.3), so it is skipped when the
 defender is a location.
 
-Two trigger-scoping gaps are deliberate milestones, not silent gaps:
+Trigger scoping is deliberate design or a deliberate milestone, never a
+silent gap:
 
 - `TriggerExpr::StartOfTurn` and `TriggerExpr::EndOfTurn` match the
-  phase-start events for every player's abilities. The official "at the
-  start of your turn" scoping needs a controller filter on the trigger
-  vocabulary, which lands with the keyword work; until then a
-  turn-boundary trigger queues for any controller.
+  phase-start events for every player's abilities, and that is the
+  intended vocabulary: the printed "at the start of your turn" / "each
+  opponent's turn" scoping composes on the documented
+  `Predicate::ControllerIsActive` convention (bare trigger plus
+  `ControllerIsActive` for your turn, `Not(ControllerIsActive)` for an
+  opponent's turn) rather than a controller filter on the trigger
+  itself. The change `add-turn-boundary-triggers`' Step 0 probe measured
+  every turn-boundary wording in the corpus and confirmed the existing
+  surface expresses all of them; the pin tests live in
+  `crates/lorcana-core/tests/turn_actions/turn_boundary.rs`. A
+  turn-boundary trigger with no scoping condition deliberately queues
+  for any controller ("at the start of a turn").
 - Expiry-trigger queueing is structurally present (the End-of-Turn phase
   runs a checkpoint after `ThisTurn` effects end) but vacuous: expiry
   records no event and no trigger variant matches it yet, so step 3 of

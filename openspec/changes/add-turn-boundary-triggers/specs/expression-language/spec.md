@@ -4,9 +4,17 @@
 
 ### Requirement: Player-scoped turn-boundary triggers
 
-The system SHALL scope turn-start and turn-end triggers to a player
-relative to the trigger's controller — your turn, each opponent's turn,
-or any turn.
+The system SHALL support turn-start and turn-end triggers scoped to a
+player relative to the trigger's controller — your turn, each opponent's
+turn, or any turn — through the documented `ControllerIsActive`
+composition on the boundary trigger's queue condition rather than a scope
+field on the trigger.
+
+#### Scenario: Scoping composition
+- **WHEN** a turn-boundary trigger's queue condition is
+  `ControllerIsActive`, its negation, or absent
+- **THEN** the trigger is scoped to the controller's turn, to each
+  opponent's turn, or to any turn, respectively
 
 #### Scenario: Your end step triggers
 - **WHEN** the source's controller's end-of-turn phase begins

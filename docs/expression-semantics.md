@@ -819,9 +819,39 @@ two simultaneous triggers can move the same card, resolving one first means
 the later reference finds no card in the discard rather than chasing it
 into hand or another zone.
 
-`Predicate::ControllerIsActive` encodes “during your turn” in trigger
-conditions. It compares the active player with the resolving
-ability's controller; negating it covers opponent-turn conditions.
+### Player-scoped turn boundaries
+
+`TriggerExpr::StartOfTurn` and `TriggerExpr::EndOfTurn` are unscoped: each
+instance watches every player's boundary. Printed text scopes them to a
+player relative to the trigger's controller, and the canonical composition
+does that scoping with `Predicate::ControllerIsActive` on the trigger's
+condition, never with new trigger vocabulary:
+
+- **Your turn** ("At the start/end of your turn"): the bare boundary
+  trigger plus `condition: ControllerIsActive` — the condition holds only
+  when the boundary belongs to the controller. The encoded Beast – Tragic
+  Hero pattern is exactly this (`cards/beast-tragic-hero.ron`).
+- **Each opponent's turn** ("At the start/end of each opponent's turn"):
+  the bare boundary trigger plus `Not(ControllerIsActive)` — the Dopey –
+  Always Playful pattern pinned by the engine tests
+  (`crates/lorcana-core/tests/turn_actions/durations.rs`); the predicate's
+  own docs define the negation as an opponent's turn.
+- **Any turn** ("At the start/end of a turn" with no scoping qualifier):
+  the bare boundary trigger with no condition.
+- **During an opponent's turn, whenever X** ("during your turn" likewise):
+  the wording's trigger is the inner event X, not a boundary. The window
+  qualifier becomes `Not(ControllerIsActive)` on the inner trigger's
+  condition; "during your turn" becomes `ControllerIsActive`.
+
+The boundary events carry their controller as provenance, and the scan
+happens at the checkpoint immediately after the boundary event is recorded,
+while the boundary player is still active — so the guard composition and a
+provenance read coincide in the real flow, and the composition remains
+testable through the ordinary condition machinery (see
+`crates/lorcana-core/tests/turn_actions/turn_boundary.rs`).
+
+`Predicate::ControllerIsActive` compares the active player with the
+resolving ability's controller; negating it covers opponent-turn conditions.
 
 ## Durations
 
