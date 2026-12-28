@@ -3,6 +3,7 @@
 ## 1. Format
 
 - [ ] 1.1 Add the location Setup, Act, and Expect variants with `deny_unknown_fields`; extend the loader validation.
+  - Consumer waiting on this: `magic-broom-the-big-sweeper` (SourceAtLocation static) sits Encoded with the blocker recorded in its set-3 coverage interpretation.
 
 ## 2. Runner
 

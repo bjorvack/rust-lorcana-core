@@ -495,5 +495,926 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Flotsam – Riffraff: "Your characters named Jetsam get +3 {S}."
+        // EERIE PAIR reaches the friendly Jetsam but not an opponent's, and
+        // Flotsam himself is not a Jetsam (CR 6.2).
+        Scenario(
+            card: "flotsam-riffraff",
+            setup: [
+                InPlay(
+                    label: "flotsam",
+                    player: 1,
+                    card: "flotsam-riffraff",
+                ),
+                InPlay(
+                    label: "jetsam",
+                    player: 1,
+                    card: "jetsam-riffraff",
+                ),
+                InPlay(
+                    label: "enemy-jetsam",
+                    player: 2,
+                    card: "jetsam-riffraff",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            expect: [
+                // Jetsam prints 2 strength; EERIE PAIR adds 3.
+                Characteristic(
+                    label: "jetsam",
+                    which: Strength,
+                    value: 5,
+                ),
+                // The opponent's Jetsam is outside "your characters".
+                Characteristic(
+                    label: "enemy-jetsam",
+                    which: Strength,
+                    value: 2,
+                ),
+                // Flotsam is not named Jetsam: unchanged at 5.
+                Characteristic(
+                    label: "flotsam",
+                    which: Strength,
+                    value: 5,
+                ),
+                // Simba is not named Jetsam: unchanged at 1.
+                Characteristic(
+                    label: "other",
+                    which: Strength,
+                    value: 1,
+                ),
+            ],
+        ),
+        // Hydros – Ice Titan: "{E} — Exert chosen character." The blizzard
+        // exerts the chosen character, and the exertion itself pays the cost
+        // (CR 6.1).
+        Scenario(
+            card: "hydros-ice-titan",
+            setup: [
+                InPlay(
+                    label: "hydros",
+                    player: 1,
+                    card: "hydros-ice-titan",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            choices: [
+                Cards(["enemy"]),
+            ],
+            act: [
+                Activate(
+                    label: "hydros",
+                    ability: "blizzard",
+                ),
+            ],
+            expect: [
+                ObjectState(
+                    label: "enemy",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+                // The {E} cost exerted Hydros himself.
+                ObjectState(
+                    label: "hydros",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // How Far I'll Go: "Look at the top 2 cards of your deck. Put one
+        // into your hand and the other into your inkwell facedown and
+        // exerted." The take is an Exactly(1) selection over the looked pair;
+        // the remainder inks exerted (CR 7.3, CR 7.5.6).
+        Scenario(
+            card: "how-far-ill-go",
+            setup: [
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "how-far-ill-go",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 4,
+                ),
+                InDeck(
+                    label: "to-hand",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+                InDeck(
+                    label: "to-ink",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+            ],
+            choices: [
+                Cards(["to-hand"]),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "to-hand",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "to-ink",
+                    zone: Inkwell,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "song",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Jetsam – Riffraff: "Your characters named Flotsam gain Ward."
+        // EERIE PAIR reaches the friendly Flotsam but not an opponent's,
+        // whose copy has no Ward-granting static of its own to fall back on
+        // (CR 8.15.1).
+        Scenario(
+            card: "jetsam-riffraff",
+            setup: [
+                InPlay(
+                    label: "jetsam",
+                    player: 1,
+                    card: "jetsam-riffraff",
+                ),
+                InPlay(
+                    label: "flotsam",
+                    player: 1,
+                    card: "flotsam-riffraff",
+                ),
+                InPlay(
+                    label: "enemy-flotsam",
+                    player: 2,
+                    card: "flotsam-riffraff",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "flotsam",
+                    kind: Ward,
+                    present: true,
+                ),
+                // The opponent's Flotsam is outside "your characters".
+                Keyword(
+                    label: "enemy-flotsam",
+                    kind: Ward,
+                    present: false,
+                ),
+                // Simba is not named Flotsam.
+                Keyword(
+                    label: "other",
+                    kind: Ward,
+                    present: false,
+                ),
+            ],
+        ),
+        // Lythos – Rock Titan: "{E} — Chosen character gains Resist +2 this
+        // turn." The grant is a valued keyword modifier for the turn (CR
+        // 8.8.1); a character that was not chosen gains nothing.
+        Scenario(
+            card: "lythos-rock-titan",
+            setup: [
+                InPlay(
+                    label: "lythos",
+                    player: 1,
+                    card: "lythos-rock-titan",
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+            ],
+            act: [
+                Activate(
+                    label: "lythos",
+                    ability: "stone_skin",
+                ),
+            ],
+            expect: [
+                Keyword(
+                    label: "target",
+                    kind: Resist,
+                    present: true,
+                ),
+                Keyword(
+                    label: "other",
+                    kind: Resist,
+                    present: false,
+                ),
+            ],
+        ),
+        // Mama Odie – Voice of Wisdom: "Whenever this character quests, you
+        // may move up to 2 damage counters from chosen character to chosen
+        // opposing character." The optional trigger moves two counters off
+        // the hurt Mr. Snoops onto the opposing Hateful Rival (CR 8.13).
+        Scenario(
+            card: "mama-odie-voice-of-wisdom",
+            setup: [
+                InPlay(
+                    label: "odie",
+                    player: 1,
+                    card: "mama-odie-voice-of-wisdom",
+                ),
+                InPlay(
+                    label: "snoops",
+                    player: 1,
+                    card: "mr-snoops-inept-businessman",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "the-queen-hateful-rival",
+                ),
+                Arrangement(
+                    label: "snoops",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 3,
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                BagFromSource("odie"),
+                Accept,
+                Cards(["snoops"]),
+                Cards(["enemy"]),
+            ],
+            act: [
+                Quest("odie"),
+            ],
+            expect: [
+                // Up to 2 moved: Snoops keeps 1 of his 3.
+                ObjectState(
+                    label: "snoops",
+                    ready: true,
+                    drying: false,
+                    damage: 1,
+                ),
+                // The opposing character took both counters.
+                ObjectState(
+                    label: "enemy",
+                    ready: true,
+                    drying: false,
+                    damage: 2,
+                ),
+                // Questing Odie gains his printed 2 lore.
+                Lore(
+                    player: 1,
+                    amount: 2,
+                ),
+            ],
+        ),
+        // Mickey Mouse – Stalwart Explorer: "This character gets +1 {S} for
+        // each location you have in play." The count reaches only the
+        // controller's locations: two friendly locations and one opponent's
+        // leave Mickey at 3 + 2 (CR 6.2).
+        Scenario(
+            card: "mickey-mouse-stalwart-explorer",
+            setup: [
+                InPlay(
+                    label: "mickey",
+                    player: 1,
+                    card: "mickey-mouse-stalwart-explorer",
+                ),
+                InPlay(
+                    label: "loc-a",
+                    player: 1,
+                    card: "mcduck-manor-scrooges-mansion",
+                ),
+                InPlay(
+                    label: "loc-b",
+                    player: 1,
+                    card: "agrabah-marketplace",
+                ),
+                InPlay(
+                    label: "loc-c",
+                    player: 2,
+                    card: "de-vil-manor-cruellas-estate",
+                ),
+            ],
+            expect: [
+                // Mickey prints 3 strength; two friendly locations add 2.
+                Characteristic(
+                    label: "mickey",
+                    which: Strength,
+                    value: 5,
+                ),
+            ],
+        ),
+        // Patch – Intimidating Pup: "{E} — Chosen character gets -2 {S}
+        // until the start of your next turn." The bark lowers the chosen
+        // character's strength for the observed window (CR 6.2).
+        Scenario(
+            card: "patch-intimidating-pup",
+            setup: [
+                InPlay(
+                    label: "patch",
+                    player: 1,
+                    card: "patch-intimidating-pup",
+                ),
+                InPlay(
+                    label: "target",
+                    player: 2,
+                    card: "the-queen-hateful-rival",
+                ),
+                InPlay(
+                    label: "control",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+            ],
+            act: [
+                Activate(
+                    label: "patch",
+                    ability: "bark",
+                ),
+            ],
+            expect: [
+                // The Hateful Rival prints 4 strength; the bark subtracts 2.
+                Characteristic(
+                    label: "target",
+                    which: Strength,
+                    value: 2,
+                ),
+                // The unchosen character is unaffected.
+                Characteristic(
+                    label: "control",
+                    which: Strength,
+                    value: 1,
+                ),
+                // The {E} cost exerted Patch himself.
+                ObjectState(
+                    label: "patch",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Peter Pan – Never Land Hero: "While you have a character named
+        // Tinker Bell in play, this character gets +2 {S}." The Tinker Bell
+        // on the field lifts Peter from 1 to 3 (CR 6.2).
+        Scenario(
+            card: "peter-pan-never-land-hero",
+            setup: [
+                InPlay(
+                    label: "peter",
+                    player: 1,
+                    card: "peter-pan-never-land-hero",
+                ),
+                InPlay(
+                    label: "tinker",
+                    player: 1,
+                    card: "tinker-bell-generous-fairy",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            expect: [
+                // Peter prints 1 strength; Tinker Bell adds 2.
+                Characteristic(
+                    label: "peter",
+                    which: Strength,
+                    value: 3,
+                ),
+                // Tinker Bell herself is unaffected: 1.
+                Characteristic(
+                    label: "tinker",
+                    which: Strength,
+                    value: 1,
+                ),
+                // The uninvolved character is unaffected: 1.
+                Characteristic(
+                    label: "other",
+                    which: Strength,
+                    value: 1,
+                ),
+            ],
+        ),
+        // Prince John – Phony King: "Whenever this character quests, each
+        // opponent with more lore than you loses 2 lore." Player 2 leads 5
+        // to 0, so the questing John taxes them down to 3 while his own
+        // quest lore brings him to 2 (CR 8.13).
+        Scenario(
+            card: "prince-john-phony-king",
+            setup: [
+                InPlay(
+                    label: "john",
+                    player: 1,
+                    card: "prince-john-phony-king",
+                ),
+                Lore(
+                    player: 1,
+                    amount: 0,
+                ),
+                Lore(
+                    player: 2,
+                    amount: 5,
+                ),
+            ],
+            choices: [
+                BagFromSource("john"),
+            ],
+            act: [
+                Quest("john"),
+            ],
+            expect: [
+                // John's quest gains his printed 2 lore.
+                Lore(
+                    player: 1,
+                    amount: 2,
+                ),
+                // The lore leader lost 2 to the tax.
+                Lore(
+                    player: 2,
+                    amount: 3,
+                ),
+            ],
+        ),
+        // Queen of Hearts – Wonderland Empress: "Whenever this character
+        // quests, your other Villain characters get +1 {L} this turn." The
+        // grant reaches the friendly Villain but not the questing Queen
+        // herself (excluded) and not a non-Villain (CR 8.13).
+        Scenario(
+            card: "queen-of-hearts-wonderland-empress",
+            setup: [
+                InPlay(
+                    label: "queen",
+                    player: 1,
+                    card: "queen-of-hearts-wonderland-empress",
+                ),
+                InPlay(
+                    label: "rival",
+                    player: 1,
+                    card: "the-queen-hateful-rival",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            choices: [
+                BagFromSource("queen"),
+            ],
+            act: [
+                Quest("queen"),
+            ],
+            expect: [
+                // The Hateful Rival prints 1 lore; the grant adds 1.
+                Characteristic(
+                    label: "rival",
+                    which: Lore,
+                    value: 2,
+                ),
+                // The questing Queen is excluded from her own grant: 1.
+                Characteristic(
+                    label: "queen",
+                    which: Lore,
+                    value: 1,
+                ),
+                // Simba is not a Villain: unchanged at 3.
+                Characteristic(
+                    label: "other",
+                    which: Lore,
+                    value: 3,
+                ),
+                // Questing the Queen gains her printed 1 lore.
+                Lore(
+                    player: 1,
+                    amount: 1,
+                ),
+            ],
+        ),
+        // Razoul – Palace Guard: "While this character has no damage, he
+        // gets +2 {S}." Two copies prove both sides: the undamaged Razoul
+        // plays at 3 strength, the damaged one stays at 1 (CR 6.2).
+        Scenario(
+            card: "razoul-palace-guard",
+            setup: [
+                InPlay(
+                    label: "razoul",
+                    player: 1,
+                    card: "razoul-palace-guard",
+                ),
+                InPlay(
+                    label: "razoul-hurt",
+                    player: 1,
+                    card: "razoul-palace-guard",
+                ),
+                Arrangement(
+                    label: "razoul-hurt",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+            ],
+            expect: [
+                // Undamaged: 1 printed +2.
+                Characteristic(
+                    label: "razoul",
+                    which: Strength,
+                    value: 3,
+                ),
+                // Damaged: the condition fails, no bonus.
+                Characteristic(
+                    label: "razoul-hurt",
+                    which: Strength,
+                    value: 1,
+                ),
+            ],
+        ),
+        // Scrooge McDuck – Uncle Moneybags: "Whenever this character quests,
+        // you pay 1 {I} less for the next item you play this turn." The
+        // stored reduction makes the 2-cost Cleansing Rainwater playable from
+        // a one-ink inkwell (CR 8.13, CR 1.5.5).
+        Scenario(
+            card: "scrooge-mcduck-uncle-moneybags",
+            setup: [
+                InPlay(
+                    label: "scrooge",
+                    player: 1,
+                    card: "scrooge-mcduck-uncle-moneybags",
+                ),
+                InHand(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 1,
+                ),
+            ],
+            choices: [
+                BagFromSource("scrooge"),
+                Accept,
+            ],
+            act: [
+                Quest("scrooge"),
+                Play("item"),
+            ],
+            expect: [
+                // The item entered play for 1 ink instead of its printed 2.
+                InPlay(
+                    label: "item",
+                    controller: 1,
+                ),
+                // Questing Scrooge gains his printed 1 lore.
+                Lore(
+                    player: 1,
+                    amount: 1,
+                ),
+            ],
+        ),
+        // Slightly – Lost Boy: "If you have a character named Peter Pan in
+        // play, you pay 1 {I} less to play this character." With Peter Pan on
+        // the field the 4-cost Slightly plays from a three-ink inkwell;
+        // without the reduction the play would be unpayable (CR 1.5.5).
+        Scenario(
+            card: "slightly-lost-boy",
+            setup: [
+                InHand(
+                    label: "boy",
+                    player: 1,
+                    card: "slightly-lost-boy",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 3,
+                ),
+                InPlay(
+                    label: "peter",
+                    player: 1,
+                    card: "peter-pan-never-land-hero",
+                ),
+            ],
+            act: [
+                Play("boy"),
+            ],
+            expect: [
+                InPlay(
+                    label: "boy",
+                    controller: 1,
+                ),
+            ],
+        ),
+        // The Queen – Mirror Seeker: "Whenever this character quests, you may
+        // look at the top 3 cards of your deck and put them back in any
+        // order." The optional trigger looks, chooses the three, and scripts
+        // their reordering; all three stay in the deck (CR 8.13).
+        Scenario(
+            card: "the-queen-mirror-seeker",
+            setup: [
+                InPlay(
+                    label: "queen",
+                    player: 1,
+                    card: "the-queen-mirror-seeker",
+                ),
+                InDeck(
+                    label: "c1",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+                InDeck(
+                    label: "c2",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+                InDeck(
+                    label: "c3",
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                ),
+            ],
+            choices: [
+                BagFromSource("queen"),
+                Accept,
+                Cards(["c1", "c2", "c3"]),
+                Ordering(["c1", "c2", "c3"]),
+            ],
+            act: [
+                Quest("queen"),
+            ],
+            expect: [
+                InZone(
+                    label: "c1",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "c2",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "c3",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                // Questing the Queen gains her printed 1 lore.
+                Lore(
+                    player: 1,
+                    amount: 1,
+                ),
+            ],
+        ),
+        // Tinker Bell – Generous Fairy: "When you play this character, look
+        // at the top 4 cards of your deck. You may reveal a character card
+        // and put it into your hand. Put the rest on the bottom of your deck
+        // in any order." The UpTo(1) selection takes the one character from
+        // the looked four; the three non-characters are reordered to the
+        // bottom (CR 7.3).
+        Scenario(
+            card: "tinker-bell-generous-fairy",
+            setup: [
+                InHand(
+                    label: "tinker",
+                    player: 1,
+                    card: "tinker-bell-generous-fairy",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 4,
+                ),
+                InDeck(
+                    label: "taken",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+                InDeck(
+                    label: "rest-a",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                InDeck(
+                    label: "rest-b",
+                    player: 1,
+                    card: "mcduck-manor-scrooges-mansion",
+                ),
+                InDeck(
+                    label: "rest-c",
+                    player: 1,
+                    card: "has-set-my-heaaaaaaart",
+                ),
+            ],
+            choices: [
+                BagFromSource("tinker"),
+                Cards(["taken"]),
+                Ordering(["rest-a", "rest-b", "rest-c"]),
+            ],
+            act: [
+                Play("tinker"),
+            ],
+            expect: [
+                InZone(
+                    label: "taken",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-a",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-b",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-c",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InPlay(
+                    label: "tinker",
+                    controller: 1,
+                ),
+            ],
+        ),
+        // Trigger – Not-So-Sharp Shooter: "Your characters named Nutsy get
+        // +1 {L}." OLD BETSY raises the friendly Nutsy's lore but leaves
+        // other characters, including Trigger himself, alone (CR 6.2).
+        Scenario(
+            card: "trigger-not-so-sharp-shooter",
+            setup: [
+                InPlay(
+                    label: "trigger",
+                    player: 1,
+                    card: "trigger-not-so-sharp-shooter",
+                ),
+                InPlay(
+                    label: "nutsy",
+                    player: 1,
+                    card: "nutsy-vulture-henchman",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+            ],
+            expect: [
+                // Nutsy prints 1 lore; OLD BETSY adds 1.
+                Characteristic(
+                    label: "nutsy",
+                    which: Lore,
+                    value: 2,
+                ),
+                // Trigger is not named Nutsy: unchanged at 1.
+                Characteristic(
+                    label: "trigger",
+                    which: Lore,
+                    value: 1,
+                ),
+                // Simba is not named Nutsy: unchanged at 3.
+                Characteristic(
+                    label: "other",
+                    which: Lore,
+                    value: 3,
+                ),
+            ],
+        ),
+        // Ursula – Sea Witch: "Whenever this character quests, chosen
+        // opposing character can't ready at the start of their next turn."
+        // The exerted enemy would normally ready at the start of player 2's
+        // turn; the prevention holds it exerted across two turn boundaries
+        // (CR 3.2.1).
+        Scenario(
+            card: "ursula-sea-witch",
+            setup: [
+                InPlay(
+                    label: "ursula",
+                    player: 1,
+                    card: "ursula-sea-witch",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                BagFromSource("ursula"),
+                Accept,
+                Cards(["enemy"]),
+            ],
+            act: [
+                Quest("ursula"),
+                EndTurn(1),
+                EndTurn(2),
+            ],
+            expect: [
+                ObjectState(
+                    label: "enemy",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Wildcat – Mechanic: "{E} — Banish chosen item." The disassemble
+        // banishes the chosen friendly item while the opponent's copy remains
+        // in play (CR 7.1).
+        Scenario(
+            card: "wildcat-mechanic",
+            setup: [
+                InPlay(
+                    label: "wildcat",
+                    player: 1,
+                    card: "wildcat-mechanic",
+                ),
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                InPlay(
+                    label: "theirs",
+                    player: 2,
+                    card: "cleansing-rainwater",
+                ),
+            ],
+            choices: [
+                Cards(["item"]),
+            ],
+            act: [
+                Activate(
+                    label: "wildcat",
+                    ability: "disassemble",
+                ),
+            ],
+            expect: [
+                InZone(
+                    label: "item",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InPlay(
+                    label: "theirs",
+                    controller: 2,
+                ),
+                // The {E} cost exerted Wildcat himself.
+                ObjectState(
+                    label: "wildcat",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

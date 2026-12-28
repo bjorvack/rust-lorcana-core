@@ -280,10 +280,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 026",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::brunos-return"],
         ),
         CoverageEntry(
             id: "camilo-madrigal-prankster",
@@ -414,10 +414,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 162",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::dig-a-little-deeper"],
         ),
         CoverageEntry(
             id: "dodge",
@@ -516,10 +516,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 027",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::first-aid"],
         ),
         CoverageEntry(
             id: "flotsam-jetsam-entangling-eels",
@@ -754,20 +754,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 196",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::i-find-em-i-flatten-em"],
         ),
         CoverageEntry(
             id: "ice-block",
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 168",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::ice-block"],
         ),
         CoverageEntry(
             id: "iduna-caring-mother",
@@ -928,10 +928,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 028, 207",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::look-at-this-family"],
         ),
         CoverageEntry(
             id: "lost-in-the-woods",
@@ -1469,10 +1469,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 087",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::prince-phillip-vanquisher-of-foes"],
         ),
         CoverageEntry(
             id: "prince-phillip-warden-of-the-woods",
@@ -1570,10 +1570,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 154",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::scuttle-expert-on-humans"],
         ),
         CoverageEntry(
             id: "second-star-to-the-right",
@@ -1642,10 +1642,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET4 125, 215",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::sisu-empowered-sibling"],
         ),
         CoverageEntry(
             id: "sisu-wise-friend",

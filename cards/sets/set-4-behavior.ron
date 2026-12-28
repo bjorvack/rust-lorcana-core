@@ -929,5 +929,628 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Bruno's Return: "Return a character card from your discard to your
+        // hand. Then remove up to 2 damage from chosen character." The Aladdin
+        // in the discard returns to hand and the hurt Hercules is cleaned,
+        // while an unchosen enemy keeps its damage (CR 4.4).
+        Scenario(
+            card: "brunos-return",
+            setup: [
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "brunos-return",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "lumiere-fiery-friend",
+                    count: 2,
+                ),
+                InDiscard(
+                    label: "buddy",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "target",
+                    player: 1,
+                    card: "hercules-daring-demigod",
+                ),
+                InPlay(
+                    label: "control",
+                    player: 2,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+                Arrangement(
+                    label: "target",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 2,
+                ),
+                Arrangement(
+                    label: "control",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+            ],
+            choices: [
+                Cards(["buddy"]),
+                Cards(["target"]),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "buddy",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                // Up to 2 removed: Hercules is clean.
+                ObjectState(
+                    label: "target",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                // The unchosen enemy character keeps its damage.
+                ObjectState(
+                    label: "control",
+                    ready: true,
+                    drying: false,
+                    damage: 1,
+                ),
+                InZone(
+                    label: "song",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Dig a Little Deeper: "Look at the top 7 cards of your deck. Put 2
+        // into your hand. Put the rest on the bottom of your deck in any
+        // order." The Exactly(2) selection takes two cards and the remaining
+        // five are reordered to the bottom (CR 7.3).
+        Scenario(
+            card: "dig-a-little-deeper",
+            setup: [
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "dig-a-little-deeper",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 8,
+                ),
+                InDeck(
+                    label: "take-a",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InDeck(
+                    label: "take-b",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+                InDeck(
+                    label: "rest-a",
+                    player: 1,
+                    card: "arges-the-cyclops",
+                ),
+                InDeck(
+                    label: "rest-b",
+                    player: 1,
+                    card: "chi-fu-imperial-advisor",
+                ),
+                InDeck(
+                    label: "rest-c",
+                    player: 1,
+                    card: "lumiere-fiery-friend",
+                ),
+                InDeck(
+                    label: "rest-d",
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                ),
+                InDeck(
+                    label: "rest-e",
+                    player: 1,
+                    card: "khan-beloved-steed",
+                ),
+            ],
+            choices: [
+                Cards(["take-a", "take-b"]),
+                Ordering(["rest-a", "rest-b", "rest-c", "rest-d", "rest-e"]),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "take-a",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "take-b",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-a",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-b",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-c",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-d",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-e",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "song",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // First Aid: "Remove up to 1 damage from each of your characters."
+        // Every friendly hurt character is cleaned by up to 1 while an enemy
+        // character with damage is untouched (CR 5.2).
+        Scenario(
+            card: "first-aid",
+            setup: [
+                InHand(
+                    label: "aid",
+                    player: 1,
+                    card: "first-aid",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "hercules-clumsy-kid",
+                    count: 1,
+                ),
+                InPlay(
+                    label: "hurt-a",
+                    player: 1,
+                    card: "hercules-daring-demigod",
+                ),
+                InPlay(
+                    label: "hurt-b",
+                    player: 1,
+                    card: "chi-fu-imperial-advisor",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                Arrangement(
+                    label: "hurt-a",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 2,
+                ),
+                Arrangement(
+                    label: "hurt-b",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+            ],
+            act: [
+                Play("aid"),
+            ],
+            expect: [
+                ObjectState(
+                    label: "hurt-a",
+                    ready: true,
+                    drying: false,
+                    damage: 1,
+                ),
+                ObjectState(
+                    label: "hurt-b",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                ObjectState(
+                    label: "enemy",
+                    ready: true,
+                    drying: false,
+                    damage: 1,
+                ),
+                InZone(
+                    label: "aid",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // I Find 'Em, I Flatten 'Em: "Banish all items." Every item in play
+        // leaves for its owner's discard, on both sides of the field (CR 7.1).
+        Scenario(
+            card: "i-find-em-i-flatten-em",
+            setup: [
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "i-find-em-i-flatten-em",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "khan-beloved-steed",
+                    count: 4,
+                ),
+                InPlay(
+                    label: "mine",
+                    player: 1,
+                    card: "ice-block",
+                ),
+                InPlay(
+                    label: "theirs",
+                    player: 2,
+                    card: "field-of-ice",
+                ),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "mine",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "theirs",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                InZone(
+                    label: "song",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Ice Block: "{E} — Chosen character gets -1 {S} this turn." The
+        // item's activation lowers the chosen enemy's strength, and the
+        // exertion itself pays the cost (CR 6.1).
+        Scenario(
+            card: "ice-block",
+            setup: [
+                InPlay(
+                    label: "ice",
+                    player: 1,
+                    card: "ice-block",
+                ),
+                InPlay(
+                    label: "target",
+                    player: 2,
+                    card: "arges-the-cyclops",
+                ),
+                InPlay(
+                    label: "control",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+            ],
+            choices: [
+                Cards(["target"]),
+            ],
+            act: [
+                Activate(
+                    label: "ice",
+                    ability: "chilly_labor",
+                ),
+            ],
+            expect: [
+                // Arges prints 4 strength; the activation subtracts 1.
+                Characteristic(
+                    label: "target",
+                    which: Strength,
+                    value: 3,
+                ),
+                // The unchosen character is unaffected.
+                Characteristic(
+                    label: "control",
+                    which: Strength,
+                    value: 1,
+                ),
+                // The {E} cost exerted the item.
+                ObjectState(
+                    label: "ice",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Look at This Family: "Look at the top 5 cards of your deck. You may
+        // reveal up to 2 character cards and put them into your hand. Put the
+        // rest on the bottom of your deck in any order." The UpTo(2) selection
+        // takes both characters from the looked five; the three non-characters
+        // are reordered to the bottom (CR 7.3).
+        Scenario(
+            card: "look-at-this-family",
+            setup: [
+                InHand(
+                    label: "song",
+                    player: 1,
+                    card: "look-at-this-family",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 7,
+                ),
+                InDeck(
+                    label: "take-a",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InDeck(
+                    label: "take-b",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+                InDeck(
+                    label: "rest-a",
+                    player: 1,
+                    card: "field-of-ice",
+                ),
+                InDeck(
+                    label: "rest-b",
+                    player: 1,
+                    card: "ice-block",
+                ),
+                InDeck(
+                    label: "rest-c",
+                    player: 1,
+                    card: "swing-into-action",
+                ),
+            ],
+            choices: [
+                Cards(["take-a", "take-b"]),
+                Ordering(["rest-a", "rest-b", "rest-c"]),
+            ],
+            act: [
+                Play("song"),
+            ],
+            expect: [
+                InZone(
+                    label: "take-a",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "take-b",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-a",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-b",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-c",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "song",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Prince Phillip – Vanquisher of Foes: "When you play this character,
+        // banish all opposing damaged characters." The damaged Aladdin is
+        // banished while the undamaged Arges remains (CR 4.3.7, CR 7.1).
+        Scenario(
+            card: "prince-phillip-vanquisher-of-foes",
+            setup: [
+                InHand(
+                    label: "phillip",
+                    player: 1,
+                    card: "prince-phillip-vanquisher-of-foes",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "lumiere-fiery-friend",
+                    count: 9,
+                ),
+                InPlay(
+                    label: "victim",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "watcher",
+                    player: 2,
+                    card: "arges-the-cyclops",
+                ),
+                Arrangement(
+                    label: "victim",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 2,
+                ),
+            ],
+            choices: [
+                BagFromSource("phillip"),
+            ],
+            act: [
+                Play("phillip"),
+            ],
+            expect: [
+                InZone(
+                    label: "victim",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                InPlay(
+                    label: "watcher",
+                    controller: 2,
+                ),
+                InPlay(
+                    label: "phillip",
+                    controller: 1,
+                ),
+            ],
+        ),
+        // Scuttle – Expert on Humans: "When you play this character, look at
+        // the top 4 cards of your deck. You may reveal an item card and put it
+        // into your hand. Put the rest on the bottom of your deck in any
+        // order." The UpTo(1) selection takes the one item from the looked
+        // four; the three non-items are reordered to the bottom (CR 7.3).
+        Scenario(
+            card: "scuttle-expert-on-humans",
+            setup: [
+                InHand(
+                    label: "scuttle",
+                    player: 1,
+                    card: "scuttle-expert-on-humans",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "cogsworth-majordomo",
+                    count: 2,
+                ),
+                InDeck(
+                    label: "item",
+                    player: 1,
+                    card: "field-of-ice",
+                ),
+                InDeck(
+                    label: "rest-a",
+                    player: 1,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InDeck(
+                    label: "rest-b",
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                ),
+                InDeck(
+                    label: "rest-c",
+                    player: 1,
+                    card: "swing-into-action",
+                ),
+            ],
+            choices: [
+                BagFromSource("scuttle"),
+                Cards(["item"]),
+                Ordering(["rest-a", "rest-b", "rest-c"]),
+            ],
+            act: [
+                Play("scuttle"),
+            ],
+            expect: [
+                InPlay(
+                    label: "scuttle",
+                    controller: 1,
+                ),
+                InZone(
+                    label: "item",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-a",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-b",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "rest-c",
+                    zone: Deck,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Sisu – Empowered Sibling: "When you play this character, banish all
+        // opposing characters with 2 {S} or less." The weak Aladdin is banished
+        // while the strong Arges remains (CR 4.3.7, CR 7.1).
+        Scenario(
+            card: "sisu-empowered-sibling",
+            setup: [
+                InHand(
+                    label: "sisu",
+                    player: 1,
+                    card: "sisu-empowered-sibling",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "khan-beloved-steed",
+                    count: 8,
+                ),
+                InPlay(
+                    label: "weak",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "strong",
+                    player: 2,
+                    card: "arges-the-cyclops",
+                ),
+            ],
+            choices: [
+                BagFromSource("sisu"),
+            ],
+            act: [
+                Play("sisu"),
+            ],
+            expect: [
+                InZone(
+                    label: "weak",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                InPlay(
+                    label: "strong",
+                    controller: 2,
+                ),
+                InPlay(
+                    label: "sisu",
+                    controller: 1,
+                ),
+            ],
+        ),
     ],
 )

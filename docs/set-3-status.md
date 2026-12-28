@@ -11,8 +11,8 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 86 |
-| Encoded | typed abilities, no test yet | 20 |
+| Verified | encoded and exercised by a behavior test | 105 |
+| Encoded | typed abilities, no test yet | 1 |
 | Pending | `Unencoded` placeholder remains | 98 |
 | Total | | 204 |
 
@@ -38,6 +38,7 @@ Last updated: 2026-12-28.
 | `don-karnage-prince-of-pirates` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `eeyore-overstuffed-donkey` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `flintheart-glomgold-lone-cheater` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
+| `flotsam-riffraff` | `scenario::flotsam-riffraff` |
 | `forbidden-mountain-maleficents-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `genie-supportive-friend` | `scenario::genie-supportive-friend` |
@@ -46,9 +47,12 @@ Last updated: 2026-12-28.
 | `heal-what-has-been-hurt` | `set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws` |
 | `helga-sinclair-femme-fatale` | `set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character` |
 | `helga-sinclair-right-hand-woman` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `how-far-ill-go` | `scenario::how-far-ill-go` |
 | `huey-savvy-nephew` | `set_three_behavior::huey_draws_three_when_dewey_and_louie_are_in_play` |
+| `hydros-ice-titan` | `scenario::hydros-ice-titan` |
 | `iago-pretty-polly` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `jafar-lamp-thief` | `set_three_behavior::jafar_lamp_thief_puts_the_chosen_card_on_top_and_the_other_on_the_bottom` |
+| `jetsam-riffraff` | `scenario::jetsam-riffraff` |
 | `jim-hawkins-thrill-seeker` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `joshua-sweet-the-doctor` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `kakamora-menacing-sailor` | `set_three_behavior::kakamora_menacing_sailor_steals_lore_when_played` |
@@ -64,13 +68,16 @@ Last updated: 2026-12-28.
 | `little-john-robins-pal` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
 | `louie-chill-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `lucky-the-15th-puppy` | `scenario::lucky-the-15th-puppy` |
+| `lythos-rock-titan` | `scenario::lythos-rock-titan` |
 | `madame-medusa-the-boss` | `set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played` |
 | `magic-broom-dancing-duster` | `scenario::magic-broom-dancing-duster` |
 | `magica-de-spell-ambitious-witch` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `magica-de-spell-the-midas-touch` | `scenario::magica-de-spell-the-midas-touch` |
 | `maid-marian-delightful-dreamer` | `set_three_behavior::maid_marian_softens_a_chosen_character_when_played` |
+| `mama-odie-voice-of-wisdom` | `scenario::mama-odie-voice-of-wisdom` |
 | `mauis-place-of-exile-hidden-island` | `set_three_behavior::mauis_place_of_exile_grants_resist_while_here` |
 | `mcduck-manor-scrooges-mansion` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `mickey-mouse-stalwart-explorer` | `scenario::mickey-mouse-stalwart-explorer` |
 | `milo-thatch-clever-cartographer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `milo-thatch-spirited-scholar` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
 | `minnie-mouse-funky-spelunker` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
@@ -84,16 +91,23 @@ Last updated: 2026-12-28.
 | `nottingham-prince-johns-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `nutsy-vulture-henchman` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `orville-ace-pilot` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `patch-intimidating-pup` | `scenario::patch-intimidating-pup` |
+| `peter-pan-never-land-hero` | `scenario::peter-pan-never-land-hero` |
 | `pluto-mickeys-clever-friend` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `prince-eric-expert-helmsman` | `set_three_behavior::prince_eric_banishes_a_chosen_character_when_banished` |
+| `prince-john-phony-king` | `scenario::prince-john-phony-king` |
 | `pyros-lava-titan` | `set_three_behavior::pyros_lava_titan_readies_a_chosen_character_after_a_banishing_challenge` |
+| `queen-of-hearts-wonderland-empress` | `scenario::queen-of-hearts-wonderland-empress` |
+| `razoul-palace-guard` | `scenario::razoul-palace-guard` |
 | `robin-hood-beloved-outlaw` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `robin-hood-champion-of-sherwood` | `set_three_behavior::robin_hood_champion_of_sherwood_gains_lore_after_a_banishing_challenge` |
 | `robin-hood-daydreamer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `rolly-hungry-pup` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `scrooge-mcduck-uncle-moneybags` | `scenario::scrooge-mcduck-uncle-moneybags` |
 | `simba-scrappy-cub` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `sir-hiss-aggravating-asp` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `skippy-energetic-rabbit` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `slightly-lost-boy` | `scenario::slightly-lost-boy` |
 | `starkey-devious-pirate` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `stitch-covert-agent` | `set_three_behavior::stitch_covert_agent_gains_ward_while_at_a_location` |
 | `stitch-little-rocket` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
@@ -101,36 +115,22 @@ Last updated: 2026-12-28.
 | `thaddeus-e-klang-metallic-leader` | `set_three_behavior::thaddeus_quests_for_damage_only_while_at_a_location` |
 | `the-firebird-force-of-destruction` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `the-queen-hateful-rival` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `the-queen-mirror-seeker` | `scenario::the-queen-mirror-seeker` |
 | `tianas-palace-jazz-restaurant` | `set_three_behavior::tianas_palace_protects_characters_here_from_challenges` |
+| `tinker-bell-generous-fairy` | `scenario::tinker-bell-generous-fairy` |
+| `trigger-not-so-sharp-shooter` | `scenario::trigger-not-so-sharp-shooter` |
+| `ursula-sea-witch` | `scenario::ursula-sea-witch` |
 | `webby-vanderquack-enthusiastic-duck` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `wendy-darling-authority-on-peter-pan` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `wendy-darling-talented-sailor` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `wildcat-mechanic` | `scenario::wildcat-mechanic` |
 | `zazu-steward-of-the-pride-lands` | `set_three_behavior::zazu_gains_lore_while_at_a_location` |
 
 ## Encoded, awaiting a behavior test
 
 | Card |
 | --- |
-| `flotsam-riffraff` |
-| `how-far-ill-go` |
-| `hydros-ice-titan` |
-| `jetsam-riffraff` |
-| `lythos-rock-titan` |
 | `magic-broom-the-big-sweeper` |
-| `mama-odie-voice-of-wisdom` |
-| `mickey-mouse-stalwart-explorer` |
-| `patch-intimidating-pup` |
-| `peter-pan-never-land-hero` |
-| `prince-john-phony-king` |
-| `queen-of-hearts-wonderland-empress` |
-| `razoul-palace-guard` |
-| `scrooge-mcduck-uncle-moneybags` |
-| `slightly-lost-boy` |
-| `the-queen-mirror-seeker` |
-| `tinker-bell-generous-fairy` |
-| `trigger-not-so-sharp-shooter` |
-| `ursula-sea-witch` |
-| `wildcat-mechanic` |
 
 ## Still needed
 

@@ -364,10 +364,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 072",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::flotsam-riffraff"],
         ),
         CoverageEntry(
             id: "forbidden-mountain-maleficents-castle",
@@ -566,10 +566,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 161",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::how-far-ill-go"],
         ),
         CoverageEntry(
             id: "huey-savvy-nephew",
@@ -596,10 +596,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 039",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::hydros-ice-titan"],
         ),
         CoverageEntry(
             id: "i-will-find-my-way",
@@ -666,10 +666,10 @@ CoverageMatrix(
             family: [
                 Ward,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 076",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::jetsam-riffraff"],
         ),
         CoverageEntry(
             id: "jim-hawkins-space-traveler",
@@ -896,10 +896,10 @@ CoverageMatrix(
             family: [
                 Resist,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 180",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::lythos-rock-titan"],
         ),
         CoverageEntry(
             id: "madame-medusa-the-boss",
@@ -938,7 +938,7 @@ CoverageMatrix(
             ],
             status: Encoded,
             reference: "SET3 046",
-            interpretation: None,
+            interpretation: Some("CLEAN SWEEP conditions on SourceAtLocation, which the declarative scenario runner cannot yet arrange: the Setup vocabulary has no place-a-character-at-a-location operation. Verifiable once extend-scenario-runner-for-locations lands its Act variant; left Encoded rather than weakened to a non-location scenario."),
             tests: [],
         ),
         CoverageEntry(
@@ -1016,10 +1016,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 052",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::mama-odie-voice-of-wisdom"],
         ),
         CoverageEntry(
             id: "map-of-treasure-planet",
@@ -1086,10 +1086,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 181",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::mickey-mouse-stalwart-explorer"],
         ),
         CoverageEntry(
             id: "mickey-mouse-trumpeter",
@@ -1316,10 +1316,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 014",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::patch-intimidating-pup"],
         ),
         CoverageEntry(
             id: "perdita-devoted-mother",
@@ -1346,10 +1346,10 @@ CoverageMatrix(
             family: [
                 Rush,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 119",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::peter-pan-never-land-hero"],
         ),
         CoverageEntry(
             id: "peter-pan-pirates-bane",
@@ -1436,10 +1436,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 083",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::prince-john-phony-king"],
         ),
         CoverageEntry(
             id: "pua-potbellied-buddy",
@@ -1466,10 +1466,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 020",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::queen-of-hearts-wonderland-empress"],
         ),
         CoverageEntry(
             id: "quick-patch",
@@ -1496,10 +1496,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 188",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::razoul-palace-guard"],
         ),
         CoverageEntry(
             id: "repair",
@@ -1606,10 +1606,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 155",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::scrooge-mcduck-uncle-moneybags"],
         ),
         CoverageEntry(
             id: "scrooges-top-hat",
@@ -1706,10 +1706,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 124",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::slightly-lost-boy"],
         ),
         CoverageEntry(
             id: "starkey-devious-pirate",
@@ -1856,10 +1856,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 156",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::the-queen-mirror-seeker"],
         ),
         CoverageEntry(
             id: "the-queens-castle-mirror-chamber",
@@ -1906,10 +1906,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 022",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::tinker-bell-generous-fairy"],
         ),
         CoverageEntry(
             id: "tinker-bell-very-clever-fairy",
@@ -1936,10 +1936,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 126",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::trigger-not-so-sharp-shooter"],
         ),
         CoverageEntry(
             id: "ursula-deceiver",
@@ -1966,10 +1966,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 059",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::ursula-sea-witch"],
         ),
         CoverageEntry(
             id: "vault-door",
@@ -2027,10 +2027,10 @@ CoverageMatrix(
             family: [
                 Evasive,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 092",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::wildcat-mechanic"],
         ),
         CoverageEntry(
             id: "wildcats-wrench",

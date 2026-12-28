@@ -11,8 +11,8 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 93 |
-| Encoded | typed abilities, no test yet | 9 |
+| Verified | encoded and exercised by a behavior test | 102 |
+| Encoded | typed abilities, no test yet | 0 |
 | Pending | `Unencoded` placeholder remains | 102 |
 | Total | | 204 |
 
@@ -34,16 +34,19 @@ Last updated: 2026-12-28.
 | `beast-wounded` | `set_four_behavior::characters_entering_play_with_damage_receive_their_printed_damage` |
 | `benja-bold-uniter` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `brawl` | `scenario::brawl` |
+| `brunos-return` | `scenario::brunos-return` |
 | `chi-fu-imperial-advisor` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `chien-po-imperial-soldier` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `cogsworth-majordomo` | `scenario::cogsworth-majordomo` |
 | `daisy-duck-lovely-lady` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `daisy-duck-musketeer-spy` | `scenario::daisy-duck-musketeer-spy` |
 | `dang-hu-talon-chief` | `scenario::dang-hu-talon-chief` |
+| `dig-a-little-deeper` | `scenario::dig-a-little-deeper` |
 | `donald-duck-musketeer-soldier` | `scenario::donald-duck-musketeer-soldier` |
 | `fa-li-mulans-mother` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `felix-madrigal-fun-loving-family-man` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `field-of-ice` | `set_four_behavior::field_of_ice_grants_resist_to_played_characters_until_your_next_turn` |
+| `first-aid` | `scenario::first-aid` |
 | `flotsam-jetsam-entangling-eels` | `set_four_behavior::shift_entangling_eels_covers_a_dual_named_stack_and_pays_its_discard_cost` |
 | `flounder-collectors-companion` | `set_four_behavior::named_character_payment_reductions_reduce_ink_while_condition_holds` |
 | `gus-champion-of-cheese` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
@@ -52,6 +55,8 @@ Last updated: 2026-12-28.
 | `hercules-beloved-hero` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `hercules-clumsy-kid` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
 | `hercules-daring-demigod` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
+| `i-find-em-i-flatten-em` | `scenario::i-find-em-i-flatten-em` |
+| `ice-block` | `scenario::ice-block` |
 | `jaq-connoisseur-of-climbing` | `scenario::jaq-connoisseur-of-climbing` |
 | `jetsam-ursulas-baby` | `scenario::jetsam-ursulas-baby` |
 | `john-silver-terror-of-the-realm` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
@@ -60,6 +65,7 @@ Last updated: 2026-12-28.
 | `li-shang-imperial-captain` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `li-shang-valorous-general` | `set_four_behavior::li_shang_valorous_general_buffs_characters_with_four_or_more_strength` |
 | `ling-imperial-soldier` | `scenario::ling-imperial-soldier` |
+| `look-at-this-family` | `scenario::look-at-this-family` |
 | `luisa-madrigal-magically-strong-one` | `set_four_behavior::challenger_and_rush_representatives_apply_their_bonuses` |
 | `luisa-madrigal-rock-of-the-family` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `lumiere-fiery-friend` | `scenario::lumiere-fiery-friend` |
@@ -90,13 +96,16 @@ Last updated: 2026-12-28.
 | `pico-helpful-toucan` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `prince-eric-seafaring-prince` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `prince-eric-ursulas-groom` | `set_four_behavior::conditional_self_keyword_grants_require_the_named_character` |
+| `prince-phillip-vanquisher-of-foes` | `scenario::prince-phillip-vanquisher-of-foes` |
 | `prince-phillip-warden-of-the-woods` | `scenario::prince-phillip-warden-of-the-woods` |
 | `rajah-royal-protector` | `set_four_behavior::rajah_royal_protector_prevents_low_cost_challenges_with_an_empty_hand` |
 | `rapunzel-appreciative-artist` | `set_four_behavior::conditional_self_keyword_grants_require_the_named_character` |
 | `raya-unstoppable-force` | `scenario::raya-unstoppable-force` |
+| `scuttle-expert-on-humans` | `scenario::scuttle-expert-on-humans` |
 | `seldom-all-they-seem` | `scenario::seldom-all-they-seem` |
 | `sisu-daring-visitor` | `scenario::sisu-daring-visitor` |
 | `sisu-emboldened-warrior` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
+| `sisu-empowered-sibling` | `scenario::sisu-empowered-sibling` |
 | `sisu-wise-friend` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `stitch-alien-dancer` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `swing-into-action` | `scenario::swing-into-action` |
@@ -116,17 +125,7 @@ Last updated: 2026-12-28.
 
 ## Encoded, awaiting a behavior test
 
-| Card |
-| --- |
-| `brunos-return` |
-| `dig-a-little-deeper` |
-| `first-aid` |
-| `i-find-em-i-flatten-em` |
-| `ice-block` |
-| `look-at-this-family` |
-| `prince-phillip-vanquisher-of-foes` |
-| `scuttle-expert-on-humans` |
-| `sisu-empowered-sibling` |
+_None — every encoded card is verified._
 
 ## Still needed
 
