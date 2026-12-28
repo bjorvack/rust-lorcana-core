@@ -24,8 +24,8 @@ CardFile(
         ],
         abilities: [
             Triggered(TriggeredAbility(
-                name: Some("YOU'RE TOO LATE"),
-                text: Some("Whenever this character quests, chosen opposing character can't ready at the start of their next turn."),
+                name: Some("YOU\'RE TOO LATE"),
+                text: Some("Whenever this character quests, chosen opposing character can\'t ready at the start of their next turn."),
                 trigger: CharacterQuested(
                     card: Some(Source),
                 ),

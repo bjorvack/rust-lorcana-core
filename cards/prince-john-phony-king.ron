@@ -33,13 +33,11 @@ CardFile(
                 effect: ForEachPlayer(
                     players: AllOpponents,
                     effect: If(
-                        condition: Predicate(
-                            ValueComparison(
-                                left: PlayerLore(Iterated),
-                                op: Greater,
-                                right: PlayerLore(You),
-                            )
-                        ),
+                        condition: Predicate(ValueComparison(
+                            left: PlayerLore(Iterated),
+                            op: Greater,
+                            right: PlayerLore(You),
+                        )),
                         then_effect: LoseLore(
                             player: Iterated,
                             amount: Fixed(2),

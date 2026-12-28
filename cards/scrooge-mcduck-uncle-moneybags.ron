@@ -34,7 +34,6 @@ CardFile(
                         amount: Fixed(1),
                         kind: Some(Item),
                         duration: ThisTurn,
-                        condition: None,
                     ),
                     bind_outcome: None,
                 ),
