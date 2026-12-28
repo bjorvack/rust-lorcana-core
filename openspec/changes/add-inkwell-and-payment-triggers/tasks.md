@@ -7,7 +7,7 @@
 
 ## 2. Grammar
 
-- [ ] 2.1 Draft templates for the two prefixes ("whenever a card is put into your inkwell", "whenever you pay N {I} or less to play a card"); triage routes them out of the unowned bucket.
+- [x] 2.1 Draft templates for the two prefixes ("whenever a card is put into your inkwell", "whenever you pay N {I} or less to play a card"); triage routes them out of the unowned bucket.
 
 ## 3. Verification
 

@@ -11,7 +11,7 @@
 
 ## 3. Templates and routing
 
-- [ ] 3.1 The "Once during your turn, whenever …" prefix template and triage routing — the remaining-trigger-templates scope (the prefix composes the documented usage policy).
+- [x] 3.1 The "Once during your turn, whenever …" prefix template and triage routing — the remaining-trigger-templates scope (the prefix composes the documented usage policy).
 
 ## 4. Gate
 

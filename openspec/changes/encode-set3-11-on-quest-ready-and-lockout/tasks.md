@@ -2,8 +2,8 @@
 
 ## 1. Encode
 
-- [ ] 1.1 Encode: `mama-odie-voice-of-wisdom`, `prince-john-phony-king`, `queen-of-hearts-wonderland-empress`, `scrooge-mcduck-uncle-moneybags`, `the-queen-mirror-seeker`, `ursula-sea-witch`. Template-applied where the triage report marks a hit; typed abilities otherwise.
-- [ ] 1.2 Record interpretation calls in the coverage entries.
+- [x] 1.1 Encode: `mama-odie-voice-of-wisdom`, `prince-john-phony-king`, `queen-of-hearts-wonderland-empress`, `scrooge-mcduck-uncle-moneybags`, `the-queen-mirror-seeker`, `ursula-sea-witch`. Template-applied where the triage report marks a hit; typed abilities otherwise.
+- [x] 1.2 Record interpretation calls in the coverage entries.
 
 ## 2. Verify
 
@@ -12,5 +12,5 @@
 
 ## 3. Gate
 
-- [ ] 3.1 Regenerate `docs/set-3-status.md` (`python3 scripts/gen-set-status.py`).
+- [x] 3.1 Regenerate `docs/set-3-status.md` (`python3 scripts/gen-set-status.py`).
 - [ ] 3.2 `scripts/docker-run.sh ./scripts/check.sh` green (fmt, clippy `-D warnings`, tests, strict openspec validate, vocab check, doc build).
