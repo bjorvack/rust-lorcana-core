@@ -68,6 +68,9 @@ fn choice_script(choice: &Choice) -> ChoiceScript {
         Choice::Cards(labels) => {
             ChoiceScript::cards(&labels.iter().map(String::as_str).collect::<Vec<_>>())
         }
+        Choice::Players(players) => {
+            ChoiceScript::Players(players.iter().map(|player| pid(*player)).collect())
+        }
         Choice::Ordering(labels) => {
             ChoiceScript::ordering(&labels.iter().map(String::as_str).collect::<Vec<_>>())
         }

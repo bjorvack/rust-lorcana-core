@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
     BindingId, CardQuery, CardSelection, Chooser, ConditionExpr, Duration, KindFilter, PlayerRef,
-    PrintedCostFilter, Quantity, ReferenceExpr, SelectionVisibility, ShuffleScope, ValueExpr, Zone,
+    PrintedCostFilter, Quantity, ReferenceExpr, SelectionExpr, SelectionVisibility, ShuffleScope,
+    ValueExpr, Zone,
 };
 use crate::schema::Classification;
 
@@ -242,6 +243,15 @@ pub enum EffectExpr {
         /// Binds the payment record when set, exposing cost-produced
         /// references such as selected singers.
         bind_payment: Option<BindingId>,
+    },
+    /// Perform a selection over players: the selection may rank
+    /// players by a counted query, in which case the candidates are
+    /// the tied winners.
+    SelectPlayers {
+        /// The player selection.
+        selection: Box<SelectionExpr>,
+        /// Binds the selected players when set.
+        bind: Option<BindingId>,
     },
     /// Bind a computed value under a name.
     Bind {
@@ -640,12 +650,16 @@ pub enum ObjectTarget {
 }
 
 /// Which players a per-player effect iterates.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum PerPlayerScope {
     /// Every player in turn order.
     All,
     /// Every opponent of the effect controller.
     AllOpponents,
+    /// The players in a bound group of player IDs, such as the winner
+    /// set of a [`crate::expression::values::SelectionExpr::Player`]
+    /// selection with a ranking criterion.
+    BoundPlayers(BindingId),
 }
 
 #[cfg(test)]

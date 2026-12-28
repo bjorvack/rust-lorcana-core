@@ -16,7 +16,7 @@ use lorcana_core::expression::ability::{
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
     BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
-    Duration, EventQuery, HereSubject, KindFilter, NameMatchMode, PlayerRef, Zone,
+    Duration, EventQuery, HereSubject, KindFilter, NameMatchMode, PlayerRef, SelectionExpr, Zone,
 };
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, CountSource, EffectExpr, GroupRef, ModifierCharacteristic, ObjectRef,
@@ -174,6 +174,7 @@ fn walk_clause(
         }
         EffectExpr::Bind { name, .. }
         | EffectExpr::Select { bind: name, .. }
+        | EffectExpr::SelectPlayers { bind: Some(name), .. }
         | EffectExpr::MoveReferencedCards { bind: Some(name), .. }
         | EffectExpr::MoveCards { bind: Some(name), .. }
         | EffectExpr::MoveToLocation { bind: Some(name), .. }
@@ -537,6 +538,9 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
         }
         EffectExpr::PayThen { cost, .. } => {
             read_cost(path, cost, scope, diagnostics);
+        }
+        EffectExpr::SelectPlayers { selection, .. } => {
+            read_player_selection(path, selection, scope, diagnostics);
         }
         _ => {}
     }
@@ -919,6 +923,43 @@ fn read_selection(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     read_query(path, &selection.query, scope, diagnostics);
+}
+
+/// Validates a player-selection effect: only the player selection form
+/// with a ranking criterion is resolvable, and the criterion's counted
+/// query must scope its owner to `Any` so the matches group by each
+/// card's owner (a single-player scope would rank that player against
+/// itself and silently select it unconditionally).
+fn read_player_selection(
+    path: &Path,
+    selection: &SelectionExpr,
+    scope: &Scope,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let SelectionExpr::Player { criterion, .. } = selection else {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidPlayerSelection,
+            path,
+            "a player-selection effect requires the player selection form",
+        ));
+        return;
+    };
+    let Some(criterion) = criterion else {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidPlayerSelection,
+            path,
+            "a player selection without a ranking criterion has no candidate set",
+        ));
+        return;
+    };
+    if criterion.query.owner != PlayerRef::Any {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::InvalidPlayerSelection,
+            path,
+            "a player-ranking counted query must scope its owner to Any so the matches group by each card's owner",
+        ));
+    }
+    read_query(path, &criterion.query, scope, diagnostics);
 }
 
 fn read_reveal_source(
@@ -2557,6 +2598,109 @@ mod tests {
             ]),
         )];
         assert_eq!(validate_references(Path::new("cards/x.ron"), &definition), Vec::new());
+    }
+
+    #[test]
+    fn player_selections_validate_shape_and_ranking_scope() {
+        let ranking_query = |owner| CardQuery {
+            keyword: None,
+            zone: Zone::Hand,
+            owner,
+            card_type: KindFilter::Any,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        };
+        let ranking = |owner| {
+            Some(lorcana_core::expression::values::PlayerRanking {
+                query: Box::new(ranking_query(owner)),
+            })
+        };
+
+        // The Friar Tuck shape: rank all players' hands, act through the
+        // winner set.
+        let mut definition = character();
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::SelectPlayers {
+                selection: Box::new(SelectionExpr::Player {
+                    quantity: Quantity::AllMatching,
+                    chooser: Chooser::Controller,
+                    criterion: ranking(PlayerRef::Any),
+                }),
+                bind: Some(BindingId::new("losers").expect("valid")),
+            },
+        )];
+        assert_eq!(
+            validate_references(Path::new("cards/x.ron"), &definition),
+            Vec::new(),
+            "an Any-scoped ranking criterion groups by each card's owner"
+        );
+
+        // A single-player ranking scope cannot group across players.
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::SelectPlayers {
+                selection: Box::new(SelectionExpr::Player {
+                    quantity: Quantity::AllMatching,
+                    chooser: Chooser::Controller,
+                    criterion: ranking(PlayerRef::You),
+                }),
+                bind: Some(BindingId::new("losers").expect("valid")),
+            },
+        )];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidPlayerSelection],
+            "a You-scoped ranking ranks one player against itself"
+        );
+
+        // No criterion, no candidate set.
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::SelectPlayers {
+                selection: Box::new(SelectionExpr::Player {
+                    quantity: Quantity::AllMatching,
+                    chooser: Chooser::Controller,
+                    criterion: None,
+                }),
+                bind: Some(BindingId::new("losers").expect("valid")),
+            },
+        )];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidPlayerSelection],
+            "a player selection without a ranking criterion has no candidates"
+        );
+
+        // Only the player selection form is accepted.
+        definition.abilities = vec![round3_triggered(
+            TriggerExpr::ThisCardPlayed,
+            EffectExpr::SelectPlayers {
+                selection: Box::new(SelectionExpr::Card(Box::new(CardSelection {
+                    query: ranking_query(PlayerRef::Any),
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::default(),
+                    visibility: SelectionVisibility::default(),
+                    distinct_by: Distinctness::default(),
+                }))),
+                bind: None,
+            },
+        )];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![DiagnosticCode::InvalidPlayerSelection],
+            "a non-player selection is not a player selection"
+        );
     }
 
     #[test]

@@ -132,6 +132,7 @@ pub fn effect_op_name(effect: &EffectExpr) -> &'static str {
         EffectExpr::PayThen { .. } => "PayThen",
         EffectExpr::Bind { .. } => "Bind",
         EffectExpr::Select { .. } => "Select",
+        EffectExpr::SelectPlayers { .. } => "SelectPlayers",
         EffectExpr::RecordChosen { .. } => "RecordChosen",
         EffectExpr::ForEachPlayer { .. } => "ForEachPlayer",
         EffectExpr::PhasedForEachPlayer { .. } => "PhasedForEachPlayer",

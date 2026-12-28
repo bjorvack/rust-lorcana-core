@@ -133,6 +133,11 @@ pub enum DiagnosticCode {
     /// A location-only operation is used by a definition that is not a
     /// location.
     LocationOnlyOperation,
+    /// A player-selection effect is not resolvable: the selection is not
+    /// the player form, it carries no ranking criterion so it has no
+    /// candidate set, or the ranking query scopes its owner to a single
+    /// player so the matches cannot group by each card's owner.
+    InvalidPlayerSelection,
 }
 
 impl DiagnosticCode {
@@ -184,6 +189,7 @@ impl DiagnosticCode {
             Self::ReservedAbilityOrigin => "reserved-ability-origin",
             Self::DuplicateAbilityName => "duplicate-ability-name",
             Self::UnencodedAbility => "unencoded-ability",
+            Self::InvalidPlayerSelection => "invalid-player-selection",
             Self::UnencodedEffect => "unencoded-effect",
             Self::ProposedEventOutsideReplacement => "proposed-event-outside-replacement",
             Self::EmptyAnyOfTarget => "empty-any-of-target",

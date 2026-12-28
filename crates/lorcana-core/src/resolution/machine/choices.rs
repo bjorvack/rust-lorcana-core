@@ -7,7 +7,8 @@ use crate::expression::cost::CostExpr;
 use crate::expression::effects::PerPlayerScope;
 use crate::expression::keyword::KeywordKind;
 use crate::expression::values::{
-    BindingId, CardSelection, Chooser, PlayerRef, Quantity, ShuffleScope, Zone,
+    BindingId, CardSelection, Chooser, PlayerRanking, PlayerRef, Quantity, SelectionExpr,
+    ShuffleScope, Zone,
 };
 use crate::resolution::error::ResolutionError;
 use crate::resolution::step::{
@@ -17,7 +18,7 @@ use crate::resolution::step::{
 use crate::state::queue::EffectContext;
 use crate::state::EvalScope;
 use crate::state::{Binding, CardInstanceId, GameState, PlayerId};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 impl Resolver {
     /// The choice currently waiting for an answer, if any.
@@ -879,6 +880,77 @@ impl Resolver {
         }))
     }
 
+    /// Resolves a player selection. A selection with a ranking
+    /// criterion (`SelectionExpr::Player` with `criterion`) has no
+    /// scope, so its candidates are the players tied for the maximum
+    /// count of cards matching the criterion's counted query.
+    pub(super) fn player_selection_step(
+        &mut self,
+        selection: &SelectionExpr,
+        bind: Option<BindingId>,
+        action: Option<SelectionAction>,
+        cursor: &mut EffectCursor,
+        state: &mut GameState,
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
+        let SelectionExpr::Player { quantity, chooser, criterion } = selection else {
+            return Err(ResolutionError::Unsupported(
+                "only player selections can be resolved as player selections",
+            ));
+        };
+        let context = cursor.top_context();
+        let scope = EvalScope::state_only(context.source, context.source, context.controller)
+            .with_resolution(&self.context)
+            .with_iterated(context.iterated_player);
+        let chooser = self.resolve_chooser(chooser.clone(), &context, state)?;
+        let candidates = match criterion {
+            Some(criterion) => Self::rank_players(criterion, &scope, state)?,
+            // A plain player selection has no candidate set to offer.
+            None => {
+                return Err(ResolutionError::Unsupported(
+                    "a player selection without a ranking criterion has no candidate set",
+                ))
+            }
+        };
+        let continuation = Self::sub_cursor(cursor, Vec::new());
+        Ok(Some(ResolutionStep::Choice {
+            request: ChoiceRequest::Players { candidates, quantity: *quantity },
+            answer: None,
+            continuation,
+            bind_outcome: bind,
+            action,
+            chooser,
+        }))
+    }
+
+    /// The players tied for the maximum count of cards matching the
+    /// ranking criterion's counted query, in turn order.
+    fn rank_players(
+        criterion: &PlayerRanking,
+        scope: &EvalScope,
+        state: &GameState,
+    ) -> Result<Vec<PlayerId>, ResolutionError> {
+        if criterion.query.owner != PlayerRef::Any {
+            return Err(ResolutionError::Unsupported(
+                "a player-ranking counted query must be scoped to Any",
+            ));
+        }
+        let cards = state.matching_cards(&criterion.query, scope)?;
+        let mut counts: BTreeMap<PlayerId, i64> = BTreeMap::new();
+        for card in cards {
+            if let Some(instance) = state.instances.get(&card) {
+                *counts.entry(instance.owner).or_insert(0) += 1;
+            }
+        }
+        let max = counts.values().copied().max().unwrap_or(0);
+        let mut winners = Vec::new();
+        for player in state.players.all() {
+            if counts.get(player).copied().unwrap_or(0) == max {
+                winners.push(*player);
+            }
+        }
+        Ok(winners)
+    }
+
     /// Runs an inline single-target selection: the effect suspends for the
     /// choice and the answered cards receive the action. An empty legal
     /// selection (or an unsatisfiable mandatory one) completes with no
@@ -922,6 +994,7 @@ impl Resolver {
 
     /// Resolves the players a per-player scope iterates, in turn order.
     pub(super) fn resolve_scope(
+        &self,
         scope: PerPlayerScope,
         context: &EffectContext,
         state: &GameState,
@@ -930,6 +1003,18 @@ impl Resolver {
             PerPlayerScope::All => Ok(state.players.all().to_vec()),
             PerPlayerScope::AllOpponents => {
                 state.players.opponents_of(context.controller).map_err(ResolutionError::from)
+            }
+            PerPlayerScope::BoundPlayers(binding) => {
+                let bound = self
+                    .context
+                    .binding(&binding)
+                    .ok_or(ResolutionError::UnknownBinding(binding))?;
+                match bound {
+                    Binding::Players(players) => Ok(players.iter().copied().collect()),
+                    _ => Err(ResolutionError::Unsupported(
+                        "a bound-players scope requires a players binding",
+                    )),
+                }
             }
         }
     }

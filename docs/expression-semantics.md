@@ -285,6 +285,7 @@ ChooseModes
 PayThen
 Bind
 ForEachPlayer
+SelectPlayers
 ApplyModifier
 GrantAbility
 CreateTrigger
@@ -309,6 +310,23 @@ Shuffle
 ```
 
 The exact primitive list will grow. Card-specific variants are not allowed.
+
+### Player-ranking selections
+
+`SelectPlayers` resolves a `SelectionExpr::Player` through the
+pending-choice flow: the candidates offered are the players tied for the
+maximum count of cards matching the criterion's counted query. The
+criterion's query must scope its owner to `PlayerRef::Any` — the matches
+group by each card's owner, so `zone: Hand, owner: Any` counts every
+player's hand (card-level validation rejects any other scope with
+`invalid-player-selection`, and a player selection without a criterion
+has no candidate set at all). Winners are emitted in turn order, the
+repo's documented total order, so tied rankings are deterministic. With
+`quantity: AllMatching` every ranked winner acts; the winner set binds
+as a `Binding::Players` group, which `ForEachPlayer`'s
+`BoundPlayers` scope iterates — the shape Friar Tuck - Priest of
+Nottingham needs ("The player or players with the most cards in their
+hand chooses and discards a card").
 
 ### Sequencing
 

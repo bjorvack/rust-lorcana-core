@@ -22,11 +22,47 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "YOU THIEVING SCOUNDREL",
-                kind: Triggered,
-                text: "When you play this character, the player or players with the most cards in their hand chooses and discards a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("YOU THIEVING SCOUNDREL"),
+                text: Some("When you play this character, the player or players with the most cards in their hand chooses and discards a card."),
+                trigger: ThisCardPlayed,
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    SelectPlayers(
+                        selection: Player(
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            criterion: Some(PlayerRanking(
+                                query: CardQuery(
+                                    zone: Hand,
+                                    owner: Any,
+                                    card_type: Any,
+                                ),
+                            )),
+                        ),
+                        bind: Some("ranked"),
+                    ),
+                    ForEachPlayer(
+                        players: BoundPlayers("ranked"),
+                        effect: Discard(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Hand,
+                                    owner: Iterated,
+                                    card_type: Any,
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Specific(Iterated),
+                                visibility: PrivateToChooser,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: None,
+                        ),
+                        per_player_bind: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

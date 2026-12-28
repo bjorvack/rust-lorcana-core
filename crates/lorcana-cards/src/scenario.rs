@@ -132,6 +132,8 @@ pub enum Choice {
     Decline,
     /// Choose the labelled cards, in the given order.
     Cards(Vec<String>),
+    /// Choose the numbered players, in the given order.
+    Players(Vec<u8>),
     /// Order the labelled cards.
     Ordering(Vec<String>),
     /// Choose from the source's first bag entry.

@@ -849,6 +849,7 @@
     "Reveal",
     "Search",
     "Select",
+    "SelectPlayers",
     "Sequence",
     "Shuffle",
     "StaticAdditionalInk",
@@ -926,5 +927,5 @@
     "Shift",
     "Sing"
   ],
-  "content_sha256": "de382d83e0433aae3d47f641d981b8bcf46f0d3f9a6d40a103a0b0e1666e17c8"
+  "content_sha256": "136653df80d9fd3fb21236da4c808c08ffebcf584b803d94962a356e0809b37c"
 }

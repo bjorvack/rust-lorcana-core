@@ -11,9 +11,9 @@ Last updated: 2026-12-28.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 105 |
+| Verified | encoded and exercised by a behavior test | 106 |
 | Encoded | typed abilities, no test yet | 1 |
-| Pending | `Unencoded` placeholder remains | 98 |
+| Pending | `Unencoded` placeholder remains | 97 |
 | Total | | 204 |
 
 ## Done — verified
@@ -40,6 +40,7 @@ Last updated: 2026-12-28.
 | `flintheart-glomgold-lone-cheater` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
 | `flotsam-riffraff` | `scenario::flotsam-riffraff` |
 | `forbidden-mountain-maleficents-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `friar-tuck-priest-of-nottingham` | `scenario::friar-tuck-priest-of-nottingham` |
 | `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `genie-supportive-friend` | `scenario::genie-supportive-friend` |
 | `gramma-tala-keeper-of-ancient-stories` | `scenario::gramma-tala-keeper-of-ancient-stories` |
@@ -153,7 +154,6 @@ Last updated: 2026-12-28.
 | `diablo-faithful-pet` | _not yet triaged in detail_ |
 | `divebomb` | _not yet triaged in detail_ |
 | `fang-river-city` | _not yet triaged in detail_ |
-| `friar-tuck-priest-of-nottingham` | _not yet triaged in detail_ |
 | `friend-like-me` | _not yet triaged in detail_ |
 | `gizmosuit` | _not yet triaged in detail_ |
 | `gramma-tala-spirit-of-the-ocean` | _not yet triaged in detail_ |

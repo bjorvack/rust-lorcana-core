@@ -751,12 +751,12 @@ impl Resolver {
                 })))
             }
             EffectExpr::ForEachPlayer { players, effect, per_player_bind } => {
-                let scope = Self::resolve_scope(players, context, state)?;
+                let scope = self.resolve_scope(players, context, state)?;
                 cursor.push_per_player_frame(scope, vec![vec![*effect]], per_player_bind);
                 Ok(ClauseFlow::Pushed)
             }
             EffectExpr::PhasedForEachPlayer { players, phases, per_player_bind } => {
-                let scope = Self::resolve_scope(players, context, state)?;
+                let scope = self.resolve_scope(players, context, state)?;
                 let phased = phases.into_iter().map(|clause| vec![clause]).collect();
                 cursor.push_per_player_frame(scope, phased, per_player_bind);
                 Ok(ClauseFlow::Pushed)
@@ -974,6 +974,14 @@ impl Resolver {
             EffectExpr::Select { selection, bind } => {
                 if let Some(step) =
                     self.card_selection_step(&selection, Some(bind), None, cursor, state)?
+                {
+                    return Ok(ClauseFlow::Yield(Box::new(step)));
+                }
+                Ok(ClauseFlow::Continue)
+            }
+            EffectExpr::SelectPlayers { selection, bind } => {
+                if let Some(step) =
+                    self.player_selection_step(&selection, bind, None, cursor, state)?
                 {
                     return Ok(ClauseFlow::Yield(Box::new(step)));
                 }

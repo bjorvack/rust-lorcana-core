@@ -1325,6 +1325,16 @@ pub struct GroupFilter {
     pub require_member: bool,
 }
 
+/// A player-ranking criterion: rank players by the number of cards
+/// matching the counted query and take the players tied for the
+/// maximum count.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PlayerRanking {
+    /// The counted query; its `owner` must be `PlayerRef::Any` so the
+    /// matches are grouped by each card's owner.
+    pub query: Box<CardQuery>,
+}
+
 /// Who makes a selection.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum Chooser {
@@ -1391,6 +1401,10 @@ pub enum SelectionExpr {
         quantity: Quantity,
         /// Who selects.
         chooser: Chooser,
+        /// The ranking criterion; when set, the candidates are the
+        /// players tied for the maximum count of cards matching the
+        /// criterion's counted query.
+        criterion: Option<PlayerRanking>,
     },
     /// Naming a card from the card namespace; not a card selection.
     Name {

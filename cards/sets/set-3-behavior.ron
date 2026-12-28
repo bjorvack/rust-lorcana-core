@@ -1416,5 +1416,67 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Friar Tuck – Priest of Nottingham: "When you play this character,
+        // the player or players with the most cards in their hand chooses
+        // and discards a card." Player 1 holds three cards to player 2's
+        // one, so only player 1 ranks; the ranked winner picks which of
+        // their own cards to discard (CR 3.5.1, CR 6.1).
+        Scenario(
+            card: "friar-tuck-priest-of-nottingham",
+            setup: [
+                InHand(
+                    label: "tuck",
+                    player: 1,
+                    card: "friar-tuck-priest-of-nottingham",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 4,
+                ),
+                InHand(
+                    label: "held-a",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+                InHand(
+                    label: "held-b",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+                InHand(
+                    label: "theirs",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+            ],
+            choices: [
+                BagFromSource("tuck"),
+                Players([1]),
+                Cards(["held-a"]),
+            ],
+            act: [
+                Play("tuck"),
+            ],
+            expect: [
+                // Friar Tuck resolved into play; the ranked winner's chosen
+                // card went to their discard, and player 2's hand stood
+                // outside the ranking.
+                InPlay(
+                    label: "tuck",
+                    controller: 1,
+                ),
+                InZone(
+                    label: "held-a",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "theirs",
+                    zone: Hand,
+                    owner: 2,
+                ),
+            ],
+        ),
     ],
 )

@@ -2987,7 +2987,8 @@ mod choice_validation_tests {
 
     use super::*;
     use crate::expression::values::{
-        CardQuery, CardSelection, Distinctness, KindFilter, SelectionVisibility, ShuffleScope,
+        CardQuery, CardSelection, Distinctness, KindFilter, SelectionExpr, SelectionVisibility,
+        ShuffleScope,
     };
     use crate::schema::{CardDefinition, CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::Player;
@@ -4059,6 +4060,176 @@ mod choice_validation_tests {
             Err(ResolutionError::IllegalChoice { .. })
         ));
         assert!(resolver.submit_bag_ability(crate::state::EffectInstanceId::new(1)).is_ok());
+    }
+
+    /// Deals `hand_sizes` cards of the module's `test-bear` definition to
+    /// each player's hand in turn order.
+    fn deal_hands(state: &mut GameState, hand_sizes: &[usize]) {
+        for (index, count) in hand_sizes.iter().enumerate() {
+            let player = PlayerId::new((index + 1) as u64);
+            for _ in 0..*count {
+                let card = state
+                    .create_instance("test-bear".parse::<CardDefinitionId>().expect("id"), player)
+                    .expect("create");
+                state
+                    .place_card(card, Zone::Hand, player, Visibility::FaceDown, None)
+                    .expect("deal");
+            }
+        }
+    }
+
+    /// A hand query against one player, the discard selection's shape.
+    fn ranking_hand_query(owner: PlayerRef) -> CardQuery {
+        CardQuery {
+            keyword: None,
+            zone: Zone::Hand,
+            owner,
+            card_type: KindFilter::Any,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        }
+    }
+
+    /// A ranking criterion counting every hand card across all players,
+    /// the "most cards in their hand" shape.
+    fn hand_count_ranking() -> crate::expression::values::PlayerRanking {
+        crate::expression::values::PlayerRanking {
+            query: Box::new(ranking_hand_query(PlayerRef::Any)),
+        }
+    }
+
+    /// The full Friar Tuck shape: rank players by hand count, then each
+    /// ranked winner chooses and discards a card.
+    fn friar_tuck_effect() -> EffectExpr {
+        EffectExpr::Sequence(vec![
+            EffectExpr::SelectPlayers {
+                selection: Box::new(SelectionExpr::Player {
+                    quantity: Quantity::AllMatching,
+                    chooser: Chooser::Controller,
+                    criterion: Some(hand_count_ranking()),
+                }),
+                bind: Some(BindingId::new("losers").expect("valid")),
+            },
+            EffectExpr::ForEachPlayer {
+                players: crate::expression::effects::PerPlayerScope::BoundPlayers(
+                    BindingId::new("losers").expect("valid"),
+                ),
+                effect: Box::new(EffectExpr::Discard {
+                    selection: Box::new(CardSelection {
+                        query: ranking_hand_query(PlayerRef::Iterated),
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::Specific(PlayerRef::Iterated),
+                        visibility: SelectionVisibility::PrivateToChooser,
+                        distinct_by: Distinctness::CardInstance,
+                    }),
+                    bind: None,
+                }),
+                per_player_bind: None,
+            },
+        ])
+    }
+
+    fn hand_size(state: &GameState, player: PlayerId) -> usize {
+        state.zones.cards_in_zone(Zone::Hand, player).expect("player zone").len()
+    }
+
+    #[test]
+    fn player_ranking_single_winner_acts_alone() {
+        let (mut state, object) = play_state();
+        deal_hands(&mut state, &[3, 1]);
+        let mut resolver = Resolver::for_effect(friar_tuck_effect(), context_for(object));
+
+        resolver.run(&mut state).expect("reaches the player choice");
+        let pending = resolver.pending_choice().expect("player choice pending");
+        let ChoiceRequest::Players { candidates, quantity } = pending.request else {
+            panic!("expected a player choice, got {:?}", pending.request);
+        };
+        assert_eq!(candidates, vec![PlayerId::new(1)], "only the larger hand ranks");
+        assert_eq!(quantity, Quantity::AllMatching);
+
+        resolver.submit_players(&[PlayerId::new(1)]).expect("winner acts");
+        resolver.run(&mut state).expect("reaches the discard choice");
+        let held = state.zones.cards_in_zone(Zone::Hand, PlayerId::new(1)).expect("hand")[0];
+        resolver.submit_cards(&[held]).expect("discard a card");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(hand_size(&state, PlayerId::new(1)), 2, "3 dealt - 1 discarded");
+        assert_eq!(hand_size(&state, PlayerId::new(2)), 1, "the smaller hand never acts");
+    }
+
+    #[test]
+    fn player_ranking_tie_lets_both_winners_act() {
+        let (mut state, object) = play_state();
+        deal_hands(&mut state, &[2, 2]);
+        let mut resolver = Resolver::for_effect(friar_tuck_effect(), context_for(object));
+
+        resolver.run(&mut state).expect("reaches the player choice");
+        let ChoiceRequest::Players { candidates, .. } =
+            resolver.pending_choice().expect("pending").request
+        else {
+            panic!("expected a player choice");
+        };
+        assert_eq!(
+            candidates,
+            vec![PlayerId::new(1), PlayerId::new(2)],
+            "tied hands both rank, in turn order"
+        );
+
+        resolver.submit_players(&[PlayerId::new(1), PlayerId::new(2)]).expect("both winners act");
+        for player in [PlayerId::new(1), PlayerId::new(2)] {
+            resolver.run(&mut state).expect("reaches the discard choice");
+            let held = state.zones.cards_in_zone(Zone::Hand, player).expect("hand")[0];
+            resolver.submit_cards(&[held]).expect("discard a card");
+        }
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(hand_size(&state, PlayerId::new(1)), 1, "2 dealt - 1 discarded");
+        assert_eq!(hand_size(&state, PlayerId::new(2)), 1, "each tied winner discarded");
+    }
+
+    #[test]
+    fn player_ranking_rejects_non_ranked_player() {
+        let (mut state, object) = play_state();
+        deal_hands(&mut state, &[3, 1]);
+        let mut resolver = Resolver::for_effect(friar_tuck_effect(), context_for(object));
+
+        resolver.run(&mut state).expect("reaches the player choice");
+        assert!(
+            matches!(
+                resolver.submit_players(&[PlayerId::new(2)]),
+                Err(ResolutionError::IllegalChoice { .. })
+            ),
+            "a player outside the ranked winner set is not a legal choice"
+        );
+    }
+
+    #[test]
+    fn player_ranking_with_no_cards_ranks_everyone() {
+        let (mut state, object) = play_state();
+        deal_hands(&mut state, &[0, 0]);
+        let mut resolver = Resolver::for_effect(friar_tuck_effect(), context_for(object));
+
+        resolver.run(&mut state).expect("reaches the player choice");
+        let ChoiceRequest::Players { candidates, .. } =
+            resolver.pending_choice().expect("pending").request
+        else {
+            panic!("expected a player choice");
+        };
+        assert_eq!(
+            candidates,
+            vec![PlayerId::new(1), PlayerId::new(2)],
+            "an empty maximum counts every player at zero"
+        );
     }
 }
 

@@ -384,10 +384,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 073",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The most-cards ranking treats an empty maximum as every player ranked; tied winners each discard. AllMatching players bind as a group and BoundPlayers iterates the winners in turn order."),
+            tests: ["scenario::friar-tuck-priest-of-nottingham"],
         ),
         CoverageEntry(
             id: "friend-like-me",
