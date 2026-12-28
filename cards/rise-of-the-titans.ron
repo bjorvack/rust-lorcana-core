@@ -17,39 +17,20 @@ CardFile(
         classifications: [],
         text: "Banish chosen location or item.",
         effects: [
-            ChooseOne(
-                modes: [
-                    Banish(
-                        target: Select(CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Location,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        )),
-                        bind: None,
+            Banish(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Any,
+                        not_card_type: Some(Character),
                     ),
-                    Banish(
-                        target: Select(CardSelection(
-                            query: CardQuery(
-                                zone: Play,
-                                owner: Any,
-                                card_type: Item,
-                            ),
-                            quantity: Exactly(1),
-                            chooser: Controller,
-                            visibility: Public,
-                            distinct_by: CardInstance,
-                        )),
-                        bind: None,
-                    ),
-                ],
-                bind_mode: None,
-                chooser: Controller,
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                bind: None,
             ),
         ],
     ),

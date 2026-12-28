@@ -97,6 +97,22 @@ mod tests {
     }
 
     #[test]
+    fn a_card_carrying_not_card_type_survives_the_fmt_round_trip() {
+        // The file text is written as the formatter canonically emits it:
+        // the serializer writes the query field as `Option<&KindFilter>`,
+        // i.e. `Some(Item)`, so `card fmt` must parse its own emission back
+        // instead of rewriting it into an unparseable file.
+        let with_exclusion =
+            COMPACT_SAMPLE.replace("card_type:Character", "card_type:Any,not_card_type:Some(Item)");
+        let formatted = format_card_file_text(sample_path(), &with_exclusion)
+            .expect("canonical emission parses and formats");
+        assert!(formatted.contains("not_card_type: Some(Item)"), "{formatted}");
+        let reformatted =
+            format_card_file_text(sample_path(), &formatted).expect("formatted text reparses");
+        assert_eq!(formatted, reformatted, "fmt is idempotent for the exclusion field");
+    }
+
+    #[test]
     fn files_with_comments_are_refused() {
         let commented = "// provenance\nCardFile()";
         let error = format_card_file_text(sample_path(), commented).expect_err("refused");

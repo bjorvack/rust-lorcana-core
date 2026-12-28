@@ -1516,10 +1516,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 198",
-            interpretation: Some("Printed text \"Banish chosen location or item.\" offers one combined choice over locations and items. The engine's only kind-exclusion filter (CardQuery not_card_type) cannot be used: its canonical serialized form (for example not_card_type: Some(Item)) is rejected by the engine's own query parser, so any card file carrying it fails the fmt --check gate. Encoded instead as ChooseOne between the location pool and the item pool, which preserves the exact target pool; the printed one-step choice resolves as mode-then-card. Not yet Verified: the declarative scenario format's closed Choice vocabulary cannot script the resulting Mode choice, and the shared-test seam is outside this change's file scope."),
-            tests: [],
+            interpretation: Some("Printed text \"Banish chosen location or item.\" offers one combined choice over locations and items. In play the only card kinds are characters, items, and locations, so one Exactly(1) selection over Play with card_type: Any and not_card_type: Some(Character) is exactly the locations-plus-items pool; the closed KindFilter set has no union filter, so the exclusion filter is the faithful expression. The single-pool encoding became possible once the not_card_type round-trip bug was fixed in lorcana-core (fix-not-card-type-round-trip): the serializer's canonical Some(..) form now parses back, so the card file survives fmt --check."),
+            tests: ["scenario::rise-of-the-titans"],
         ),
         CoverageEntry(
             id: "rls-legacy-solar-galleon",
