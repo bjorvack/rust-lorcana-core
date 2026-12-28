@@ -134,6 +134,31 @@ the OpenSpec change `add-template-assisted-encoding`:
 - Applied cards move their coverage entries `Pending` → `Encoded`, never
   `Verified`; only referenced behavior tests move a card to `Verified`.
 
+### Static template families
+
+The static templates decompose a wording into condition, subject, and
+modifier, and each family lands only when at least one committed set 1/2
+ability carries the wording — a family without a committed precedent stays
+unimplemented and its wordings refuse loudly (recorded refusal regression
+tests name them). The covered families as of `extend-draft-templates-statics`:
+
+- Stat modifiers and keyword grants over the source, a query ("your [other]
+  [class] characters"), or a printed-name subject ("your characters named
+  Jetsam"); the exclusion a printed "other" states always encodes as the
+  source-excluding query filter.
+- Conditions keyed on the turn, the challenge role, the source's state
+  (exerted, undamaged), the source's strength threshold ("has N {S} or
+  more"), the source's location, and the existence of another, classified,
+  or named character in play.
+- A subjectless payment reduction ("you pay 1 {I} less to play this
+  character") and a trailing counted amount ("gets +1 {L} for each item you
+  have in play").
+
+Two spellings of one filter also compare equal in the oracle: the corpus
+encodes "your characters named X" name filters both as `PrintedName` and as
+`AnyName`, and no committed card carries additional names, so the oracle
+unifies the modes instead of failing on the human's choice.
+
 The retired Python pipeline once pasted unreviewed drafts straight into card
 files; that path stays closed — everything `--apply` writes is provably the
 same encoding the oracle pinned, and the `git diff` of an apply run is the

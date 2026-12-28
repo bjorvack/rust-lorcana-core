@@ -13,11 +13,12 @@
 use lorcana_core::expression::{
     AbilityExpr, AbilityId, ActivatedAbility, AtLocationFilter, BanishedCardFilter,
     BanishedCardSource, CardQuery, ChallengeDeclarationParticipation, ChallengeParticipation,
-    ChallengeRole, ComparisonOp, ConditionExpr, ConditionTiming, CostExpr, Duration, EffectExpr,
-    EventQuery, KindFilter, NameFilter, NameMatchMode, PlayOptionFilter, PlayedCardFilter,
-    PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter, ReferenceExpr, StateFilter,
-    StaticAbility, StaticModifier, StaticTarget, TriggerExpr, TriggeredAbility,
-    UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
+    ChallengeRole, Characteristic, ComparisonOp, ConditionExpr, ConditionTiming, CostExpr,
+    CountSource, Duration, EffectExpr, EventQuery, KindFilter, NameFilter, NameMatchMode,
+    PaymentReductionTarget, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef,
+    Predicate, PrintedCostFilter, ReferenceExpr, StateFilter, StaticAbility, StaticModifier,
+    StaticTarget, TriggerExpr, TriggeredAbility, UnencodedAbilityKind, UsagePolicy, ValueExpr,
+    Zone,
 };
 use lorcana_core::schema::Classification;
 
@@ -205,6 +206,18 @@ fn exact_static(name: &str, text: &str) -> Option<AbilityExpr> {
     }
     let body = body?;
     let (condition, body) = static_condition(&body)?;
+    // The subjectless families first: a printed "you pay N {I} less" states
+    // no target because the reduction reads its own card's play cost.
+    if let Some((duration, modifier)) = subjectless_modifier(&body) {
+        return Some(AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: Some(name.to_owned()),
+            text: Some(text.to_owned()),
+            condition,
+            duration,
+            modifier,
+        })));
+    }
     let (subject, rest) = static_subject(&body)?;
     let (duration, modifier) = static_modifier_parts(&rest, subject)?;
     Some(AbilityExpr::Static(Box::new(StaticAbility {
@@ -259,6 +272,18 @@ fn static_condition(body: &str) -> Option<(Option<ConditionExpr>, String)> {
             return Some((Some(condition), rest.trim_start().to_owned()));
         }
     }
+    // The hole-bearing condition families, each pinned to committed set 1/2
+    // encodings the oracle verifies: the strength threshold, the undamaged
+    // state, and the play-zone existence conditions.
+    for parse in [
+        stat_threshold_condition as fn(&str) -> Option<(ConditionExpr, String)>,
+        undamaged_condition,
+        existence_condition,
+    ] {
+        if let Some((condition, rest)) = parse(body) {
+            return Some((Some(condition), rest));
+        }
+    }
     // Any other conditional shape is not templated: refuse rather than
     // encode an unconditional modifier for a conditional wording. Only a
     // leading conditional counts — a trailing "while here" is target
@@ -270,8 +295,143 @@ fn static_condition(body: &str) -> Option<(Option<ConditionExpr>, String)> {
     Some((None, body.to_owned()))
 }
 
+/// The strength-threshold condition: "while this character has N {S} or
+/// more, ". The committed corpus states the threshold over strength only
+/// (pain-underworld-imp, pete-bad-guy, alice-growing-girl), so another
+/// characteristic's threshold, a weaker-than comparison, or a missing
+/// comma refuses rather than generalizing without precedent.
+fn stat_threshold_condition(body: &str) -> Option<(ConditionExpr, String)> {
+    let rest = strip_ci(body, "while this character has ")?.trim_start();
+    let digits_end = rest.find(|ch: char| !ch.is_ascii_digit())?;
+    if digits_end == 0 {
+        return None;
+    }
+    let amount = rest[..digits_end].parse::<i32>().ok()?;
+    let rest = strength_symbol(rest[digits_end..].trim_start())?;
+    let rest = strip_ci(rest.trim_start(), "or more")?;
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix(',')?.trim_start();
+    Some((
+        ConditionExpr::Predicate(Predicate::ValueComparison {
+            left: Box::new(ValueExpr::Stat {
+                characteristic: Characteristic::Strength,
+                of: Box::new(ReferenceExpr::Source),
+            }),
+            op: ComparisonOp::GreaterOrEqual,
+            right: Box::new(ValueExpr::Fixed(amount)),
+        }),
+        rest.to_owned(),
+    ))
+}
+
+/// The printed strength symbol: the braced notation or the research
+/// sources' glyph, with the text after it.
+fn strength_symbol(text: &str) -> Option<&str> {
+    strip_ci(text, "{s}").or_else(|| strip_ci(text, "¤"))
+}
+
+/// The undamaged condition: "while this character has no damage, " (the
+/// committed chi-fu/lawrence shape). The positive "has damage" form has no
+/// committed instance and refuses.
+fn undamaged_condition(body: &str) -> Option<(ConditionExpr, String)> {
+    let rest = strip_ci(body, "while this character has no damage, ")?;
+    Some((
+        ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Undamaged)),
+        rest.trim_start().to_owned(),
+    ))
+}
+
+/// The play-zone existence condition: "while/if you have \[another\] \[a\]
+/// \[&lt;class&gt;\] character \[named &lt;name&gt;\] in play, ". The committed shapes are
+/// a named character (rapunzel-appreciative-artist, flounder-collectors-
+/// companion), a classified character (starkey-hooks-henchman), another
+/// character (luisa-madrigal), and another classified character
+/// (anna-braving-the-storm). Counted forms ("2 or more"), items, and
+/// locations have no committed character-static instance and refuse.
+fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
+    let rest =
+        strip_ci(body, "while you have ").or_else(|| strip_ci(body, "if you have "))?.trim_start();
+    let (exclude, rest) = match strip_ci(rest, "another ") {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, rest),
+    };
+    // "another character" carries no article; "a character named X" and
+    // "a <class> character" do.
+    let rest =
+        if exclude { rest } else { strip_any_word_local(rest, &["a ", "an "])?.trim_start() };
+    // A named character first: the name runs to the "in play" boundary.
+    let named = strip_ci(rest, "character named ")
+        .and_then(|tail| named_existence_tail(tail.trim_start()))
+        .map(|(candidate, rest)| (Some(candidate), rest));
+    let (name, classification, rest) = if let Some((name, rest)) = named {
+        (name, None, rest)
+    } else if let Some((classification, rest)) = classification_at(rest) {
+        // "a <class> character in play".
+        let rest = strip_word(rest.trim_start(), "character")?;
+        (None, Some(classification), rest.to_owned())
+    } else {
+        // "another character in play": the bare character.
+        let rest = strip_word(rest, "character")?;
+        (None, None, rest.to_owned())
+    };
+    let rest = play_zone_tail(&rest)?;
+    let query = CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Character,
+        not_card_type: None,
+        classifications: classification.map(|value| vec![value]),
+        name: name.map(|value| NameFilter { name: value, mode: NameMatchMode::PrintedName }),
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: exclude.then(|| Box::new(ReferenceExpr::Source)),
+        at_location: None,
+    };
+    Some((ConditionExpr::Predicate(Predicate::CardExists(Box::new(query))), rest))
+}
+
+/// The named form's tail: the character's printed name runs to the
+/// "in play" boundary, with the same character-set rule as the subject
+/// names. An empty or off-charset candidate refuses.
+fn named_existence_tail(tail: &str) -> Option<(String, String)> {
+    let end = find_ci(tail, " in play")?;
+    let candidate = tail[..end].trim();
+    if candidate.is_empty()
+        || !candidate.chars().all(|ch: char| {
+            ch.is_alphanumeric() || ch == ' ' || ch == '\'' || ch == '\u{2019}' || ch == '-'
+        })
+    {
+        return None;
+    }
+    Some((candidate.to_owned(), tail[end..].to_owned()))
+}
+
+/// The existence condition's "in play" boundary: the condition ends at its
+/// comma. Returns the text after the boundary; any other continuation
+/// refuses.
+fn play_zone_tail(rest: &str) -> Option<String> {
+    let rest = strip_ci(rest.trim_start(), "in play")?;
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix(',')?;
+    Some(rest.trim_start().to_owned())
+}
+
 /// The subject a static's text opens with, and the text after it.
 fn static_subject(body: &str) -> Option<(Subject, String)> {
+    // Named-character subjects first: "your characters named Jetsam" would
+    // otherwise strip "characters" into a bare query subject and strand the
+    // name as unmatched tail text. The possessive is required — the
+    // committed named statics all read "your characters named" — so a bare
+    // "characters named X" subject refuses instead of guessing the owner.
+    if let Some((subject, rest)) = named_subject(body) {
+        return Some((subject, rest));
+    }
     // The possessive prefixes carry their trailing space, so plain prefix
     // stripping is the boundary check.
     for (prefix, other) in [("your other ", true), ("your ", false)] {
@@ -302,20 +462,21 @@ fn static_subject(body: &str) -> Option<(Subject, String)> {
             rest.to_owned(),
         ));
     }
-    if let Some(rest) = strip_any_word_local(body, &["this character", "he", "she", "they"]) {
+    if let Some(rest) = strip_any_word_local(body, &["this character", "he", "she", "they", "it"]) {
         return Some((Subject::Source, rest.to_owned()));
-    }
-    if let Some((subject, rest)) = named_subject(body) {
-        return Some((subject, rest));
     }
     None
 }
 
-/// A named-character static subject: "your characters named `<name>` get/gain
-/// ..." (the corpus's Flotsam - Ursula's Spy shape).
+/// A named-character static subject: "your characters named `<name>`
+/// get/gain ..." (the committed hera-queen-of-the-gods and
+/// tinker-bell-peter-pans-ally shape). The possessive is required — every
+/// committed named static carries it — so a bare "characters named X"
+/// subject refuses instead of guessing the owner.
 fn named_subject(rest: &str) -> Option<(Subject, String)> {
-    let after_named = strip_prefix_word(rest.trim_start(), "characters named")
-        .or_else(|| strip_prefix_word(rest.trim_start(), "character named"))?;
+    let trimmed = strip_ci(rest.trim_start(), "your ")?;
+    let after_named = strip_prefix_word(trimmed.trim_start(), "characters named")
+        .or_else(|| strip_prefix_word(trimmed.trim_start(), "character named"))?;
     let tail = after_named.trim_start();
     let end = find_ci(tail, " get")
         .into_iter()
@@ -346,6 +507,7 @@ fn static_modifier_parts(rest: &str, subject: Subject) -> Option<(Duration, Stat
     if let Some(after_verb) = strip_any_word_local(rest, &["gets", "get"]) {
         let (amount, characteristic, operation, remainder) = signed_stat(after_verb)?;
         let (remainder, at_location) = while_here_tail(remainder);
+        let (remainder, counted) = for_each_tail(&remainder)?;
         let (duration, remainder) = duration_tail(&remainder)?;
         if !remainder.trim().is_empty() {
             return None;
@@ -356,7 +518,7 @@ fn static_modifier_parts(rest: &str, subject: Subject) -> Option<(Duration, Stat
                 target: static_target(subject, at_location)?,
                 characteristic,
                 operation,
-                amount: Box::new(ValueExpr::Fixed(amount)),
+                amount: Box::new(counted.unwrap_or(ValueExpr::Fixed(amount))),
             },
         ));
     }
@@ -468,6 +630,81 @@ fn while_here_tail(text: &str) -> (String, bool) {
         return (String::new(), true);
     }
     (trimmed.to_owned(), false)
+}
+
+/// A trailing "for each &lt;kind&gt; you have in play" tail: the stat amount
+/// becomes the continuous count of the named kind instead of a fixed value
+/// (the committed tamatoa-so-shiny shape, "gets +1 {L} for each item you
+/// have in play"). The committed kinds are items and locations; any other
+/// counted source ("for each card in your hand") refuses. Returns the
+/// remaining text and, when the tail was present, the counted amount.
+fn for_each_tail(text: &str) -> Option<(String, Option<ValueExpr>)> {
+    let Some(rest) = strip_ci(text.trim_start(), "for each ") else {
+        return Some((text.to_owned(), None));
+    };
+    let rest = rest.trim_start();
+    // The kinds the committed corpus counts: items (tamatoa-so-shiny) and
+    // locations (the pending LET'S TAKE A LOOK wording's kind hole).
+    let counted_kinds = [("item", KindFilter::Item), ("location", KindFilter::Location)];
+    let Some((kind, rest)) = counted_kinds
+        .iter()
+        .find_map(|(word, kind)| strip_word(rest, word).map(|rest| (*kind, rest)))
+    else {
+        // A counted source outside the committed kinds refuses loudly.
+        return None;
+    };
+    let rest = strip_ci(rest.trim_start(), "you have in play")?;
+    Some((
+        rest.trim_start().to_owned(),
+        Some(ValueExpr::Count(Box::new(CountSource::Query(Box::new(CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: kind,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            keyword: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        }))))),
+    ))
+}
+
+/// The subjectless payment-reduction family: "you pay N {I} less to play
+/// this character" reduces the static's own play cost (the committed
+/// flounder-collectors-companion shape). The reduction targets `ThisCard`,
+/// which applies from the non-Play zone the card is played from (CR 4.3.6);
+/// reductions naming a played kind instead ("to play Broom characters")
+/// have no committed self-static instance here and refuse.
+fn subjectless_modifier(body: &str) -> Option<(Duration, StaticModifier)> {
+    let body = body.trim();
+    let body = body.strip_suffix('.').unwrap_or(body).trim_end();
+    let rest = strip_ci(body, "you pay ")?.trim_start();
+    let digits_end = rest.find(|ch: char| !ch.is_ascii_digit())?;
+    if digits_end == 0 {
+        return None;
+    }
+    let amount = rest[..digits_end].parse::<i32>().ok()?;
+    let rest = rest[digits_end..].trim_start();
+    let rest = strip_ci(rest, "{i}")?.trim_start();
+    let rest = strip_ci(rest, "less to play this character")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some((
+        Duration::IndefiniteWhileSourceInPlay,
+        StaticModifier::PaymentReduction {
+            target: PaymentReductionTarget::ThisCard,
+            amount: Box::new(ValueExpr::Fixed(amount)),
+        },
+    ))
 }
 
 /// The printed duration a static's tail states, returning the remaining
@@ -1096,7 +1333,9 @@ fn strip_prefix_word_any<'a>(text: &'a str, words: &[&str]) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lorcana_core::expression::{BindingId, ObjectRef};
+    use lorcana_core::expression::{
+        BindingId, Keyword, ModifierCharacteristic, ModifierOperation, ObjectRef,
+    };
 
     fn triggered_text(name: &str, text: &str) -> Option<TriggeredAbility> {
         match exact_ability(name, UnencodedAbilityKind::Triggered, text) {
@@ -1303,10 +1542,290 @@ mod tests {
 
     #[test]
     fn a_conditional_static_refuses_unknown_while_shapes() {
-        // "While this character has 10 {S} or more" is a value condition the
-        // templates do not synthesize.
-        assert!(static_text("WHAT", "While this character has 10 {S} or more, she gets +4 {L}.")
+        // The strength-threshold family is committed-precedented (pain-
+        // underworld-imp), but only over strength with an "or more"
+        // comparison: another characteristic's threshold and a weaker-than
+        // comparison refuse rather than generalize without precedent.
+        assert!(static_text("WHAT", "While this character has 10 {W} or more, she gets +4 {L}.")
             .is_none());
+        assert!(static_text("WHAT", "While this character has 10 {S} or less, she gets +4 {L}.")
+            .is_none());
+    }
+
+    #[test]
+    fn a_strength_threshold_condition_carries_the_value_comparison() {
+        // Regression family: the committed pain-underworld-imp shape used to
+        // refuse outright, leaving the oracle unverified for the whole
+        // strength-threshold static family.
+        let ability = static_text("IMP", "While this character has 5 {S} or more, he gets +2 {L}.")
+            .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::ValueComparison {
+                left: Box::new(ValueExpr::Stat {
+                    characteristic: Characteristic::Strength,
+                    of: Box::new(ReferenceExpr::Source),
+                }),
+                op: ComparisonOp::GreaterOrEqual,
+                right: Box::new(ValueExpr::Fixed(5)),
+            }))
+        );
+        let StaticModifier::Characteristic { target, characteristic, operation, amount } =
+            &ability.modifier
+        else {
+            panic!("characteristic expected");
+        };
+        assert!(matches!(target, StaticTarget::Source));
+        assert_eq!(*characteristic, ModifierCharacteristic::Lore);
+        assert_eq!(*operation, ModifierOperation::Add);
+        assert_eq!(**amount, ValueExpr::Fixed(2));
+    }
+
+    #[test]
+    fn an_undamaged_condition_carries_the_state_filter() {
+        // Committed chi-fu-imperial-advisor shape. The positive "has damage"
+        // form has no committed instance and refuses (scroop-backstabber
+        // stays a placeholder).
+        let ability =
+            static_text("CAUTIOUS", "While this character has no damage, he gets +2 {L}.")
+                .expect("match");
+        assert_eq!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::SourceState(StateFilter::Undamaged)))
+        );
+        assert!(static_text("BRUTE", "While this character has damage, he gets +3 {S}.").is_none());
+    }
+
+    #[test]
+    fn a_named_existence_condition_carries_the_card_exists_predicate() {
+        // Committed rapunzel-appreciative-artist shape: the condition's
+        // query names the printed name and excludes nothing.
+        let ability = static_text(
+            "TINK",
+            "While you have a character named Tinker Bell in play, this character gets +2 {S}.",
+        )
+        .expect("match");
+        let Some(ConditionExpr::Predicate(Predicate::CardExists(query))) = &ability.condition
+        else {
+            panic!("card-exists condition expected");
+        };
+        assert_eq!(query.owner, PlayerRef::You);
+        assert_eq!(query.card_type, KindFilter::Character);
+        assert_eq!(query.name.as_ref().map(|name| name.name.as_str()), Some("Tinker Bell"));
+        assert_eq!(query.exclude, None);
+        assert!(matches!(&ability.modifier, StaticModifier::Characteristic { .. }));
+    }
+
+    #[test]
+    fn a_classified_existence_condition_keeps_the_classification_and_exclusion() {
+        // The committed starkey-hooks-henchman ("a Captain character") and
+        // anna-braving-the-storm ("another Hero character") shapes.
+        let classified = static_text(
+            "CAPTAIN",
+            "While you have a Captain character in play, this character gets +1 {L}.",
+        )
+        .expect("match");
+        let Some(ConditionExpr::Predicate(Predicate::CardExists(query))) = &classified.condition
+        else {
+            panic!("card-exists condition expected");
+        };
+        assert_eq!(
+            query.classifications.as_deref(),
+            Some(&[Classification::from_unchecked("Captain".to_owned())][..])
+        );
+        assert_eq!(query.exclude, None);
+        let another = static_text(
+            "READY",
+            "If you have another Hero character in play, this character gets +1 {L}.",
+        )
+        .expect("match");
+        let Some(ConditionExpr::Predicate(Predicate::CardExists(query))) = &another.condition
+        else {
+            panic!("card-exists condition expected");
+        };
+        assert_eq!(
+            query.classifications.as_deref(),
+            Some(&[Classification::from_unchecked("Hero".to_owned())][..])
+        );
+        assert_eq!(query.exclude, Some(Box::new(ReferenceExpr::Source)));
+    }
+
+    #[test]
+    fn a_counted_existence_condition_refuses_without_precedent() {
+        // "N or more <characters> in play" has no committed character-static
+        // instance (the committed counted conditions count inkwell cards and
+        // items), so piglet-pooh-pirate-captain and yen-sid stay
+        // placeholders rather than guessing the count's shape.
+        assert!(static_text(
+            "CAPTAIN!",
+            "While you have 2 or more other characters in play, this character gets +2 {L}."
+        )
+        .is_none());
+        assert!(static_text(
+            "ARCANE STUDY",
+            "While you have 2 or more Broom characters in play, this character gets +2 {L}."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn an_item_existence_condition_refuses_without_precedent() {
+        // "an item in play" conditions exist in the committed corpus only
+        // with a compound keyword grant (noi-orphaned-thief); the bare item
+        // arm is not landed.
+        assert!(static_text(
+            "THIEF",
+            "While you have an item in play, this character gains Resist +1."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_named_subject_static_targets_the_printed_name() {
+        // Committed flotsam-ursulas-spy shape ("gain Rush") and the stat
+        // spelling the pending EERIE PAIR pair uses.
+        let grant = static_text("PAIR", "Your characters named Flotsam gain Ward.").expect("match");
+        let StaticModifier::GrantKeyword { target, keyword } = &grant.modifier else {
+            panic!("keyword grant expected");
+        };
+        assert_eq!(*keyword, Keyword::Ward);
+        let StaticTarget::Query(query) = target else { panic!("query target expected") };
+        assert_eq!(query.name.as_ref().map(|name| name.name.as_str()), Some("Flotsam"));
+        assert_eq!(query.owner, PlayerRef::You);
+        assert_eq!(query.exclude, None);
+        let stat = static_text("PAIR", "Your characters named Jetsam get +3 {S}.").expect("match");
+        let StaticModifier::Characteristic { target, .. } = &stat.modifier else {
+            panic!("characteristic expected");
+        };
+        let StaticTarget::Query(query) = target else { panic!("query target expected") };
+        assert_eq!(query.name.as_ref().map(|name| name.name.as_str()), Some("Jetsam"));
+    }
+
+    #[test]
+    fn a_bare_named_subject_refuses_instead_of_guessing_the_owner() {
+        // Every committed named static reads "your characters named"; a
+        // subject without the possessive has no committed owner to encode.
+        assert!(static_text("LOSS", "Characters named Peter Pan lose Evasive.").is_none());
+        assert!(static_text("PAIR", "Characters named Jetsam get +3 {S}.").is_none());
+    }
+
+    #[test]
+    fn an_exclusion_named_subject_refuses() {
+        // "your other characters named X" combines the exclusion with a
+        // name filter; no committed instance pins that shape.
+        assert!(static_text("PAIR", "Your other characters named Jetsam get +3 {S}.").is_none());
+    }
+
+    #[test]
+    fn a_for_each_trailing_stat_counts_the_named_kind() {
+        // Committed tamatoa-so-shiny shape with the item kind; the pending
+        // LET'S TAKE A LOOK wording is the same arm over locations.
+        let item =
+            static_text("GLAM", "This character gets +1 {L} for each item you have in play.")
+                .expect("match");
+        let StaticModifier::Characteristic { amount, .. } = &item.modifier else {
+            panic!("characteristic expected");
+        };
+        assert_eq!(
+            **amount,
+            ValueExpr::Count(Box::new(CountSource::Query(Box::new(CardQuery {
+                zone: Zone::Play,
+                owner: PlayerRef::You,
+                card_type: KindFilter::Item,
+                not_card_type: None,
+                classifications: None,
+                name: None,
+                inks: None,
+                cost: None,
+                keyword: None,
+                state: None,
+                stack_position: None,
+                stat: None,
+                group: None,
+                filter_group: None,
+                exclude: None,
+                at_location: None,
+            }))))
+        );
+        let location =
+            static_text("LOOK", "This character gets +1 {S} for each location you have in play.")
+                .expect("match");
+        let StaticModifier::Characteristic { amount, .. } = &location.modifier else {
+            panic!("characteristic expected");
+        };
+        let ValueExpr::Count(source) = amount.as_ref() else {
+            panic!("counted amount expected");
+        };
+        let CountSource::Query(query) = source.as_ref() else {
+            panic!("counted query expected");
+        };
+        assert_eq!(query.card_type, KindFilter::Location);
+    }
+
+    #[test]
+    fn a_for_each_tail_outside_the_committed_kinds_refuses() {
+        // "for each card in your hand" (jafar-keeper-of-secrets) counts a
+        // hand query, a counted source the templates do not synthesize.
+        assert!(static_text("WONDERS", "This character gets +1 {S} for each card in your hand.")
+            .is_none());
+    }
+
+    #[test]
+    fn a_subjectless_payment_reduction_targets_this_card() {
+        // Committed flounder-collectors-companion shape, under the named
+        // existence condition; a played-kind reduction ("to play Broom
+        // characters") has no committed self-static instance and refuses.
+        let ability = static_text(
+            "GUPPY",
+            "If you have a character named Ariel in play, you pay 1 {I} less to play this character.",
+        )
+        .expect("match");
+        assert!(matches!(
+            ability.condition,
+            Some(ConditionExpr::Predicate(Predicate::CardExists(_)))
+        ));
+        assert_eq!(
+            ability.modifier,
+            StaticModifier::PaymentReduction {
+                target: PaymentReductionTarget::ThisCard,
+                amount: Box::new(ValueExpr::Fixed(1)),
+            }
+        );
+        assert!(static_text("SORCERER", "You pay 1 {I} less to play Broom characters.").is_none());
+    }
+
+    #[test]
+    fn an_it_pronoun_subject_reads_the_source() {
+        // Committed family (milo-thatch "he gets +2 {S} while at a
+        // location"); "it" is the pending magic-broom-the-big-sweeper
+        // spelling of the same subject.
+        let ability =
+            static_text("SWEEP", "While this character is at a location, it gets +2 {S}.")
+                .expect("match");
+        let StaticModifier::Characteristic { target, .. } = &ability.modifier else {
+            panic!("characteristic expected");
+        };
+        assert!(matches!(target, StaticTarget::Source));
+    }
+
+    #[test]
+    fn a_compound_entry_and_ready_static_refuses() {
+        // "enters play exerted and can't ready ..." states two behaviors;
+        // one static modifier cannot carry both, and the ready prevention
+        // has no committed precedent (gustav-the-giant stays a placeholder).
+        assert!(static_text(
+            "TIED UP",
+            "This character enters play exerted and can't ready at the start of your turn."
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn an_item_subject_enters_play_exerted_refuses() {
+        // The enters-play-exerted modifier is committed for characters
+        // (sleepy-nodding-off); "this item" as the subject has no committed
+        // static instance (great-stone-dragon stays a placeholder).
+        assert!(static_text("ASLEEP", "This item enters play exerted.").is_none());
     }
 
     #[test]

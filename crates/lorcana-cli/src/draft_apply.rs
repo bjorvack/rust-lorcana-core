@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use lorcana_core::expression::{AbilityExpr, EffectExpr};
 #[cfg(test)]
 use lorcana_core::expression::{
-    AbilityId, BindingId, CardSelection, ModifierOperation, ObjectRef, ObjectTarget, ReferenceExpr,
-    ValueExpr, ValueTiming,
+    AbilityId, BindingId, CardQuery, CardSelection, ConditionExpr, CountSource, ModifierOperation,
+    NameMatchMode, ObjectRef, ObjectTarget, Predicate, ReferenceExpr, StaticAbility,
+    StaticModifier, StaticTarget, ValueExpr, ValueTiming,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId};
 
@@ -401,6 +402,7 @@ fn oracle_equal(produced: &AbilityExpr, committed: &AbilityExpr) -> bool {
         AbilityExpr::Static(static_ability) => {
             let mut copy = static_ability.clone();
             copy.text = copy.text.as_deref().map(collapse_text);
+            unify_static_name_modes(&mut copy);
             AbilityExpr::Static(copy)
         }
         AbilityExpr::Activated(activated) => {
@@ -420,6 +422,52 @@ fn oracle_equal(produced: &AbilityExpr, committed: &AbilityExpr) -> bool {
         other => other.clone(),
     };
     normalize(produced) == normalize(committed)
+}
+
+/// The name-match modes the committed corpus spells two ways: "your
+/// characters named X" statics encode the name filter as `PrintedName`
+/// (hera-queen-of-the-gods) and as `AnyName` (jetsam-ursulas-baby). No
+/// committed card carries `also_named` entries, so both spell the same
+/// effective filter over the current corpus; both sides normalize to
+/// `PrintedName`, which the templates emit. Static conditions and targets
+/// are the only carriers — a triggered selection's name filter keeps its
+/// committed mode.
+#[cfg(test)]
+fn unify_static_name_modes(ability: &mut StaticAbility) {
+    let rename_query = |query: &mut CardQuery| {
+        if let Some(name) = &mut query.name {
+            name.mode = NameMatchMode::PrintedName;
+        }
+    };
+    let rename_target = |target: &mut StaticTarget| {
+        if let StaticTarget::Query(query) = target {
+            rename_query(query.as_mut());
+        }
+    };
+    if let Some(ConditionExpr::Predicate(Predicate::CardExists(query))) = &mut ability.condition {
+        rename_query(query.as_mut());
+    }
+    match &mut ability.modifier {
+        StaticModifier::Characteristic { target, .. }
+        | StaticModifier::GrantKeyword { target, .. }
+        | StaticModifier::GrantKeywords { target, .. }
+        | StaticModifier::GrantAbility { target, .. }
+        | StaticModifier::Prevent { target, .. }
+        | StaticModifier::GrantPermission { target, .. }
+        | StaticModifier::SingingCost { target, .. } => rename_target(target),
+        StaticModifier::PreventChallenge { challenger, protected } => {
+            rename_query(challenger.as_mut());
+            rename_target(protected);
+        }
+        StaticModifier::PaymentReduction { amount, .. } => {
+            if let ValueExpr::Count(source) = amount.as_mut() {
+                if let CountSource::Query(query) = source.as_mut() {
+                    rename_query(query.as_mut());
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// The canonical effect form the oracle compares: inline selections

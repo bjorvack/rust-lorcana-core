@@ -2,12 +2,12 @@
 
 ## 1. Templates
 
-- [ ] 1.1 Add exact-match templates for: "Your other CLASS characters get ±N"; "Your other characters gain KEYWORD"; "While this character has N or more strength ..."; damage-conditional self statics.
-- [ ] 1.2 Composing stays trigger-prefix + clause list with typed holes for numbers, classifications, and names; anything unmatched stays Unencoded.
+- [x] 1.1 Add exact-match templates for: "Your other CLASS characters get ±N"; "Your other characters gain KEYWORD"; "While this character has N or more strength ..."; damage-conditional self statics.
+- [x] 1.2 Composing stays trigger-prefix + clause list with typed holes for numbers, classifications, and names; anything unmatched stays Unencoded.
 
 ## 2. Oracle gate
 
-- [ ] 2.1 Re-derive the Sets 1 and 2 encodings from the extended template vocabulary and require equality with the committed hand encodings before applying to Sets 3/4.
+- [x] 2.1 Re-derive the Sets 1 and 2 encodings from the extended template vocabulary and require equality with the committed hand encodings before applying to Sets 3/4.
 
 ## 3. Apply
 
@@ -15,4 +15,4 @@
 
 ## 4. Gate
 
-- [ ] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green (fmt, clippy `-D warnings`, tests, strict openspec validate, vocab check, doc build).
+- [x] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green (fmt, clippy `-D warnings`, tests, strict openspec validate, vocab check, doc build).
