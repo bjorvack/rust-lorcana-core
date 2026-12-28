@@ -17,8 +17,26 @@ CardFile(
         classifications: [],
         text: "Deal 2 damage to chosen character or location.",
         effects: [
-            Unencoded(
-                text: "Deal 2 damage to chosen character or location.",
+            DealDamage(
+                target: Select(CardSelection(
+                    query: CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Any,
+                        stat: Some(StatFilter(
+                            characteristic: Willpower,
+                            op: GreaterOrEqual,
+                            value: Fixed(1),
+                        )),
+                    ),
+                    quantity: Exactly(1),
+                    chooser: Controller,
+                    visibility: Public,
+                    distinct_by: CardInstance,
+                )),
+                amount: Exactly(Fixed(2)),
+                source: None,
+                bind: None,
             ),
         ],
     ),

@@ -17,9 +17,34 @@ CardFile(
         classifications: [],
         text: "Move 1 damage counter from chosen character to chosen opposing character.",
         effects: [
-            Unencoded(
-                text: "Move 1 damage counter from chosen character to\nchosen opposing character.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "source",
+                ),
+                Select(
+                    selection: CardSelection(
+                        query: OpposingCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "target",
+                ),
+                MoveDamage(
+                    from: Referenced(Binding("source")),
+                    to: Referenced(Binding("target")),
+                    amount: Exactly(Fixed(1)),
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )
