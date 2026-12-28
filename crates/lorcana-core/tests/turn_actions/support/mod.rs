@@ -761,6 +761,7 @@ pub(crate) fn character_reduction_action(id: &str) -> CardDefinition {
             amount: Box::new(ValueExpr::Fixed(1)),
             kind: Some(KindFilter::Character),
             duration: Duration::ThisTurn,
+            condition: None,
         }],
     )
 }

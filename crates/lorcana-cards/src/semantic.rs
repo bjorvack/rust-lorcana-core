@@ -474,6 +474,15 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
                 check_resolved(path, binding, scope, diagnostics);
             }
         }
+        EffectExpr::CreatePaymentReduction { condition, .. } => {
+            // The condition re-evaluates at quotation time, outside the
+            // effect sequence and without a resolution context, so it reads
+            // no effect bindings: it is validated from an empty scope, like
+            // ability conditions.
+            if let Some(condition) = condition {
+                read_condition(path, condition, &Scope::default(), diagnostics);
+            }
+        }
         EffectExpr::Exert { target, .. } | EffectExpr::Ready { target, .. } => {
             read_object_ref(path, target, scope, diagnostics);
         }
@@ -2045,9 +2054,10 @@ mod tests {
     use lorcana_core::expression::cost::{CostExpr, PlayOption, ShiftTargetRequirement};
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
-        BindingId, CardQuery, CardSelection, Chooser, ComparisonOp, ConditionExpr, CountSource,
-        Distinctness, Duration, EffectStepId, KindFilter, OutcomeMetric, PlayerRef, Predicate,
-        Quantity, SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
+        AtLocationFilter, BindingId, CardQuery, CardSelection, Chooser, ComparisonOp,
+        ConditionExpr, CountSource, Distinctness, Duration, EffectStepId, KindFilter,
+        OutcomeMetric, PlayerRef, Predicate, Quantity, SelectionVisibility, TriggerExpr,
+        UsagePolicy, ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
@@ -3373,6 +3383,42 @@ mod tests {
         }))];
         let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_payment_reduction_condition_with_an_unknown_binding_is_rejected() {
+        // The reduction's condition re-evaluates at quotation time, outside
+        // the effect sequence, so a binding it cannot resolve fails loudly
+        // at authoring time instead of never applying at runtime.
+        let mut definition = action(false);
+        definition.effects = vec![EffectExpr::CreatePaymentReduction {
+            amount: Box::new(ValueExpr::Fixed(1)),
+            kind: None,
+            duration: Duration::ThisTurn,
+            condition: Some(unknown_binding_condition("missing")),
+        }];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_source_scoped_payment_reduction_condition_is_accepted() {
+        // The "a character here" wording: a source-scoped at-location query
+        // needs no binding, so it validates cleanly.
+        let mut definition = action(false);
+        let mut query = selection(Zone::Play, KindFilter::Character).query;
+        query.at_location = Some(AtLocationFilter::Source);
+        definition.effects = vec![EffectExpr::CreatePaymentReduction {
+            amount: Box::new(ValueExpr::Fixed(1)),
+            kind: Some(KindFilter::Item),
+            duration: Duration::ThisTurn,
+            condition: Some(ConditionExpr::Predicate(Predicate::CardExists(Box::new(query)))),
+        }];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert!(
+            diagnostics.is_empty(),
+            "a well-formed conditional reduction validates: {diagnostics:?}"
+        );
     }
 
     #[test]

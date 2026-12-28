@@ -3,10 +3,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::expression::values::Duration;
+use crate::expression::values::{ConditionExpr, Duration};
 use crate::schema::CardDefinition;
 
-use crate::state::id::{CardInstanceId, EffectInstanceId, PaymentId, PaymentModifierId, PlayerId};
+use crate::state::EvalScope;
+use crate::state::id::{
+    CardInstanceId, EffectInstanceId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId,
+};
 use crate::state::payment::{PaymentModifier, PaymentModifierScope};
 
 use super::{GameState, GameStateError, TurnPhase};
@@ -24,6 +27,11 @@ impl GameState {
     /// Negative adjustments reduce the quoted total. Payment modifiers never
     /// rewrite a declared cost (CR 1.5.4).
     ///
+    /// `condition` is re-evaluated while the modifier is pending: it applies
+    /// only while the condition holds, and its source-scoped reads resolve
+    /// against `source_object`, the in-play object that created the
+    /// modifier.
+    ///
     /// # Errors
     ///
     /// Returns [`GameStateError::UnknownPlayer`] when `controller` is not in
@@ -40,6 +48,8 @@ impl GameState {
         controller: PlayerId,
         source: Option<EffectInstanceId>,
         duration: Duration,
+        condition: Option<ConditionExpr>,
+        source_object: Option<ObjectInstanceId>,
     ) -> Result<PaymentModifierId, GameStateError> {
         if !self.players.contains(controller) {
             return Err(GameStateError::UnknownPlayer(controller));
@@ -71,6 +81,8 @@ impl GameState {
             duration,
             created_turn: self.turn.number,
             created_sequence: self.events.sequence,
+            condition,
+            source_object,
         };
         self.payments.modifiers.insert(id, modifier);
         Ok(id)
@@ -177,12 +189,15 @@ impl GameState {
     /// Returns the payment modifiers that apply to `controller` playing
     /// `instance`, whose definition is `definition`, in identifier order.
     ///
-    /// Expired or non-matching modifiers are skipped.
+    /// Expired, non-matching, or condition-failing modifiers are skipped. A
+    /// modifier whose activation condition currently fails applies no
+    /// discount and is not consumed; it remains pending until its duration
+    /// expires, so a condition that holds again re-activates it.
     ///
     /// # Errors
     ///
-    /// Returns [`GameStateError`] when a modifier duration cannot be
-    /// evaluated.
+    /// Returns [`GameStateError`] when a modifier duration or condition
+    /// cannot be evaluated.
     pub fn applicable_payment_modifiers(
         &self,
         controller: PlayerId,
@@ -200,11 +215,37 @@ impl GameState {
                     filter.map_or(true, |f| self.kind_matches(&definition.id, f))
                 }
             };
-            if scope_matches && self.is_payment_modifier_active(modifier)? {
+            if scope_matches
+                && self.is_payment_modifier_active(modifier)?
+                && self.payment_modifier_condition_holds(modifier)?
+            {
                 matching.push(modifier);
             }
         }
         Ok(matching)
+    }
+
+    /// Whether a modifier's activation condition currently holds.
+    ///
+    /// The condition is evaluated state-only with the creating object as the
+    /// scope's source, mirroring the continuous static reduction path: once
+    /// the creating object has left play the condition has no subject, so
+    /// the pending modifier goes inert instead of failing every later
+    /// quotation, mirroring how `IndefiniteWhileSourceInPlay` treats a dead
+    /// source. A condition that needs a source without one fails loudly
+    /// through evaluation.
+    fn payment_modifier_condition_holds(
+        &self,
+        modifier: &PaymentModifier,
+    ) -> Result<bool, GameStateError> {
+        let Some(condition) = &modifier.condition else { return Ok(true) };
+        if let Some(source) = modifier.source_object {
+            if !self.objects.contains_key(&source) {
+                return Ok(false);
+            }
+        }
+        let scope = EvalScope::state_only(modifier.source_object, None, modifier.controller);
+        self.evaluate_condition_with(condition, &scope)
     }
 
     /// The quoted total cost for `controller` playing `instance`: the

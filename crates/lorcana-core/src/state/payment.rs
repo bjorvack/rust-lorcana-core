@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::expression::ability::{AbilityExpr, PaymentReductionTarget, StaticModifier};
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
-    CardSelection, Chooser, Duration, KindFilter, PaymentPurpose, ValueExpr, Zone,
+    CardSelection, Chooser, ConditionExpr, Duration, KindFilter, PaymentPurpose, ValueExpr, Zone,
 };
 use crate::schema::CardDefinition;
 
@@ -67,6 +67,14 @@ pub struct PaymentModifier {
     /// [`PaymentModifier::created_turn`] it forms the creation watermark used
     /// by `UntilEvent` durations.
     pub created_sequence: u32,
+    /// The activation condition re-evaluated while the modifier is pending:
+    /// the modifier applies only while the condition holds. `None` applies
+    /// unconditionally.
+    pub condition: Option<ConditionExpr>,
+    /// The in-play object that created the modifier, when one exists. The
+    /// condition's source-scoped reads ("here", source state) resolve
+    /// against it while the modifier is pending.
+    pub source_object: Option<ObjectInstanceId>,
 }
 
 /// The payment a recorded event belongs to.
@@ -437,8 +445,8 @@ mod tests {
     use crate::expression::ability::StaticAbility;
     use crate::expression::cost::CounterId;
     use crate::expression::values::{
-        CardQuery, ConditionExpr, CountSource, Distinctness, KindFilter, PlayerRef, Quantity,
-        SelectionVisibility,
+        AtLocationFilter, CardQuery, ConditionExpr, CountSource, Distinctness, KindFilter,
+        PlayerRef, Predicate, Quantity, SelectionVisibility,
     };
     use crate::schema::{CardDefinitionId, CardKind, CardName, Ink, InkSet};
     use crate::state::player::Player;
@@ -553,6 +561,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::ThisTurn,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -581,6 +591,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -609,6 +621,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -922,5 +936,106 @@ mod tests {
             ),
             Err(GameStateError::UnsupportedValue(_))
         ));
+    }
+
+    /// A definition of `id` with the given kind, for the location arrangement.
+    fn definition_with_kind(id: &str, kind: CardKind) -> CardDefinition {
+        let mut def = definition(id);
+        def.kind = kind;
+        def
+    }
+
+    /// A state with a hand character, a location in play, and a visitor
+    /// character at that location: the "a character here" arrangement.
+    /// Returns the state, the hand candidate and its definition, the
+    /// location object, and the visitor card.
+    fn here_state(
+    ) -> (GameState, CardInstanceId, CardDefinition, ObjectInstanceId, CardInstanceId) {
+        let (mut state, card, def) = hand_state();
+        let haven = definition_with_kind(
+            "test-haven",
+            CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 3, lore: 1 },
+        );
+        let visitor = definition_with_kind(
+            "test-visitor",
+            CardKind::Character { version: "1".to_string(), strength: 2, willpower: 3, lore: 1 },
+        );
+        state.add_definition(haven.clone());
+        state.add_definition(visitor.clone());
+        let haven_card =
+            state.create_instance(haven.id.clone(), PlayerId::new(1)).expect("create haven");
+        let visitor_card =
+            state.create_instance(visitor.id.clone(), PlayerId::new(1)).expect("create visitor");
+        for instance in [haven_card, visitor_card] {
+            state
+                .place_card(
+                    instance,
+                    Zone::Play,
+                    PlayerId::new(1),
+                    Visibility::FaceUp,
+                    Some(PlayerId::new(1)),
+                )
+                .expect("enter play");
+        }
+        let haven_object = state.object_for_instance(haven_card).expect("haven object");
+        let visitor_object = state.object_for_instance(visitor_card).expect("visitor object");
+        state.set_character_location(visitor_object, haven_object).expect("arrange");
+        (state, card, def, haven_object, visitor_card)
+    }
+
+    #[test]
+    fn conditional_payment_reduction_applies_only_while_its_condition_holds() {
+        let (mut state, card, def, haven_object, visitor_card) = here_state();
+        // "If you have a character here": the condition reads the creating
+        // object's location relation through the at-location source filter.
+        let mut here = query(Zone::Play, KindFilter::Character);
+        here.at_location = Some(AtLocationFilter::Source);
+        let condition = ConditionExpr::Predicate(Predicate::CardExists(Box::new(here)));
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: Some(KindFilter::Character) },
+                PlayerId::new(1),
+                None,
+                Duration::UntilConsumed,
+                Some(condition),
+                Some(haven_object),
+            )
+            .expect("add modifier");
+
+        // The condition holds: the character at the source location earns
+        // the reduction on the matching play.
+        let quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
+            .expect("quote");
+        assert_eq!(quoted, QuotedCost::Ink(2));
+
+        // The character leaves: the condition stops holding, the reduction
+        // applies no discount, and the pending modifier survives the failed
+        // quote unconsumed.
+        state
+            .move_card(visitor_card, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+        let quoted = state
+            .quote_cost(
+                &CostExpr::Ink(ValueExpr::Fixed(3)),
+                PlayerId::new(1),
+                None,
+                Some(card),
+                Some(&def),
+            )
+            .expect("quote");
+        assert_eq!(quoted, QuotedCost::Ink(3));
+        assert_eq!(
+            state.payments.modifiers.len(),
+            1,
+            "the pending reduction survives its failed quote"
+        );
     }
 }

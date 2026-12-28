@@ -937,7 +937,7 @@ impl Resolver {
                 )?;
                 Ok(ClauseFlow::Continue)
             }
-            EffectExpr::CreatePaymentReduction { amount, kind, duration } => {
+            EffectExpr::CreatePaymentReduction { amount, kind, duration, condition } => {
                 let amount = self.evaluate_value(&amount, context, state)?;
                 if amount < 0 || amount > i64::from(i32::MAX) {
                     return Err(ResolutionError::Unsupported(
@@ -947,12 +947,17 @@ impl Resolver {
                 let adjustment = -i32::try_from(amount).map_err(|_| {
                     ResolutionError::State(crate::state::GameStateError::IntegerOverflow)
                 })?;
+                // The condition re-evaluates while the reduction is pending,
+                // so it is stored on the modifier; its source-scoped reads
+                // resolve against the object that created the reduction.
                 state.add_payment_modifier(
                     adjustment,
                     crate::state::PaymentModifierScope::NextCardPlayed { filter: kind },
                     context.controller,
                     None,
                     duration.clone(),
+                    condition.clone(),
+                    context.source,
                 )?;
                 Ok(ClauseFlow::Continue)
             }

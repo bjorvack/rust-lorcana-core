@@ -29,8 +29,8 @@ mod tests {
     use crate::expression::effects::{ModifierOperation, PerPlayerScope, RevealSource};
     use crate::expression::keyword::{Keyword, KeywordKind};
     use crate::expression::values::{
-        CardQuery, ChallengeDeclarationParticipation, ComparisonOp, CountSource, GroupRef,
-        KindFilter, OutcomeMetric, Predicate, Projection, ShuffleScope, TriggerExpr,
+        AtLocationFilter, CardQuery, ChallengeDeclarationParticipation, ComparisonOp, CountSource,
+        GroupRef, KindFilter, OutcomeMetric, Predicate, Projection, ShuffleScope, TriggerExpr,
     };
     use crate::schema::{
         CardDefinition, CardDefinitionId, CardKind, CardName, Classification, Ink, InkSet,
@@ -2074,9 +2074,48 @@ mod tests {
             amount: Box::new(ValueExpr::Fixed(-1)),
             kind: None,
             duration: Duration::ThisTurn,
+            condition: None,
         };
         let mut resolver = Resolver::for_effect(effect, context_for(object));
         assert!(matches!(resolver.run(&mut state), Err(ResolutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn create_payment_reduction_stores_its_condition_and_creating_object() {
+        let (mut state, object) = play_state();
+        // The "a character here" condition: the reduction re-evaluates it
+        // while pending, so it is stored on the modifier together with the
+        // object its source-scoped reads resolve against.
+        let condition = ConditionExpr::Predicate(Predicate::CardExists(Box::new(CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: Some(AtLocationFilter::Source),
+        })));
+        let effect = EffectExpr::CreatePaymentReduction {
+            amount: Box::new(ValueExpr::Fixed(1)),
+            kind: Some(KindFilter::Character),
+            duration: Duration::ThisTurn,
+            condition: Some(condition.clone()),
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("the reduction is created");
+        assert_eq!(state.payments.modifiers.len(), 1);
+        let modifier = state.payments.modifiers.values().next().expect("stored").clone();
+        assert_eq!(modifier.condition, Some(condition));
+        assert_eq!(modifier.source_object, Some(object));
     }
 
     #[test]

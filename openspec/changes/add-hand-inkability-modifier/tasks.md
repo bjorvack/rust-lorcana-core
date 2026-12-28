@@ -4,6 +4,9 @@
 
 - [x] 1.1 Confirm the gap against C1's triage report; discard this change if the vocabulary already exists.
   - Confirmed: the final triage (`report-pending-ability-triage` 2.4, after the dedicated `StaticModifier::HandInkable` static landed) still owns 3 "count as having" findings under this change. The inkable property existed only as a static-only special case; the characteristic-level vocabulary (`ModifierCharacteristic`) had no variant, so the generic `StaticModifier::Characteristic` static-grant path and `EffectExpr::ApplyModifier` could not name it.
+  - Measured (2026-12-28 all-sets triage, `probe/report.md`): 3
+    additional "count as having" findings in sets 5–14 (set 6 ×1,
+    set 9 ×1, set 14 ×1).
 
 ## 2. Vocabulary
 

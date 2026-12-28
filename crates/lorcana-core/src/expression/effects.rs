@@ -371,6 +371,14 @@ pub enum EffectExpr {
         kind: Option<KindFilter>,
         /// When the reduction expires if it is not consumed first.
         duration: Duration,
+        /// Activation condition re-evaluated while the reduction is
+        /// pending: the reduction applies only while the condition holds,
+        /// evaluated state-only with the creating object as its source.
+        /// Otherwise it applies no discount and is not consumed, expiring
+        /// without effect at its duration boundary. `None` applies
+        /// unconditionally.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        condition: Option<ConditionExpr>,
     },
     /// Play cards resolved through a typed reference as a nested play
     /// process. The play plans and pays through the shared payment algebra,

@@ -135,7 +135,7 @@ Payment modifiers are floating, duration-bound state ("the next character you pl
 
 Three modifier origins are implemented:
 
-- **Runtime-created** (`CreatePaymentReduction`): a floating, duration-bound state entry. It waits for the next matching play — including an effect-initiated one — is consumed by that play even when free, and is removed at its duration boundary otherwise.
+- **Runtime-created** (`CreatePaymentReduction`): a floating, duration-bound state entry. It waits for the next matching play — including an effect-initiated one — is consumed by that play even when free, and is removed at its duration boundary otherwise. An optional activation condition is re-evaluated while the reduction is pending, state-only against the object that created it: the reduction applies only while the condition holds; otherwise it applies no discount and is not consumed, and expires without effect at its duration boundary if the condition never holds again. The condition's source-scoped reads ("a character here") resolve against the creating object, and semantic validation rejects conditions whose scopes cannot resolve at quotation time.
 - **Continuous static** (`StaticModifier::PaymentReduction` targeting `Cards`): evaluated at quotation time while its source is in play and its condition holds. It is never stored and never consumed; it exists exactly while its qualification holds.
 - **Self-referential static** (`PaymentReductionTarget::ThisCard`): printed on the candidate itself and functional while that card sits in the non-Play zone it is played from ([CR 4.3.6](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-6)).
 

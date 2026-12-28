@@ -856,6 +856,8 @@ mod tests {
             PlayerId::new(1),
             None,
             Duration::ThisTurn,
+            None,
+            None,
         )?;
         let ctx = play_ctx(PaymentPurpose::PlayCard, card);
 
@@ -901,6 +903,8 @@ mod tests {
             PlayerId::new(1),
             None,
             Duration::UntilConsumed,
+            None,
+            None,
         )?;
 
         let quoted = state.quote_cost(
@@ -934,6 +938,8 @@ mod tests {
             PlayerId::new(1),
             None,
             Duration::UntilConsumed,
+            None,
+            None,
         )?;
 
         let option =
@@ -2046,6 +2052,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
         let ctx = PaymentContext::play(
@@ -2074,6 +2082,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
         // An effect cost carrying the same source instance is not a card

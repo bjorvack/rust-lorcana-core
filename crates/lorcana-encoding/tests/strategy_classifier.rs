@@ -118,6 +118,7 @@ fn accel_ability() -> AbilityExpr {
             amount: Box::new(lorcana_core::expression::values::ValueExpr::Fixed(1)),
             kind: None,
             duration: lorcana_core::expression::Duration::ThisTurn,
+            condition: None,
         },
     }))
 }

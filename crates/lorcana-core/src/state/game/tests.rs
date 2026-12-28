@@ -2364,6 +2364,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::ThisTurn,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -2389,6 +2391,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::ThisTurn,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -2409,12 +2413,78 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::ThisTurn,
+                None,
+                None,
             )
             .expect("add modifier");
         assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 2);
 
         state.advance_turn().expect("advance");
         assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 3);
+        assert!(state.payments.modifiers.is_empty());
+    }
+
+    #[test]
+    fn a_condition_failing_payment_modifier_applies_no_discount_and_expires_per_its_duration() {
+        let (mut state, card, _) = inked_state();
+        let definition = state
+            .definition(&state.instances.get(&card).expect("card").definition_id)
+            .expect("definition")
+            .clone();
+        // The condition's subject: a character in play.
+        let subject =
+            state.create_instance(definition.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                subject,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("enter play");
+        let condition = ConditionExpr::Predicate(Predicate::CardExists(Box::new(CardQuery {
+            keyword: None,
+            zone: Zone::Play,
+            owner: PlayerRef::You,
+            card_type: KindFilter::Character,
+            not_card_type: None,
+            classifications: None,
+            name: None,
+            inks: None,
+            cost: None,
+            state: None,
+            stack_position: None,
+            stat: None,
+            group: None,
+            filter_group: None,
+            exclude: None,
+            at_location: None,
+        })));
+        state
+            .add_payment_modifier(
+                -1,
+                PaymentModifierScope::NextCardPlayed { filter: None },
+                PlayerId::new(1),
+                None,
+                Duration::ThisTurn,
+                Some(condition),
+                None,
+            )
+            .expect("add modifier");
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 2);
+
+        // The character leaves play: the condition stops holding, the
+        // reduction applies no discount, and the modifier stays pending.
+        state
+            .move_card(subject, Zone::Discard, PlayerId::new(1), Visibility::FaceUp, None)
+            .expect("leave play");
+        assert_eq!(state.quoted_cost(PlayerId::new(1), card, &definition).expect("quote"), 3);
+        assert_eq!(state.payments.modifiers.len(), 1);
+
+        // The turn boundary expires the modifier per its duration: with the
+        // condition no longer holding, it expires without effect.
+        state.advance_turn().expect("advance");
         assert!(state.payments.modifiers.is_empty());
     }
 
@@ -2432,6 +2502,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -2454,6 +2526,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             )
             .expect("add modifier");
 
@@ -2482,6 +2556,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
+                None,
+                None,
             ),
             Err(GameStateError::UnsupportedValue(_))
         ));
@@ -2492,6 +2568,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilConsumed,
+                None,
+                None,
             ),
             Err(GameStateError::UnknownCard(_))
         ));
@@ -3063,6 +3141,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::UntilStartOfNextTurn(PlayerRef::Opponent),
+                None,
+                None,
             )
             .expect("add modifier");
         let during_next = state
@@ -3072,6 +3152,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::DuringNextTurn(PlayerRef::Opponent),
+                None,
+                None,
             )
             .expect("add modifier");
         let until_start = state.payments.modifiers.get(&until_start).cloned().expect("stored");
@@ -3141,6 +3223,8 @@ mod tests {
                 PlayerId::new(1),
                 Some(effect),
                 Duration::IndefiniteWhileSourceInPlay,
+                None,
+                None,
             )
             .expect("add modifier");
         let modifier = state.payments.modifiers.get(&id).cloned().expect("stored");
@@ -3164,6 +3248,8 @@ mod tests {
             duration: Duration::IndefiniteWhileSourceInPlay,
             created_turn: 1,
             created_sequence: 0,
+            condition: None,
+            source_object: None,
         };
         assert!(!state.is_payment_modifier_active(&dangling).expect("evaluated"));
         let sourceless = PaymentModifier {
@@ -3175,6 +3261,8 @@ mod tests {
             duration: Duration::IndefiniteWhileSourceInPlay,
             created_turn: 1,
             created_sequence: 0,
+            condition: None,
+            source_object: None,
         };
         assert!(state.is_payment_modifier_active(&sourceless).expect("evaluated"));
 
@@ -3188,6 +3276,8 @@ mod tests {
             duration: Duration::DuringNextTurnOfTargetController,
             created_turn: 1,
             created_sequence: 0,
+            condition: None,
+            source_object: None,
         };
         assert!(matches!(
             state.is_payment_modifier_active(&target_controller),
@@ -3206,6 +3296,8 @@ mod tests {
             duration: Duration::While(Box::new(ConditionExpr::All(Vec::new()))),
             created_turn: 1,
             created_sequence: 0,
+            condition: None,
+            source_object: None,
         };
         assert!(matches!(
             state.is_payment_modifier_active(&conditioned),
@@ -3500,6 +3592,8 @@ mod tests {
                 PlayerId::new(1),
                 None,
                 Duration::ThisTurn,
+                None,
+                None,
             )
             .expect("cost modifier");
         let view = state.view_for(PlayerId::new(1)).expect("view");

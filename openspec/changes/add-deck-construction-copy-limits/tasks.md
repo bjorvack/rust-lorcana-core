@@ -5,7 +5,8 @@
 - [x] 1.1 Confirm the gap against C1's triage report; discard this change if the vocabulary already exists.
   Confirmed by code inspection: `DeckModification::CopyLimitOverride` exists only as an externally
   populated `FormatRules::card_modifications` entry with no definition-declared data path, and the
-  schema has no per-definition limit field.
+  schema has no per-definition limit field. The 2026-12-28 all-sets triage
+  (`probe/report.md`) adds 1 further "copies in your deck" finding in set 8.
 
 ## 2. Vocabulary
 
