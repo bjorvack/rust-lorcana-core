@@ -837,6 +837,7 @@
     "LookAt",
     "LoseLore",
     "MoveCards",
+    "MoveDamage",
     "MoveReferencedCards",
     "Optional",
     "PayThen",
@@ -925,5 +926,5 @@
     "Shift",
     "Sing"
   ],
-  "content_sha256": "3925921d8186bb49df0491430afa9ada21962a064ed7a66e1ce1f3191da1199e"
+  "content_sha256": "de382d83e0433aae3d47f641d981b8bcf46f0d3f9a6d40a103a0b0e1666e17c8"
 }
