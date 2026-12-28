@@ -134,5 +134,207 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Audrey Ramirez – The Engineer: "Whenever this character quests,
+        // ready one of your items." The mandatory trigger readies exactly one
+        // chosen item; the item starts exerted so the readying is observable
+        // (CR 8.13).
+        Scenario(
+            card: "audrey-ramirez-the-engineer",
+            setup: [
+                InPlay(
+                    label: "audrey",
+                    player: 1,
+                    card: "audrey-ramirez-the-engineer",
+                ),
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                Arrangement(
+                    label: "item",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                BagFromSource("audrey"),
+                Cards(["item"]),
+            ],
+            act: [
+                Quest("audrey"),
+            ],
+            expect: [
+                ObjectState(
+                    label: "item",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Chernabog's Followers – Creatures of Evil: "Whenever this character
+        // quests, you may banish them to draw a card." "Them" reads as the
+        // questing character itself: the banish is the optional effect's cost
+        // and the draw is gated on its success (CR 8.13, CR 1.7).
+        Scenario(
+            card: "chernabogs-followers-creatures-of-evil",
+            setup: [
+                InPlay(
+                    label: "followers",
+                    player: 1,
+                    card: "chernabogs-followers-creatures-of-evil",
+                ),
+                InDeck(
+                    label: "drawn",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+            ],
+            choices: [
+                BagFromSource("followers"),
+                Accept,
+            ],
+            act: [
+                Quest("followers"),
+            ],
+            expect: [
+                InZone(
+                    label: "followers",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "drawn",
+                    zone: Hand,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Genie – Supportive Friend: "Whenever this character quests, you may
+        // shuffle this card into your deck to draw 3 cards." The draw is
+        // sequenced inside the same optional effect as the shuffle — one wish,
+        // not two triggers (CR 8.13).
+        Scenario(
+            card: "genie-supportive-friend",
+            setup: [
+                InPlay(
+                    label: "genie",
+                    player: 1,
+                    card: "genie-supportive-friend",
+                ),
+            ],
+            choices: [
+                BagFromSource("genie"),
+                Accept,
+            ],
+            act: [
+                Quest("genie"),
+            ],
+            expect: [
+                InZone(
+                    label: "genie",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                Event(
+                    EventExpectation(
+                        kind: CardDrawn,
+                    ),
+                ),
+            ],
+        ),
+        // Lucky – The 15th Puppy (GOOD AS NEW): "{E} — Reveal the top 3 cards
+        // of your deck. You may put each character card with cost 2 or less
+        // into your hand. Put the rest on the bottom of your deck in any
+        // order." "You may put each" is a subset choice over the eligible
+        // revealed characters; the rest is the revealed group minus the taken
+        // group (CR 7.3). PUPPY LOVE, the quest trigger, cannot share this act
+        // sequence (both abilities exert Lucky), so it is proven by the shared
+        // test `lucky_puppy_love_gives_other_characters_plus_one_lore_when_four_are_in_play`.
+        Scenario(
+            card: "lucky-the-15th-puppy",
+            setup: [
+                InPlay(
+                    label: "lucky",
+                    player: 1,
+                    card: "lucky-the-15th-puppy",
+                ),
+                InDeck(
+                    label: "cheap-a",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+                InDeck(
+                    label: "cheap-b",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+                InDeck(
+                    label: "pricey",
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                ),
+            ],
+            choices: [
+                Cards(["cheap-a", "cheap-b"]),
+            ],
+            act: [
+                Activate(
+                    label: "lucky",
+                    ability: "good_as_new",
+                ),
+            ],
+            expect: [
+                InZone(
+                    label: "cheap-a",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "cheap-b",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "pricey",
+                    zone: Deck,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // Magica De Spell – The Midas Touch: "Whenever this character quests,
+        // gain lore equal to the cost of one of your items in play." The
+        // chosen item's printed cost is the lore amount; the gain is guarded so
+        // questing with no items in play is a legal no-op (CR 8.13).
+        Scenario(
+            card: "magica-de-spell-the-midas-touch",
+            setup: [
+                InPlay(
+                    label: "magica",
+                    player: 1,
+                    card: "magica-de-spell-the-midas-touch",
+                ),
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+            ],
+            choices: [
+                BagFromSource("magica"),
+                Cards(["item"]),
+            ],
+            act: [
+                Quest("magica"),
+            ],
+            expect: [
+                Lore(
+                    player: 1,
+                    amount: 2,
+                ),
+            ],
+        ),
     ],
 )

@@ -22,16 +22,122 @@ CardFile(
             "Puppy",
         ],
         abilities: [
-            Unencoded(
-                name: "GOOD AS NEW",
-                kind: Activated,
-                text: "{E} — Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order.",
-            ),
-            Unencoded(
-                name: "PUPPY LOVE",
-                kind: Triggered,
-                text: "Whenever this character quests, if you have 4 or more other characters in play, your other characters get +1 {L} this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "good_as_new",
+                name: Some("GOOD AS NEW"),
+                text: Some("{E} — Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Reveal(
+                        from: TopOfDeck(
+                            count: 3,
+                            owner: You,
+                        ),
+                        visibility: Public,
+                        bind: Some("revealed"),
+                        per_player_bind: None,
+                    ),
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Character,
+                                cost: Some(PrintedCostFilter(
+                                    op: LessOrEqual,
+                                    value: 2,
+                                )),
+                                filter_group: Some("revealed"),
+                            ),
+                            quantity: AnyNumber,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "taken",
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                filter_group: Some("taken"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Hand,
+                        placement: Top,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                    MoveCards(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Deck,
+                                owner: You,
+                                card_type: Any,
+                                group: Some(GroupFilter(
+                                    group: "taken",
+                                    require_member: false,
+                                )),
+                                filter_group: Some("revealed"),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        destination: Deck,
+                        placement: Bottom,
+                        destination_owner: EffectController,
+                        enter_exerted: false,
+                        bind: None,
+                    ),
+                ]),
+            )),
+            Triggered(TriggeredAbility(
+                name: Some("PUPPY LOVE"),
+                text: Some("Whenever this character quests, if you have 4 or more other characters in play, your other characters get +1 {L} this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition: Some(Predicate(ValueComparison(
+                    left: Count(Query(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        exclude: Some(Source),
+                    ))),
+                    op: GreaterOrEqual,
+                    right: Fixed(4),
+                ))),
+                condition_timing: Intervening,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            exclude: Some(Source),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

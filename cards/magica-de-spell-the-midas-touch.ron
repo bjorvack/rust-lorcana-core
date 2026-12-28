@@ -29,11 +29,44 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "ALL MINE",
-                kind: Triggered,
-                text: "Whenever this character quests, gain lore equal to the cost of one of your items in play.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("ALL MINE"),
+                text: Some("Whenever this character quests, gain lore equal to the cost of one of your items in play."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: You,
+                                card_type: Item,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "item",
+                    ),
+                    If(
+                        condition: Predicate(CardExists(CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Item,
+                        ))),
+                        then_effect: GainLore(
+                            player: You,
+                            amount: PrintedCost(Binding("item")),
+                            bind: None,
+                        ),
+                        else_effect: None,
+                    ),
+                ]),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

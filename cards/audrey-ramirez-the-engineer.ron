@@ -25,11 +25,28 @@ CardFile(
             Ward,
         ],
         abilities: [
-            Unencoded(
-                name: "SPARE PARTS",
-                kind: Triggered,
-                text: "Whenever this character quests, ready one of your items.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("SPARE PARTS"),
+                text: Some("Whenever this character quests, ready one of your items."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Ready(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Item,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

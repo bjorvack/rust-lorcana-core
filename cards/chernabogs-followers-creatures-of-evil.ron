@@ -22,11 +22,27 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "RESTLESS SOULS",
-                kind: Triggered,
-                text: "Whenever this character quests, you may banish them to draw a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("RESTLESS SOULS"),
+                text: Some("Whenever this character quests, you may banish them to draw a card."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: PayThen(
+                        cost: BanishSource,
+                        effect: Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        bind_payment: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -1,6 +1,6 @@
 # Set 4 — Ursula's Return: encoding status
 
-Last updated: 2026-12-27.
+Last updated: 2026-12-28.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the
@@ -12,8 +12,8 @@ Last updated: 2026-12-27.
 | Status | Meaning | Count |
 | --- | --- | --- |
 | Verified | encoded and exercised by a behavior test | 93 |
-| Encoded | typed abilities, no test yet | 0 |
-| Pending | `Unencoded` placeholder remains | 111 |
+| Encoded | typed abilities, no test yet | 9 |
+| Pending | `Unencoded` placeholder remains | 102 |
 | Total | | 204 |
 
 ## Done — verified
@@ -116,7 +116,17 @@ Last updated: 2026-12-27.
 
 ## Encoded, awaiting a behavior test
 
-_None — every encoded card is verified._
+| Card |
+| --- |
+| `brunos-return` |
+| `dig-a-little-deeper` |
+| `first-aid` |
+| `i-find-em-i-flatten-em` |
+| `ice-block` |
+| `look-at-this-family` |
+| `prince-phillip-vanquisher-of-foes` |
+| `scuttle-expert-on-humans` |
+| `sisu-empowered-sibling` |
 
 ## Still needed
 
@@ -135,20 +145,17 @@ _None — every encoded card is verified._
 | `belle-untrained-mystic` | _not yet triaged in detail_ |
 | `bruno-madrigal-out-of-the-shadows` | _not yet triaged in detail_ |
 | `bruno-madrigal-undetected-uncle` | _not yet triaged in detail_ |
-| `brunos-return` | _not yet triaged in detail_ |
 | `camilo-madrigal-prankster` | _not yet triaged in detail_ |
 | `casa-madrigal-casita` | _not yet triaged in detail_ |
 | `cinderella-melody-weaver` | _not yet triaged in detail_ |
 | `cri-kee-lucky-cricket` | _not yet triaged in detail_ |
 | `diablo-devoted-herald` | _not yet triaged in detail_ |
 | `diablo-maleficents-spy` | _not yet triaged in detail_ |
-| `dig-a-little-deeper` | _not yet triaged in detail_ |
 | `dodge` | _not yet triaged in detail_ |
 | `dolores-madrigal-easy-listener` | _not yet triaged in detail_ |
 | `donald-duck-buccaneer` | _not yet triaged in detail_ |
 | `elsa-storm-chaser` | _not yet triaged in detail_ |
 | `fa-zhou-mulans-father` | _not yet triaged in detail_ |
-| `first-aid` | _not yet triaged in detail_ |
 | `flotsam-ursulas-baby` | _not yet triaged in detail_ |
 | `flynn-rider-frenemy` | _not yet triaged in detail_ |
 | `fortisphere` | _not yet triaged in detail_ |
@@ -164,8 +171,6 @@ _None — every encoded card is verified._
 | `heihei-bumbling-rooster` | _not yet triaged in detail_ |
 | `hidden-cove-tranquil-haven` | _not yet triaged in detail_ |
 | `hidden-inkcaster` | _not yet triaged in detail_ |
-| `i-find-em-i-flatten-em` | _not yet triaged in detail_ |
-| `ice-block` | _not yet triaged in detail_ |
 | `iduna-caring-mother` | _not yet triaged in detail_ |
 | `imperial-bow` | _not yet triaged in detail_ |
 | `imperial-proclamation` | _not yet triaged in detail_ |
@@ -173,7 +178,6 @@ _None — every encoded card is verified._
 | `jasmine-desert-warrior` | _not yet triaged in detail_ |
 | `julieta-madrigal-excellent-cook` | _not yet triaged in detail_ |
 | `lefou-opportunistic-flunky` | _not yet triaged in detail_ |
-| `look-at-this-family` | _not yet triaged in detail_ |
 | `lost-in-the-woods` | _not yet triaged in detail_ |
 | `magic-broom-illuminary-keeper` | _not yet triaged in detail_ |
 | `make-the-potion` | _not yet triaged in detail_ |
@@ -197,17 +201,14 @@ _None — every encoded card is verified._
 | `pluto-rescue-dog` | _not yet triaged in detail_ |
 | `poor-unfortunate-souls` | _not yet triaged in detail_ |
 | `prince-phillip-gallant-defender` | _not yet triaged in detail_ |
-| `prince-phillip-vanquisher-of-foes` | _not yet triaged in detail_ |
 | `raya-fierce-protector` | _not yet triaged in detail_ |
 | `raya-guardian-of-the-dragon-gem` | _not yet triaged in detail_ |
 | `record-player` | _not yet triaged in detail_ |
 | `rls-legacys-cannon` | _not yet triaged in detail_ |
 | `rose-lantern` | _not yet triaged in detail_ |
-| `scuttle-expert-on-humans` | _not yet triaged in detail_ |
 | `second-star-to-the-right` | _not yet triaged in detail_ |
 | `sign-the-scroll` | _not yet triaged in detail_ |
 | `signed-contract` | _not yet triaged in detail_ |
-| `sisu-empowered-sibling` | _not yet triaged in detail_ |
 | `snuggly-duckling-disreputable-pub` | _not yet triaged in detail_ |
 | `the-fates-only-one-eye` | _not yet triaged in detail_ |
 | `the-mob-song` | _not yet triaged in detail_ |

@@ -25,11 +25,43 @@ CardFile(
             Support,
         ],
         abilities: [
-            Unencoded(
-                name: "THREE NEPHEWS",
-                kind: Triggered,
-                text: "Whenever this character quests, if you have characters named Dewey and Louie in play, you may draw 3 cards.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("THREE NEPHEWS"),
+                text: Some("Whenever this character quests, if you have characters named Dewey and Louie in play, you may draw 3 cards."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition: Some(All([
+                    Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Dewey",
+                            mode: PrintedName,
+                        )),
+                    ))),
+                    Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        name: Some(NameFilter(
+                            name: "Louie",
+                            mode: PrintedName,
+                        )),
+                    ))),
+                ])),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: Draw(
+                        player: You,
+                        count: Fixed(3),
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

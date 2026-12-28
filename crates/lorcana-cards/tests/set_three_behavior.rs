@@ -812,6 +812,58 @@ fn thaddeus_quests_for_damage_only_while_at_a_location() {
         .expect_object_state("victim", true, false, 1);
 }
 
+/// Huey's printed trigger draws 3 only while both named brothers are in
+/// play. His Support keyword synthesizes a second `CharacterQuested` trigger
+/// from the same source, and the bag-source matchers require exactly one
+/// entry per source, so the dual-trigger behavior is proven here with the
+/// queue-ordered script: the printed trigger (THREE NEPHEWS) precedes the
+/// generated Support entry, which the script declines (CR 8.13).
+#[test]
+fn huey_draws_three_when_dewey_and_louie_are_in_play() {
+    let p1 = p1();
+    let mut scenario = BehaviorScenario::for_set(3);
+    scenario
+        .card_in_play("huey", p1, "huey-savvy-nephew")
+        .card_in_play("dewey", p1, "dewey-showy-nephew")
+        .card_in_play("louie", p1, "louie-chill-nephew")
+        .active_player(p1)
+        .begin_behavior()
+        .script([
+            ChoiceScript::FirstBag,
+            ChoiceScript::accept(),
+            ChoiceScript::FirstBag,
+            ChoiceScript::decline(),
+        ])
+        .quest("huey");
+
+    // The opening hand normalizes into the deck, so the printed trigger's
+    // 3-card draw is the whole hand.
+    scenario.expect_zone_count(Zone::Hand, p1, 3);
+}
+
+/// Lucky's Puppy Love counts other characters: with four in play, questing
+/// Lucky gives every other character +1 lore for the turn. The intervening
+/// "if" gates the trigger's effect and the modifier's `AllMatching` target
+/// needs no choice, so the script is the single bag entry (CR 8.13).
+#[test]
+fn lucky_puppy_love_gives_other_characters_plus_one_lore_when_four_are_in_play() {
+    let p1 = p1();
+    let mut scenario = BehaviorScenario::for_set(3);
+    scenario
+        .card_in_play("lucky", p1, "lucky-the-15th-puppy")
+        .card_in_play("robin", p1, "robin-hood-beloved-outlaw")
+        .card_in_play("kida", p1, "kida-atlantean")
+        .card_in_play("simba", p1, "simba-scrappy-cub")
+        .card_in_play("orville", p1, "orville-ace-pilot")
+        .active_player(p1)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("lucky")])
+        .quest("lucky");
+
+    // Robin prints 1 lore; the trigger lifts her to 2 this turn.
+    scenario.expect_characteristic("robin", Characteristic::Lore, 2);
+}
+
 // ---------------------------------------------------------------- statics
 
 /// The "during your turn" Evasive statics apply only while the source's

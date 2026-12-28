@@ -72,10 +72,10 @@ CoverageMatrix(
             family: [
                 Ward,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 137",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::audrey-ramirez-the-engineer"],
         ),
         CoverageEntry(
             id: "aurelian-gyrosensor",
@@ -202,10 +202,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 036",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Them\" reads as the questing character itself (the card's plural name): the banish is the optional effect's cost (BanishSource) and the draw is gated on its success (PayThen)."),
+            tests: ["scenario::chernabogs-followers-creatures-of-evil"],
         ),
         CoverageEntry(
             id: "chief-tui-proud-of-motunui",
@@ -414,10 +414,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 038",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"To draw\" sequences the draw inside the same optional effect as the shuffle (one wish, not two triggers); \"your deck\" is controller-relative (destination_owner EffectController, shuffle scope Player(You))."),
+            tests: ["scenario::genie-supportive-friend"],
         ),
         CoverageEntry(
             id: "gizmosuit",
@@ -576,10 +576,10 @@ CoverageMatrix(
             family: [
                 Support,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 145",
             interpretation: None,
-            tests: [],
+            tests: ["set_three_behavior::huey_draws_three_when_dewey_and_louie_are_in_play"],
         ),
         CoverageEntry(
             id: "hydra-deadly-serpent",
@@ -876,10 +876,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 008",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"You may put each\" is a subset choice over the eligible revealed characters (AnyNumber), not an all-or-none decision; \"the rest\" is the revealed group minus the taken group."),
+            tests: ["scenario::lucky-the-15th-puppy", "set_three_behavior::lucky_puppy_love_gives_other_characters_plus_one_lore_when_four_are_in_play"],
         ),
         CoverageEntry(
             id: "lyle-tiberius-rourke-cunning-mercenary",
@@ -966,10 +966,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 049",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"One of your items\" is a chosen item whose printed cost is the lore amount; the gain is guarded by an item-exists check so questing with no items in play is a legal no-op instead of an unresolvable cost value."),
+            tests: ["scenario::magica-de-spell-the-midas-touch"],
         ),
         CoverageEntry(
             id: "magica-de-spell-thieving-sorceress",

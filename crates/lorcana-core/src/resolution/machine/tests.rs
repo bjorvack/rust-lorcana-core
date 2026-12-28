@@ -4602,9 +4602,7 @@ mod trigger_and_bag_tests {
             )
             .expect("record");
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
-        let queued = resolver
-            .queue_triggers_for_new_events(&mut state)
-            .expect("scan");
+        let queued = resolver.queue_triggers_for_new_events(&mut state).expect("scan");
         assert!(!queued, "both occurrences skip: the receipt is spent");
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag"), &[]);
         assert_eq!(resolver.failures().len(), 0, "skipping is not a failure");
@@ -4613,9 +4611,7 @@ mod trigger_and_bag_tests {
         // entry each (the resolution-time gate consumes on the first).
         state.advance_turn().expect("advance");
         let mut resolver = Resolver::for_effect(gain(0), context_for(object));
-        let queued = resolver
-            .queue_triggers_for_new_events(&mut state)
-            .expect("scan");
+        let queued = resolver.queue_triggers_for_new_events(&mut state).expect("scan");
         assert!(queued, "a fresh turn queues again");
         assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 2);
     }
