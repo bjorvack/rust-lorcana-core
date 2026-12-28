@@ -443,6 +443,25 @@ pub enum EffectExpr {
         /// Binds the moved cards when set.
         bind: Option<BindingId>,
     },
+    /// Move the referenced characters to the referenced in-play location
+    /// (CR 4.7). Without free-move the destination's move cost is paid
+    /// through the payment planner (CR 4.7.3); with free-move no cost is
+    /// charged, and location arrival triggers fire either way (CR 4.7.4).
+    /// Choices compose through earlier `Select` clauses; the inline
+    /// selection form lets this clause own the character choice, while a
+    /// destination must be named because the move cost and arrival depend
+    /// on it before any character moves.
+    MoveToLocation {
+        /// Which characters to move; the inline selection form chooses now.
+        characters: Box<ObjectRef>,
+        /// The in-play location they move to.
+        destination: Box<ObjectRef>,
+        /// Whether the destination's move cost is ignored.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        free_move: bool,
+        /// Binds the moved characters when set.
+        bind: Option<BindingId>,
+    },
     /// Exert the referenced objects.
     Exert {
         /// What to exert.

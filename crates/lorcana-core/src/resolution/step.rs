@@ -334,6 +334,15 @@ pub enum SelectionAction {
         /// Whether cards entering the inkwell land exerted (CR 7.5.6).
         enter_exerted: bool,
     },
+    /// Move the answered characters to the destination location
+    /// (CR 4.7): each arrival is announced through the move flow so
+    /// arrival triggers resolve.
+    MoveToLocation {
+        /// The location to move to.
+        destination: crate::state::ObjectInstanceId,
+        /// Whether the destination's move cost is ignored.
+        free_move: bool,
+    },
     /// Discard the answered cards from their current zone.
     Discard,
     /// Put damage on the answered objects.

@@ -1038,6 +1038,15 @@ fn effect_samples() -> Result<Vec<(&'static str, EffectExpr)>, String> {
                 bind: None,
             },
         ),
+        (
+            "MoveToLocation",
+            EffectExpr::MoveToLocation {
+                characters: Box::new(ObjectRef::Select(Box::new(chosen_character()))),
+                destination: Box::new(ObjectRef::Source),
+                free_move: true,
+                bind: None,
+            },
+        ),
         ("Exert", EffectExpr::Exert { target: ObjectRef::ThisCard, bind: None }),
         ("Ready", EffectExpr::Ready { target: ObjectRef::ThisCard }),
         (

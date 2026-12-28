@@ -176,6 +176,7 @@ fn walk_clause(
         | EffectExpr::Select { bind: name, .. }
         | EffectExpr::MoveReferencedCards { bind: Some(name), .. }
         | EffectExpr::MoveCards { bind: Some(name), .. }
+        | EffectExpr::MoveToLocation { bind: Some(name), .. }
         | EffectExpr::Draw { bind: Some(name), .. }
         | EffectExpr::DrawCardOwners { bind: Some(name), .. }
         | EffectExpr::GainLore { bind: Some(name), .. }
@@ -512,6 +513,10 @@ fn read_effect(path: &Path, effect: &EffectExpr, scope: &Scope, diagnostics: &mu
         }
         EffectExpr::MoveReferencedCards { reference, .. } => {
             read_reference(path, reference, scope, diagnostics);
+        }
+        EffectExpr::MoveToLocation { characters, destination, .. } => {
+            read_object_ref(path, characters, scope, diagnostics);
+            read_object_ref(path, destination, scope, diagnostics);
         }
         EffectExpr::Search { query, .. } => {
             read_query(path, query, scope, diagnostics);
@@ -1808,6 +1813,18 @@ fn check_resist_grant(
     }
 }
 
+/// Walks every clause of a multi-clause arm.
+fn walk_effect_clauses(
+    path: &Path,
+    context: KindContext,
+    clauses: &[EffectExpr],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for clause in clauses {
+        walk_effect(path, context, clause, diagnostics);
+    }
+}
+
 fn walk_effect(
     path: &Path,
     context: KindContext,
@@ -1816,14 +1833,10 @@ fn walk_effect(
 ) {
     match effect {
         EffectExpr::Sequence(clauses) | EffectExpr::ChooseOne { modes: clauses, .. } => {
-            for clause in clauses {
-                walk_effect(path, context, clause, diagnostics);
-            }
+            walk_effect_clauses(path, context, clauses, diagnostics);
         }
         EffectExpr::ChooseModes { modes, .. } => {
-            for clause in modes {
-                walk_effect(path, context, clause, diagnostics);
-            }
+            walk_effect_clauses(path, context, modes, diagnostics);
         }
         EffectExpr::Optional { effect, .. }
         | EffectExpr::PayThen { effect, .. }
@@ -1839,9 +1852,7 @@ fn walk_effect(
             }
         }
         EffectExpr::PhasedForEachPlayer { phases, .. } => {
-            for phase in phases {
-                walk_effect(path, context, phase, diagnostics);
-            }
+            walk_effect_clauses(path, context, phases, diagnostics);
         }
         EffectExpr::ApplyModifier { target, characteristic, .. } => {
             // An effect-created inkable modifier has no object to attach
@@ -1909,6 +1920,9 @@ fn walk_effect(
             check_damage_target(path, context, from, diagnostics);
             check_damage_target(path, context, to, diagnostics);
         }
+        EffectExpr::MoveToLocation { characters, destination, .. } => {
+            check_move_to_location(path, context, characters, destination, diagnostics);
+        }
         EffectExpr::Unencoded { text } => {
             diagnostics.push(Diagnostic::at_file(
                 DiagnosticCode::UnencodedAbility,
@@ -1934,6 +1948,33 @@ fn check_damage_target(
                 "only characters carry a damage pool",
             ));
         }
+    }
+}
+
+/// Move-to-location kind checks (CR 4.7.1): only characters move, and only
+/// a location receives the move. Statically known self-references are
+/// checked here so a broken definition is rejected before the runtime sees
+/// it; binding targets are resolved by the runtime.
+fn check_move_to_location(
+    path: &Path,
+    context: KindContext,
+    characters: &ObjectRef,
+    destination: &ObjectRef,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if references_this_definition(characters) && !context.is_character() {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::CharacterOnlyOperation,
+            path,
+            "only characters can move to a location",
+        ));
+    }
+    if references_this_definition(destination) && !matches!(context, KindContext::Location) {
+        diagnostics.push(Diagnostic::at_file(
+            DiagnosticCode::LocationOnlyOperation,
+            path,
+            "only a location can be a move-to-location destination",
+        ));
     }
 }
 
@@ -2053,12 +2094,17 @@ mod tests {
     }
 
     fn choose_character() -> ObjectTarget {
-        ObjectTarget::Select(Box::new(CardSelection {
+        ObjectTarget::Select(Box::new(choose_in_play(KindFilter::Character, Quantity::Exactly(1))))
+    }
+
+    /// A selection over in-play cards of `card_type`.
+    fn choose_in_play(card_type: KindFilter, quantity: Quantity) -> CardSelection {
+        CardSelection {
             query: CardQuery {
                 keyword: None,
                 zone: Zone::Play,
                 owner: PlayerRef::Any,
-                card_type: KindFilter::Character,
+                card_type,
                 not_card_type: None,
                 classifications: None,
                 name: None,
@@ -2072,11 +2118,11 @@ mod tests {
                 exclude: None,
                 at_location: None,
             },
-            quantity: Quantity::Exactly(1),
+            quantity,
             chooser: Chooser::default(),
             visibility: SelectionVisibility::default(),
             distinct_by: Distinctness::default(),
-        }))
+        }
     }
 
     fn codes(diagnostics: &[Diagnostic]) -> Vec<DiagnosticCode> {
@@ -2175,6 +2221,94 @@ mod tests {
         let mut exerting_item = item();
         exerting_item.effects = vec![EffectExpr::Exert { target: ObjectRef::ThisCard, bind: None }];
         assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &exerting_item), Vec::new());
+    }
+
+    #[test]
+    fn only_characters_move_to_a_location() {
+        // CR 4.7.1: only characters move. An action or item naming itself
+        // as the moved object is rejected before the runtime sees it.
+        let mut mover_action = action(false);
+        mover_action.effects = vec![EffectExpr::MoveToLocation {
+            characters: Box::new(ObjectRef::ThisCard),
+            destination: Box::new(ObjectRef::Binding(BindingId::new("target").expect("valid"))),
+            free_move: true,
+            bind: None,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &mover_action);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        let mut mover_item = item();
+        mover_item.effects = vec![EffectExpr::MoveToLocation {
+            characters: Box::new(ObjectRef::ThisCard),
+            destination: Box::new(ObjectRef::Binding(BindingId::new("target").expect("valid"))),
+            free_move: true,
+            bind: None,
+        }];
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &mover_item);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CharacterOnlyOperation]);
+
+        // A character naming itself as the mover is fine.
+        let mut mover = character();
+        mover.effects = vec![EffectExpr::MoveToLocation {
+            characters: Box::new(ObjectRef::ThisCard),
+            destination: Box::new(ObjectRef::Binding(BindingId::new("target").expect("valid"))),
+            free_move: true,
+            bind: None,
+        }];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &mover), Vec::new());
+    }
+
+    #[test]
+    fn only_a_location_receives_a_move_to_location_destination() {
+        // A move destination names a location in play (CR 4.7.1): a
+        // non-location card naming itself as the destination is rejected.
+        let chooser_moves_a_character_here =
+            |destination: Box<ObjectRef>| EffectExpr::MoveToLocation {
+                characters: Box::new(ObjectRef::Select(Box::new(choose_in_play(
+                    KindFilter::Character,
+                    Quantity::Exactly(1),
+                )))),
+                destination,
+                free_move: true,
+                bind: None,
+            };
+        for mut definition in [character(), action(false), item()] {
+            definition.effects = vec![chooser_moves_a_character_here(Box::new(ObjectRef::Source))];
+            let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+            assert_eq!(
+                codes(&diagnostics),
+                vec![DiagnosticCode::LocationOnlyOperation],
+                "a non-location destination is rejected"
+            );
+        }
+
+        // A location's own "move here" wording is the valid shape.
+        let mut here = definition_of_kind(CardKind::Location {
+            version: "Here".to_owned(),
+            move_cost: 2,
+            willpower: 3,
+            lore: 1,
+        });
+        here.effects = vec![chooser_moves_a_character_here(Box::new(ObjectRef::Source))];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &here), Vec::new());
+
+        // A chosen destination composes through an earlier bound selection.
+        let mut mover = character();
+        mover.effects = vec![
+            EffectExpr::Select {
+                selection: Box::new(choose_in_play(KindFilter::Location, Quantity::Exactly(1))),
+                bind: BindingId::new("destination").expect("valid"),
+            },
+            EffectExpr::MoveToLocation {
+                characters: Box::new(ObjectRef::ThisCard),
+                destination: Box::new(ObjectRef::Binding(
+                    BindingId::new("destination").expect("valid"),
+                )),
+                free_move: false,
+                bind: None,
+            },
+        ];
+        assert_eq!(validate_kind_semantics(Path::new("cards/x.ron"), &mover), Vec::new());
     }
 
     #[test]

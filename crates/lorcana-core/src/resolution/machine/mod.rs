@@ -1060,6 +1060,37 @@ impl Resolver {
                 }
                 Ok(ClauseFlow::Continue)
             }
+            EffectExpr::MoveToLocation { characters, destination, free_move, bind } => {
+                let destination_object =
+                    self.resolve_move_destination(&destination, context, state)?;
+                if let ObjectRef::Select(selection) = characters.as_ref() {
+                    return self.inline_selection_step(
+                        selection,
+                        bind,
+                        SelectionAction::MoveToLocation {
+                            destination: destination_object,
+                            free_move,
+                        },
+                        cursor,
+                        state,
+                    );
+                }
+                let objects = self.resolve_objects(&characters, context, state)?;
+                let outcome = Self::move_characters_to_location(
+                    &objects,
+                    destination_object,
+                    free_move,
+                    context,
+                    state,
+                )?;
+                self.record_move_outcome(&outcome, context);
+                self.bind_affected(bind, &outcome.moved, cursor, state);
+                let affected_cards = Self::top_cards_of(&outcome.moved, state);
+                self.record_outcome(step_id, |outcome| {
+                    outcome.affected = affected_cards;
+                });
+                Ok(ClauseFlow::Continue)
+            }
             EffectExpr::Discard { selection, bind } => {
                 if let Some(step) = self.card_selection_step(
                     &selection,

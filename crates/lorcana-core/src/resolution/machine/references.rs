@@ -134,6 +134,32 @@ impl Resolver {
         Ok(objects)
     }
 
+    /// Resolves a move-to-location destination reference to exactly one
+    /// in-play object. The move cost and the arrival announcement depend on
+    /// the destination before any character moves, so an inline selection
+    /// cannot serve: a chosen destination is composed through an earlier
+    /// bound `Select` clause instead.
+    pub(super) fn resolve_move_destination(
+        &self,
+        destination: &ObjectRef,
+        context: &EffectContext,
+        state: &GameState,
+    ) -> Result<ObjectInstanceId, ResolutionError> {
+        if matches!(destination, ObjectRef::Select(_)) {
+            return Err(ResolutionError::Unsupported(
+                "a move-to-location destination must be named; choose it with an earlier bound \
+                 selection",
+            ));
+        }
+        let objects = self.resolve_objects(destination, context, state)?;
+        match objects.as_slice() {
+            [one] => Ok(*one),
+            _ => Err(ResolutionError::Unsupported(
+                "a move-to-location destination must name exactly one object",
+            )),
+        }
+    }
+
     /// Resolves a damage-family target to in-play objects.
     pub(super) fn resolve_object_target(
         &self,

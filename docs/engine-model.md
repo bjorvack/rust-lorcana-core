@@ -355,6 +355,15 @@ The implementation is a suspension-based queue in `resolution/`:
   classifications, printed-cost bound, bound printed-cost ceiling, source
   zone — before any candidate
   pays or moves, so a refused candidate never leaves a partial play behind.
+- A `MoveToLocation` clause routes effect-initiated movement through the
+  move flow (CR 4.7): the destination must resolve to one in-play location,
+  a non-free move plans and pays that location's move cost through the
+  payment planner per character, a free move charges nothing, and every
+  arrival records a `CharacterMovedToLocation` event either way, so arrival
+  triggers resolve identically for both. An unpayable move cost records an
+  `UnpayableCost` failure and leaves that character where it was; a
+  destination that is not an in-play location and a moved object that is not
+  a character fail loudly.
 - The event scan reads triggered abilities from two sources: the watcher's
   card definition, and the granted complete abilities its ability
   instances carry. A granted instance stores its full payload, resolved
@@ -476,6 +485,8 @@ Core turn actions are explicit processes, implemented by the turn machine
 | Quest | Declare, check limits and costs, exert, gain lore, resolve triggers |
 | Challenge | Declaration step, bag, damage step, game-state check, bag, end challenge |
 | Move a character | Declare, choose location, calculate and pay cost, move |
+
+Effect-initiated movement (`MoveToLocation`, [expression semantics](expression-semantics.md#moving-to-a-location)) resolves through the same move flow — cost payment unless free, arrival event, arrival triggers — without being a turn action.
 
 Official rules are in [CR 4](https://lorcana.gg/rules/comprehensive-rules/#r-4-1).
 

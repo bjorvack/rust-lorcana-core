@@ -388,6 +388,19 @@ impl Resolver {
                         )?;
                         Ok(ChoiceFlow::Ran)
                     }
+                    Some(SelectionAction::MoveToLocation { destination, free_move }) => {
+                        let context = continuation.top_context();
+                        let objects = Self::objects_of_cards(&cards, state);
+                        let outcome = Self::move_characters_to_location(
+                            &objects,
+                            *destination,
+                            *free_move,
+                            &context,
+                            state,
+                        )?;
+                        self.record_move_outcome(&outcome, &context);
+                        Ok(ChoiceFlow::Ran)
+                    }
                     Some(SelectionAction::Damage { amount, source, delivery }) => {
                         let context = continuation.top_context();
                         let mut objects = Vec::new();
@@ -601,7 +614,7 @@ impl Resolver {
     /// choice. Deck moves still suspend for the required ordering decision.
     fn apply_immediate_selection_action(
         &mut self,
-        cards: Vec<CardInstanceId>,
+        cards: &[CardInstanceId],
         action: Option<SelectionAction>,
         cursor: &mut EffectCursor,
         chooser: PlayerId,
@@ -611,46 +624,46 @@ impl Resolver {
         match action {
             SelectionAction::Discard => {
                 let context = cursor.top_context();
-                Self::discard_cards(&cards, &context, state)?;
+                Self::discard_cards(cards, &context, state)?;
             }
             SelectionAction::Damage { amount, source, delivery } => {
                 let context = cursor.top_context();
-                let objects = Self::objects_of_cards(&cards, state);
+                let objects = Self::objects_of_cards(cards, state);
                 Self::apply_damage(&objects, amount, source, delivery, &context, state)?;
             }
             SelectionAction::RemoveDamage { amount } => {
                 let context = cursor.top_context();
-                let objects = Self::objects_of_cards(&cards, state);
+                let objects = Self::objects_of_cards(cards, state);
                 Self::remove_damage_up_to(&objects, amount, &context, state)?;
             }
             SelectionAction::Exert => {
                 let context = cursor.top_context();
-                Self::exert_selected_objects(&cards, &context, state)?;
+                Self::exert_selected_objects(cards, &context, state)?;
             }
             SelectionAction::Ready => {
                 let context = cursor.top_context();
-                Self::ready_selected_objects(&cards, &context, state)?;
+                Self::ready_selected_objects(cards, &context, state)?;
             }
             SelectionAction::Banish => {
                 let _context = cursor.top_context();
-                Self::banish_selected_objects(&cards, state)?;
+                Self::banish_selected_objects(cards, state)?;
             }
             action @ SelectionAction::ApplyModifier { .. } => {
-                self.run_apply_modifier_selection(&cards, action, cursor, state)?;
+                self.run_apply_modifier_selection(cards, action, cursor, state)?;
             }
             SelectionAction::GrantKeyword { keyword, duration } => {
                 let context = cursor.top_context();
-                let objects = Self::objects_of_cards(&cards, state);
+                let objects = Self::objects_of_cards(cards, state);
                 Self::grant_keyword_to_objects(objects, &keyword, &duration, &context, state)?;
             }
             SelectionAction::GrantAbility { ability, duration } => {
                 let context = cursor.top_context();
-                let objects = Self::objects_of_cards(&cards, state);
+                let objects = Self::objects_of_cards(cards, state);
                 Self::grant_ability_to_objects(objects, &ability, &duration, &context, state)?;
             }
             SelectionAction::GrantPermission { grant, duration } => {
                 let context = cursor.top_context();
-                for object in Self::objects_of_cards(&cards, state) {
+                for object in Self::objects_of_cards(cards, state) {
                     if !state.objects.contains_key(&object) {
                         continue;
                     }
@@ -664,41 +677,24 @@ impl Resolver {
                     )?;
                 }
             }
-            SelectionAction::Move {
-                destination,
-                placement,
-                destination_owner,
-                reveal,
-                enter_exerted,
-            } => {
-                if destination == Zone::Deck && cards.len() > 1 {
-                    let continuation = Self::sub_cursor(cursor, Vec::new());
-                    return Ok(Some(ResolutionStep::Choice {
-                        request: ChoiceRequest::Ordering { cards },
-                        answer: None,
-                        continuation,
-                        bind_outcome: None,
-                        action: Some(SelectionAction::Move {
-                            destination,
-                            placement,
-                            destination_owner,
-                            reveal,
-                            enter_exerted,
-                        }),
-                        chooser,
-                    }));
-                }
+            SelectionAction::MoveToLocation { destination, free_move } => {
                 let context = cursor.top_context();
-                Self::move_cards(
-                    &cards,
+                let objects = Self::objects_of_cards(cards, state);
+                let outcome = Self::move_characters_to_location(
+                    &objects,
                     destination,
-                    placement,
-                    destination_owner,
-                    reveal,
-                    enter_exerted,
+                    free_move,
                     &context,
                     state,
                 )?;
+                self.record_move_outcome(&outcome, &context);
+            }
+            action @ SelectionAction::Move { .. } => {
+                if let Some(step) =
+                    Self::run_move_selection(cards, &action, cursor, chooser, state)?
+                {
+                    return Ok(Some(step));
+                }
             }
         }
         Ok(None)
@@ -731,6 +727,52 @@ impl Resolver {
             &context,
             state,
         )
+    }
+
+    /// Applies the zone move a resolved selection's action carries, keeping
+    /// [`apply_immediate_selection_action`](Self::apply_immediate_selection_action)
+    /// within the line budget. A multi-card deck move returns the ordering
+    /// choice that must resolve before the cards land.
+    fn run_move_selection(
+        cards: &[CardInstanceId],
+        action: &SelectionAction,
+        cursor: &mut EffectCursor,
+        chooser: PlayerId,
+        state: &mut GameState,
+    ) -> Result<Option<ResolutionStep>, ResolutionError> {
+        let SelectionAction::Move {
+            destination,
+            placement,
+            destination_owner,
+            reveal,
+            enter_exerted,
+        } = action
+        else {
+            return Err(ResolutionError::Unsupported("move selection action expected"));
+        };
+        if *destination == Zone::Deck && cards.len() > 1 {
+            let continuation = Self::sub_cursor(cursor, Vec::new());
+            return Ok(Some(ResolutionStep::Choice {
+                request: ChoiceRequest::Ordering { cards: cards.to_vec() },
+                answer: None,
+                continuation,
+                bind_outcome: None,
+                action: Some(action.clone()),
+                chooser,
+            }));
+        }
+        let context = cursor.top_context();
+        Self::move_cards(
+            cards,
+            *destination,
+            *placement,
+            *destination_owner,
+            *reveal,
+            *enter_exerted,
+            &context,
+            state,
+        )?;
+        Ok(None)
     }
 
     /// Enumerates a selection's candidates and yields the choice step that
@@ -817,8 +859,13 @@ impl Resolver {
             if let Some(name) = bind {
                 self.context.bind_cards(name, candidates.iter().copied());
             }
-            return self
-                .apply_immediate_selection_action(candidates, action, cursor, chooser, state);
+            return self.apply_immediate_selection_action(
+                &candidates,
+                action,
+                cursor,
+                chooser,
+                state,
+            );
         }
 
         let continuation = Self::sub_cursor(cursor, Vec::new());

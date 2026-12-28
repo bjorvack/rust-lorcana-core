@@ -146,6 +146,7 @@ pub fn effect_op_name(effect: &EffectExpr) -> &'static str {
         EffectExpr::CreateReplacement { .. } => "CreateReplacement",
         EffectExpr::MoveReferencedCards { .. } => "MoveReferencedCards",
         EffectExpr::MoveCards { .. } => "MoveCards",
+        EffectExpr::MoveToLocation { .. } => "MoveToLocation",
         EffectExpr::Exert { .. } => "Exert",
         EffectExpr::Ready { .. } => "Ready",
         EffectExpr::DealDamage { .. } => "DealDamage",

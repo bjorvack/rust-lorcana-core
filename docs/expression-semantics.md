@@ -290,6 +290,7 @@ GrantAbility
 CreateTrigger
 CreateReplacement
 MoveCards
+MoveToLocation
 Exert
 Ready
 DealDamage
@@ -314,6 +315,41 @@ The exact primitive list will grow. Card-specific variants are not allowed.
 Effects resolve in written order, doing as much as possible. Official rule [CR 6.1.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-2) treats sentences and clauses as ordered effects.
 
 Sequential effects with costs require `PayThen`, not merely `Sequence`. If the cost cannot be paid, the dependent effect does not happen, while other independent clauses still resolve.
+
+### Moving to a location
+
+`MoveToLocation` moves characters to an in-play location through the normal
+move flow ([CR 4.7](https://lorcana.gg/rules/comprehensive-rules/#r-4-7)):
+
+```text
+MoveToLocation {
+    characters: ObjectRef,
+    destination: ObjectRef,
+    free_move: bool,
+    bind: Option<Binding>,
+}
+```
+
+- The destination must be a named reference resolving to exactly one in-play
+  location — `Source` for a location's own "move here" wording, or a binding
+  established by an earlier `Select` clause for a chosen destination. An
+  inline selection cannot serve, because the move cost and the arrival
+  announcement depend on the destination before any character moves.
+- Without `free_move`, each character's move pays the destination's move cost
+  plus payment modifiers through the payment planner
+  ([CR 4.7.3](https://lorcana.gg/rules/comprehensive-rules/#r-4-7-3)). An
+  unpayable move cost is a recorded outcome: that character stays where it is
+  while the rest still move ([CR 6.1.5.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-5-1)).
+- With `free_move`, no cost is charged. Moving to the character's current
+  location is a free no-op either way
+  ([CR 4.7.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-7-2)).
+- Every arrival records a `CharacterMovedToLocation` event, so arrival
+  triggers resolve whether or not the move was free
+  ([CR 4.7.4](https://lorcana.gg/rules/comprehensive-rules/#r-4-7-4)).
+- Validation rejects a statically known non-character mover
+  (`character-only-operation`) and a statically known non-location
+  destination (`location-only-operation`); the runtime fails loudly when a
+  binding resolves to either.
 
 ### Generated rule modifiers
 

@@ -6878,6 +6878,327 @@ mod trigger_and_bag_tests {
         ));
     }
 
+    // ------------------------------------------------------------------
+    // Move-to-location effects (CR 4.7)
+    // ------------------------------------------------------------------
+
+    /// A location definition with the given move cost and no abilities.
+    fn location_definition(id: &str, move_cost: i32) -> CardDefinition {
+        let mut definition = plain_character(id);
+        definition.kind =
+            CardKind::Location { version: "1".to_string(), move_cost, willpower: 3, lore: 1 };
+        definition
+    }
+
+    /// A triggered ability watching `trigger` that resolves `effect`.
+    fn watcher_trigger(trigger: TriggerExpr, effect: EffectExpr) -> AbilityExpr {
+        AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: Some(AbilityId::new("on_move_here").expect("valid")),
+            trigger,
+            triggers: Vec::new(),
+            origin: None,
+            name: None,
+            text: None,
+            condition: None,
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect,
+            usage_policy: UsagePolicy::Unlimited,
+        }))
+    }
+
+    /// A state with a location in play for player one, one mover character
+    /// in play, and `ink_count` ready ink cards. Returns the state, the
+    /// location object (the effect source), and the mover's card instance.
+    fn location_move_state(
+        move_cost: i32,
+        ink_count: usize,
+    ) -> (GameState, ObjectInstanceId, CardInstanceId) {
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let home =
+            in_play(&mut state, &location_definition("test-home", move_cost), PlayerId::new(1));
+        let mover = in_play(&mut state, &plain_character("test-mover"), PlayerId::new(1));
+        let mover_card = state
+            .objects
+            .get(&mover)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("mover");
+        let filler = plain_character("test-ink-filler");
+        state.add_definition(filler.clone());
+        for _ in 0..ink_count {
+            let ink =
+                state.create_instance(filler.id.clone(), PlayerId::new(1)).expect("create ink");
+            state
+                .place_card(ink, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+                .expect("ink");
+        }
+        (state, home, mover_card)
+    }
+
+    /// A chosen-character move to the effect's own source location, the
+    /// Jolly Roger "your characters may move here" shape.
+    fn move_here_effect(free_move: bool) -> EffectExpr {
+        EffectExpr::MoveToLocation {
+            characters: Box::new(ObjectRef::Select(Box::new(CardSelection {
+                query: yours_character_query(),
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }))),
+            destination: Box::new(ObjectRef::Source),
+            free_move,
+            bind: None,
+        }
+    }
+
+    #[test]
+    fn a_paid_move_to_location_pays_the_move_cost() {
+        // Without free-move the destination's move cost is paid through the
+        // payment planner before the character arrives (CR 4.7.3).
+        let (mut state, home, mover_card) = location_move_state(2, 3);
+        let mut resolver = Resolver::for_effect(move_here_effect(false), context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        resolver.submit_cards(&[mover_card]).expect("choose the mover");
+        resolver.run(&mut state).expect("completes");
+
+        let mover = state.object_for_instance(mover_card).expect("mover object");
+        assert_eq!(
+            state.objects.get(&mover).and_then(|object| object.at_location),
+            Some(home),
+            "the character arrived at the location"
+        );
+        assert_eq!(
+            state.ready_ink_cards(PlayerId::new(1)).expect("ink").count(),
+            1,
+            "two of three ready ink cards paid the move cost"
+        );
+        assert!(
+            state.events.log.iter().any(|event| event.kind == EventKind::CharacterMovedToLocation),
+            "the arrival is announced"
+        );
+    }
+
+    #[test]
+    fn a_free_move_skips_payment_but_still_fires_arrival_triggers() {
+        // Jolly Roger's shape: "your characters may move here for free."
+        // No cost is charged, and the destination's "whenever a character
+        // moves here" trigger still resolves (CR 4.7.4).
+        let mut home_definition = location_definition("test-home", 2);
+        home_definition.abilities.push(watcher_trigger(
+            TriggerExpr::CharacterMovedToLocation {
+                location: Some(Box::new(ReferenceExpr::Source)),
+                player: None,
+            },
+            EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+        ));
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let home = in_play(&mut state, &home_definition, PlayerId::new(1));
+        let mover = in_play(&mut state, &plain_character("test-mover"), PlayerId::new(1));
+        let filler = plain_character("test-ink-filler");
+        state.add_definition(filler.clone());
+        let ink = state.create_instance(filler.id.clone(), PlayerId::new(1)).expect("create ink");
+        state
+            .place_card(ink, Zone::Inkwell, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("ink");
+
+        let mut resolver = Resolver::for_effect(move_here_effect(true), context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        let mover_card = state
+            .objects
+            .get(&mover)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("mover");
+        resolver.submit_cards(&[mover_card]).expect("choose the mover");
+        // The move completes without payment, and its checkpoint queues the
+        // arrival trigger; the bag barrier suspends for the bag decision.
+        let outcome = resolver.run(&mut state).expect("suspends for the bag choice");
+        assert!(
+            matches!(outcome, ResolutionOutcome::AwaitingChoice(_)),
+            "the arrival trigger awaits its bag choice, got {outcome:?}"
+        );
+        assert_eq!(state.zones.bag(PlayerId::new(1)).expect("bag").len(), 1);
+        assert_eq!(
+            state.ready_ink_cards(PlayerId::new(1)).expect("ink").count(),
+            1,
+            "the free move charged no ink"
+        );
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            0,
+            "no lore before the trigger resolved"
+        );
+        let entry_id = state.zones.bag(PlayerId::new(1)).expect("bag")[0].effect_id;
+        resolver.submit_bag_ability(entry_id).expect("choose the arrival trigger");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(
+            state.objects.get(&mover).and_then(|object| object.at_location),
+            Some(home),
+            "the character arrived at the location"
+        );
+        assert_eq!(
+            state.lore_of(PlayerId::new(1)).expect("lore"),
+            1,
+            "the arrival trigger resolved"
+        );
+    }
+
+    #[test]
+    fn an_unpayable_move_cost_records_a_failure_and_skips_the_move() {
+        // A move cost the player cannot pay is a recorded outcome, not a
+        // machine failure: the character stays put and nothing is announced
+        // (CR 6.1.5.1).
+        let (mut state, home, mover_card) = location_move_state(2, 0);
+        let mut resolver = Resolver::for_effect(move_here_effect(false), context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        resolver.submit_cards(&[mover_card]).expect("choose the mover");
+        resolver.run(&mut state).expect("completes");
+
+        let mover = state.object_for_instance(mover_card).expect("mover object");
+        assert_eq!(
+            state.objects.get(&mover).and_then(|object| object.at_location),
+            None,
+            "the unpayable move leaves the character where it was"
+        );
+        assert_eq!(resolver.failures().len(), 1);
+        assert_eq!(
+            resolver.failures()[0].kind,
+            crate::resolution::step::FailureKind::UnpayableCost
+        );
+        assert!(
+            !state.events.log.iter().any(|event| event.kind == EventKind::CharacterMovedToLocation),
+            "an unarrived character records no move event"
+        );
+    }
+
+    #[test]
+    fn a_move_to_the_current_location_is_a_free_no_op() {
+        // Moving to the location the character is already at does nothing:
+        // no cost is paid and no event is recorded (CR 4.7.2).
+        let (mut state, home, mover_card) = location_move_state(2, 3);
+        let mover = state.object_for_instance(mover_card).expect("mover object");
+        state.set_character_location(mover, home).expect("arrange");
+        let mut resolver = Resolver::for_effect(move_here_effect(false), context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        resolver.submit_cards(&[mover_card]).expect("choose the mover");
+        resolver.run(&mut state).expect("completes");
+
+        assert_eq!(
+            state.ready_ink_cards(PlayerId::new(1)).expect("ink").count(),
+            3,
+            "the no-op move pays nothing"
+        );
+        assert!(
+            !state.events.log.iter().any(|event| event.kind == EventKind::CharacterMovedToLocation),
+            "the no-op move records no move event"
+        );
+    }
+
+    #[test]
+    fn a_move_to_a_non_location_destination_fails_loudly() {
+        // A destination that is not a location is a broken definition, not
+        // an empty result: the runtime refuses before anything moves.
+        let (mut state, home, mover_card) = location_move_state(2, 3);
+        // The source object is a location, but the named destination is a
+        // character bound by an earlier clause.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(CardSelection {
+                    query: yours_character_query(),
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::Controller,
+                    visibility: SelectionVisibility::Public,
+                    distinct_by: Distinctness::CardInstance,
+                }),
+                bind: BindingId::new("destination").expect("binding"),
+            },
+            EffectExpr::MoveToLocation {
+                characters: Box::new(ObjectRef::Source),
+                destination: Box::new(ObjectRef::Binding(
+                    BindingId::new("destination").expect("binding"),
+                )),
+                free_move: true,
+                bind: None,
+            },
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        resolver.submit_cards(&[mover_card]).expect("choose the destination");
+        let outcome = resolver.run(&mut state);
+        assert!(
+            matches!(outcome, Err(ResolutionError::Unsupported(_))),
+            "a non-location destination fails loudly, got {outcome:?}"
+        );
+    }
+
+    #[test]
+    fn a_move_of_a_non_character_fails_loudly() {
+        // Only characters move (CR 4.7.1): a location as the moved object
+        // is a broken definition and fails loudly instead of moving.
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        let home = in_play(&mut state, &location_definition("test-home", 2), PlayerId::new(1));
+        let away = in_play(&mut state, &location_definition("test-away", 2), PlayerId::new(1));
+        let away_card = state
+            .objects
+            .get(&away)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("away");
+
+        let effect = EffectExpr::MoveToLocation {
+            characters: Box::new(ObjectRef::Select(Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Play,
+                    owner: PlayerRef::You,
+                    card_type: KindFilter::Location,
+                    not_card_type: None,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                    at_location: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::Controller,
+                visibility: SelectionVisibility::Public,
+                distinct_by: Distinctness::CardInstance,
+            }))),
+            destination: Box::new(ObjectRef::Source),
+            free_move: true,
+            bind: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(home));
+        resolver.run(&mut state).expect("suspends for the choice");
+        resolver.submit_cards(&[away_card]).expect("choose the location");
+        let outcome = resolver.run(&mut state);
+        assert!(
+            matches!(outcome, Err(ResolutionError::Unsupported(_))),
+            "moving a non-character fails loudly, got {outcome:?}"
+        );
+        assert_eq!(
+            state.objects.get(&away).and_then(|object| object.at_location),
+            None,
+            "nothing attached to the destination"
+        );
+    }
+
     #[test]
     fn damage_counts_as_a_value_for_effect_amounts() {
         // Dinner Bell's shape: "Draw cards equal to the damage on chosen

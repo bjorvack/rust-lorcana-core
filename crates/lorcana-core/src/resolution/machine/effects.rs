@@ -62,6 +62,16 @@ fn granted_ability_payload(
     Err(ResolutionError::Unsupported("granted ability is not defined on the granting card"))
 }
 
+/// The outcome of one move-to-location resolution.
+pub(super) struct MoveCharactersOutcome {
+    /// The characters that arrived, in resolution order.
+    pub moved: Vec<ObjectInstanceId>,
+    /// Why a character's move cost could not be paid, when one failed.
+    /// The unpayable character stays where it is; the rest still move
+    /// (CR 6.1.5.1's recorded-outcome rule).
+    pub unpayable: Option<&'static str>,
+}
+
 impl Resolver {
     /// Moves the answered cards to the destination zone, recording events.
     #[allow(clippy::too_many_arguments)]
@@ -201,6 +211,127 @@ impl Resolver {
             )?;
         }
         Ok(())
+    }
+
+    /// Moves characters to an in-play location through the move flow
+    /// (CR 4.7): the destination's move cost is planned and paid per
+    /// character unless the move is free, moving to the current location
+    /// is a free no-op (CR 4.7.2), and every arrival is announced so
+    /// arrival triggers resolve (CR 4.7.4). The move cost quotes against
+    /// the location's definition so its payment modifiers apply
+    /// (CR 4.7.3.2–4.7.3.4).
+    pub(super) fn move_characters_to_location(
+        characters: &[ObjectInstanceId],
+        destination: ObjectInstanceId,
+        free_move: bool,
+        context: &EffectContext,
+        state: &mut GameState,
+    ) -> Result<MoveCharactersOutcome, ResolutionError> {
+        // A destination that is not an in-play location is a broken
+        // definition, not an empty result: validation should have rejected
+        // it, so reaching resolution fails loudly (CR 4.7.1).
+        let Some(location_object) = state.objects.get(&destination) else {
+            return Err(ResolutionError::Unsupported(
+                "a move-to-location destination must be an object in play",
+            ));
+        };
+        if !location_object.is_in_play() {
+            return Err(ResolutionError::Unsupported(
+                "a move-to-location destination must be in play",
+            ));
+        }
+        let location_card = location_object.top_instance().ok_or(ResolutionError::Unsupported(
+            "a move-to-location destination has no top card",
+        ))?;
+        let location_definition = state.definition_of_object(destination).ok_or(
+            ResolutionError::Unsupported("a move-to-location destination has no definition"),
+        )?;
+        let crate::schema::CardKind::Location { move_cost, .. } = &location_definition.kind else {
+            return Err(ResolutionError::Unsupported(
+                "a move-to-location destination must be a location",
+            ));
+        };
+        let move_cost = *move_cost;
+
+        // Every moved object must be a character: checking the whole batch
+        // before any payment keeps a broken definition from paying for a
+        // partial move (CR 4.7.1).
+        for character in characters {
+            let is_character = state.definition_of_object(*character).is_some_and(|definition| {
+                matches!(definition.kind, crate::schema::CardKind::Character { .. })
+            });
+            if !is_character {
+                return Err(ResolutionError::Unsupported(
+                    "a move-to-location effect only moves characters",
+                ));
+            }
+        }
+
+        let mut outcome = MoveCharactersOutcome { moved: Vec::new(), unpayable: None };
+        for character in characters {
+            // Moving to the character's current location is a legal no-op:
+            // no cost, no event (CR 4.7.2).
+            if state.objects.get(character).and_then(|object| object.at_location)
+                == Some(destination)
+            {
+                continue;
+            }
+            if !free_move {
+                let ctx = PaymentContext::card_cost(
+                    PaymentPurpose::EffectCost,
+                    context.controller,
+                    location_card,
+                    Some(destination),
+                    EventCause::Ability,
+                );
+                let cost = CostExpr::Ink(ValueExpr::Fixed(move_cost));
+                // An unpayable move cost is a recorded outcome, not a
+                // machine failure (CR 6.1.5.1): this character stays where
+                // it is and the remaining characters still move.
+                if let Err(error) = pay_cost(state, &cost, &ctx, &mut DeterministicChoices) {
+                    match error {
+                        crate::state::GameStateError::InvalidMove(_) => {
+                            outcome.unpayable = Some("the location's move cost cannot be paid");
+                            continue;
+                        }
+                        other => return Err(ResolutionError::State(other)),
+                    }
+                }
+            }
+            state.set_character_location(*character, destination)?;
+            let character_card = state
+                .objects
+                .get(character)
+                .and_then(crate::state::stack::Object::top_instance)
+                .ok_or(ResolutionError::Unsupported("a moved character has no top card"))?;
+            state.record_location_move_event(
+                *character,
+                destination,
+                EventCause::Ability,
+                context.controller,
+                character_card,
+                location_card,
+                None,
+            )?;
+            outcome.moved.push(*character);
+        }
+        Ok(outcome)
+    }
+
+    /// Records one move-to-location outcome: an unpayable move cost is a
+    /// recorded failure outcome, not a machine error (CR 6.1.5.1).
+    pub(super) fn record_move_outcome(
+        &mut self,
+        outcome: &MoveCharactersOutcome,
+        context: &EffectContext,
+    ) {
+        if let Some(reason) = outcome.unpayable {
+            self.failures.push(crate::resolution::step::RecordedFailure {
+                kind: crate::resolution::step::FailureKind::UnpayableCost,
+                controller: context.controller,
+                reason,
+            });
+        }
     }
 
     /// Attempts a pay-then cost through the payment planner.
