@@ -23,11 +23,31 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "YOU\'RE TOO LATE",
-                kind: Triggered,
-                text: "Whenever this character quests, chosen opposing character can\'t ready at the start of their next turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("YOU'RE TOO LATE"),
+                text: Some("Whenever this character quests, chosen opposing character can't ready at the start of their next turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: ApplyModifier(
+                        target: Select(CardSelection(
+                            query: OpposingCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        characteristic: CanReady,
+                        amount: Resolved(Fixed(0)),
+                        operation: Set,
+                        duration: DuringNextTurnOfTargetController,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

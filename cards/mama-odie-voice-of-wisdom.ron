@@ -23,11 +23,45 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "LISTEN TO YOUR MAMA NOW",
-                kind: Triggered,
-                text: "Whenever this character quests, you may move up to 2 damage counters from chosen character to chosen opposing character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("LISTEN TO YOUR MAMA NOW"),
+                text: Some("Whenever this character quests, you may move up to 2 damage counters from chosen character to chosen opposing character."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Select(
+                            selection: CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "source",
+                        ),
+                        Select(
+                            selection: CardSelection(
+                                query: OpposingCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: "target",
+                        ),
+                        MoveDamage(
+                            from: Referenced(Binding("source")),
+                            to: Referenced(Binding("target")),
+                            amount: UpTo(Fixed(2)),
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

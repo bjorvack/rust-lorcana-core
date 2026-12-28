@@ -12,8 +12,8 @@ Last updated: 2026-12-28.
 | Status | Meaning | Count |
 | --- | --- | --- |
 | Verified | encoded and exercised by a behavior test | 86 |
-| Encoded | typed abilities, no test yet | 14 |
-| Pending | `Unencoded` placeholder remains | 104 |
+| Encoded | typed abilities, no test yet | 20 |
+| Pending | `Unencoded` placeholder remains | 98 |
 | Total | | 204 |
 
 ## Done — verified
@@ -117,13 +117,19 @@ Last updated: 2026-12-28.
 | `jetsam-riffraff` |
 | `lythos-rock-titan` |
 | `magic-broom-the-big-sweeper` |
+| `mama-odie-voice-of-wisdom` |
 | `mickey-mouse-stalwart-explorer` |
 | `patch-intimidating-pup` |
 | `peter-pan-never-land-hero` |
+| `prince-john-phony-king` |
+| `queen-of-hearts-wonderland-empress` |
 | `razoul-palace-guard` |
+| `scrooge-mcduck-uncle-moneybags` |
 | `slightly-lost-boy` |
+| `the-queen-mirror-seeker` |
 | `tinker-bell-generous-fairy` |
 | `trigger-not-so-sharp-shooter` |
+| `ursula-sea-witch` |
 | `wildcat-mechanic` |
 
 ## Still needed
@@ -175,7 +181,6 @@ Last updated: 2026-12-28.
 | `magica-de-spell-thieving-sorceress` | _not yet triaged in detail_ |
 | `maleficent-mistress-of-all-evil` | _not yet triaged in detail_ |
 | `mama-odie-mystical-maven` | _not yet triaged in detail_ |
-| `mama-odie-voice-of-wisdom` | _not yet triaged in detail_ |
 | `map-of-treasure-planet` | _not yet triaged in detail_ |
 | `maui-soaring-demigod` | _not yet triaged in detail_ |
 | `maui-whale` | _not yet triaged in detail_ |
@@ -197,9 +202,7 @@ Last updated: 2026-12-28.
 | `pluto-friendly-pooch` | _not yet triaged in detail_ |
 | `pongo-determined-father` | _not yet triaged in detail_ |
 | `pride-lands-pride-rock` | _not yet triaged in detail_ |
-| `prince-john-phony-king` | _not yet triaged in detail_ |
 | `pua-potbellied-buddy` | _not yet triaged in detail_ |
-| `queen-of-hearts-wonderland-empress` | _not yet triaged in detail_ |
 | `quick-patch` | _not yet triaged in detail_ |
 | `rafiki-mystical-fighter` | _not yet triaged in detail_ |
 | `repair` | _not yet triaged in detail_ |
@@ -208,7 +211,6 @@ Last updated: 2026-12-28.
 | `robins-bow` | _not yet triaged in detail_ |
 | `rufus-orphanage-cat` | _not yet triaged in detail_ |
 | `scrooge-mcduck-richest-duck-in-the-world` | _not yet triaged in detail_ |
-| `scrooge-mcduck-uncle-moneybags` | _not yet triaged in detail_ |
 | `scrooges-top-hat` | _not yet triaged in detail_ |
 | `scroop-backstabber` | _not yet triaged in detail_ |
 | `shenzi-hyena-pack-leader` | _not yet triaged in detail_ |
@@ -222,7 +224,6 @@ Last updated: 2026-12-28.
 | `the-bayou-mysterious-swamp` | _not yet triaged in detail_ |
 | `the-boss-is-on-a-roll` | _not yet triaged in detail_ |
 | `the-lamp` | _not yet triaged in detail_ |
-| `the-queen-mirror-seeker` | _not yet triaged in detail_ |
 | `the-queens-castle-mirror-chamber` | _not yet triaged in detail_ |
 | `the-sorcerers-hat` | _not yet triaged in detail_ |
 | `the-sorcerers-tower-wondrous-workspace` | _not yet triaged in detail_ |
@@ -230,7 +231,6 @@ Last updated: 2026-12-28.
 | `treasure-guardian-protector-of-the-cave` | _not yet triaged in detail_ |
 | `ursula-deceiver` | _not yet triaged in detail_ |
 | `ursula-deceiver-of-all` | _not yet triaged in detail_ |
-| `ursula-sea-witch` | _not yet triaged in detail_ |
 | `vault-door` | _not yet triaged in detail_ |
 | `voyage` | _not yet triaged in detail_ |
 | `wildcats-wrench` | _not yet triaged in detail_ |

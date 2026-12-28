@@ -24,11 +24,48 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "CALCULATING AND VAIN",
-                kind: Triggered,
-                text: "Whenever this character quests, you may look at the top 3 cards of your deck and put them back in any order.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CALCULATING AND VAIN"),
+                text: Some("Whenever this character quests, you may look at the top 3 cards of your deck and put them back in any order."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        LookAt(
+                            from: TopOfDeck(
+                                count: 3,
+                                owner: You,
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            bind: "looked",
+                        ),
+                        MoveCards(
+                            selection: CardSelection(
+                                query: CardQuery(
+                                    zone: Deck,
+                                    owner: You,
+                                    card_type: Any,
+                                    filter_group: Some("looked"),
+                                ),
+                                quantity: Exactly(3),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            destination: Deck,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -23,11 +23,34 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "COLLECT TAXES",
-                kind: Triggered,
-                text: "Whenever this character quests, each opponent with more lore than you loses 2 lore.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("COLLECT TAXES"),
+                text: Some("Whenever this character quests, each opponent with more lore than you loses 2 lore."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: ForEachPlayer(
+                    players: AllOpponents,
+                    effect: If(
+                        condition: Predicate(
+                            ValueComparison(
+                                left: PlayerLore(Iterated),
+                                op: Greater,
+                                right: PlayerLore(You),
+                            )
+                        ),
+                        then_effect: LoseLore(
+                            player: Iterated,
+                            amount: Fixed(2),
+                            bind: None,
+                        ),
+                        else_effect: None,
+                    ),
+                    per_player_bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

@@ -22,11 +22,24 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "TREASURE FINDER",
-                kind: Triggered,
-                text: "Whenever this character quests, you pay 1 {I} less for the next item you play this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("TREASURE FINDER"),
+                text: Some("Whenever this character quests, you pay 1 {I} less for the next item you play this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: CreatePaymentReduction(
+                        amount: Fixed(1),
+                        kind: Some(Item),
+                        duration: ThisTurn,
+                        condition: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

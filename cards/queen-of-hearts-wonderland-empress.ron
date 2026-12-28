@@ -23,11 +23,36 @@ CardFile(
             "Queen",
         ],
         abilities: [
-            Unencoded(
-                name: "ALL WAYS HERE ARE MY WAYS",
-                kind: Triggered,
-                text: "Whenever this character quests, your other Villain characters get +1 {L} this turn.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("ALL WAYS HERE ARE MY WAYS"),
+                text: Some("Whenever this character quests, your other Villain characters get +1 {L} this turn."),
+                trigger: CharacterQuested(
+                    card: Some(Source),
+                ),
+                condition_timing: AtTrigger,
+                effect: ApplyModifier(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Villain",
+                            ]),
+                            exclude: Some(Source),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    characteristic: Lore,
+                    amount: Resolved(Fixed(1)),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
