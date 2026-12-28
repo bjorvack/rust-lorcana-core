@@ -78,3 +78,14 @@ The system SHALL verify a legality snapshot's content hash before use and SHALL 
 #### Scenario: A tampered snapshot is rejected
 - **WHEN** a snapshot file's content does not match its recorded hash
 - **THEN** the load fails with an integrity error naming the snapshot; no validation result is produced
+
+### Requirement: Per-definition copy limits
+The system SHALL let a definition declare a copy limit for deck construction that overrides the default 4-copy limit, and deck legality SHALL enforce the declared limit.
+
+#### Scenario: Declared limit is honored
+- **WHEN** a deck contains 5+ copies of a definition declaring up to 99
+- **THEN** the deck is legal up to the declared limit
+
+#### Scenario: Default is unchanged
+- **WHEN** a definition declares no limit
+- **THEN** the 4-copy rule applies

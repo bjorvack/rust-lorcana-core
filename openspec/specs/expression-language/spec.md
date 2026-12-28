@@ -826,3 +826,88 @@ The system SHALL type the damage-removed trigger's card filter as a full card qu
 #### Scenario: A non-play-zone damage-removed query is rejected
 - **WHEN** a card encodes a damage-removed trigger whose query targets another zone
 - **THEN** validation fails with `InvalidTriggerScope`
+
+### Requirement: Inkwell event trigger
+The system SHALL express "whenever a card is put into your inkwell" as a trigger watching the recorded ink event, scoped to whose inkwell accepts the card.
+
+#### Scenario: Each ink triggers
+- **WHEN** the source's controller puts any card into their inkwell
+- **THEN** the trigger queues once per card inked
+
+#### Scenario: Another player's inkwell does not trigger
+- **WHEN** an opponent inks a card
+- **THEN** a trigger scoped to your inkwell does not queue
+
+### Requirement: Payment observation trigger
+The system SHALL express "whenever you pay N {I} or less to play a card" as a trigger watching the recorded payment event, matching the paid resource kind and an amount bound.
+
+#### Scenario: A cheap play triggers
+- **WHEN** a player pays an amount within the bound to play a card
+- **THEN** the trigger queues with the played card as provenance
+
+#### Scenario: A costlier play does not trigger
+- **WHEN** the paid amount exceeds the bound
+- **THEN** the trigger does not queue
+
+### Requirement: Move-to-location effects
+The system SHALL express moving characters to a location as a typed effect with an optional free-move flag, and SHALL route it through the normal move flow so arrival triggers and move-cost rules apply.
+
+#### Scenario: Paid move pays the cost
+- **WHEN** an effect moves a character without free-move
+- **THEN** the move cost is paid through the payment flow before the character arrives
+
+#### Scenario: Free move still fires arrival
+- **WHEN** an effect moves a character with free-move
+- **THEN** no move cost is charged and location arrival triggers still resolve
+
+#### Scenario: Invalid targets fail loudly
+- **WHEN** an effect names a non-location destination or moves a non-character
+- **THEN** validation rejects the definition
+
+### Requirement: Once-per-turn trigger frequency
+The system SHALL limit a triggered ability marked once-per-turn to one successful resolution per turn, per the trigger's controller, resetting at the turn boundary.
+
+#### Scenario: The trigger fires once
+- **WHEN** the trigger's event occurs twice in one turn and the ability resolved the first time
+- **THEN** the second occurrence does not queue the ability
+
+#### Scenario: The limit resets
+- **WHEN** the next turn begins
+- **THEN** the trigger can fire again
+
+#### Scenario: A consumed event is not re-counted
+- **WHEN** the event occurs a second time after the ability failed to resolve (its condition failed or its targets were gone)
+- **THEN** the once-per-turn limit is not consumed by the failed occurrence
+
+### Requirement: Player-ranking selection
+The system SHALL rank players by the count of cards matching a counted query, offer the players tied for the maximum as the selection's candidates, and emit the winner set in turn order so tied rankings are deterministic.
+
+#### Scenario: The larger hand ranks alone
+- **WHEN** one player's hand holds more matching cards than every other player's
+- **THEN** only that player is offered as a candidate
+
+#### Scenario: Tied hands both rank
+- **WHEN** two or more players tie for the maximum count
+- **THEN** all tied players are offered as candidates, in turn order
+
+#### Scenario: No matching cards ranks everyone
+- **WHEN** no player's hand holds a matching card
+- **THEN** every player is offered, the empty maximum counting all at zero
+
+### Requirement: Winner set as an iteration scope
+The system SHALL bind the selected winner set as a players binding and let a per-player effect iterate it, so the ranked winners act through the pending-choice flow.
+
+#### Scenario: Each winner discards
+- **WHEN** a player-ranking selection binds its winner set and a per-player discard iterates the bound players
+- **THEN** each winner chooses and discards from their own hand, and players outside the winner set do not act
+
+### Requirement: Ranking scope validation
+The system SHALL reject, at card-validation time, a ranking criterion whose counted query scopes its owner to a single player, and a player selection that carries no ranking criterion.
+
+#### Scenario: A single-player ranking is rejected
+- **WHEN** a ranking criterion's query scopes its owner to `You` or a bound player instead of `Any`
+- **THEN** card validation reports `invalid-player-selection`
+
+#### Scenario: A criterion-less player selection is rejected
+- **WHEN** a player selection effect carries no ranking criterion
+- **THEN** card validation reports `invalid-player-selection`, because a plain player selection has no candidate set to offer

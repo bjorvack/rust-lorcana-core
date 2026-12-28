@@ -86,3 +86,29 @@ The system SHALL derive a Shift keyword's target requirement from the snapshot's
 #### Scenario: Unrecognizable display text fails loudly
 - **WHEN** a Shift instance's display text states no recognizable target restriction
 - **THEN** the import fails naming the card instead of guessing a requirement
+
+### Requirement: Written sets include their set manifest
+The system SHALL write the set manifest (`cards/sets/set-N.ron`) when `import-set --write` creates a set's catalog, derived from the pinned snapshot's set metadata, with the set code left unset unless a verified code is authored.
+
+#### Scenario: A written set loads
+- **WHEN** `import-set --set N --write` completes
+- **THEN** the catalog loads with no `MissingPrinting` or `UnknownSetReference` diagnostics for that set
+
+#### Scenario: Existing manifests are never rewritten
+- **WHEN** the set's manifest already exists
+- **THEN** the import reports it and leaves the file untouched
+
+#### Scenario: The dry run names the gap
+- **WHEN** a dry run finds no manifest for the set
+- **THEN** the report names the missing manifest as a finding
+
+### Requirement: Add template assisted encoding
+The system SHALL support the behavior described in this change's proposal, and SHALL fail loudly on unsupported variants instead of treating them as no-ops.
+
+#### Scenario: Applied template equals hand encoding
+- **WHEN** a set 1 or 2 card whose wording matches a template and draft --apply runs on a copy
+- **THEN** the produced abilities equal the committed ones
+
+#### Scenario: Unmatched wording is untouched
+- **WHEN** a card whose wording matches no template and draft --apply runs
+- **THEN** its Unencoded placeholder is unchanged
