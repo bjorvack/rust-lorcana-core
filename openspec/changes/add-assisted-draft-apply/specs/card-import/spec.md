@@ -1,6 +1,18 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## REMOVED Requirements
+
+### Requirement: Drafts never modify card files
+
+**Reason**: Stale since `draft --apply` landed (2026-12-24): the requirement
+banned every command that writes drafts into card files, while the apply
+tier writes template matches. The renamed replacement states the actual
+invariant — read-only by default, two enumerated explicit write paths.
+
+**Migration**: Use `Drafts are read-only unless an explicit write path
+runs`. No data migration; `draft --apply` behavior is unchanged.
+
+## ADDED Requirements
 
 ### Requirement: Drafts are read-only unless an explicit write path runs
 
@@ -23,8 +35,6 @@ leave every file under `cards/` unchanged.
 - **WHEN** the draft command surface is reviewed
 - **THEN** template apply and proposal approval are the only invocations
   that can modify card files, and each refuses loudly outside its gate
-
-## ADDED Requirements
 
 ### Requirement: Near-miss proposals name their family and holes
 
