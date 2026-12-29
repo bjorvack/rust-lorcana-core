@@ -18,6 +18,9 @@ data or hand-inventing vocabulary.
 
 Design invariants that bound every decision (docs/set-workflow.md):
 
+- Importing research data does not authorize encoding ahead of the current
+  set. Finish Set 3 before Set 4 encoding, and close each set before starting
+  card encoding for the next; later-set imports remain honest `Pending` data.
 - Research sources (Lorcast, LorcanaJSON) are evidence, never authority.
   Current official English card text and the Comprehensive Rules win.
 - The CLI never touches the network; only the fetch script downloads.
@@ -85,17 +88,15 @@ Design invariants that bound every decision (docs/set-workflow.md):
    fixtures are regenerated. This is a required follow-up step of the
    import, not an optional cleanup discovered at gate time.
 
-5. **Author the set manifest by hand — it does not exist yet.**
-   `--write` does **not** author `cards/sets/set-N.ron` (see
-   `add-set-manifest-import` in `openspec/changes/`). The printings join
-   pairs a printings file with the manifest of the same stem, so a written
-   set is **not loadable** until its manifest exists — the all-sets probe
-   measured 1051 `MissingPrinting` + 6 `UnknownSetReference` diagnostics
-   across six freshly written sets before hand-authoring manifests. Write
-   `cards/sets/set-N.ron` from the snapshot metadata (number, official
-   name, release date) with `code: None` unless a 3-letter set code is
-   verified from an official source — vendor APIs disagree on codes, so
-   the importer must not guess one (the `SET<N>` matrix fallback stays).
+5. **Review the generated set manifest.** When no manifest exists,
+   `--write` creates `cards/sets/set-N.ron` from the pinned snapshot
+   metadata (number, official name, release date), leaving `code` unset.
+   The printings join pairs a printings file with the manifest of the same
+   stem, so the set cannot load without it. Review the generated values;
+   set `code` only when a short code is verified from an official source —
+   vendor APIs disagree on codes, so the importer must not guess one (the
+   `SET<N>` matrix fallback stays). An existing manifest is never
+   rewritten; any drift is reported for review.
 
 6. **Repair printed activation costs.** Imported placeholder texts are
    derived from the full printed line minus its ability name, so printed
@@ -124,8 +125,9 @@ Design invariants that bound every decision (docs/set-workflow.md):
    `inkwell`, `type-line`, `classifications`, `rarity`,
    `collector-number`, `reminder-text`); run it after every encoding round
    on the imported set. `--check` exits non-zero on any `missing-ability`
-   (CI replays it against every completed set's snapshot, so a lost ability
-   is a build failure).
+   (CI replays it against every imported set's snapshot, so a lost ability
+   is a build failure). Error-level `crosscheck` findings block set closure;
+   reminder-text findings stay warnings unless `--strict` is requested.
 
 ## Gotchas
 

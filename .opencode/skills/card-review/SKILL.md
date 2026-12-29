@@ -6,7 +6,7 @@ description: >
   timing, selections, amounts, and bindings, run the validation gates, and fix
   or escalate mismatches. Use whenever the user asks to review a card, check a
   card against its text, audit card encoding fidelity, or when working through
-  the Set 1 encoding backlog (e.g. "go over each card", "review rapunzel",
+  any set's encoding backlog (e.g. "go over each card", "review rapunzel",
   "check the next card in triage").
 ---
 
@@ -27,13 +27,16 @@ Design invariants that bound every decision (from `docs/index.md`):
 ## Inputs
 
 - A card ID (`rapunzel-gifted-with-healing`) or file path. Without one, take
-  the next card from `cargo run -q -p lorcana-cli -- triage` (smallest first).
-- Sources for the printed text, in priority order:
-  1. The card's own `text` fields (already reviewed content).
-  2. `cards/sets/set-1-triage.md` — per-card clarifications and errata notes.
-  3. `interpretation` entries in `cards/sets/set-1-coverage.ron` — recorded
-     exceptions; an interpretation doubles as the audit allowlist.
-- Lorcast / LorcanaJSON are research sources only, never authoritative.
+  the next card from the current set's `triage --set N` report (Set 3 before
+  Set 4), never from a later set's backlog.
+- Sources for review:
+  1. Current official English card text and errata.
+  2. The card's own display `text` fields and typed definition.
+  3. `interpretation` entries in `cards/sets/set-N-coverage.ron` — recorded
+     exceptions and their official-text rationale.
+  4. The pinned Lorcast/LorcanaJSON snapshots as research evidence only,
+     never as authority over official wording.
+- `docs/set-workflow.md`, `docs/testing.md`, and the target set's status page.
 
 ## Procedure
 
@@ -65,17 +68,22 @@ Design invariants that bound every decision (from `docs/index.md`):
 
 4. **Run the gates.**
    ```sh
-   cargo run -q -p lorcana-cli -- validate <id>
-   cargo test -p lorcana-cards --test set_one_behavior <id_slug>
+   scripts/docker-run.sh cargo run -q -p lorcana-cli -- validate <id>
+   scripts/docker-run.sh cargo test -p lorcana-cards --test behavior_scenarios <id_slug>
    ```
-   The full gate (`./scripts/check.sh`) runs before declaring the card done.
+   For a shared Rust test instead of a declarative scenario, run its actual
+   `set_<word>_behavior` target. The full containerized gate
+   (`scripts/docker-run.sh ./scripts/check.sh`) runs before declaring the
+   card done.
 
-5. **Check the coverage matrix.** In `cards/sets/set-1-coverage.ron` the entry
+5. **Check the coverage matrix.** In `cards/sets/set-N-coverage.ron` the entry
    must have the right behavior family, an official reference, and `tests:`
    entries that name real, passing tests. Status meanings:
-   - `Encoded` = mechanics data complete and covered by tests.
-   - `Authored` = keyword data complete, behavior tests still outstanding.
-   - `Pending` = abilities or effects not yet encoded.
+   - `Pending` = at least one ability or effect remains `Unencoded`.
+   - `Encoded` = mechanics are complete, but no referenced behavior evidence
+     exercises the card.
+   - `Verified` = mechanics are complete and referenced evidence exercises
+     the card. A comment-only ID mention is not sufficient evidence.
 
 6. **Verdict per ability.** One of:
    - **Match** — encoded AST reproduces the text; evidence: clause→construct
@@ -86,38 +94,40 @@ Design invariants that bound every decision (from `docs/index.md`):
      encode the chosen reading and record a non-empty `interpretation` in the
      coverage entry explaining why, citing the official wording.
 
-7. **Update status** only when the verdict justifies it: flip to `Encoded`
-   only if mechanics data is complete, every clause maps cleanly, and the
-   named tests exist and pass.
+7. **Update status** only when the verdict justifies it. Mechanics complete
+   with every clause mapped but no exercising evidence is `Encoded`. Flip to
+   `Verified` only after the named test or scenario exists, passes, and
+   exercises the card; AST review alone never justifies `Verified`.
 
 ## Authoring the missing behavior test
 
-When the review finds no test exercises the card (the common case — verify
-with the id-mention check: a test exercises a card only if the card's id
-string appears in that test's function body):
+When review finds no exercising evidence, confirm that the card ID is absent
+from executable code in every referenced test body. A comment-only mention
+is bookkeeping, not evidence.
 
 1. Read the card file and quote its cost, inks, and effects verbatim.
-2. Study the nearest family test in
-   `crates/lorcana-cards/tests/set_one_behavior.rs` (grep the test named in
-   the coverage entry or a same-family test) and copy its exact harness
-   syntax: scenario setup, `begin_behavior`, `ChoiceScript`, `play_card`,
-   `expect_*` assertions.
-3. Append ONE test named `<card>_<behavior>` to the end of the file. Setup
+2. Prefer one declarative scenario in `cards/sets/set-N-behavior.ron`. If the
+   scenario vocabulary cannot express the behavior, study the nearest family
+   test in `crates/lorcana-cards/tests/set_<word>_behavior.rs` and copy its
+   exact shared-harness syntax (`BehaviorScenario`, `ChoiceScript`,
+   `begin_behavior`, `expect_*`). Do not weaken the behavior to fit the
+   declarative runner; use `encode-set-batch`'s escalation path instead.
+3. Add ONE scenario or focused Rust test named `<card>_<behavior>`. Setup
    must pay the card's real cost from the inkwell; script every pending
-   choice; assert the behavior (zone/state changes and the key
-   `EventKind`), and never assert through a card id the test does not set up.
+   choice; assert the behavior (zone/state changes and relevant event
+   provenance), and never claim a card the test merely uses as setup.
    Turn-timing rule (CR 5.1.1.11, CR 8.9.1): a newly played character enters
    play drying and CANNOT quest or challenge during the turn it was played —
-   cross the turn boundary first (see
-   `vanilla_representatives_play_and_resolve_across_the_turn_boundary` for
-   the pattern) before questing. Never script a same-turn quest.
-4. Run `cargo test -p lorcana-cards --test set_one_behavior <filter>`. Fix
-   failures from the actual compiler output, max 6 rounds, each round
-   changing code based on the real error. If still failing: `git checkout`
-   the test file and report honestly.
-5. Link the passing test in the card's coverage entry, then flip the status
-   per step 7. A passing test that does not exercise the card counts as no
-   test — the id-mention check is what separates coverage from bookkeeping.
+   cross the turn boundary first. Never script a same-turn quest.
+4. Run the real evidence target through Docker, for example
+   `scripts/docker-run.sh cargo test -p lorcana-cards --test behavior_scenarios <filter>`
+   or the selected `set_<word>_behavior` target. Fix failures from actual
+   compiler/test output for at most 6 focused rounds. If still failing, stop
+   with the card **Unsure**; revert only your own exact hunks with anchored
+   edits, never `git checkout` or a broad restore.
+5. Link the passing evidence in the card's coverage entry, then flip the
+   status per step 7. A passing test that does not exercise the card counts
+   as no test.
 
 ## Evidence discipline
 
@@ -170,50 +180,58 @@ wiping all 204 entries. These rules make that failure impossible to repeat:
   grow the match window or fall back to rewriting the file. Re-read the
   exact lines and retry with tighter context, or mark the card Unsure.
 - **Verify the blast radius after every shared-file edit.** After each
-  matrix edit run
-  `cargo test -p lorcana-cards --test set_one_catalog`; after each test-file
-  edit run the full `set_one_behavior` suite. If the matrix loses entries
-  or the suite breaks in code you did not write, restore immediately with
-  `git checkout -- <file>` and record the incident in the report.
+  scenario/matrix edit run `scripts/docker-run.sh cargo test -p
+  lorcana-cards --test behavior_scenarios`; after each Rust-test edit run
+  the selected shared-test target. For Set 1 also run `set_one_catalog`;
+  for other sets inspect `gaps --set N` and dangling evidence explicitly
+  until the generic matrix gate lands. If the edit breaks unrelated work,
+  stop, revert only your own exact hunks with anchored edits, and record the
+  incident. Never use `git checkout`, `git reset`, or a broad restore.
 
 ## Linting and formatting
 
 Run the narrow tool first, the full gate only when declaring a card done.
-The full gate is `./scripts/check.sh`, which runs, in order:
+This machine has no host Rust toolchain: use `scripts/docker-run.sh` for
+every cargo command. The complete gate is
+`scripts/docker-run.sh ./scripts/check.sh`, which runs:
 
 ```sh
 openspec validate --all --strict --no-interactive   # change/spec docs
 cargo fmt --all -- --check                          # rustfmt on all crates
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run --quiet -p lorcana-cli -- fmt --check     # card-file layout gate
+cargo run --quiet -p lorcana-cli -- vocab --check   # trainable vocabulary
 cargo test --workspace --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 ```
 
 Per-surface commands:
 
-- **Card RON files** — `cargo run -q -p lorcana-cli -- fmt <file>` rewrites
-  the canonical layout; `fmt --check` is the gate. `fmt` only touches
-  top-level `cards/*.ron`: it refuses files with comments, never touches
-  `cards/sets/*.ron` (hand-formatted, they carry provenance) and never
-  touches test fixtures. After hand-editing a card file, run
-  `fmt --check` on it; a diff means you edited in a non-canonical shape.
-- **Single-card semantics** — `cargo run -q -p lorcana-cli -- validate <id>`
-  (prints `no unencoded placeholders` when clean).
-- **Test code (Rust)** — after writing a test:
-  `cargo fmt --all` then
-  `cargo clippy -p lorcana-cards --all-targets --all-features -- -D warnings`
-  before running the test; clippy warnings are errors in the gate.
-- **Coverage matrix edits** — `cargo test -p lorcana-cards --test
-  set_one_catalog` re-checks entry shape, id matching, and references.
-- **Before declaring any card or batch done** — the full
-  `./scripts/check.sh` must pass; it aborts on the first failing stage, so
-  reaching the rustdoc stage at the end means everything passed.
+- **Card RON files** — `scripts/docker-run.sh cargo run -q -p lorcana-cli --
+  fmt <file>` rewrites the canonical layout; `fmt --check` is the gate. `fmt`
+  only touches top-level `cards/*.ron`: it refuses files with comments, never
+  touches `cards/sets/*.ron` (hand-formatted, they carry provenance) and never
+  touches test fixtures. After hand-editing a card file, run `fmt --check`;
+  a diff means you edited in a non-canonical shape.
+- **Single-card semantics** — `scripts/docker-run.sh cargo run -q -p
+  lorcana-cli -- validate <id>` (prints `no unencoded placeholders` when
+  clean).
+- **Test code (Rust)** — after writing a test, run
+  `scripts/docker-run.sh cargo fmt --all` then
+  `scripts/docker-run.sh cargo clippy -p lorcana-cards --all-targets
+  --all-features -- -D warnings`; clippy warnings are errors in the gate.
+- **Coverage matrix edits** — for Set 1, `scripts/docker-run.sh cargo test -p
+  lorcana-cards --test set_one_catalog` checks shape, IDs, and references.
+  For Sets 2–4, use `gaps --set N`, the real evidence targets, and explicit
+  dangling-reference review until `enforce-per-set-verification` lands.
+- **Before declaring any card or batch done** — the full containerized gate
+  must pass with no ignored failures; reaching the final rustdoc stage means
+  every earlier stage passed.
 
 ## Report format
 
 ```markdown
-# Review: <id> (TFC <collector number>)
+# Review: <id> (<SET> <collector number>)
 
 **Verdict:** Match | Mismatch (fixed) | Interpretation needed
 
