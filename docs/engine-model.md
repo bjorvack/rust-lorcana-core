@@ -628,6 +628,17 @@ to the challenge end step, then clears. Static conditions cannot read
 machine stages, so `Predicate::InChallenge(ChallengeRole)` evaluates
 against this record — `Defender` for "while this character is being
 challenged", `Challenger` for "while challenging".
+`Predicate::InChallengeWith { role, other }` extends the same record with
+a kind constraint on the opposite participant and takes the *evaluated
+object* as its subject instead of the expression source: a
+challenge-damage or legality read evaluates it with the modifier carrier
+or static candidate in the target slot, so an effect-created modifier —
+whose source effect is gone by the time the condition is re-read — still
+resolves per modified object. The damage step reads the challenger's
+strength through the ordinary characteristic calculation while the
+window is open, which is how a continuous conditional amount ("+3 {S}
+while challenging a location", CR 4.6.8) lands in challenge damage
+without its own machinery.
 
 ## Enter-play pipeline
 

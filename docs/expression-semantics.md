@@ -271,6 +271,23 @@ Two predicates read resolution-time context rather than persistent state:
   challenging"). Without an active challenge, or when the source is not
   the recorded participant, it is false; this is what lets a static
   ability's condition follow the challenge window.
+- `Predicate::InChallengeWith { role, other }` pins the evaluated object —
+  the modifier carrier or static candidate, not the expression source —
+  into `role` of the challenge currently in progress and requires the
+  opposite participant to match `other`'s card query (play zone; kind,
+  name, state, and characteristic filters; owner resolved against the
+  evaluation controller). This is the "while challenging a location"
+  shape (CR 4.6.8, locations are ordinary defenders): an effect-created
+  modifier outlives its source effect, so a challenge condition on its
+  carrier must read the carrier (CR 6.1.13). Without an in-progress
+  challenge it is false; without an evaluated object it fails loudly.
+  The consumer shape for "get +N while challenging X this turn" is an
+  `ApplyModifier` whose continuous amount is a `ValueExpr::Conditional`
+  over this predicate with a `Duration::ThisTurn` lifetime: the duration
+  owns how long the effect lasts, the amount condition owns when within
+  that lifetime it applies — a `Duration::While` cannot express it, since
+  a While modifier is pruned at the first checkpoint where its condition
+  is false.
 
 A state predicate of its own, `Predicate::SourceAtLocation(filter)`, reads
 the evaluating source's character-to-location relation: "while here" on a
