@@ -2020,5 +2020,108 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Olympus Would Be That Way: "Your characters get +3 {S} while
+        // challenging a location this turn." The played action leaves a
+        // ThisTurn +3 {S} modifier on every friendly character whose amount
+        // is read per carrier at the damage step: the location challenge
+        // deals 3 printed + 3 bonus = 6 (CR 4.6.6.1, CR 4.6.8), while the
+        // same printed strength challenging an exerted character deals its
+        // printed 3 only — the condition does not widen to character
+        // defenders.
+        Scenario(
+            card: "olympus-would-be-that-way",
+            setup: [
+                InHand(
+                    label: "action",
+                    player: 1,
+                    card: "olympus-would-be-that-way",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 1,
+                ),
+                InPlay(
+                    label: "challenger",
+                    player: 1,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                InPlay(
+                    label: "ally",
+                    player: 1,
+                    card: "webby-vanderquack-enthusiastic-duck",
+                ),
+                InPlay(
+                    label: "loc",
+                    player: 2,
+                    card: "mcduck-manor-scrooges-mansion",
+                ),
+                InPlay(
+                    label: "rival",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                Arrangement(
+                    label: "challenger",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+                Arrangement(
+                    label: "ally",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+                Arrangement(
+                    label: "loc",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+                Arrangement(
+                    label: "rival",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            act: [
+                Play("action"),
+                Challenge(
+                    challenger: "challenger",
+                    defender: "loc",
+                ),
+                Challenge(
+                    challenger: "ally",
+                    defender: "rival",
+                ),
+            ],
+            expect: [
+                ObjectState(
+                    label: "loc",
+                    ready: true,
+                    drying: false,
+                    damage: 6,
+                ),
+                ObjectState(
+                    label: "rival",
+                    ready: false,
+                    drying: false,
+                    damage: 3,
+                ),
+                ObjectState(
+                    label: "ally",
+                    ready: false,
+                    drying: false,
+                    damage: 3,
+                ),
+                InZone(
+                    label: "action",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
     ],
 )

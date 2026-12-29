@@ -1288,10 +1288,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 197",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::olympus-would-be-that-way",
+            ],
         ),
         CoverageEntry(
             id: "on-your-feet-now",

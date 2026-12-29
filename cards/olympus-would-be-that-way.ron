@@ -17,9 +17,36 @@ CardFile(
         classifications: [],
         text: "Your characters get +3 {S} while challenging a location this turn.",
         effects: [
-            Unencoded(
-                text: "Your characters get +3 {S} while challenging a location\nthis turn.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "yours",
+                ),
+                ApplyModifier(
+                    target: Binding("yours"),
+                    characteristic: Strength,
+                    amount: Current(Conditional(
+                        condition: Predicate(InChallengeWith(
+                            role: Challenger,
+                            other: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Location,
+                            ),
+                        )),
+                        then_value: Fixed(3),
+                        else_value: Fixed(0),
+                    )),
+                    operation: Add,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
 )
