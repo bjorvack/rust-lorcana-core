@@ -40,12 +40,10 @@ leave every file under `cards/` unchanged.
 
 The system SHALL, for each placeholder the exact-match tier refuses,
 derive a proposal from the triage-owned family nearest the wording: the
-family name, the typed holes it filled (numbers, classifications, names,
-filters), the proposed typed encoding in canonical form, and the
-remainder of the placeholder text the proposal does not consume. A
-placeholder with no owning family, or whose remaining clauses the
-vocabulary cannot express, SHALL produce no proposal and report the
-refusal reason.
+family name, the typed holes it filled, the proposed typed encoding in
+canonical form, and the unconsumed text remainder. A placeholder with no
+owning family, or whose clauses the vocabulary cannot compose at all,
+SHALL produce no proposal and report the refusal reason.
 
 #### Scenario: A near-miss produces a reviewable proposal
 
@@ -54,13 +52,6 @@ refusal reason.
 - **THEN** `draft --propose` emits a proposal naming the family, the
   filled holes, the full proposed encoding, and the unconsumed remainder,
   without writing any card file
-
-#### Scenario: An inexpressible clause refuses
-
-- **WHEN** a placeholder's remainder contains a clause no template
-  vocabulary composes
-- **THEN** no proposal is emitted for that ability and the report names
-  the unsupported clause instead of emitting a partial encoding
 
 #### Scenario: A familyless placeholder is reported
 
@@ -77,6 +68,14 @@ with the text the proposal was derived from — and SHALL refuse on any
 mismatch or validation failure. The written card is `Encoded`, records
 the assisted tier per the proposed-encoding contract, and its coverage
 entry stays `Pending` until referenced scenario evidence exists.
+
+#### Scenario: A partial-composition proposal refuses
+
+- **WHEN** an approved proposal's derived remainder carries clause text
+  that is not reminder text
+- **THEN** the approval refuses naming the unconsumed clause and the card
+  stays `Unencoded`; the propose report still lists the partial
+  composition and its remainder for review
 
 #### Scenario: An approved proposal is written verbatim
 

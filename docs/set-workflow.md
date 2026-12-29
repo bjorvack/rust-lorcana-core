@@ -221,7 +221,10 @@ no template precedent exists, and it re-validates before writing:
 registry validation of the encoding, and equality of the card's
 placeholder text with the text the proposal was derived from. A drifted
 placeholder or an invalid encoding refuses with the reason and writes
-nothing. A written approval records the assisted tier, its card is
+nothing; so does a proposal whose remainder carries clause text beyond
+reminder text — a partial ability encoding is never written, while the
+propose report still shows the partial composition for review. A written
+approval records the assisted tier, its card is
 `Encoded`, and its coverage entry stays `Pending` until referenced
 scenario evidence exists — approved is never Verified.
 
