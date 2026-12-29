@@ -71,9 +71,23 @@ impl GameState {
                 if let ReferenceExpr::PaidWith(name) = &**of {
                     return self.paid_card_characteristic(name, *characteristic, scope);
                 }
-                let object_id = Self::resolve_reference(of, scope)?;
+                // Every other reference is a live read (CR 4.6.2): the
+                // characteristic is whatever the object answers right now,
+                // modifiers included. A reference with no single live
+                // answer — an empty or unpopulated binding, a dissolved
+                // object, a multi-card group — fails loudly instead of
+                // answering 0 or skipping the effect.
+                let mut objects = self.resolve_value_reference(of, scope)?.into_iter();
+                let object = objects.next().ok_or(GameStateError::UnsupportedValue(
+                    "a characteristic read's reference must resolve to exactly one object",
+                ))?;
+                if objects.next().is_some() {
+                    return Err(GameStateError::UnsupportedValue(
+                        "a characteristic read's reference must resolve to exactly one object",
+                    ));
+                }
                 self.raw_characteristic_with(
-                    object_id,
+                    object,
                     *characteristic,
                     scope.excluded,
                     scope.depth + 1,
@@ -1777,6 +1791,244 @@ mod tests {
         assert_eq!(
             state.matching_cards(&outsider, &scope_with_context).expect("match"),
             vec![dear_card]
+        );
+    }
+
+    #[test]
+    fn stat_reads_a_bound_characters_current_characteristic() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let hawk = definition("test-hawk", 4, 3, vec![]);
+        let (bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        let (hawk_card, _hawk_object) = play_card(&mut state, &hawk, player_one());
+        // A continuous modifier proves the read answers the current
+        // effective value, not the printed stat (CR 4.6.2).
+        state
+            .add_modifier(
+                bear_object,
+                Characteristic::Lore,
+                crate::state::modifier::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::modifier::AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                crate::state::modifier::ApplicationMode::AppliedAtResolution,
+                None,
+                player_one(),
+            )
+            .expect("add modifier");
+
+        let mut context = ResolutionContext::new();
+        context.bind_cards(BindingId::new("chosen").expect("valid id"), [bear_card]);
+        context.bind_cards(BindingId::new("other").expect("valid id"), [hawk_card]);
+        let scope = EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+        let stat = |name: &str, characteristic: Characteristic| ValueExpr::Stat {
+            characteristic,
+            of: Box::new(ReferenceExpr::Binding(BindingId::new(name).expect("valid id"))),
+        };
+
+        assert_eq!(
+            state
+                .evaluate_value_with(&stat("chosen", Characteristic::Lore), &scope)
+                .expect("read bound lore"),
+            3,
+            "the chosen character's current lore: printed 1 plus the +2 modifier"
+        );
+        assert_eq!(
+            state
+                .evaluate_value_with(&stat("other", Characteristic::Lore), &scope)
+                .expect("read the other character's lore"),
+            1,
+            "the read follows the binding, so the untouched character answers its own lore"
+        );
+        assert_eq!(
+            state
+                .evaluate_value_with(&stat("chosen", Characteristic::Strength), &scope)
+                .expect("read bound strength"),
+            2,
+            "an unmodified characteristic still reads its printed value"
+        );
+    }
+
+    #[test]
+    fn stat_of_an_unresolvable_binding_fails_loudly() {
+        let mut state = GameState::new(0, &[Player::new(player_one())]).expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let hawk = definition("test-hawk", 4, 3, vec![]);
+        let (bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        let (hawk_card, _hawk_object) = play_card(&mut state, &hawk, player_one());
+
+        let mut context = ResolutionContext::new();
+        context.bind_cards(BindingId::new("chosen").expect("valid id"), [bear_card]);
+        context.bind_cards(BindingId::new("empty").expect("valid id"), []);
+        context.bind_cards(BindingId::new("pair").expect("valid id"), [bear_card, hawk_card]);
+        context.bind_value(BindingId::new("scalar").expect("valid id"), 3);
+        let scope = EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+        let stat_of = |name: &str| ValueExpr::Stat {
+            characteristic: Characteristic::Strength,
+            of: Box::new(ReferenceExpr::Binding(BindingId::new(name).expect("valid id"))),
+        };
+
+        // The chosen character is still in play: the read succeeds.
+        state.evaluate_value_with(&stat_of("chosen"), &scope).expect("a live binding reads");
+
+        // The chosen character dissolves: no live answer remains.
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: bear_object,
+                destination: Zone::Discard,
+                destination_owner: player_one(),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish the chosen character");
+        assert!(
+            matches!(
+                state.evaluate_value_with(&stat_of("chosen"), &scope),
+                Err(GameStateError::UnsupportedValue(_))
+            ),
+            "a dissolved object has no live characteristic to read"
+        );
+        assert!(
+            matches!(
+                state.evaluate_value_with(&stat_of("empty"), &scope),
+                Err(GameStateError::UnsupportedValue(_))
+            ),
+            "an empty binding has no single answer"
+        );
+        assert!(
+            matches!(
+                state.evaluate_value_with(&stat_of("pair"), &scope),
+                Err(GameStateError::UnsupportedValue(_))
+            ),
+            "a multi-card binding has no single answer"
+        );
+        assert!(
+            matches!(
+                state.evaluate_value_with(&stat_of("scalar"), &scope),
+                Err(GameStateError::UnsupportedValue(_))
+            ),
+            "a value binding is not a card group"
+        );
+        assert!(
+            matches!(
+                state.evaluate_value_with(&stat_of("missing"), &scope),
+                Err(GameStateError::UnsupportedValue(_))
+            ),
+            "an unpopulated binding name has no answer"
+        );
+    }
+
+    #[test]
+    fn stat_of_source_and_this_card_keep_their_live_reads() {
+        let mut state = GameState::new(0, &[Player::new(player_one()), Player::new(player_two())])
+            .expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let hawk = definition("test-hawk", 4, 3, vec![]);
+        let (_bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        let (_hawk_card, hawk_object) = play_card(&mut state, &hawk, player_one());
+        state
+            .add_modifier(
+                bear_object,
+                Characteristic::Strength,
+                crate::state::modifier::ModifierOperation::Add,
+                ValueExpr::Fixed(2),
+                crate::state::modifier::AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                crate::state::modifier::ApplicationMode::AppliedAtResolution,
+                None,
+                player_one(),
+            )
+            .expect("add modifier");
+
+        let scope = EvalScope::state_only(Some(bear_object), Some(hawk_object), player_one());
+        let stat_of = |reference: ReferenceExpr| ValueExpr::Stat {
+            characteristic: Characteristic::Strength,
+            of: Box::new(reference),
+        };
+        assert_eq!(
+            state
+                .evaluate_value_with(&stat_of(ReferenceExpr::Source), &scope)
+                .expect("read source strength"),
+            4,
+            "the source read is live: printed 2 plus the +2 modifier"
+        );
+        assert_eq!(
+            state
+                .evaluate_value_with(&stat_of(ReferenceExpr::ThisCard), &scope)
+                .expect("read this-card strength"),
+            3,
+            "the this-card read answers the target object"
+        );
+
+        // A dissolved source keeps failing loudly, as before.
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: bear_object,
+                destination: Zone::Discard,
+                destination_owner: player_one(),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish the source");
+        assert!(matches!(
+            state.evaluate_value_with(&stat_of(ReferenceExpr::Source), &scope),
+            Err(GameStateError::UnknownObject(_))
+        ));
+    }
+
+    #[test]
+    fn stat_of_paidwith_keeps_its_historical_read() {
+        let mut state = GameState::new(0, &[Player::new(player_one())]).expect("valid state");
+        let bear = definition("test-bear", 3, 2, vec![]);
+        let (bear_card, bear_object) = play_card(&mut state, &bear, player_one());
+        // The payment moved the card out of play, so a live read is
+        // unanswerable; the payment recorded what the card was.
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: bear_object,
+                destination: Zone::Discard,
+                destination_owner: player_one(),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("pay the character away");
+
+        let paid = BindingId::new("paid").expect("valid id");
+        let mut context = ResolutionContext::new();
+        context.bind_paid_cards(
+            paid.clone(),
+            [bear_card],
+            BTreeMap::from([((bear_card, Characteristic::Strength), 7)]),
+        );
+        let scope = EvalScope::state_only(None, None, player_one()).with_resolution(&context);
+        let paid_stat = ValueExpr::Stat {
+            characteristic: Characteristic::Strength,
+            of: Box::new(ReferenceExpr::PaidWith(paid)),
+        };
+        assert_eq!(
+            state
+                .evaluate_value_with(&paid_stat, &scope)
+                .expect("read the paid card's last-known strength"),
+            7,
+            "a recording payment answers from its last-known record, modifiers included"
+        );
+
+        // A payment binding without a record answers from the printed
+        // definition, which the instance keeps.
+        let printed = BindingId::new("printed").expect("valid id");
+        let mut plain = ResolutionContext::new();
+        plain.bind_cards(printed.clone(), [bear_card]);
+        let plain_scope = EvalScope::state_only(None, None, player_one()).with_resolution(&plain);
+        let printed_stat = ValueExpr::Stat {
+            characteristic: Characteristic::Strength,
+            of: Box::new(ReferenceExpr::PaidWith(printed)),
+        };
+        assert_eq!(
+            state
+                .evaluate_value_with(&printed_stat, &plain_scope)
+                .expect("read the paid card's printed strength"),
+            2,
+            "a plain payment answers from the printed definition even after the card left play"
         );
     }
 }

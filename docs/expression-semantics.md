@@ -131,6 +131,15 @@ from that record instead; a bound banish is the recording case, because a
 comparison against a banished character's strength must honor the boost the
 character had in play.
 
+A `Stat` read on an ordinary `Binding` reference is the live counterpart: the
+bound object is still in play, so the read answers its **current**
+characteristic, modifiers included
+([CR 4.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-2) resolution-time
+characteristic reads). The reference resolves like the dynamic cost filter's:
+exactly one live in-play object, so an empty or unpopulated binding, a
+multi-card group, or a dissolved object has no live answer and fails loudly
+with a typed error instead of answering 0 or skipping the effect.
+
 ### Why selected is not affected
 
 A selected card may not actually be affected.
