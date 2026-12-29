@@ -186,7 +186,11 @@ included; string, character, and raw-string contents are preserved verbatim,
 so a URL inside a string survives), and extracts the body of every
 top-level `fn` per module, keyed `module::function`. The declarative
 scenario bodies synthesized from `cards/sets/set-N-behavior.ron` are merged
-in as `scenario::<card-id>` keys, crediting only the card under test.
+in as `scenario::<card-id>` keys, crediting only the card under test. The
+family instance bodies synthesized from the typed family registry
+(`lorcana_cards::scenario_family`) merge in under the same `scenario::<card-id>`
+keys; where a member has both, the family body supersedes the member's bespoke
+scenario body in the registry while the bespoke scenario keeps executing.
 
 The extraction is a smoke check with review limits. A body runs to the next
 top-level `fn`; there is no control-flow analysis. Evidence proves only that
@@ -352,6 +356,39 @@ matching the rest of the RON catalog. Each scenario contributes one
 `scenario::<card-id>` evidence body to coverage status checks, naming only
 the card under test; a card that merely appears in another scenario's setup
 earns no verification credit from it.
+
+### Parameterized scenario families
+
+A behavior shape shared by several cards — the activated count gate, for
+example — is authored once as a `ScenarioFamily` in the typed registry
+`crates/lorcana-cards/src/scenario_family.rs` and instantiated once per member
+card. A family pairs a `ScenarioTemplate` — the same closed setup/act/expect
+vocabulary as a declarative scenario, with typed parameter slots (card
+definition, ability name, amount, zone, readiness, and the card under test) in
+the positions members vary over — with a member manifest binding each card to
+its parameter values. Families are set-scoped, like the per-set
+representative modules; the parameter set is closed, and anything more exotic
+stays a bespoke scenario.
+
+The runner in `crates/lorcana-cards/tests/scenario_families.rs` instantiates
+every bound member and plays each instance against the real `TurnMachine`
+through the same shared harness and scenario interpreter as bespoke scenarios,
+so a family is genuine per-card behavioral evidence, not oracle equality with
+a verified sibling. Members execute and record independently: a member whose
+parameters cannot be filled refuses at load, naming the member and the
+parameter, and gains no instance or evidence; a member whose behavior diverges
+fails its own instance, naming the member and the divergent fact, leaving its
+siblings' results standing. Manifest-level defects — an empty manifest, a
+member-less manifest, a template that asserts nothing — refuse the load the
+way an empty scenario expectation does. Instantiation and each run are
+deterministic: the same manifest fills the same instances and records the same
+outcomes per member.
+
+Each cleanly instantiable member contributes one `scenario::<card-id>`
+evidence body quoting only its own definition ID; cards that appear only in an
+instance's setup earn no credit, exactly as with bespoke scenarios. A member
+whose instance fails at runtime never reaches `Verified`: the runner fails the
+gate, so a divergent member cannot coexist with a green build.
 
 ### The card text grammar and its gates
 
