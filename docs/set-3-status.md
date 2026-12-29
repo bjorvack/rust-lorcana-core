@@ -11,9 +11,9 @@ Last updated: 2026-12-29.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 111 |
-| Encoded | typed abilities, no test yet | 1 |
-| Pending | `Unencoded` placeholder remains | 92 |
+| Verified | encoded and exercised by a behavior test | 115 |
+| Encoded | typed abilities, no test yet | 2 |
+| Pending | `Unencoded` placeholder remains | 87 |
 | Total | | 204 |
 
 ## Done — verified
@@ -37,6 +37,7 @@ Last updated: 2026-12-29.
 | `della-duck-unstoppable-mom` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `dewey-showy-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `distract` | `set_three_behavior::distract_softens_a_character_and_draws` |
+| `divebomb` | `scenario::divebomb` |
 | `don-karnage-prince-of-pirates` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `eeyore-overstuffed-donkey` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `flintheart-glomgold-lone-cheater` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
@@ -93,6 +94,8 @@ Last updated: 2026-12-29.
 | `never-land-mermaid-lagoon` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `nottingham-prince-johns-castle` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `nutsy-vulture-henchman` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `olympus-would-be-that-way` | `scenario::olympus-would-be-that-way` |
+| `on-your-feet-now` | `scenario::on-your-feet-now` |
 | `orville-ace-pilot` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `patch-intimidating-pup` | `scenario::patch-intimidating-pup` |
 | `peter-pan-never-land-hero` | `scenario::peter-pan-never-land-hero` |
@@ -126,6 +129,7 @@ Last updated: 2026-12-29.
 | `tinker-bell-generous-fairy` | `scenario::tinker-bell-generous-fairy` |
 | `trigger-not-so-sharp-shooter` | `scenario::trigger-not-so-sharp-shooter` |
 | `ursula-sea-witch` | `scenario::ursula-sea-witch` |
+| `voyage` | `scenario::voyage` |
 | `webby-vanderquack-enthusiastic-duck` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `wendy-darling-authority-on-peter-pan` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `wendy-darling-talented-sailor` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
@@ -136,6 +140,7 @@ Last updated: 2026-12-29.
 
 | Card |
 | --- |
+| `gramma-tala-spirit-of-the-ocean` |
 | `magic-broom-the-big-sweeper` |
 
 ## Still needed
@@ -155,11 +160,9 @@ Last updated: 2026-12-29.
 | `cubby-mighty-lost-boy` | _not yet triaged in detail_ |
 | `dalmatian-puppy-tail-wagger` | _not yet triaged in detail_ |
 | `diablo-faithful-pet` | _not yet triaged in detail_ |
-| `divebomb` | _not yet triaged in detail_ |
 | `fang-river-city` | _not yet triaged in detail_ |
 | `friend-like-me` | _not yet triaged in detail_ |
 | `gizmosuit` | _not yet triaged in detail_ |
-| `gramma-tala-spirit-of-the-ocean` | _not yet triaged in detail_ |
 | `gustav-the-giant-terror-of-the-kingdom` | _not yet triaged in detail_ |
 | `gyro-gearloose-gadget-whiz` | _not yet triaged in detail_ |
 | `hades-hotheaded-ruler` | _not yet triaged in detail_ |
@@ -195,8 +198,6 @@ Last updated: 2026-12-29.
 | `morph-space-goo` | _not yet triaged in detail_ |
 | `motunui-island-paradise` | _not yet triaged in detail_ |
 | `mr-smee-bumbling-mate` | _not yet triaged in detail_ |
-| `olympus-would-be-that-way` | _not yet triaged in detail_ |
-| `on-your-feet-now` | _not yet triaged in detail_ |
 | `perdita-devoted-mother` | _not yet triaged in detail_ |
 | `peter-pan-lost-boy-leader` | _not yet triaged in detail_ |
 | `peter-pan-pirates-bane` | _not yet triaged in detail_ |
@@ -232,5 +233,4 @@ Last updated: 2026-12-29.
 | `ursula-deceiver` | _not yet triaged in detail_ |
 | `ursula-deceiver-of-all` | _not yet triaged in detail_ |
 | `vault-door` | _not yet triaged in detail_ |
-| `voyage` | _not yet triaged in detail_ |
 | `wildcats-wrench` | _not yet triaged in detail_ |
