@@ -112,7 +112,13 @@ run in an isolated worktree, never as pollution in the main tree:
 - **Cheap paid** (`tensic-project-461/GPT-OSS-120B`, Qwen3.8-Flash-Next):
   gate-heavy implementation — new primitives, template extensions, import
   vocabulary — where multi-round compiler-driven fixing is the job.
-- Free-tier caps can exhaust mid-run, and one model has returned empty
+- **GPT-OSS-120B session-length cap (measured 2026-12-29):** both of its
+  long multi-round implementation sessions died with empty responses
+  after two continuations. Use it only for short single-shot units
+  (~3–4 tool rounds) whose verification is a test, the oracle, or the
+  gate; hand longer gate-heavy sessions to Qwen3.8-Flash-Next, and shard
+  big edits into one-bounded-edit-per-agent units.
+- Free-tier caps can exhaust mid-run, and models have returned empty
   responses on continuation. **Relaunch fresh rather than resume** a stuck
   or exhausted agent: the fresh prompt restates scope, what the previous
   run completed (from its diff, not its prose), and the remaining tasks.
