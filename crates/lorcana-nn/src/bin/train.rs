@@ -46,6 +46,51 @@ struct Args {
     /// corpus (fast cadence, design D3 of the `harden-training-loop`
     /// change). The default stays anchors-on.
     no_anchors: bool,
+    /// The retuned PPO knobs' CLI overrides (the
+    /// `tune-ppo-for-current-vocabulary` change): the default state keeps
+    /// the `PpoConfig` value.
+    entropy_bonus: Option<f32>,
+    target_kl: KnobOverride,
+    epochs: Option<usize>,
+    learning_rate: Option<f64>,
+    episodes: Option<usize>,
+    entropy_ceiling: KnobOverride,
+}
+
+/// One optional guardrail knob's CLI state: the config default,
+/// explicitly disabled, or an explicit value. The guardrails
+/// (`--target-kl`, `--entropy-ceiling`) are tri-state because `None` is
+/// a meaningful configuration — a disabled guardrail — not a missing
+/// argument.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum KnobOverride {
+    /// The flag was absent: keep the `PpoConfig` default.
+    #[default]
+    Default,
+    /// `--<knob> none`: disable the guardrail or warning.
+    Disabled,
+    /// `--<knob> <number>`: an explicit value.
+    Value(f32),
+}
+
+impl KnobOverride {
+    /// Writes the override into a config `Option` slot.
+    fn apply(self, slot: &mut Option<f32>) {
+        *slot = match self {
+            Self::Default => return,
+            Self::Disabled => None,
+            Self::Value(value) => Some(value),
+        };
+    }
+}
+
+/// Parses a guardrail knob argument: `none` disables it, a number sets
+/// it.
+fn parse_knob(raw: &str, flag: &str) -> Result<KnobOverride, String> {
+    if raw == "none" {
+        return Ok(KnobOverride::Disabled);
+    }
+    raw.parse().map(KnobOverride::Value).map_err(|_| format!("{flag} expects a number or `none`"))
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -53,6 +98,10 @@ fn parse_args() -> Result<Args, String> {
     parse_from(&arguments)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per flag: the argument grammar reads as a flat table, and splitting it would hide the advance arithmetic the boolean-flag fix pins"
+)]
 fn parse_from(arguments: &[String]) -> Result<Args, String> {
     let mut args = Args {
         iterations: 3_000,
@@ -65,6 +114,12 @@ fn parse_from(arguments: &[String]) -> Result<Args, String> {
         opponents_dir: None,
         snapshot_prob: 0.25,
         no_anchors: false,
+        entropy_bonus: None,
+        target_kl: KnobOverride::Default,
+        epochs: None,
+        learning_rate: None,
+        episodes: None,
+        entropy_ceiling: KnobOverride::Default,
     };
     let mut index = 0;
     while index < arguments.len() {
@@ -72,55 +127,88 @@ fn parse_from(arguments: &[String]) -> Result<Args, String> {
         let value = |flag: &str| {
             arguments.get(index + 1).cloned().ok_or_else(|| format!("{flag} requires a value"))
         };
-        match flag {
+        // Each arm returns how many tokens BEYOND the flag itself it
+        // consumed: 1 for a value-taking flag, 0 for a value-less flag.
+        // The loop tail then always advances past the flag, so a
+        // value-less flag can never swallow the token that follows it
+        // (the 2026-12-29 runs had to order `--no-anchors` last because
+        // it consumed the next token and broke the invocation).
+        let consumed = match flag {
             "--iterations" => {
                 args.iterations =
                     value(flag)?.parse().map_err(|_| "--iterations expects a number")?;
-                index += 1;
+                1
             }
             "--checkpoint-every" => {
                 args.checkpoint_every =
                     value(flag)?.parse().map_err(|_| "--checkpoint-every expects a number")?;
-                index += 1;
+                1
             }
             "--workers" => {
                 args.workers = value(flag)?.parse().map_err(|_| "--workers expects a number")?;
-                index += 1;
+                1
             }
             "--seed" => {
                 args.seed = value(flag)?.parse().map_err(|_| "--seed expects a number")?;
-                index += 1;
+                1
             }
             "--max-minutes" => {
                 args.max_minutes =
                     Some(value(flag)?.parse().map_err(|_| "--max-minutes expects a number")?);
-                index += 1;
+                1
             }
             "--eval-games" => {
                 args.eval_games =
                     value(flag)?.parse().map_err(|_| "--eval-games expects a number")?;
-                index += 1;
+                1
             }
             "--out" => {
                 args.out = PathBuf::from(value(flag)?);
-                index += 1;
+                1
             }
             "--opponents-dir" => {
                 args.opponents_dir = Some(PathBuf::from(value(flag)?));
-                index += 1;
+                1
             }
             "--snapshot-prob" => {
                 args.snapshot_prob =
                     value(flag)?.parse().map_err(|_| "--snapshot-prob expects a number")?;
-                index += 1;
+                1
             }
             "--no-anchors" => {
                 args.no_anchors = true;
-                index += 1;
+                0
+            }
+            "--entropy-bonus" => {
+                args.entropy_bonus =
+                    Some(value(flag)?.parse().map_err(|_| "--entropy-bonus expects a number")?);
+                1
+            }
+            "--target-kl" => {
+                args.target_kl = parse_knob(&value(flag)?, flag)?;
+                1
+            }
+            "--epochs" => {
+                args.epochs = Some(value(flag)?.parse().map_err(|_| "--epochs expects a number")?);
+                1
+            }
+            "--learning-rate" => {
+                args.learning_rate =
+                    Some(value(flag)?.parse().map_err(|_| "--learning-rate expects a number")?);
+                1
+            }
+            "--episodes" => {
+                args.episodes =
+                    Some(value(flag)?.parse().map_err(|_| "--episodes expects a number")?);
+                1
+            }
+            "--entropy-ceiling" => {
+                args.entropy_ceiling = parse_knob(&value(flag)?, flag)?;
+                1
             }
             other => return Err(format!("unknown argument {other:?}")),
-        }
-        index += 1;
+        };
+        index += 1 + consumed;
     }
     Ok(args)
 }
@@ -171,12 +259,30 @@ fn setup(args: &Args) -> Result<Setup, String> {
     let table = CardTable::new(&vocabulary, &cards);
     let policy = PlayPolicyConfig::from_table(&table).init(&Device::autodiff(Device::flex()));
     let opponents_dir = args.opponents_dir.clone().unwrap_or_else(|| args.out.join("best"));
-    let config = PpoConfig {
+    let mut config = PpoConfig {
         workers: args.workers,
         snapshot_probability: args.snapshot_prob,
         opponent_pool: Some(opponents_dir),
         ..PpoConfig::smoke(args.seed)
     };
+    // The retuned knobs' CLI overrides (the tune-ppo-for-current-
+    // vocabulary change): an absent flag keeps the PpoConfig default, so
+    // a run varies one knob without recompiling and the design note's
+    // tuning bounds stay reviewable in the invocation itself.
+    if let Some(entropy_bonus) = args.entropy_bonus {
+        config.entropy_bonus = entropy_bonus;
+    }
+    args.target_kl.apply(&mut config.target_kl);
+    if let Some(epochs) = args.epochs {
+        config.epochs = epochs;
+    }
+    if let Some(learning_rate) = args.learning_rate {
+        config.learning_rate = learning_rate;
+    }
+    if let Some(episodes) = args.episodes {
+        config.episodes_per_iteration = episodes;
+    }
+    args.entropy_ceiling.apply(&mut config.entropy_ceiling);
     let mut trainer =
         PpoTrainer::new(config, policy, table, encoder, &Device::autodiff(Device::flex()))
             .map_err(|error| format!("trainer: {error}"))?;
@@ -363,5 +469,102 @@ mod tests {
     #[test]
     fn an_unknown_argument_is_an_error() {
         assert!(parse_from(&["--bogus".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn a_valueless_flag_never_swallows_the_following_token() {
+        // Regression (the 2026-12-29 runs): `--no-anchors` consumed the
+        // token after it, so a well-formed invocation failed with an
+        // error about the wrong token unless the flag came last.
+        let args = parse_from(&[
+            "--no-anchors".to_owned(),
+            "--eval-games".to_owned(),
+            "12".to_owned(),
+            "--max-minutes".to_owned(),
+            "4".to_owned(),
+        ])
+        .expect("the invocation parses");
+        assert!(args.no_anchors, "--no-anchors is honored mid-list");
+        assert_eq!(args.eval_games, 12, "the flag after --no-anchors keeps its value");
+        assert_eq!(args.max_minutes, Some(4));
+    }
+
+    #[test]
+    fn a_valueless_flag_mid_list_keeps_every_later_flag() {
+        let args = parse_from(&[
+            "--eval-games".to_owned(),
+            "12".to_owned(),
+            "--no-anchors".to_owned(),
+            "--workers".to_owned(),
+            "4".to_owned(),
+        ])
+        .expect("parses");
+        assert_eq!(args.eval_games, 12);
+        assert!(args.no_anchors);
+        assert_eq!(args.workers, 4);
+    }
+
+    #[test]
+    fn a_value_flag_missing_its_value_is_an_error() {
+        assert!(parse_from(&["--eval-games".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn the_retuned_knobs_take_values_and_keep_defaults_when_absent() {
+        let defaults = parse_from(&[]).expect("parses");
+        assert!(defaults.entropy_bonus.is_none());
+        assert_eq!(defaults.target_kl, KnobOverride::Default);
+        assert!(defaults.epochs.is_none());
+        assert!(defaults.learning_rate.is_none());
+        assert!(defaults.episodes.is_none());
+        assert_eq!(defaults.entropy_ceiling, KnobOverride::Default);
+
+        let args = parse_from(&[
+            "--entropy-bonus".to_owned(),
+            "0.002".to_owned(),
+            "--target-kl".to_owned(),
+            "0.04".to_owned(),
+            "--epochs".to_owned(),
+            "2".to_owned(),
+            "--learning-rate".to_owned(),
+            "0.0003".to_owned(),
+            "--episodes".to_owned(),
+            "12".to_owned(),
+            "--entropy-ceiling".to_owned(),
+            "1.2".to_owned(),
+        ])
+        .expect("parses");
+        assert_eq!(args.entropy_bonus, Some(0.002));
+        assert_eq!(args.target_kl, KnobOverride::Value(0.04));
+        assert_eq!(args.epochs, Some(2));
+        assert_eq!(args.learning_rate, Some(3.0e-4));
+        assert_eq!(args.episodes, Some(12));
+        assert_eq!(args.entropy_ceiling, KnobOverride::Value(1.2));
+    }
+
+    #[test]
+    fn none_disables_the_optional_guards() {
+        let args = parse_from(&[
+            "--target-kl".to_owned(),
+            "none".to_owned(),
+            "--entropy-ceiling".to_owned(),
+            "none".to_owned(),
+        ])
+        .expect("parses");
+        assert_eq!(
+            args.target_kl,
+            KnobOverride::Disabled,
+            "--target-kl none disables the guardrail"
+        );
+        assert_eq!(
+            args.entropy_ceiling,
+            KnobOverride::Disabled,
+            "--entropy-ceiling none disables the warning"
+        );
+    }
+
+    #[test]
+    fn an_optional_knob_rejects_non_numeric_non_none_values() {
+        assert!(parse_from(&["--target-kl".to_owned(), "bogus".to_owned()]).is_err());
     }
 }
