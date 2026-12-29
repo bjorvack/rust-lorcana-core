@@ -839,6 +839,7 @@ CardVocabulary(
         "MoveCards",
         "MoveDamage",
         "MoveReferencedCards",
+        "MoveToLocation",
         "Optional",
         "PayThen",
         "PhasedForEachPlayer",
@@ -866,6 +867,7 @@ CardVocabulary(
     ],
     trigger_kinds: [
         "CardDiscarded",
+        "CardInked",
         "CardMoved",
         "CardPlayed",
         "ChallengeDeclared",
@@ -927,5 +929,5 @@ CardVocabulary(
         "Shift",
         "Sing",
     ],
-    content_sha256: "136653df80d9fd3fb21236da4c808c08ffebcf584b803d94962a356e0809b37c",
+    content_sha256: "35feb467b35d3539ed94c7e8a52c24c7fc1dad4be48169b54f2bcdb477d81f1d",
 )
