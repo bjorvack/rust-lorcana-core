@@ -1,11 +1,11 @@
 {
-  "checkpoint_identity": "136653df80d9fd3fb21236da4c808c08ffebcf584b803d94962a356e0809b37c",
-  "iteration": 150,
-  "promoted_from": "runs/witness-after2/best",
+  "checkpoint_identity": "35feb467b35d3539ed94c7e8a52c24c7fc1dad4be48169b54f2bcdb477d81f1d",
+  "iteration": 275,
+  "promoted_from": "runs/retrain-move-to-location/best",
   "promoted": "2026-12-29",
   "eval": {
-    "win_rates": { "heuristic": 0.625, "random": 1.0 },
-    "games": { "heuristic": 24, "random": 24 },
+    "win_rates": { "heuristic": 0.55, "random": 1.0 },
+    "games": { "heuristic": 40, "random": 40 },
     "gates": { "sanity": null, "vs_random": true, "vs_heuristic": true }
   }
 }
