@@ -16,6 +16,7 @@ The gate must pass:
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - `cargo run -p lorcana-cli -- fmt --check` (card files must be in the canonical layout)
+- `cargo run -p lorcana-cli -- crosscheck --completed` (each completed set's pinned offline snapshot crosscheck: error-level findings fail, reminder-text findings warn)
 - `cargo test --workspace --all-features`
 - rustdoc build with warnings denied
 
@@ -150,14 +151,14 @@ Cover:
 
 Every non-vanilla card should have at least one behavior test. Vanilla cards need validation and basic playability coverage, not a bespoke test each.
 
-### Set 1 status and gap evidence
+### Coverage status and gap evidence
 
 Each set's `cards/sets/set-N-coverage.ron` is the committed per-card status
 source. Its `tests:` entries name real `module::function` tests or a
 `scenario::<card-id>` test synthesized from `cards/sets/set-N-behavior.ron`.
 A test counts as evidence for a card only when its body mentions that card's
-quoted definition ID. Statuses are checked against fresh evidence on every
-test run:
+quoted definition ID in executable code; a quoted ID inside a Rust comment is
+not evidence. Statuses are checked against fresh evidence on every test run:
 
 - `Pending` means the card data contains an `Unencoded` placeholder;
 - `Encoded` means mechanics are encoded but no referenced test exercises the
@@ -166,12 +167,54 @@ test run:
   card.
 
 Run `cargo run -q -p lorcana-cli -- triage` for the matrix grouped by typed
-behavior family, or `cargo run -q -p lorcana-cli -- gaps` for the outstanding
-`Pending` and `Encoded` worklist. Both compute from current files; no generated
-triage or draft artifact is committed. The completion report is
-`cargo test -p lorcana-cards --test set_one_catalog -- set_one_completeness --nocapture`.
-All 204 Set 1 cards are `Verified`, so the report runs un-ignored in the
-ordinary quality gate and fails if any card regresses to Pending or Encoded.
+behavior family, or `cargo run -q -p lorcana-cli -- gaps --set N` for the
+outstanding `Pending` and `Encoded` worklist plus the set's matrix
+diagnostics. Both evaluate through the same shared path as the catalog tests,
+from current files; no generated triage or draft artifact is committed.
+
+#### The shared evidence proxy and its limits
+
+One implementation owns evidence discovery and status evaluation:
+`lorcana_cards::coverage::devtool`. The catalog tests and the CLI both
+evaluate through it, so their answers cannot diverge. It reads one ordered
+registry of every behavior-test source a matrix entry may reference — the
+per-set behavior modules (for example `set_one_behavior`,
+`set_two_keywords`), the shared `behavior_*` family files, and the
+`turn_actions` directory module, read recursively in sorted file order —
+strips comments with a small Rust-aware lexer (nested block comments
+included; string, character, and raw-string contents are preserved verbatim,
+so a URL inside a string survives), and extracts the body of every
+top-level `fn` per module, keyed `module::function`. The declarative
+scenario bodies synthesized from `cards/sets/set-N-behavior.ron` are merged
+in as `scenario::<card-id>` keys, crediting only the card under test.
+
+The extraction is a smoke check with review limits. A body runs to the next
+top-level `fn`; there is no control-flow analysis. Evidence proves only that
+a referenced test mentions the card in executable code, not that its
+assertions are strong: human card review remains necessary, and declarative
+scenarios are preferred for simple cards.
+
+#### Per-set matrix validation and the completed-set gate
+
+Every configured set's matrix (one per manifest under `cards/sets/`) is
+validated on every gate run by the generic tests in
+`crates/lorcana-cards/tests/coverage_matrix_diagnostics.rs`: membership is
+exact — exactly one entry per printed gameplay definition, with no missing,
+stale, or duplicate IDs — every evidence reference resolves, and every
+declared status equals the evidence-derived status. An in-progress set's
+outstanding `Pending` and `Encoded` cards are reported without failing the
+gate merely for being unfinished.
+
+Completion is registered, never inferred. A set designated complete
+(`lorcana_cards::coverage::devtool::completed_sets()`, currently Sets 1 and
+2) must derive `Verified` for every entry under fresh evidence: the catalog
+tests fail the ordinary quality gate naming the set and outstanding cards if
+any entry regresses to `Pending` or `Encoded` or its matrix stops being
+clean, and the gate and CI replay each registered set's pinned offline
+snapshot crosscheck through `cargo run -q -p lorcana-cli -- crosscheck --completed`,
+where error-level findings fail and reminder-text findings stay warnings
+(`--strict` makes the reminder-text audit fatal). The completed-set list
+exists once: tests, `scripts/check.sh`, and CI consume the same registry.
 
 For complex cards, tests should assert:
 

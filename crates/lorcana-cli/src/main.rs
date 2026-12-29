@@ -5,8 +5,11 @@
 //! - `show <id>`: print one definition's summary and its canonical RON.
 //! - `triage [--status STATUS] [--family TEXT]`: list the coverage matrix
 //!   grouped by behavior family.
-//! - `gaps [--strict]`: report unencoded and untested cards; `--strict`
-//!   exits nonzero while gaps remain (the completion gate).
+//! - `gaps [--set N] [--strict]`: report unencoded and untested cards plus
+//!   the set's coverage-matrix diagnostics (membership, dangling evidence,
+//!   status); `--strict` exits nonzero while gaps remain (the completion
+//!   gate). Evidence and the completed-set registry are shared with the
+//!   catalog tests through `lorcana_cards::coverage::devtool`.
 //! - `fmt [--check]`: rewrite `cards/*.ron` in the canonical layout
 //!   produced by `lorcana_cards::format`; `--check` exits nonzero while any
 //!   file is unformatted. Only top-level card files are touched; the
@@ -38,6 +41,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use lorcana_cards::coverage::devtool;
 use lorcana_cards::coverage::{CoverageEntry, CoverageMatrix, Family, Status};
 use lorcana_cards::loader;
 use lorcana_cards::registry::{CardRegistry, Strictness};
@@ -87,6 +91,7 @@ commands:
                                      import a pinned research snapshot (dry-run default; --check fails on missing abilities)
   crosscheck --set N [--strict] [--snapshot PATH] [--refresh]
                                      diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
+  crosscheck --completed [--strict]  crosscheck every set in the shared completed-set registry against its pinned snapshot (error-level findings fail; reminder-text findings warn)
   draft [<id> | --set N] [--apply]   suggest clauses; report set coverage; --apply writes exact matches
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
@@ -512,23 +517,31 @@ fn gaps(cards_dir: &Path, args: &[String]) -> Result<bool, String> {
         }
         index += 1;
     }
-    let (registry, unencoded) = load_catalog(cards_dir)?;
-    let matrix = load_matrix(&cards_dir.join("sets").join(format!("set-{set}-coverage.ron")))?;
     let workspace = cards_dir.parent().ok_or("cards dir has no parent")?;
-    let bodies = test_function_bodies(workspace)?;
+    let (registry, unencoded) = load_catalog(cards_dir)?;
+    // The shared evidence and evaluation path: identical answers to the
+    // catalog tests, including comment-aware evidence matching.
+    let inputs = devtool::set_inputs(workspace, &registry, set, &unencoded)?;
+    let evidence = devtool::load_evidence(workspace)?;
+    let report = devtool::evaluate(&inputs, &evidence);
+    println!(
+        "Set {set} gaps: {} Pending cards with unencoded mechanics, {} Encoded cards whose referenced tests do not exercise them",
+        report.pending.len(),
+        report.encoded.len()
+    );
+    if !report.diagnostics.is_empty() {
+        println!("  matrix diagnostics ({}):", report.diagnostics.len());
+        for diagnostic in &report.diagnostics {
+            println!("    - {diagnostic}");
+        }
+    }
     let full_name_of = |id: &str| {
         registry
             .definitions()
             .find(|definition| definition.id.to_string() == id)
             .map_or_else(|| id.to_owned(), CardDefinition::full_name)
     };
-    let (pending, untested) = compute_gaps(&matrix.entries, &unencoded, &bodies);
-    println!(
-        "Set {set} gaps: {} Pending cards with unencoded mechanics, {} Encoded cards whose referenced tests do not exercise them",
-        pending.len(),
-        untested.len()
-    );
-    for (label, list) in [("Pending", &pending), ("Encoded", &untested)] {
+    for (label, list) in [("Pending", &report.pending), ("Encoded", &report.encoded)] {
         if list.is_empty() {
             continue;
         }
@@ -540,100 +553,7 @@ fn gaps(cards_dir: &Path, args: &[String]) -> Result<bool, String> {
             println!("    ... and {} more", list.len() - 20);
         }
     }
-    Ok(!pending.is_empty() || !untested.is_empty())
-}
-
-/// The behavior-test sources a coverage-matrix entry may reference, keyed
-/// by module name, relative to the workspace root.
-fn test_function_bodies(
-    workspace: &Path,
-) -> Result<std::collections::BTreeMap<String, String>, String> {
-    let files = [
-        ("set_one_behavior", "crates/lorcana-cards/tests/set_one_behavior.rs"),
-        ("set_one_abilities", "crates/lorcana-cards/tests/set_one_abilities.rs"),
-        ("behavior_harness", "crates/lorcana-cards/tests/behavior_harness.rs"),
-        ("set_one_shift", "crates/lorcana-cards/tests/set_one_shift.rs"),
-        ("set_one_catalog", "crates/lorcana-cards/tests/set_one_catalog.rs"),
-        ("set_one_representatives", "crates/lorcana-cards/tests/set_one_representatives.rs"),
-        ("behavior_single_effects", "crates/lorcana-cards/tests/behavior_single_effects.rs"),
-        ("behavior_clauses", "crates/lorcana-cards/tests/behavior_clauses.rs"),
-        ("behavior_deck_manipulation", "crates/lorcana-cards/tests/behavior_deck_manipulation.rs"),
-        ("behavior_control_flow", "crates/lorcana-cards/tests/behavior_control_flow.rs"),
-        ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
-        ("set_two_behavior", "crates/lorcana-cards/tests/set_two_behavior.rs"),
-        ("set_three_behavior", "crates/lorcana-cards/tests/set_three_behavior.rs"),
-        ("set_four_behavior", "crates/lorcana-cards/tests/set_four_behavior.rs"),
-        ("turn_actions", "crates/lorcana-core/tests/turn_actions"),
-    ];
-    let mut bodies = std::collections::BTreeMap::new();
-    for (module, relative) in files {
-        let source = read_test_source(&workspace.join(relative))
-            .map_err(|error| format!("cannot read {relative}: {error}"))?;
-        let mut current: Option<(String, String)> = None;
-        for line in source.lines() {
-            if let Some(rest) = line.strip_prefix("fn ") {
-                if let Some((name, body)) = current.take() {
-                    bodies.insert(format!("{module}::{name}"), body);
-                }
-                let name = rest.split('(').next().unwrap_or_default().trim().to_owned();
-                current = Some((name, String::new()));
-            } else if let Some((_, body)) = current.as_mut() {
-                body.push_str(line);
-                body.push('\n');
-            }
-        }
-        if let Some((name, body)) = current.take() {
-            bodies.insert(format!("{module}::{name}"), body);
-        }
-    }
-    bodies.extend(lorcana_cards::scenario::scenario_test_bodies(&workspace.join("cards"))?);
-    Ok(bodies)
-}
-
-/// Reads one test source; a directory module (e.g. `turn_actions/`) is
-/// concatenated file by file, deterministically sorted, so coverage-matrix
-/// references like `turn_actions::<fn>` keep resolving across the split.
-fn read_test_source(path: &Path) -> Result<String, std::io::Error> {
-    if !path.is_dir() {
-        return std::fs::read_to_string(path);
-    }
-    let mut files = Vec::new();
-    collect_rs_files(path, &mut files)?;
-    files.sort();
-    let mut source = String::new();
-    for file in files {
-        source.push_str(&std::fs::read_to_string(&file)?);
-    }
-    Ok(source)
-}
-
-fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            collect_rs_files(&path, out)?;
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-    Ok(())
-}
-
-fn compute_gaps(
-    entries: &[CoverageEntry],
-    unencoded: &BTreeSet<String>,
-    bodies: &std::collections::BTreeMap<String, String>,
-) -> (Vec<String>, Vec<String>) {
-    let mut pending = Vec::new();
-    let mut untested = Vec::new();
-    for entry in entries {
-        match entry.observed_status(unencoded.contains(&entry.id), bodies) {
-            Status::Pending => pending.push(entry.id.clone()),
-            Status::Encoded => untested.push(entry.id.clone()),
-            Status::Verified => {}
-        }
-    }
-    (pending, untested)
+    Ok(!report.pending.is_empty() || !report.encoded.is_empty())
 }
 
 fn primitives() -> Result<(), String> {
@@ -1536,11 +1456,10 @@ mod tests {
 
     #[test]
     fn gap_computation_splits_pending_and_untested() {
-        let mut bodies = std::collections::BTreeMap::new();
-        bodies.insert(
+        let bodies = std::collections::BTreeMap::from([(
             "set_one_behavior::exercises_c".to_owned(),
             "scenario.card_in_hand(\"c\", p1, \"c\");".to_owned(),
-        );
+        )]);
         let entries = vec![
             entry("a", Family::Vanilla, Status::Encoded, vec![]),
             entry("b", Family::Damage, Status::Pending, vec![]),
@@ -1557,12 +1476,22 @@ mod tests {
                 vec!["set_one_behavior::missing".to_owned()],
             ),
         ];
-        let unencoded = BTreeSet::from(["b".to_owned()]);
-        let (pending, untested) = compute_gaps(&entries, &unencoded, &bodies);
-        assert_eq!(pending, vec!["b".to_owned()]);
+        let inputs = devtool::SetInputs {
+            set: 1,
+            printed: BTreeSet::from([
+                "a".to_owned(),
+                "b".to_owned(),
+                "c".to_owned(),
+                "d".to_owned(),
+            ]),
+            entries,
+            unencoded: BTreeSet::from(["b".to_owned()]),
+        };
+        let report = devtool::evaluate(&inputs, &bodies);
+        assert_eq!(report.pending, vec!["b".to_owned()]);
         // Empty, dangling, and unexercising references leave a card Encoded;
         // Pending takes precedence rather than double-counting the card.
-        assert_eq!(untested, vec!["a".to_owned(), "d".to_owned()]);
+        assert_eq!(report.encoded, vec!["a".to_owned(), "d".to_owned()]);
     }
 
     #[test]

@@ -8,10 +8,18 @@
 //! in the exit code; `--strict` additionally treats reminder-text drift as
 //! fatal. The comparison validates the committed catalog against official
 //! data; it never writes card files.
+//!
+//! `crosscheck --completed` runs the pinned offline crosscheck for exactly
+//! the shared completed-set registry
+//! (`lorcana_cards::coverage::devtool::completed_sets`) — the one list the
+//! catalog tests and the gate consume. Error-level findings fail;
+//! reminder-text findings remain warnings unless `--strict` makes the
+//! audit explicit.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use lorcana_cards::coverage::devtool;
 use lorcana_cards::registry::CardRegistry;
 use lorcana_core::schema::{CardDefinition, CardKind, Ink, Printing, Rarity};
 
@@ -86,22 +94,46 @@ pub(crate) struct Options<'a> {
     pub(crate) refresh: bool,
 }
 
-/// Parses `crosscheck` arguments and runs the comparison.
+/// Which sets one crosscheck invocation covers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Scope {
+    /// One explicit set.
+    Single(u16),
+    /// Every set in the shared completed-set registry, against its pinned
+    /// snapshot.
+    Completed,
+}
+
+/// One parsed crosscheck invocation.
+pub(crate) struct Invocation {
+    /// The sets the run covers.
+    pub(crate) scope: Scope,
+    /// Treat reminder-text drift as fatal.
+    pub(crate) strict: bool,
+    /// Crosscheck an explicit snapshot JSON instead of the pinned one.
+    pub(crate) snapshot: Option<PathBuf>,
+    /// Fetch a fresh snapshot from the Lorcast API first, storing it under
+    /// the fixtures root with its fetch date and source.
+    pub(crate) refresh: bool,
+    /// The research root holding the pinned `set-N/` snapshots.
+    pub(crate) research_root: PathBuf,
+    /// The fixtures root for refreshed snapshots.
+    pub(crate) fixtures_root: PathBuf,
+}
+
+/// Parses `crosscheck` arguments.
 ///
 /// # Errors
 ///
-/// Returns an error message on unreadable or unparseable inputs, an unknown
-/// argument, a failed live fetch, or input too long to hash.
-pub(crate) fn command(
-    cards_registry: &CardRegistry,
-    cards_default_research: &Path,
-    args: &[String],
-) -> Result<i32, String> {
+/// Returns an error message on an unknown argument, a missing or invalid
+/// `--set`, or `--completed` combined with `--set`.
+pub(crate) fn parse(args: &[String], default_research: &Path) -> Result<Invocation, String> {
     let mut set: Option<u16> = None;
+    let mut completed = false;
     let mut strict = false;
     let mut snapshot: Option<PathBuf> = None;
     let mut refresh = false;
-    let mut research_root = cards_default_research.to_path_buf();
+    let mut research_root = default_research.to_path_buf();
     let mut fixtures_root = default_fixtures_root();
     let mut index = 0;
     while index < args.len() {
@@ -113,6 +145,7 @@ pub(crate) fn command(
                     value.parse().map_err(|_| format!("--set expects a number, got {value:?}"))?,
                 );
             }
+            "--completed" => completed = true,
             "--strict" => strict = true,
             "--refresh" => refresh = true,
             "--snapshot" => {
@@ -134,17 +167,96 @@ pub(crate) fn command(
         }
         index += 1;
     }
-    let set = set.ok_or("crosscheck requires --set N")?;
-    let options = Options {
-        registry: cards_registry,
-        research_root: &research_root,
-        fixtures_root: &fixtures_root,
-        set,
-        strict,
-        snapshot,
-        refresh,
+    if completed && set.is_some() {
+        return Err("--completed and --set are mutually exclusive".to_owned());
+    }
+    let scope = match (completed, set) {
+        (true, None) => Scope::Completed,
+        (false, Some(set)) => Scope::Single(set),
+        (false, None) => return Err("crosscheck requires --set N or --completed".to_owned()),
+        (true, Some(_)) => return Err("--completed and --set are mutually exclusive".to_owned()),
     };
-    run(&options)
+    if scope == Scope::Completed && (snapshot.is_some() || refresh) {
+        return Err(
+            "--completed runs the pinned offline crosscheck; --snapshot and --refresh do not apply"
+                .to_owned(),
+        );
+    }
+    Ok(Invocation { scope, strict, snapshot, refresh, research_root, fixtures_root })
+}
+
+/// Parses `crosscheck` arguments and runs the comparison.
+///
+/// # Errors
+///
+/// Returns an error message on unreadable or unparseable inputs, an unknown
+/// argument, a failed live fetch, or input too long to hash.
+pub(crate) fn command(
+    cards_registry: &CardRegistry,
+    cards_default_research: &Path,
+    args: &[String],
+) -> Result<i32, String> {
+    let invocation = parse(args, cards_default_research)?;
+    match invocation.scope {
+        Scope::Completed => run_completed(cards_registry, &invocation),
+        Scope::Single(set) => {
+            let options = Options {
+                registry: cards_registry,
+                research_root: &invocation.research_root,
+                fixtures_root: &invocation.fixtures_root,
+                set,
+                strict: invocation.strict,
+                snapshot: invocation.snapshot,
+                refresh: invocation.refresh,
+            };
+            run(&options)
+        }
+    }
+}
+
+/// Runs the pinned offline crosscheck for exactly the shared completed-set
+/// registry. Error-level findings fail the run; reminder-text findings
+/// stay visible warnings unless `--strict` makes the audit explicit.
+///
+/// # Errors
+///
+/// Returns an error message when a pinned snapshot cannot be loaded.
+fn run_completed(registry: &CardRegistry, invocation: &Invocation) -> Result<i32, String> {
+    let sets = devtool::completed_sets();
+    let list = sets.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+    println!("completed-set crosscheck over sets: {list}");
+    let mut failed = Vec::new();
+    for &set in sets {
+        let printings = load_snapshot(&invocation.research_root, set)?.printings;
+        let findings = compare(registry, set, &printings);
+        if findings.is_empty() {
+            println!("set {set}: crosscheck clean");
+            continue;
+        }
+        print_findings(&findings);
+        let fatal = findings.iter().any(|finding| finding.class != Class::ReminderText);
+        if !fatal && !invocation.strict {
+            println!(
+                "set {set}: {} reminder-text finding(s) (warnings; --strict makes them fatal)",
+                findings.len()
+            );
+            continue;
+        }
+        println!(
+            "set {set}: {} finding(s){}",
+            findings.len(),
+            if invocation.strict { " (strict)" } else { "" }
+        );
+        failed.push(set);
+    }
+    if failed.is_empty() {
+        println!("completed-set crosscheck passed");
+        Ok(0)
+    } else {
+        let names = failed.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+        println!("completed-set crosscheck failed for set(s): {names}");
+        Ok(1)
+    }
 }
 
 /// Runs the comparison and reports the findings.
@@ -476,8 +588,8 @@ fn zero_stripped(number: &str) -> String {
     }
 }
 
-/// Prints the findings grouped by class and returns the exit code.
-fn report(findings: &[Finding], strict: bool) -> i32 {
+/// Prints the findings grouped by class.
+fn print_findings(findings: &[Finding]) {
     let mut by_class: BTreeMap<Class, Vec<&Finding>> = BTreeMap::new();
     for finding in findings {
         by_class.entry(finding.class).or_default().push(finding);
@@ -488,10 +600,15 @@ fn report(findings: &[Finding], strict: bool) -> i32 {
             println!("  - {}", finding.message);
         }
     }
+}
+
+/// Prints the findings grouped by class and returns the exit code.
+fn report(findings: &[Finding], strict: bool) -> i32 {
     if findings.is_empty() {
         println!("crosscheck clean");
         return 0;
     }
+    print_findings(findings);
     let fatal = findings.iter().any(|finding| finding.class != Class::ReminderText);
     if fatal || (strict && !findings.is_empty()) {
         println!(

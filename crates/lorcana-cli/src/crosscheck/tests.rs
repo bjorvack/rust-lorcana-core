@@ -1,7 +1,7 @@
 //! Crosscheck drift-class and exit-code behavior against synthetic
 //! registry/snapshot pairs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::compare;
 use crate::snapshot::LorcastPrinting;
@@ -260,4 +260,59 @@ fn exit_codes_follow_strictness() {
 fn epic_and_iconic_snapshot_rarities_are_representable() {
     assert_eq!(super::map_rarity("Epic"), Some(Rarity::Epic));
     assert_eq!(super::map_rarity("Iconic"), Some(Rarity::Iconic));
+}
+
+// ---------------------------------------------------------------------------
+// Completed-set mode: one shared registry, pinned offline snapshots
+// ---------------------------------------------------------------------------
+
+use super::{Invocation, Scope};
+
+fn parse_args(args: &[&str]) -> Result<Invocation, String> {
+    super::parse(
+        &args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>(),
+        Path::new("research"),
+    )
+}
+
+#[test]
+fn completed_mode_selects_the_shared_registry_not_in_progress_sets() {
+    let invocation = parse_args(&["--completed"]).expect("parses");
+    assert_eq!(invocation.scope, Scope::Completed);
+
+    // The completed list is the one shared registry, not a local copy:
+    // Sets 1 and 2 are crosschecked, Sets 3 and 4 stay out.
+    let sets = lorcana_cards::coverage::devtool::completed_sets();
+    assert_eq!(sets, &[1, 2]);
+    assert!(!sets.contains(&3) && !sets.contains(&4), "in-progress sets stay out");
+}
+
+#[test]
+fn completed_mode_rejects_single_set_and_snapshot_options() {
+    assert!(parse_args(&["--completed", "--set", "1"]).is_err());
+    assert!(parse_args(&["--completed", "--snapshot", "cards.json"]).is_err());
+    assert!(parse_args(&["--completed", "--refresh"]).is_err());
+}
+
+#[test]
+fn single_set_mode_still_requires_a_set_number() {
+    assert!(parse_args(&[]).is_err());
+    let invocation = parse_args(&["--set", "1"]).expect("parses");
+    assert_eq!(invocation.scope, Scope::Single(1));
+}
+
+#[test]
+fn the_registered_completed_sets_pass_their_pinned_snapshot_crosschecks() {
+    // The real offline proof: the catalog registry against the pinned
+    // research snapshots of exactly the registered sets. Error-level
+    // findings fail; reminder-text findings stay warnings.
+    let (registry, _) = crate::load_catalog(&crate::default_cards_dir()).expect("catalog loads");
+    let research_root = crate::import_set::default_research_dir();
+    for &set in lorcana_cards::coverage::devtool::completed_sets() {
+        let snapshot = super::load_snapshot(&research_root, set).expect("pinned snapshot loads");
+        let findings = compare(&registry, set, &snapshot.printings);
+        let errors: Vec<_> =
+            findings.iter().filter(|finding| finding.class != super::Class::ReminderText).collect();
+        assert!(errors.is_empty(), "set {set} has error-level findings: {errors:?}");
+    }
 }

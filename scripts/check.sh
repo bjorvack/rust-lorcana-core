@@ -8,6 +8,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run --quiet -p lorcana-cli -- fmt --check
 cargo run --quiet -p lorcana-cli -- vocab --check
+
+# Completed sets must pass their pinned offline snapshot crosscheck. The
+# completed-set list lives once (lorcana_cards::coverage::devtool) and
+# drives this command, CI, and the catalog tests alike.
+cargo run --quiet -p lorcana-cli -- crosscheck --completed
+
 cargo test --workspace --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 
