@@ -505,6 +505,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 

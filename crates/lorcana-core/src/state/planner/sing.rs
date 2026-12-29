@@ -155,6 +155,7 @@ pub fn plan_singing(
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         },
         quantity: Quantity::Exactly(1),
         chooser: Chooser::default(),

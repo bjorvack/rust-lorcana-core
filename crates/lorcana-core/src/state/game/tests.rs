@@ -1342,6 +1342,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -2460,6 +2461,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         })));
         state
             .add_payment_modifier(
