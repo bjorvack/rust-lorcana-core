@@ -85,7 +85,7 @@ jobs:
       # must stay warning-clean under wasm32, and the node parity transcript
       # must agree with native so a divergence fails the build.
       - name: Check wasm32 builds
-        run: sh scripts/check-wasm.sh
+        run: bash scripts/check-wasm.sh
 
       - name: Run node parity tests
         run: wasm-pack test --node --release crates/lorcana-wasm

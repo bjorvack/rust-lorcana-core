@@ -22,6 +22,6 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-it
 # probes `rustc` on PATH and ignores RUSTC, so it needs the rustup toolchain
 # first; check-wasm.sh pins the toolchain itself.
 if [[ "${CHECK_WASM:-0}" == "1" ]]; then
-    sh scripts/check-wasm.sh
+    bash scripts/check-wasm.sh
     PATH="$HOME/.cargo/bin:$PATH" wasm-pack test --node --release crates/lorcana-wasm
 fi
