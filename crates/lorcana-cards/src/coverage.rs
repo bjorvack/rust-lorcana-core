@@ -1,9 +1,15 @@
 //! Typed card-coverage records shared by catalog tests and development tooling.
+//!
+//! [`devtool`] is the development-tooling submodule: the shared
+//! behavior-source registry, comment-aware evidence extraction, per-set
+//! matrix diagnostics, and the completed-set registry.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+pub mod devtool;
 
 /// The coverage matrix for one set's gameplay definitions.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -37,7 +43,10 @@ impl CoverageEntry {
     /// An unencoded placeholder always makes the card [`Status::Pending`].
     /// Otherwise at least one referenced test body must mention the quoted
     /// definition ID for [`Status::Verified`]; merely naming a family test is
-    /// not evidence that it exercises the card.
+    /// not evidence that it exercises the card. Bodies passed here are
+    /// expected comment-free: the [`devtool`] evidence pipeline strips
+    /// comments before extraction, so a quoted ID inside a comment is not
+    /// evidence.
     #[must_use]
     pub fn observed_status(
         &self,

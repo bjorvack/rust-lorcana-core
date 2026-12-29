@@ -52,6 +52,13 @@ jobs:
           cargo run --quiet -p lorcana-cli -- import-set --set 3 --check
           cargo run --quiet -p lorcana-cli -- import-set --set 4 --check
 
+      # Completed sets must pass their pinned offline snapshot crosscheck.
+      # The completed-set list lives once (lorcana_cards::coverage::devtool)
+      # and drives this step, scripts/check.sh, and the catalog tests
+      # alike; error-level findings fail, reminder-text findings warn.
+      - name: Crosscheck completed sets against their snapshots
+        run: cargo run --quiet -p lorcana-cli -- crosscheck --completed
+
       - name: Run tests
         run: cargo test --workspace --all-features
 

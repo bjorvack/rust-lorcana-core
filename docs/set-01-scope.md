@@ -159,8 +159,10 @@ base gameplay card, plus the machine-checked coverage matrix at
 `cards/sets/set-1-coverage.ron`) was initially generated from the Lorcast Set
 1 API and LorcanaJSON (official app data) — first by the retired Python
 catalog pipeline, now by `lorcana-cli import-set` over the pinned snapshot
-in `research/sets/set-1/` (see [`set-workflow.md`](set-workflow.md)). It is
-verified by `crates/lorcana-cards/tests/set_one_catalog.rs`. Generated
+in `research/sets/set-1/` (see [`set-workflow.md`](set-workflow.md)). The
+catalog invariants are checked by
+`crates/lorcana-cards/tests/set_one_catalog.rs`, and the coverage matrix by
+the generic gate in [`testing.md`](testing.md). Generated
 statistics, printings, and text are research data until official-text
 review; unsupported or ambiguous abilities still require hand encoding in
 behavior-family batches.
@@ -176,11 +178,12 @@ official reference plus behavior tests. Statuses have evidence-based meanings:
   exercises the card.
 
 A referenced test must exist and its body must mention the quoted definition
-ID; naming a family test that never plays the card is not coverage. The
-ordinary matrix test rejects dangling references and statuses that contradict
-this evidence. `set_one_completeness_reports_outstanding_gaps` reports every
-non-`Verified` card and remains ignored until all 204 entries are `Verified`,
-at which point it becomes the enforced completion gate.
+ID in executable code; naming a family test that never plays the card — or
+mentioning the card only in a comment — is not coverage. The generic matrix
+gate (see [`testing.md`](testing.md)) rejects dangling references and
+statuses that contradict this evidence, and the completed-set regression
+gate keeps all 204 entries at `Verified` now that Set 1 is registered
+complete.
 
 `lorcana-cli` computes worklists from the current matrix, card files, and test
 sources on demand: `show` inspects one definition, `triage` groups entries by

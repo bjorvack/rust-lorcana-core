@@ -64,6 +64,12 @@ drift is a warning unless `--strict`. Run it after every encoding round on
 the imported set (see [ai-arena.md](ai-arena.md) for the legality snapshots
 the same data feeds).
 
+`crosscheck --completed` runs the same pinned offline crosscheck for exactly
+the sets registered complete in
+`lorcana_cards::coverage::devtool::completed_sets()` (currently Sets 1 and
+2); the quality gate and CI replay it, error-level findings fail the build,
+and reminder-text findings stay warnings unless `--strict` is passed.
+
 | Mode | Writes | Reports |
 | --- | --- | --- |
 | default (dry-run) | nothing | New definitions, printings, and matrix entries; the set manifest's state (present, missing, or written); aggregated vocabulary blockers with card names and owning changes; field-level drift against committed data (text drift compares after glyph normalization, so a re-import reports real wording changes only); `missing-ability` and `unknown-ability` findings |
@@ -116,7 +122,7 @@ names. A source ability carried by neither is reported as
 reported as `unknown-ability` for review and does not fail. `--check`
 lists every finding and exits non-zero when any `missing-ability` exists,
 so a lost ability cannot pass silently. CI runs `import-set --check`
-against the pinned snapshot of every completed set, making a lost ability a
+against the pinned snapshot of every imported set, making a lost ability a
 build failure.
 
 ## Phase 3: Encode
@@ -245,6 +251,32 @@ status. Entries move `Pending` → `Encoded` → `Verified` as placeholders
 disappear and referenced behavior tests exercise the card; the
 evidence-based status semantics are documented in
 [`set-01-scope.md`](set-01-scope.md) and the test requirements in
-[`testing.md`](testing.md). A set is complete when all its matrix entries
-are `Verified` and the full quality gate passes; from then on CI replays
+[`testing.md`](testing.md). The same generic gate applies to every
+configured set on every run: matrix membership (exactly one entry per
+printed gameplay definition), resolvable evidence references, and declared
+status equal to evidence-derived status. An in-progress set's gaps are
+reported without failing the gate merely for being unfinished.
+
+Closing a set is an explicit review owned by its `verify-set-N-complete`
+change (Set 3 closes before Set 4):
+
+1. Fresh evidence: `cargo run -q -p lorcana-cli -- gaps --set N` reports no
+   `Pending` or `Encoded` cards.
+2. Matrix integrity: every entry derives `Verified` under fresh evidence and
+   the per-set diagnostics are clean.
+3. `lorcana-cli import-set --set N --check` passes against the pinned
+   snapshot.
+4. The default `lorcana-cli crosscheck --set N` reports no error-level
+   findings; reminder-text differences stay warnings.
+5. Optionally run `--strict` as a reminder-text audit and record its
+   findings as follow-up scope — never silently allowlisted.
+6. Extend `completed_sets()` in `lorcana_cards::coverage::devtool` with the
+   set number.
+7. Regenerate the set-status page (`python3 scripts/gen-set-status.py`).
+8. The full quality gate passes.
+
+From then on the set is protected by the completed-set regression gates:
+the catalog tests replay its coverage gate,
+`cargo run -q -p lorcana-cli -- crosscheck --completed` replays its pinned
+offline crosscheck in the gate and CI, and CI keeps replaying
 `import-set --check` against its pinned snapshot on every build.
