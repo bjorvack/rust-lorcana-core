@@ -2,21 +2,21 @@
 
 ## 1. Shared evidence discovery
 
-- [ ] 1.1 Extract the CLI and Set-1-test source registry, recursive reader, and function-body extractor into `lorcana-cards::coverage`; include all currently eligible modules and scenario bodies, and prove parity with the existing CLI evidence report over Sets 1–4.
-- [ ] 1.2 Add comment-aware evidence matching with unit tests for line/block comments, escaped strings, raw strings, URLs, nested comments, and mixed comment/code mentions; verify with `scripts/docker-run.sh cargo test -p lorcana-cards coverage`.
-- [ ] 1.3 Document the shared evidence proxy and its review limits in `docs/testing.md`, dry-run every real matrix without enabling new failures, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
+- [x] 1.1 Extract the CLI and Set-1-test source registry, recursive reader, and function-body extractor into `lorcana-cards::coverage`; include all currently eligible modules and scenario bodies, and prove parity with the existing CLI evidence report over Sets 1–4.
+- [x] 1.2 Add comment-aware evidence matching with unit tests for line/block comments, escaped strings, raw strings, URLs, nested comments, and mixed comment/code mentions; verify with `scripts/docker-run.sh cargo test -p lorcana-cards coverage`.
+- [x] 1.3 Document the shared evidence proxy and its review limits in `docs/testing.md`, dry-run every real matrix without enabling new failures, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
 
 ## 2. Generic matrix and completion gates
 
-- [ ] 2.1 Add per-set membership, duplicate-entry, dangling-evidence, and declared-vs-observed diagnostics with synthetic regressions for every new spec scenario; verify the real Sets 1–4 report no unexplained mismatch.
-- [ ] 2.2 Add the central completed-set registry with Sets 1–2, replace the Set-1-only completeness assertion and duplicate evidence reader with the generic implementation, and prove a synthetic completed-set regression fails while an in-progress set remains reportable.
-- [ ] 2.3 Reconcile the `card-catalog` location-kind scenario with implemented location support, generalize the status/evidence sections of `docs/testing.md` and `docs/set-workflow.md`, run the narrow catalog tests and strict OpenSpec validation through the container, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
+- [x] 2.1 Add per-set membership, duplicate-entry, dangling-evidence, and declared-vs-observed diagnostics with synthetic regressions for every new spec scenario; verify the real Sets 1–4 report no unexplained mismatch.
+- [x] 2.2 Add the central completed-set registry with Sets 1–2, replace the Set-1-only completeness assertion and duplicate evidence reader with the generic implementation, and prove a synthetic completed-set regression fails while an in-progress set remains reportable.
+- [x] 2.3 Reconcile the `card-catalog` location-kind scenario with implemented location support, generalize the status/evidence sections of `docs/testing.md` and `docs/set-workflow.md`, run the narrow catalog tests and strict OpenSpec validation through the container, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
 
 ## 3. Snapshot closure and status projections
 
-- [ ] 3.1 Add the CLI completed-set crosscheck mode backed by the same registry, wire it into `scripts/check.sh` and CI, and add tests proving Sets 1–2 run while in-progress sets do not; verify the command exits zero locally.
+- [x] 3.1 Add the CLI completed-set crosscheck mode backed by the same registry, wire it into `scripts/check.sh` and CI, and add tests proving Sets 1–2 run while in-progress sets do not; verify the command exits zero locally.
 - [x] 3.2 Run the strict crosscheck audit over Sets 1–4, record the current warning families and Set 4 identity blocker as follow-up scope in `docs/set-expansion-plan.md`, and refresh that plan's stale Set 3/4 pending counts without allowlisting any finding.
-- [ ] 3.3 Regenerate the set-status pages and repair `docs/index.md` (Set 2 complete, valid Set 3 link, Set 4 entry); verify `python3 scripts/gen-set-status.py` produces no unexplained diff, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
+- [x] 3.3 Regenerate the set-status pages and repair `docs/index.md` (Set 2 complete, valid Set 3 link, Set 4 entry); verify `python3 scripts/gen-set-status.py` produces no unexplained diff, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
 
 ## 4. Agent workflow guidance
 

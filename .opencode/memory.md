@@ -107,15 +107,33 @@
 - 2026-12-24: codecov patch floor is 80% of the diff; draft_apply's command/report/apply_set/flip paths needed direct unit tests to clear it.
 - 2026-12-24: Canonical card files end WITHOUT trailing newline; writers must not append one (fmt --check enforces).
 - 2026-12-24: Gotcha: `git clean -f cards/` deletes untracked set-3 files including the hand-written set-3.ron manifest — recreate before re-importing.
+- 2026-12-29: Batch 02 (`actions-movement-and-riding`) closed: divebomb, olympus-would-be-that-way, on-your-feet-now, voyage all Verified with scenario evidence; matrix now 115 Verified / 2 Encoded / 87 Pending; next batch is 03 (`activated-items-and-titans`).
+- 2026-12-29: Scenario-DSL seams that force a Rust test: rejected commands (`expect_command_rejected` seam, e.g. CanQuest bans) and boosted-strength last-known comparisons; still write the scenario for every branch the DSL can express.
+
+## Set-3 batch 02 engine gaps (encode-set3-02, 2026-12-29)
+
+- 2026-12-29: `CostExpr::BanishBound { selection, bind }` — a banish cost that records its paid cards plus last-known characteristics just before payment (CR 6.7.7); play-zone selections only; `PaidWith` reads answer from the snapshot; an unrecorded characteristic fails loudly. Documented in costs-and-payments.md "Named payments".
+- 2026-12-29: Planner cost queries now honor the `keyword` filter (effective keywords in play, printed elsewhere — CR 6.4.2.3); it was silently ignored before BanishBound needed it.
+- 2026-12-29: `Predicate::InChallengeWith { role, other }` — the EVALUATED OBJECT (modifier carrier / static candidate) holds `role` in the in-progress challenge and the opposite participant matches `other` (CR 4.6.4–4.6.8); effect-created modifiers outlive their source, so `InChallenge`'s source read is constantly false for them. Consumer shape: `ApplyModifier` with a continuous `Conditional` amount + `ThisTurn` duration. Documented in expression-semantics.md.
+- 2026-12-29: `semantic.rs` walk_clause's PayThen arm now collects the PayThen cost's declared bindings (regression test `pay_then_dependent_effects_read_their_costs_payment_bindings`) — bound costs inside PayThen were flagged UnresolvedBinding before divebomb.
+
+## Wasm gate infrastructure (2026-12-29)
+
+- 2026-12-29: `CHECK_WASM=1 ./scripts/check.sh` was never runnable on this host: check.sh invoked check-wasm.sh via `sh` (dash lacks `set -o pipefail`) and the script pinned a macOS-only `$HOME/.cargo/bin` toolchain — both fixed (bash invocation; `~/.cargo/bin` preferred when present, PATH fallback in the container).
+- 2026-12-29: OPEN: lorcana-nn's wasm32 build needs clang (cc-rs) and the dev image doesn't install it, so `bash scripts/check-wasm.sh` still fails at lorcana-nn locally; CI gets clang from the runner image. Adding clang to the Dockerfile would make the local CHECK_WASM=1 gate pass end-to-end.
+- 2026-12-29: The required close gate is the DEFAULT check.sh (green end-to-end); the wasm parity test (`cargo test -p lorcana-wasm --test parity the_trained_agent_matches_the_native_runner`) passes standalone.
 
 ## RL training policy (2026-12-29)
 
 - 2026-12-29: Train only on fully verified sets — current card data and behavior evidence must derive every card as Verified (sets 1-2 qualify; sets 3-4 stay out until complete).
 - 2026-12-29: Rationale (user decision): a partially encoded set biases the policy toward early-encoded vanillas; wholesale set exclusion beats skewed subsets.
 - 2026-12-29: Enforcement pending: `catalog.rs` seats encoded definitions from all declared sets; queued change `train-on-fully-verified-sets` adds shared evidence-derived filtering + seated-set printout. Until it lands, operators run `gaps` and check the seated-set list before training.
-- 2026-12-29: Artifact current: retuned-policy best promoted (iter 150, 62.5% vs heuristic / 100% vs random), bound to vocab sha `136653df`; full gate green with no exceptions for the first time since the artifact went stale.
+- 2026-12-29: Artifact current (supersedes the iter-150 retuned-policy promotion): `retrain-move-to-location` best promoted (iter 275, 55% vs heuristic / 100% vs random, 40 games), bound to vocab sha `35feb467`; the prior artifact was VocabHash-stale and refused to load.
+- 2026-12-29: Default checkpoint eval OOMs this 7.5 GiB host (anchor corpus + 50-game eval spike past ~4 GiB): train with `--no-anchors --eval-games 20 --workers 1` under a 4 GiB cgroup; the anchor gate then reports None.
+- 2026-12-29: Trainer entropy floor (0.250) halts runs cleanly (exit 2); the promoted best is the pre-halt checkpoint — resuming without raising the entropy knob re-halts immediately.
+- 2026-12-29: Trainable vocabulary = the card-registry walk (definitions, effect/trigger ops, keywords, classifications, play options); CostExpr shapes and condition/predicate variants are never collected — cost-only or condition-only card encodings cannot drift the fixture, but a first card USE of an EffectExpr op does (then: `vocab --write`, retrain, re-promote).
 - 2026-12-29: PPO profile retuned for the 816-def action space (`PpoConfig::smoke`): entropy_bonus 0.003, target_kl 0.03, epochs 3, episodes 16, lr 2.5e-4, entropy_ceiling warning 1.0; validation run peaked 71%, no H0.
-- 2026-12-29: Host discipline: bounded `--max-minutes` cycles with an RSS watcher (7.5 GiB host; eval working set bounded by the harness fix, peak ~2.7 GB); never launch unbounded training here.
+- 2026-12-29: Host discipline: bounded `--max-minutes` cycles with an RSS watcher (7.5 GiB host); never launch unbounded training here; see the 2026-12-29 eval-OOM profile above for the memory-safe flag set.
 
 ## Set-2 encoding batch 11 (2026-12-17)
 - 2026-12-17: Empty-named `ActivatedAbility` is a grant payload (design D9): direct activation rejects with `AbilityUnknown` unless a static `GrantAbility` covers the object; an unnamed printed self-activated ability cannot be encoded (sword-in-the-stone, Unsure).
@@ -128,7 +146,9 @@
 - 2026-12-17: Coverage-matrix `tests:` need module prefixes ("set_two_behavior::<fn>") or the gaps tool counts the card Encoded; repaired 130 pre-existing bare set-2 references.
 - 2026-12-17: "Shuffle into their player's deck; that player draws" composes as Search(Discard, Any)+Shuffle(BoundCardOwners)+Draw(OwnerOf) (yzma); PlayerRef::OwnerOf resolves in effect scopes only.
 
-## Encoding round 6 engine gaps (2026-12-17-encoding-round-6-engine-gaps)- 2026-12-17: Empty-named activated ability is a grant payload only when a static `GrantAbility` on the SAME definition references its id (derived, no `payload_only` field — CLI's full struct literal is frozen); otherwise it is a directly activatable unnamed printed ability (sword-in-the-stone).
+## Encoding round 6 engine gaps (2026-12-17-encoding-round-6-engine-gaps)
+
+- 2026-12-17: Empty-named activated ability is a grant payload only when a static `GrantAbility` on the SAME definition references its id (derived, no `payload_only` field — CLI's full struct literal is frozen); otherwise it is a directly activatable unnamed printed ability (sword-in-the-stone).
 - 2026-12-17: `CostExpr::DiscardBound { selection, bind }` (new leaf; plain `Discard` frozen by the CLI) records paid cards in `PaymentPlan.payment_bindings`; the activation seam seeds them as `Binding::Cards` into `EffectContext.bindings` — the round-3 carried-bindings path does the rest.
 - 2026-12-17: `PaidWith` resolves like a card binding; `Stat { of: PaidWith }` reads the single paid card's PRINTED definition characteristic (card is usually in the discard); `Stat { of: Binding }` and `DamageOn { of: PaidWith }` stay loud-unsupported. Validation pre-resolves an activated ability's cost bindings into its effect scope.
 - 2026-12-17: `StaticModifier::PreventPlay { players, kind }` scopes PLAYERS (You/Opponent/Any from the source's controller) + KindFilter; checked at declaration on both play paths (hand → new `RejectionKind::PlayPrevented`, effect → `PlayRestrictionViolation`); no target, so no character-only rule.
