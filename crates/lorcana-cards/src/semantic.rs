@@ -1050,6 +1050,9 @@ fn read_condition_inner(
                 }
                 read_query(path, other, scope, diagnostics);
             }
+            lorcana_core::expression::values::Predicate::InChallengeWith { other, .. } => {
+                read_query(path, other, scope, diagnostics);
+            }
             lorcana_core::expression::values::Predicate::CardNameEquals { of, name } => {
                 read_reference(path, of, scope, diagnostics);
                 check_resolved(path, name, scope, diagnostics);
@@ -3646,6 +3649,36 @@ mod tests {
             duration: Duration::ThisTurn,
             condition: Some(unknown_binding_condition("missing")),
         }];
+        let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
+    }
+
+    #[test]
+    fn a_challenge_defender_query_with_an_unknown_binding_is_rejected() {
+        // The predicate's participant query is validated like any other:
+        // an unresolvable reference inside `other` must fail at authoring
+        // time, not silently match nothing at evaluation.
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some("DEFENDER GATE".to_owned()),
+            text: None,
+            trigger: TriggerExpr::ThisCardPlayed,
+            triggers: vec![],
+            origin: None,
+            condition: Some(ConditionExpr::Predicate(Predicate::InChallengeWith {
+                role: lorcana_core::expression::values::ChallengeRole::Challenger,
+                other: Box::new(CardQuery {
+                    filter_group: Some(BindingId::new("missing").expect("valid")),
+                    ..CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Location)
+                }),
+            })),
+            condition_timing: ConditionTiming::AtTrigger,
+            guard: None,
+            resolution_condition: None,
+            effect: EffectExpr::Sequence(vec![]),
+            usage_policy: UsagePolicy::Unlimited,
+        }))];
         let diagnostics = validate_references(Path::new("cards/x.ron"), &definition);
         assert_eq!(codes(&diagnostics), vec![DiagnosticCode::UnresolvedBinding]);
     }

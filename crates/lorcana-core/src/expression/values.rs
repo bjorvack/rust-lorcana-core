@@ -736,6 +736,23 @@ pub enum Predicate {
     /// scope; without an in-progress challenge or a source it does not
     /// hold.
     InChallenge(ChallengeRole),
+    /// The evaluated object participates in the challenge currently in
+    /// progress in `role`, and the opposite participant matches `other` —
+    /// "while challenging a location" is the challenger role over a
+    /// location query, and locations are ordinary challenge defenders (CR
+    /// 4.6.8). The subject is the evaluation target — the object a modifier
+    /// is applied to or a static's characteristic calculation is computing
+    /// — not the expression's source: an effect-created modifier outlives
+    /// its source effect, so a challenge condition on its carrier must read
+    /// the carrier itself (CR 6.1.13). Without an in-progress challenge it
+    /// does not hold; without an evaluated object it fails loudly rather
+    /// than silently matching nothing.
+    InChallengeWith {
+        /// The role the evaluated object must hold in the challenge.
+        role: ChallengeRole,
+        /// The query the opposite role's object must match.
+        other: Box<CardQuery>,
+    },
     /// The source object's own character-to-location relation, encoding
     /// "while at a location" / "at this location" on a character source
     /// (CR 4.7, CR 5.6.6).
