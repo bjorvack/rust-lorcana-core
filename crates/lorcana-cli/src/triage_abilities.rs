@@ -211,16 +211,20 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
 /// Query` over an `at_location: Source` filter, `Predicate::Query` the same
 /// way, and a `TriggeredCard` condition — so they classify as grammar
 /// work, not primitives, and the location-condition change was discarded.
-/// Every word of the group must appear; the first group with all words
-/// present wins.
-const PRIMITIVE_NEEDLES: &[(&str, &str)] = &[
-    ("copies in your deck", "add-deck-construction-copy-limits"),
-    ("count as having", "add-hand-inkability-modifier"),
-    ("move to a location", "add-location-move-primitives"),
-    ("move to the same location", "add-location-move-primitives"),
-    ("may move here", "add-location-move-primitives"),
-    ("here less to play", "add-conditional-payment-reductions"),
-];
+/// Primitive-need wordings: the first group with all words present wins.
+///
+/// Lifecycle: an entry is added when a primitive need is queued as an
+/// OpenSpec change (the classifier routes the wording to its owner), and
+/// removed once the change lands and archives — `Primitive` means "no
+/// template can synthesize this and no landed primitive exists", so a
+/// landed primitive makes the wording grammar work in its template
+/// family instead (the `add-turn-boundary-triggers` 2.2 precedent). The
+/// table is empty as of 2026-12-29: every queued primitive
+/// (`add-deck-construction-copy-limits`, `add-hand-inkability-modifier`,
+/// `add-location-move-primitives`,
+/// `add-conditional-payment-reductions`) has landed and archived, so
+/// their wordings route to their families' template work.
+const PRIMITIVE_NEEDLES: &[(&str, &str)] = &[];
 
 /// Whether every space-separated word of `needle` occurs in `text`.
 fn contains_all(text: &str, needle: &str) -> bool {
