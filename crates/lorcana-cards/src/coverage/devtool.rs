@@ -38,6 +38,7 @@ const BEHAVIOR_SOURCES: &[(&str, &str)] = &[
     ("behavior_interactions", "crates/lorcana-cards/tests/behavior_interactions.rs"),
     ("behavior_scenarios", "crates/lorcana-cards/tests/behavior_scenarios.rs"),
     ("behavior_single_effects", "crates/lorcana-cards/tests/behavior_single_effects.rs"),
+    ("scenario_families", "crates/lorcana-cards/tests/scenario_families.rs"),
     ("set_four_behavior", "crates/lorcana-cards/tests/set_four_behavior.rs"),
     ("set_one_abilities", "crates/lorcana-cards/tests/set_one_abilities.rs"),
     ("set_one_behavior", "crates/lorcana-cards/tests/set_one_behavior.rs"),
@@ -319,18 +320,27 @@ pub fn evidence_from_sources(sources: &BTreeMap<String, String>) -> BTreeMap<Str
 
 /// Every evidence body: the comment-stripped function bodies of the
 /// registered behavior sources plus the declarative scenario bodies
-/// synthesized from `cards/sets/*-behavior.ron`. Scenario bodies are
-/// constructed data with no comments, so the quoted card under test is
-/// always executable evidence.
+/// synthesized from `cards/sets/*-behavior.ron`, plus the family instance
+/// bodies synthesized from the family registry
+/// ([`crate::scenario_family::family_test_bodies`]). Scenario and family
+/// bodies are constructed data with no comments, so the quoted card under
+/// test is always executable evidence.
+///
+/// A family instance body takes the member's `scenario::<card-id>` key and
+/// supersedes a bespoke scenario body for the same member during the
+/// transition: the family instance is the member's live evidence reference,
+/// while the bespoke scenario keeps executing under its own runner until a
+/// later change retires it.
 ///
 /// # Errors
 ///
-/// Returns a message when a registered source or the scenario files cannot
-/// be read or parsed.
+/// Returns a message when a registered source, the scenario files, or the
+/// family registry cannot be read or parsed.
 pub fn load_evidence(workspace: &Path) -> Result<BTreeMap<String, String>, String> {
     let sources = read_behavior_sources(workspace)?;
     let mut bodies = evidence_from_sources(&sources);
     bodies.extend(crate::scenario::scenario_test_bodies(&workspace.join("cards"))?);
+    bodies.extend(crate::scenario_family::family_test_bodies()?);
     Ok(bodies)
 }
 
@@ -726,6 +736,7 @@ mod tests {
             "behavior_interactions",
             "behavior_scenarios",
             "behavior_single_effects",
+            "scenario_families",
             "turn_actions",
         ] {
             assert!(

@@ -12,9 +12,8 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use lorcana_cards::scenario::{Act, Choice, Expect, Scenario, ScenarioFile, Setup};
-use lorcana_core::state::PlayerId;
-use support::{BehaviorScenario, ChoiceScript, ObjectArrangement};
+use lorcana_cards::scenario::{Scenario, ScenarioFile};
+use support::{apply_setup, check_expect, choice_script, run_act, BehaviorScenario, ChoiceScript};
 
 /// The committed scenario catalog: one file per set.
 fn scenario_dir() -> std::path::PathBuf {
@@ -55,116 +54,6 @@ fn load_scenarios() -> Vec<(u8, Scenario)> {
         }
     }
     loaded
-}
-
-fn pid(id: u8) -> PlayerId {
-    PlayerId::new(u64::from(id))
-}
-
-fn choice_script(choice: &Choice) -> ChoiceScript {
-    match choice {
-        Choice::Accept => ChoiceScript::accept(),
-        Choice::Decline => ChoiceScript::decline(),
-        Choice::Cards(labels) => {
-            ChoiceScript::cards(&labels.iter().map(String::as_str).collect::<Vec<_>>())
-        }
-        Choice::Players(players) => {
-            ChoiceScript::Players(players.iter().map(|player| pid(*player)).collect())
-        }
-        Choice::Ordering(labels) => {
-            ChoiceScript::ordering(&labels.iter().map(String::as_str).collect::<Vec<_>>())
-        }
-        Choice::BagFromSource(label) => ChoiceScript::bag_from_source(label),
-    }
-}
-
-fn apply_setup(scenario: &mut BehaviorScenario, setup: &Setup) {
-    match setup {
-        Setup::InHand { label, player, card } => {
-            scenario.card_in_hand(label, pid(*player), card);
-        }
-        Setup::InPlay { label, player, card } => {
-            scenario.card_in_play(label, pid(*player), card);
-        }
-        Setup::InDiscard { label, player, card } => {
-            scenario.card_in_discard(label, pid(*player), card);
-        }
-        Setup::InDeck { label, player, card } => {
-            scenario.card_in_deck(label, pid(*player), card);
-        }
-        Setup::Inkwell { player, card, count } => {
-            scenario.cards_in_inkwell(pid(*player), card, usize::try_from(*count).expect("count"));
-        }
-        Setup::Arrangement { label, ready, drying, damage } => {
-            let mut arrangement = ObjectArrangement::new().damage(*damage);
-            if let Some(ready) = ready {
-                arrangement = if *ready { arrangement.ready() } else { arrangement.exerted() };
-            }
-            if let Some(drying) = drying {
-                arrangement = if *drying { arrangement.drying() } else { arrangement.dry() };
-            }
-            scenario.arrange_object(label, arrangement);
-        }
-        Setup::ActivePlayer(id) => {
-            scenario.active_player(pid(*id));
-        }
-        Setup::Lore { player, amount } => {
-            scenario.lore(pid(*player), *amount);
-        }
-    }
-}
-
-fn run_act(scenario: &mut BehaviorScenario, act: &Act) {
-    match act {
-        Act::Play(label) => {
-            scenario.play_card(label);
-        }
-        Act::Quest(label) => {
-            scenario.quest(label);
-        }
-        Act::Challenge { challenger, defender } => {
-            scenario.challenge(challenger, defender);
-        }
-        Act::Activate { label, ability } => {
-            scenario.activate_ability(label, ability);
-        }
-        Act::EndTurn(id) => {
-            scenario.end_turn(pid(*id));
-        }
-    }
-}
-
-fn check_expect(scenario: &BehaviorScenario, expect: &Expect) {
-    match expect {
-        Expect::InZone { label, zone, owner } => {
-            scenario.expect_in_zone(label, *zone, pid(*owner));
-        }
-        Expect::InPlay { label, controller } => {
-            scenario.expect_in_play(label, pid(*controller));
-        }
-        Expect::ObjectState { label, ready, drying, damage } => {
-            scenario.expect_object_state(label, *ready, *drying, *damage);
-        }
-        Expect::Lore { player, amount } => {
-            scenario.expect_lore(pid(*player), *amount);
-        }
-        Expect::Keyword { label, kind, present } => {
-            scenario.expect_keyword(label, *kind, *present);
-        }
-        Expect::Characteristic { label, which, value } => {
-            scenario.expect_characteristic(label, *which, *value);
-        }
-        Expect::Event(event) => {
-            let expectation = support::EventExpectation::new()
-                .kind(event.kind)
-                .affected(&event.affected.iter().map(String::as_str).collect::<Vec<_>>());
-            let expectation = match &event.source {
-                Some(label) => expectation.source(label),
-                None => expectation,
-            };
-            scenario.expect_behavior_event(expectation);
-        }
-    }
 }
 
 /// Every committed scenario runs against the real engine and its
