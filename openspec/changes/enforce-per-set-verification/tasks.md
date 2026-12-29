@@ -15,7 +15,7 @@
 ## 3. Snapshot closure and status projections
 
 - [ ] 3.1 Add the CLI completed-set crosscheck mode backed by the same registry, wire it into `scripts/check.sh` and CI, and add tests proving Sets 1–2 run while in-progress sets do not; verify the command exits zero locally.
-- [ ] 3.2 Run the strict crosscheck audit over Sets 1–4, record the current warning families and Set 4 identity blocker as follow-up scope in `docs/set-expansion-plan.md`, and refresh that plan's stale Set 3/4 pending counts without allowlisting any finding.
+- [x] 3.2 Run the strict crosscheck audit over Sets 1–4, record the current warning families and Set 4 identity blocker as follow-up scope in `docs/set-expansion-plan.md`, and refresh that plan's stale Set 3/4 pending counts without allowlisting any finding.
 - [ ] 3.3 Regenerate the set-status pages and repair `docs/index.md` (Set 2 complete, valid Set 3 link, Set 4 entry); verify `python3 scripts/gen-set-status.py` produces no unexplained diff, then run `scripts/docker-run.sh ./scripts/check.sh` before closing this group.
 
 ## 4. Agent workflow guidance
@@ -26,8 +26,8 @@
 
 ## 5. Integration verification
 
-- [ ] 5.1 Run fresh `gaps` and matrix-integrity reports for Sets 1–4: Sets 1–2 must have no gaps, Set 3 must retain its real outstanding work, and Set 4 must remain queued; confirm no coverage statuses were changed merely to satisfy the new checker.
-- [ ] 5.2 Run `scripts/docker-run.sh ./scripts/check.sh` with all tests, strict OpenSpec validation, formatting, Clippy, card/vocabulary checks, and rustdoc green; attach the completed-set crosscheck output and confirm there is no known-red exception.
+- [x] 5.1 Run fresh `gaps` and matrix-integrity reports for Sets 1–4: Sets 1–2 must have no gaps, Set 3 must retain its real outstanding work, and Set 4 must remain queued; confirm no coverage statuses were changed merely to satisfy the new checker.
+- [x] 5.2 Run `scripts/docker-run.sh ./scripts/check.sh` with all tests, strict OpenSpec validation, formatting, Clippy, card/vocabulary checks, and rustdoc green; attach the completed-set crosscheck output and confirm there is no known-red exception.
 
 ## Workflow follow-up
 

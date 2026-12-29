@@ -2,7 +2,7 @@
 
 ## New-set import (lorcana-cli)
 - 2026-12-15: Sets bootstrap from pinned snapshots in `research/sets/set-N/` (cards.json=Lorcast, abilities.json=LorcanaJSON, SOURCE.ron with per-file SHA-256); `import-set` verifies hashes before anything else.
-- 2026-12-15: Import is append-only and typed-only: new-ID card files with `Unencoded` placeholders, Pending matrix entries, field-level drift reported never applied; `--check` fails CI on `missing-ability` (one CI line per completed set).
+- 2026-12-15: Import is append-only and typed-only: new-ID card files with `Unencoded` placeholders, Pending matrix entries, field-level drift reported never applied; `--check` fails CI on `missing-ability` (one CI line per imported set).
 - 2026-12-15: `befuddle` text is the one committed edit that differs from the pinned snapshot ("chosen character" wording) — its drift finding is expected, not a defect.
 - 2026-12-15: `lorcana-cli draft <id>` was output-only by spec (the Anna defect motivated this); superseded 2026-12-24 by `draft --apply` — see Template-assisted encoding below.
 - 2026-12-15: SHA-256 is hand-rolled in lorcana-cli (NIST-vector pinned) to keep deps at serde/ron/serde_json; `many_single_char_names` expect sits on `sha256_hex` (spec's a..h working variables).
@@ -17,9 +17,9 @@
 - 2026-12-15: A new set adds `cards/sets/set-N.ron` + `set-N-coverage.ron` plus its own representatives module; its new definitions join the shared `behavior_*` modules.
 
 ## Coverage evidence mechanics
-- 2026-12-15: A card is Verified only when a referenced test's body contains its quoted definition ID; statuses are re-derived on every test run.
-- 2026-12-15: Every new test module must be registered in both evidence lists — `crates/lorcana-cli/src/main.rs` and `set_one_catalog.rs` `test_sources()`.
-- 2026-12-15: Set 1 completion gate runs un-ignored: any card regressing to Pending/Encoded fails the normal quality gate.
+- 2026-12-29: A card is Verified only when referenced executable evidence contains its quoted definition ID; `gaps` re-derives status, and since 2026-12-29 (`enforce-per-set-verification`) the ordinary gate validates every configured set's matrix and gates the registered completed sets.
+- 2026-12-15: Every new test module must be registered in the single evidence registry — `BEHAVIOR_SOURCES` in `crates/lorcana-cards/src/coverage/devtool.rs`; the CLI `gaps` reader, catalog tests, and `crosscheck --completed` all share it.
+- 2026-12-15: Set 1's completion gate runs un-ignored; since 2026-12-29 the same protection is generic — every set registered in `devtool::completed_sets()` (Sets 1–2) fails the normal quality gate if any card regresses to Pending/Encoded.
 
 ## Set 2 (Rise of the Floodborn)
 - 2026-12-16: Resist (CR 8.8) reduces only damage dealt — challenge or effect DealDamage; put/moved damage bypasses (8.8.3); floored at 0; valued, so instances stack.
@@ -100,7 +100,6 @@
 
 - 2026-12-24: Set 3 imported (manifest `cards/sets/set-3.ron`, code `iti`, hand-written): 204 definitions, 36 cards template-applied; worklist = `lorcana-cli draft --set 3`.
 - 2026-12-24: Harness loaders (decksearch main+tests, lorcana-nn train/eval/tests/example, lorcana-encoding test) now scope card files to their declared sets' printings — importing a later set never leaks into them; extending a set list is deliberate.
-- 2026-12-24: Verification round: 74 cards Verified via `set_three_behavior.rs` (registered in both evidence lists); 1 Encoded (has-set-my-heaaaaaaart — no seated item to exercise its select); 129 Pending.
 - 2026-12-24: Verification caught two lossy encodings — minnie-mouse-musical-artist's "with Bodyguard" qualifier (PlayedCardFilter has no keyword field) and 99-puppies' floating trigger (no CreateTrigger template) — both reverted to placeholders; templates now refuse trigger-led effect clauses and unconsumed play-trigger qualifiers.
 - 2026-12-24: Behavior-test gotchas: bag triggers always need a `bag_from_source`/`FirstBag` script even when choiceless; only exerted characters are challengeable; the Bodyguard limiter needs an exerted guard; UpTo removal takes the full amount with no amount choice.
 - 2026-12-24: CI green on e2ee7e8 — all 5 checks pass (check, wasm, coverage, codecov patch + project).
@@ -111,9 +110,9 @@
 
 ## RL training policy (2026-12-29)
 
-- 2026-12-29: Train only on fully verified sets — a set's cards seat in training only once its coverage matrix is fully Verified (sets 1-2 today; sets 3-4 stay out until 204/204 each).
+- 2026-12-29: Train only on fully verified sets — current card data and behavior evidence must derive every card as Verified (sets 1-2 qualify; sets 3-4 stay out until complete).
 - 2026-12-29: Rationale (user decision): a partially encoded set biases the policy toward early-encoded vanillas; wholesale set exclusion beats skewed subsets.
-- 2026-12-29: Enforcement pending: `catalog.rs` seats encoded definitions from all declared sets; queued change `train-on-fully-verified-sets` adds the per-set Verified filter + seated-set printout. Until it lands, operators check the seated-set list before training.
+- 2026-12-29: Enforcement pending: `catalog.rs` seats encoded definitions from all declared sets; queued change `train-on-fully-verified-sets` adds shared evidence-derived filtering + seated-set printout. Until it lands, operators run `gaps` and check the seated-set list before training.
 - 2026-12-29: Artifact current: retuned-policy best promoted (iter 150, 62.5% vs heuristic / 100% vs random), bound to vocab sha `136653df`; full gate green with no exceptions for the first time since the artifact went stale.
 - 2026-12-29: PPO profile retuned for the 816-def action space (`PpoConfig::smoke`): entropy_bonus 0.003, target_kl 0.03, epochs 3, episodes 16, lr 2.5e-4, entropy_ceiling warning 1.0; validation run peaked 71%, no H0.
 - 2026-12-29: Host discipline: bounded `--max-minutes` cycles with an RSS watcher (7.5 GiB host; eval working set bounded by the harness fix, peak ~2.7 GB); never launch unbounded training here.
