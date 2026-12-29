@@ -297,6 +297,12 @@ impl GameState {
             Binding::Cards(cards) => {
                 cards.iter().map(|&card| self.project_card(card, projection, scope.depth)).collect()
             }
+            // A paid binding's cards project like any bound group: printed
+            // data reads from the definition, live characteristics fail
+            // loudly for a card no longer in play.
+            Binding::PaidCards { cards, .. } => {
+                cards.iter().map(|&card| self.project_card(card, projection, scope.depth)).collect()
+            }
             Binding::PerPlayer(parts) => {
                 let mut contributions = Vec::new();
                 for part in parts.values() {
@@ -601,6 +607,12 @@ impl GameState {
                 };
                 match context.binding(name) {
                     Some(Binding::Cards(cards)) => {
+                        Ok(i64::try_from(cards.len())
+                            .map_err(|_| GameStateError::IntegerOverflow)?)
+                    }
+                    // A paid binding counts its card set like any bound
+                    // group: "banish that many" over a bound payment reads.
+                    Some(Binding::PaidCards { cards, .. }) => {
                         Ok(i64::try_from(cards.len())
                             .map_err(|_| GameStateError::IntegerOverflow)?)
                     }
@@ -1095,13 +1107,17 @@ impl GameState {
         Ok(definition.name.any_names().any(|candidate| candidate == bound))
     }
 
-    /// The printed characteristic of the single card a named payment bound.
+    /// The printed or last-known characteristic of the single card a named
+    /// payment bound.
     ///
     /// "Gain lore equal to the discarded character's {L}" reads the paid
     /// card's definition: the card has left play, so a live characteristic
     /// read is unanswerable and the printed stat is the honest one. A
-    /// binding that holds not exactly one card, or a definition without the
-    /// requested stat, fails loudly instead of guessing.
+    /// payment that recorded what its cards were just before they left play
+    /// (a bound banish, CR 6.7.7) answers from that record instead, so a
+    /// strength that was modified in play compares as modified. A binding
+    /// that holds not exactly one card, or a paid card without the requested
+    /// characteristic, fails loudly instead of guessing.
     fn paid_card_characteristic(
         &self,
         name: &BindingId,
@@ -1109,10 +1125,14 @@ impl GameState {
         scope: &EvalScope<'_>,
     ) -> Result<i64, GameStateError> {
         let context = scope.resolution_ctx()?;
-        let Some(Binding::Cards(cards)) = context.binding(name) else {
-            return Err(GameStateError::UnsupportedValue(
-                "a payment reference must resolve to the cards a named payment bound",
-            ));
+        let (cards, last_known) = match context.binding(name) {
+            Some(Binding::Cards(cards)) => (cards, None),
+            Some(Binding::PaidCards { cards, last_known }) => (cards, Some(last_known)),
+            _ => {
+                return Err(GameStateError::UnsupportedValue(
+                    "a payment reference must resolve to the cards a named payment bound",
+                ));
+            }
         };
         if cards.len() != 1 {
             return Err(GameStateError::UnsupportedValue(
@@ -1124,6 +1144,13 @@ impl GameState {
                 "a characteristic read requires the payment binding to hold exactly one card",
             ));
         };
+        if let Some(record) = last_known {
+            return record.get(&(card, characteristic)).copied().ok_or(
+                GameStateError::UnsupportedValue(
+                    "the paid card's last-known detail records no such characteristic",
+                ),
+            );
+        }
         let instance = self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
         let definition = self
             .definitions

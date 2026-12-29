@@ -245,6 +245,7 @@ fn record_from_plan(
         removed_ink_drop_counters,
         exerted_objects,
         selected_cards,
+        payment_bindings: plan.payment_bindings.clone(),
         lore_lost,
         turn: candidate.turn.number,
     }

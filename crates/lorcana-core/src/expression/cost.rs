@@ -99,6 +99,21 @@ pub enum CostExpr {
     },
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
+    /// Banish the selected cards, recording them as a named payment binding
+    /// the paying ability's effect reads with
+    /// [`crate::expression::values::ReferenceExpr::PaidWith`] — "Banish one
+    /// of your characters with Reckless to banish chosen character with
+    /// less {S} than that character." The payment binds at plan time, before
+    /// the effect resolves, and records each paid card's last-known
+    /// characteristics: what they were just before the card left play
+    /// (CR 6.7.7), so a dependent comparison never answers from a live read
+    /// of a card no longer in play.
+    BanishBound {
+        /// Which cards.
+        selection: Box<CardSelection>,
+        /// The payment binding the banished cards are recorded under.
+        bind: BindingId,
+    },
     /// Banish the object whose ability or effect is being paid for.
     BanishSource,
     /// Move the selected cards to a destination zone.
@@ -257,6 +272,10 @@ impl CostExpr {
                 }
                 Ok(())
             }
+            // A bound banish records last-known characteristics, which only
+            // exist for cards that were in play (CR 6.7.7); the plain
+            // `Banish` leaf keeps no binding and stays zone-agnostic.
+            CostExpr::BanishBound { selection, .. } => check_banish_bound_selection(selection),
             CostExpr::RemoveCounters(counters) => {
                 if !matches!(counters.quantity, Quantity::Exactly(_)) {
                     return Err(CostShapeError::NonExactCounterQuantity);
@@ -279,6 +298,7 @@ fn is_identity_claiming(leaf: &CostExpr) -> bool {
             | CostExpr::Discard(_)
             | CostExpr::DiscardBound { .. }
             | CostExpr::Banish(_)
+            | CostExpr::BanishBound { .. }
             | CostExpr::BanishSource
             | CostExpr::MoveCards { .. }
             | CostExpr::RemoveCounters(_)
@@ -320,6 +340,15 @@ fn check_non_negative(value: &ValueExpr) -> Result<(), CostShapeError> {
 
 fn check_exert_selection(selection: &CardSelection) -> Result<(), CostShapeError> {
     // Exerting as a payment acts on cards in play (CR 1.7.5).
+    if selection.query.zone != Zone::Play {
+        return Err(CostShapeError::InvalidSelectionZone);
+    }
+    Ok(())
+}
+
+fn check_banish_bound_selection(selection: &CardSelection) -> Result<(), CostShapeError> {
+    // The payment records what the cards were just before they left play
+    // (CR 6.7.7); only cards banished from play have such a record.
     if selection.query.zone != Zone::Play {
         return Err(CostShapeError::InvalidSelectionZone);
     }
@@ -496,6 +525,43 @@ mod tests {
             Err(CostShapeError::InvalidSelectionZone)
         );
         assert_eq!(CostExpr::Discard(Box::new(selection(Zone::Hand))).validate_shape(), Ok(()));
+    }
+
+    #[test]
+    fn banish_bound_selections_validate_their_source_zone() {
+        // The binding records last-known characteristics, which only cards
+        // banished from play have (CR 6.7.7).
+        assert_eq!(
+            CostExpr::BanishBound {
+                selection: Box::new(selection(Zone::Play)),
+                bind: BindingId::new("paid_reckless").expect("valid"),
+            }
+            .validate_shape(),
+            Ok(())
+        );
+        assert_eq!(
+            CostExpr::BanishBound {
+                selection: Box::new(selection(Zone::Hand)),
+                bind: BindingId::new("paid_reckless").expect("valid"),
+            }
+            .validate_shape(),
+            Err(CostShapeError::InvalidSelectionZone)
+        );
+    }
+
+    #[test]
+    fn repeated_banish_bound_of_the_same_selection_is_a_duplicate() {
+        let cost = CostExpr::All(vec![
+            CostExpr::BanishBound {
+                selection: Box::new(selection(Zone::Play)),
+                bind: BindingId::new("paid_reckless").expect("valid"),
+            },
+            CostExpr::BanishBound {
+                selection: Box::new(selection(Zone::Play)),
+                bind: BindingId::new("paid_reckless").expect("valid"),
+            },
+        ]);
+        assert_eq!(cost.validate_shape(), Err(CostShapeError::DuplicateObligation));
     }
 
     #[test]

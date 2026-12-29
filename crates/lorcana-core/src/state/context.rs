@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::expression::values::{BindingId, EffectStepId, OutcomeMetric};
+use crate::expression::values::{BindingId, Characteristic, EffectStepId, OutcomeMetric};
 
 use super::id::{AbilityInstanceId, CardInstanceId, EffectInstanceId, PlayerId};
 
@@ -33,6 +33,16 @@ pub enum Binding {
     /// Bound card instances: a selection, a moved group, or a payment's
     /// cards.
     Cards(BTreeSet<CardInstanceId>),
+    /// A named payment's cards with the characteristics they had just before
+    /// the payment moved them out of play (CR 6.7.7). The card set answers
+    /// identity reads; the recorded characteristics answer the historical
+    /// `PaidWith` stat read a live read can no longer answer.
+    PaidCards {
+        /// The cards the payment bound.
+        cards: BTreeSet<CardInstanceId>,
+        /// Each bound card's characteristics just before the payment applied.
+        last_known: BTreeMap<(CardInstanceId, Characteristic), i64>,
+    },
     /// A bound scalar value.
     Value(i64),
     /// A per-player group: each participating player's part of the outcome
@@ -144,6 +154,18 @@ impl ResolutionContext {
     /// Binds card instances under `name`, replacing any previous binding.
     pub fn bind_cards(&mut self, name: BindingId, cards: impl IntoIterator<Item = CardInstanceId>) {
         self.bindings.insert(name, Binding::Cards(cards.into_iter().collect()));
+    }
+
+    /// Binds a payment's cards and their last-known characteristics under
+    /// `name`, replacing any previous binding.
+    pub fn bind_paid_cards(
+        &mut self,
+        name: BindingId,
+        cards: impl IntoIterator<Item = CardInstanceId>,
+        last_known: BTreeMap<(CardInstanceId, Characteristic), i64>,
+    ) {
+        self.bindings
+            .insert(name, Binding::PaidCards { cards: cards.into_iter().collect(), last_known });
     }
 
     /// Starts an empty per-player group under `name`.

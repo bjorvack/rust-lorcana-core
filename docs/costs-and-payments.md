@@ -21,6 +21,10 @@ enum CostExpr {
         bind: BindingId,
     },
     Banish(Selection),
+    BanishBound {
+        selection: Selection,
+        bind: BindingId,
+    },
     BanishSource,
     MoveCards {
         cards: Selection,
@@ -47,6 +51,31 @@ paid card has usually left play — so a characteristic read on it
 and a binding that does not hold exactly one card, or a definition without
 the requested stat, fails loudly. A `PaidWith` name the cost never declared
 fails validation (`unresolved-binding`) and evaluation alike.
+
+`BanishBound` is the banish counterpart: "Banish one of your characters with
+Reckless to banish chosen character with less {S} than that character." The
+planner records the banished instances under the binding together with their
+**last-known characteristics** — what they were just before the payment moved
+them out of play, effective values and modifiers included
+([CR 6.7.7](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-7)) — because
+a comparison against a banished card's strength must answer with the boosted
+value the card had in play, not the printed one. Planning is pure, so the
+snapshot reads the pre-payment state the plan is validated against
+(CR 1.7.6); the seeded binding carries the card set plus that record, and the
+`PaidWith` characteristic read answers from the record when one exists and
+from the printed definition otherwise. A bound banish selects from the play
+zone only — a card that was never in play has no last-known detail — and
+shape validation rejects other zones. Where the payment's card kind carries
+no characteristics at all (an item), the record holds nothing for the
+missing stat and a read of it fails loudly instead of answering zero.
+
+Both bound leaves seed the dependent effect the same way: an activated
+ability's payment plan seeds the effect context at activation, and an
+embedded `PayThen` clause seeds it from the completed payment record before
+the dependent effect resolves. An unpayable bound banish has no payment to
+seed: the dependent clause is skipped as a recorded failure while the
+remaining independent clauses still resolve
+([CR 6.1.5.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-1-5-1)).
 
 The atomic variants will grow as official mechanics require them. The algebra cannot predict a wholly new atomic payment mechanic; it can only compose known payment operations.
 

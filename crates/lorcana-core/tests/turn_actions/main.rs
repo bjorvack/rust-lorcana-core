@@ -3,6 +3,7 @@
 //! unsupported-action diagnostics (openspec change `add-turn-actions`).
 
 mod abilities;
+mod banish_bound_cost;
 mod challenge;
 mod challenge_triggers;
 mod challenged_filter;

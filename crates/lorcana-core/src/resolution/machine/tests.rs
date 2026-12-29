@@ -258,6 +258,185 @@ mod tests {
         assert_eq!(resolver.failures(), []);
     }
 
+    /// A Reckless character whose printed strength 2 is raised to 4 while it
+    /// is in play, by its own continuous static.
+    fn boosted_reckless() -> CardDefinition {
+        use crate::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
+        let mut def = character("test-boosted-raider", 2, 2);
+        def.keywords = vec![Keyword::Reckless];
+        def.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
+            id: None,
+            name: None,
+            text: None,
+            condition: None,
+            duration: Duration::IndefiniteWhileSourceInPlay,
+            modifier: StaticModifier::Characteristic {
+                target: StaticTarget::Source,
+                characteristic: ModifierCharacteristic::Strength,
+                operation: ModifierOperation::Add,
+                amount: Box::new(ValueExpr::Fixed(2)),
+            },
+        }))];
+        def
+    }
+
+    /// A `BanishBound` cost over the controller's Reckless characters.
+    fn banish_bound_cost(bind: &str) -> CostExpr {
+        let mut query = CardQuery::new(Zone::Play, PlayerRef::You, KindFilter::Character);
+        query.keyword = Some(KeywordKind::Reckless);
+        CostExpr::BanishBound {
+            selection: Box::new(CardSelection {
+                query,
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            }),
+            bind: BindingId::new(bind).expect("valid"),
+        }
+    }
+
+    #[test]
+    fn pay_then_bound_banish_reads_last_known_strength() {
+        let (mut state, object) = play_state();
+        let raider = boosted_reckless();
+        state.add_definition(raider.clone());
+        let raider_card =
+            state.create_instance(raider.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                raider_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        // The printed 2 is boosted to 4 while the raider is in play.
+        let raider_object = state.object_for_instance(raider_card).expect("object");
+        assert_eq!(
+            state.effective_characteristic(raider_object, Characteristic::Strength).expect("stat"),
+            4
+        );
+
+        let bind = BindingId::new("paid").expect("valid");
+        let effect = EffectExpr::PayThen {
+            cost: Box::new(banish_bound_cost("paid")),
+            effect: Box::new(EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Stat {
+                    characteristic: Characteristic::Strength,
+                    of: Box::new(ReferenceExpr::PaidWith(bind.clone())),
+                }),
+                bind: None,
+            }),
+            bind_payment: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(
+            lore(&state, PlayerId::new(1)),
+            4,
+            "the dependent read answers from the last-known strength, not the printed 2"
+        );
+        assert!(
+            state
+                .zones
+                .cards_in_zone(Zone::Discard, PlayerId::new(1))
+                .expect("discard")
+                .contains(&raider_card),
+            "the cost banished the Reckless character (banished cards go to the discard)"
+        );
+        match resolver.context().binding(&bind) {
+            Some(Binding::PaidCards { cards, last_known }) => {
+                assert_eq!(cards, &BTreeSet::from([raider_card]));
+                assert_eq!(last_known.get(&(raider_card, Characteristic::Strength)), Some(&4));
+            }
+            other => panic!("expected the paid banish binding, got {other:?}"),
+        }
+        assert_eq!(resolver.failures(), []);
+    }
+
+    #[test]
+    fn pay_then_unpayable_bound_banish_skips_its_dependent_clause() {
+        let (mut state, object) = play_state();
+        // No Reckless character is in play, so the bound banish cannot be
+        // paid (CR 6.1.5.1): the dependent clause is skipped while the
+        // remaining independent clause still resolves.
+        let effect = EffectExpr::Sequence(vec![
+            EffectExpr::PayThen {
+                cost: Box::new(banish_bound_cost("paid")),
+                effect: Box::new(gain(4)),
+                bind_payment: None,
+            },
+            gain(1),
+        ]);
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(lore(&state, PlayerId::new(1)), 1, "the dependent gain is skipped");
+        assert_eq!(resolver.failures().len(), 1);
+        assert_eq!(
+            resolver.failures()[0].kind,
+            crate::resolution::step::FailureKind::UnpayableCost
+        );
+        assert!(resolver.context().binding(&BindingId::new("paid").expect("valid")).is_none());
+    }
+
+    #[test]
+    fn pay_then_discard_bound_seeds_its_declared_payment() {
+        let (mut state, object) = play_state();
+        // A hand card the bound discard pays: the dependent read answers
+        // from the printed definition.
+        let paid_definition = character("test-paid-hand", 1, 2);
+        state.add_definition(paid_definition.clone());
+        let paid_card =
+            state.create_instance(paid_definition.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(paid_card, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal");
+        let mut query = CardQuery::new(Zone::Hand, PlayerRef::You, KindFilter::Character);
+        query.keyword = None;
+        let bind = BindingId::new("discarded").expect("valid");
+        let effect = EffectExpr::PayThen {
+            cost: Box::new(CostExpr::DiscardBound {
+                selection: Box::new(CardSelection {
+                    query,
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::default(),
+                    visibility: SelectionVisibility::default(),
+                    distinct_by: Distinctness::default(),
+                }),
+                bind: bind.clone(),
+            }),
+            effect: Box::new(EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Stat {
+                    characteristic: Characteristic::Lore,
+                    of: Box::new(ReferenceExpr::PaidWith(bind.clone())),
+                }),
+                bind: None,
+            }),
+            bind_payment: None,
+        };
+        let mut resolver = Resolver::for_effect(effect, context_for(object));
+        resolver.run(&mut state).expect("resolves");
+
+        assert_eq!(
+            lore(&state, PlayerId::new(1)),
+            1,
+            "the dependent read answers from the paid card's printed lore"
+        );
+        match resolver.context().binding(&bind) {
+            Some(Binding::PaidCards { cards, last_known }) => {
+                assert_eq!(cards, &BTreeSet::from([paid_card]));
+                assert_eq!(last_known.get(&(paid_card, Characteristic::Lore)), Some(&1));
+            }
+            other => panic!("expected the paid discard binding, got {other:?}"),
+        }
+    }
+
     #[test]
     fn optional_choices_suspend_decline_and_accept() {
         let (mut state, object) = play_state();

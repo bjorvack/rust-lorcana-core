@@ -256,9 +256,16 @@ fn a_planned_discard_bound_records_its_paid_card() {
     let ctx =
         PaymentContext::for_effect(PaymentPurpose::ActivateAbility, p1, None, EventCause::Command);
     let plan = plan_payment(&state, &cost, &ctx, &mut DeterministicChoices).expect("plan");
+    let binding = plan
+        .payment_bindings
+        .get(&BindingId::new("discarded").expect("binding"))
+        .expect("the planned payment records the card it will discard");
+    assert_eq!(binding.cards, vec![paid]);
+    // A hand card has no effective characteristics: its record is the
+    // printed definition (CR 6.7.7 for a card that was never in play).
     assert_eq!(
-        plan.payment_bindings.get(&BindingId::new("discarded").expect("binding")),
-        Some(&vec![paid]),
-        "the planned payment records the card it will discard"
+        binding.last_known.get(&(paid, Characteristic::Lore)),
+        Some(&2),
+        "the record carries the printed lore of the hand card"
     );
 }

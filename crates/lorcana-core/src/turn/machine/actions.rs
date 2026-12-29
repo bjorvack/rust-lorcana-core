@@ -543,13 +543,20 @@ impl TurnMachine {
         planner::commit_payment(&mut candidate, &plan, &ctx)?;
         self.state = candidate;
 
-        // Named payments become effect bindings: a `DiscardBound` cost part
-        // records the cards it paid under its binding name, so the ability's
-        // effect reads "the discarded character" through `PaidWith`
-        // (CR 1.5.4's named payments).
+        // Named payments become effect bindings: a `DiscardBound` or
+        // `BanishBound` cost part records the cards it paid — with their
+        // last-known characteristics (CR 6.7.7) — under its binding name, so
+        // the ability's effect reads "the discarded character" or "that
+        // character" through `PaidWith` (CR 1.5.4's named payments).
         let mut bindings = std::collections::BTreeMap::new();
-        for (name, cards) in plan.payment_bindings {
-            bindings.insert(name, crate::state::Binding::Cards(cards.into_iter().collect()));
+        for (name, paid) in plan.payment_bindings {
+            bindings.insert(
+                name,
+                crate::state::Binding::PaidCards {
+                    cards: paid.cards.into_iter().collect(),
+                    last_known: paid.last_known,
+                },
+            );
         }
         let context = EffectContext {
             source: Some(object),

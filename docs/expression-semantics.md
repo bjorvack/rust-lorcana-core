@@ -115,12 +115,19 @@ CardsUnder(stack)
 LastKnown(reference)
 ```
 
-`PaidWith` names a **payment** a cost declared: a `DiscardBound` cost leaf
-records the cards it paid under its binding, the activation seeds them into
-the effect context, and the reference resolves to them. The paid card has
+`PaidWith` names a **payment** a cost declared: a `DiscardBound` or
+`BanishBound` cost leaf records the cards it paid under its binding, the
+activation or `PayThen` seam seeds them into the effect context, and the
+reference resolves to them. The paid card has
 usually left play, so a `Stat` read on a payment reference answers from the
 card's printed definition and requires the binding to hold exactly one card
-(see [costs and payments](costs-and-payments.md#named-payments)).
+(see [costs and payments](costs-and-payments.md#named-payments)). A payment
+that also recorded the cards' **last-known characteristics** — what they were
+just before the payment moved them out of play, modifiers included
+([CR 6.7.7](https://lorcana.gg/rules/comprehensive-rules/#r-6-7-7)) — answers
+from that record instead; a bound banish is the recording case, because a
+comparison against a banished character's strength must honor the boost the
+character had in play.
 
 ### Why selected is not affected
 

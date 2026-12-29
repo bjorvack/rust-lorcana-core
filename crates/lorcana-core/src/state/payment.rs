@@ -125,6 +125,15 @@ pub enum QuotedCost {
     },
     /// Banish the selected cards.
     Banish(Box<CardSelection>),
+    /// Banish the selected cards and record them, with their last-known
+    /// characteristics, under the payment binding — mirroring
+    /// [`crate::expression::cost::CostExpr::BanishBound`].
+    BanishBound {
+        /// Which cards.
+        selection: Box<CardSelection>,
+        /// The payment binding the banished cards are recorded under.
+        bind: crate::expression::values::BindingId,
+    },
     /// Banish the object whose ability or effect is being paid for.
     BanishSource,
     /// Move the selected cards to a destination zone.
@@ -377,6 +386,9 @@ impl GameState {
                 Ok(QuotedCost::DiscardBound { selection: selection.clone(), bind: bind.clone() })
             }
             CostExpr::Banish(selection) => Ok(QuotedCost::Banish(selection.clone())),
+            CostExpr::BanishBound { selection, bind } => {
+                Ok(QuotedCost::BanishBound { selection: selection.clone(), bind: bind.clone() })
+            }
             CostExpr::BanishSource => Ok(QuotedCost::BanishSource),
             CostExpr::MoveCards { cards, destination, placement } => Ok(QuotedCost::MoveCards {
                 cards: cards.clone(),

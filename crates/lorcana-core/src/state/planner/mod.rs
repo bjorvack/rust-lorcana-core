@@ -22,7 +22,9 @@ mod sing;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::cost::{CostExpr, PlayOptionKind};
-use crate::expression::values::{BindingId, CardSelection, PaymentKind, PaymentPurpose, Zone};
+use crate::expression::values::{
+    BindingId, CardSelection, Characteristic, PaymentKind, PaymentPurpose, Zone,
+};
 
 use super::events::EventCause;
 use super::id::{CardInstanceId, ObjectInstanceId, PaymentId, PaymentModifierId, PlayerId};
@@ -213,7 +215,7 @@ struct NodePlan {
     quoted_ink: u32,
     /// The resources identity-claiming leaves paid, by the payment binding
     /// the cost declared for them (CR 1.5.4's named payments).
-    payment_bindings: BTreeMap<BindingId, Vec<CardInstanceId>>,
+    payment_bindings: BTreeMap<BindingId, PaidBinding>,
 }
 
 /// A concrete payment plan: the selected branch, the quoted totals, and the
@@ -238,11 +240,26 @@ pub struct PaymentPlan {
     /// The resources identity-claiming leaves paid, keyed by the payment
     /// binding the cost declared for them. The paying ability's effect
     /// reads these through `PaidWith`.
-    pub payment_bindings: BTreeMap<BindingId, Vec<CardInstanceId>>,
+    pub payment_bindings: BTreeMap<BindingId, PaidBinding>,
     /// Why the payment is made.
     pub purpose: PaymentPurpose,
     /// The player paying the cost.
     pub controller: PlayerId,
+}
+
+/// The resources one identity-claiming cost leaf paid under a declared
+/// payment binding: the paid cards and, for each, the characteristics it had
+/// just before the payment moved it out of play (CR 6.7.7). A card in a
+/// zone without effective characteristics — a discarded hand card, for
+/// instance — records its printed values; a card kind without the
+/// characteristic records nothing, so a later read fails loudly instead of
+/// answering zero.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaidBinding {
+    /// The cards this obligation paid, in application order.
+    pub cards: Vec<CardInstanceId>,
+    /// Each paid card's characteristics just before the payment applied.
+    pub last_known: BTreeMap<(CardInstanceId, Characteristic), i64>,
 }
 
 /// A completed payment: the first-class record that dependent effects read.
@@ -284,6 +301,10 @@ pub struct PaymentRecord {
     /// The cards selected by identity-claiming obligations, in application
     /// order.
     pub selected_cards: Vec<CardInstanceId>,
+    /// The resources identity-claiming leaves paid, keyed by the payment
+    /// binding the cost declared for them. The paying ability's effect
+    /// reads these through `PaidWith`.
+    pub payment_bindings: BTreeMap<BindingId, PaidBinding>,
     /// The lore losses applied by this payment.
     pub lore_lost: Vec<(PlayerId, u32)>,
     /// The turn the payment was committed in.
