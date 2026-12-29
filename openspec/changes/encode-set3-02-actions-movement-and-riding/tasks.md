@@ -17,4 +17,4 @@
 ## 4. Gate
 
 - [x] 4.1 Regenerate `docs/set-3-status.md` (`python3 scripts/gen-set-status.py`).
-- [ ] 4.2 `scripts/docker-run.sh ./scripts/check.sh` green (fmt, clippy `-D warnings`, tests, strict openspec validate, vocab check, doc build). (Pending the trained-model re-promotion for the regenerated vocabulary: `trained_agent`/wasm parity are the only known reds, VocabHash-stale by design until the retrain lands.)
+- [x] 4.2 `scripts/docker-run.sh ./scripts/check.sh` green (fmt, clippy `-D warnings`, tests, strict openspec validate, vocab check, doc build).
