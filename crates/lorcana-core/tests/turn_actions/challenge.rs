@@ -1,21 +1,21 @@
 //! The challenge action: declaration triggers, simultaneous damage, and relational protection.
 
 use crate::support::{
-    arrange_in_play, character, deal_to_hand, machine, pending_bag_entry, player_ids, rejection,
-    self_protecting_character, team_protecting_character,
+    action, arrange_in_play, character, deal_to_hand, inkwell, machine, pending_bag_entry,
+    player_ids, rejection, self_protecting_character, team_protecting_character,
 };
 use lorcana_core::expression::ability::{AbilityExpr, AbilityId, TriggeredAbility};
 use lorcana_core::expression::ability::{StaticAbility, StaticModifier, StaticTarget};
 use lorcana_core::expression::effects::{
-    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ObjectTarget,
+    EffectExpr, ModifierCharacteristic, ModifierOperation, ObjectRef, ObjectTarget, ValueTiming,
 };
 use lorcana_core::expression::keyword::Keyword;
 use lorcana_core::expression::values::{
-    CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeRole, Chooser,
+    BindingId, CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeRole, Chooser,
     ConditionExpr, Distinctness, Duration, EventKind, KindFilter, PlayerRef, Predicate, Quantity,
     SelectionVisibility, TriggerExpr, UsagePolicy, ValueExpr, Zone,
 };
-use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardName};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardKind, CardName};
 use lorcana_core::state::Visibility;
 use lorcana_core::turn::{RejectionKind, TurnCommand};
 
@@ -683,4 +683,156 @@ fn a_ready_defender_is_rejected_without_a_ready_characters_grant() {
         rejection.kind,
         RejectionKind::IllegalTarget { reason: "the challenged character must be exerted" }
     ));
+}
+
+// ----------------------------------------------------------------------
+// Challenge-defender-conditioned strength (add-challenge-defender-condition)
+// ----------------------------------------------------------------------
+
+/// The Olympus-shaped action: "Your characters get +3 {S} while challenging
+/// a location this turn." An effect-created modifier whose continuous amount
+/// is conditional on `InChallengeWith` over a location query, with a
+/// `ThisTurn` lifetime — lifetime and application are separate concerns.
+#[expect(clippy::expect_used, reason = "test builder; failures stay loud by design")]
+fn location_challenge_strength_action(id: &str) -> CardDefinition {
+    let yours = CardSelection {
+        query: CardQuery::new(Zone::Play, PlayerRef::You, KindFilter::Character),
+        quantity: Quantity::AllMatching,
+        chooser: Chooser::Controller,
+        visibility: SelectionVisibility::Public,
+        distinct_by: Distinctness::CardInstance,
+    };
+    action(
+        id,
+        "Olympus Would Be That Way",
+        1,
+        false,
+        vec![EffectExpr::Sequence(vec![
+            EffectExpr::Select {
+                selection: Box::new(yours),
+                bind: BindingId::new("yours").expect("binding"),
+            },
+            EffectExpr::ApplyModifier {
+                target: ObjectRef::Binding(BindingId::new("yours").expect("binding")),
+                characteristic: ModifierCharacteristic::Strength,
+                amount: ValueTiming::Current(Box::new(ValueExpr::Conditional {
+                    condition: ConditionExpr::Predicate(Predicate::InChallengeWith {
+                        role: ChallengeRole::Challenger,
+                        other: Box::new(CardQuery::new(
+                            Zone::Play,
+                            PlayerRef::Any,
+                            KindFilter::Location,
+                        )),
+                    }),
+                    then_value: Box::new(ValueExpr::Fixed(3)),
+                    else_value: Box::new(ValueExpr::Fixed(0)),
+                })),
+                operation: ModifierOperation::Add,
+                duration: Duration::ThisTurn,
+                unless: None,
+            },
+        ])],
+    )
+}
+
+/// A location whose willpower keeps the buffed hit under the banish
+/// threshold, so the placed damage counters are observable.
+fn tall_location(id: &str) -> CardDefinition {
+    let mut definition = character(id, "Tall Haven", "1", 2, [0, 7, 1], vec![]);
+    definition.kind =
+        CardKind::Location { version: "1".to_string(), move_cost: 2, willpower: 7, lore: 1 };
+    definition.inkable = false;
+    definition
+}
+
+#[test]
+fn a_strength_bonus_conditioned_on_challenging_a_location_applies_in_the_damage_step() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let olympus = location_challenge_strength_action("olympus-shaped");
+    let haven_def = tall_location("tall-haven");
+    let defender_def = character("sturdy-defender", "Sturdy Defender", "1", 2, [2, 9, 1], vec![]);
+    machine.state_mut().add_definition(olympus.clone());
+    machine.state_mut().add_definition(haven_def.clone());
+    machine.state_mut().add_definition(defender_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, haven) = arrange_in_play(&mut machine, p2, &haven_def);
+    let (_, defender) = arrange_in_play(&mut machine, p2, &defender_def);
+    machine.state_mut().exert_object(defender).expect("exert defender");
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+
+    let action_card = deal_to_hand(&mut machine, p1, &olympus.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: action_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the action");
+
+    // CR 4.6.6.1: the damage step reads the challenger's current strength,
+    // and the challenge window (CR 4.6.4-4.6.7) makes the condition hold.
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender: haven })
+        .expect("challenge the location");
+    assert_eq!(
+        machine.state().objects.get(&haven).expect("haven").damage,
+        6,
+        "the +3 applied while challenging the location"
+    );
+    assert_eq!(
+        machine.state().objects.get(&challenger).expect("challenger").damage,
+        0,
+        "a location deals no challenge damage (CR 4.6.8)"
+    );
+
+    // The window closed with the challenge; a character defender matches no
+    // location query, so the same modifier reads no bonus.
+    machine.state_mut().ready_object(challenger).expect("ready the challenger");
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender })
+        .expect("challenge the character");
+    assert_eq!(
+        machine.state().objects.get(&defender).expect("defender").damage,
+        3,
+        "no bonus against a character defender"
+    );
+}
+
+#[test]
+fn a_location_challenge_strength_bonus_expires_with_its_turn() {
+    let (p1, p2) = player_ids();
+    let (mut machine, f) = machine();
+    let olympus = location_challenge_strength_action("olympus-shaped");
+    let haven_def = tall_location("tall-haven");
+    machine.state_mut().add_definition(olympus.clone());
+    machine.state_mut().add_definition(haven_def.clone());
+    let (_, challenger) = arrange_in_play(&mut machine, p1, &f.bully);
+    let (_, haven) = arrange_in_play(&mut machine, p2, &haven_def);
+    inkwell(&mut machine, p1, &f.filler.id, 1);
+
+    let action_card = deal_to_hand(&mut machine, p1, &olympus.id, 1).remove(0);
+    machine
+        .submit(TurnCommand::PlayCard {
+            card: action_card,
+            option: None,
+            shift_target: None,
+            enter_exerted: false,
+        })
+        .expect("play the action");
+
+    machine.submit(TurnCommand::EndTurn { player: p1 }).expect("end turn 1");
+    machine.submit(TurnCommand::EndTurn { player: p2 }).expect("end turn 2");
+
+    // Turn 3: the ThisTurn modifier expired at the turn boundary (CR 3.4),
+    // so the same location challenge reads the printed strength.
+    machine
+        .submit(TurnCommand::Challenge { challenger, defender: haven })
+        .expect("challenge the location");
+    assert_eq!(
+        machine.state().objects.get(&haven).expect("haven").damage,
+        3,
+        "the bonus expired with its turn"
+    );
 }

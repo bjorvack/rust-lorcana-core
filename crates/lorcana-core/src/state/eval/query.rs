@@ -512,6 +512,9 @@ impl GameState {
                     }
                 })
             }
+            Predicate::InChallengeWith { role, other } => {
+                self.in_challenge_with_matches(*role, other, scope)
+            }
         }
     }
 
@@ -550,6 +553,67 @@ impl GameState {
             return Ok(false);
         };
         if !self.proposed_owner_matches(&other.owner, game_object.controller, scope)? {
+            return Ok(false);
+        }
+        let Some(top) = game_object.stack.top() else {
+            return Ok(false);
+        };
+        self.card_matches_query(top.instance_id, Some(other_object), other, scope)
+    }
+
+    /// Whether the evaluated object's in-progress challenge pins it into
+    /// `role` and the opposite role's object into `other`'s query. Unlike
+    /// `Predicate::InChallenge`, which reads the expression's source, the
+    /// subject here is the evaluation target: an effect-created modifier's
+    /// carrier or a static's candidate, evaluated per modified object after
+    /// the creating effect is gone (CR 6.1.13). The opposite participant is
+    /// matched with the ordinary per-card query matcher, so kind, name,
+    /// state, and characteristic filters all apply; a non-play query zone
+    /// never matches an in-play participant, which is vacuity rather than a
+    /// dropped clause.
+    fn in_challenge_with_matches(
+        &self,
+        role: crate::expression::values::ChallengeRole,
+        other: &CardQuery,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        let subject = scope.target.ok_or(GameStateError::UnsupportedValue(
+            "in-challenge-with predicate without an evaluated object",
+        ))?;
+        let Some(challenge) = &self.challenge else { return Ok(false) };
+        let (role_holds, other_object) = match role {
+            crate::expression::values::ChallengeRole::Challenger => {
+                (challenge.challenger == subject, challenge.defender)
+            }
+            crate::expression::values::ChallengeRole::Defender => {
+                (challenge.defender == subject, challenge.challenger)
+            }
+        };
+        if !role_holds {
+            return Ok(false);
+        }
+        // The opposite participant is an in-play object, so a non-play
+        // zone can never match; that is vacuity, not a dropped clause.
+        if other.zone != Zone::Play {
+            return Ok(false);
+        }
+        let Some(game_object) = self.objects.get(&other_object) else {
+            return Ok(false);
+        };
+        let owner_matches = match &other.owner {
+            PlayerRef::You => game_object.controller == scope.controller,
+            PlayerRef::Opponent => {
+                self.players.opponents_of(scope.controller)?.contains(&game_object.controller)
+            }
+            PlayerRef::Any => true,
+            PlayerRef::Iterated => scope.iterated == Some(game_object.controller),
+            PlayerRef::OwnerOf(_) => {
+                return Err(GameStateError::UnsupportedValue(
+                    "a bound-card owner reference is not valid in an in-challenge-with query",
+                ));
+            }
+        };
+        if !owner_matches {
             return Ok(false);
         }
         let Some(top) = game_object.stack.top() else {

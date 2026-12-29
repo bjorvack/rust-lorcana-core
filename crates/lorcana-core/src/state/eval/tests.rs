@@ -2331,3 +2331,418 @@ mod location_relation_tests {
         assert_eq!(strength, 4, "the visitor at the location reads the +2");
     }
 }
+
+/// Challenge-defender conditioning (openspec change
+/// `add-challenge-defender-condition`): the `InChallengeWith` predicate plus
+/// the step-0 probe pins. The probes use only vocabulary that existed before
+/// the change and pin the wrong behaviors that justify the predicate; they
+/// document a gap, not desired semantics — a later change that alters them
+/// must revisit the change's proposal.
+#[cfg(test)]
+mod challenge_defender_tests {
+    use super::*;
+    use crate::expression::values::{ChallengeRole, ConditionExpr, Predicate};
+    use crate::expression::{NameFilter, NameMatchMode};
+    use crate::schema::{CardDefinition, CardName, Ink, InkSet};
+    use crate::state::game::ActiveChallenge;
+    use crate::state::id::ModifierId;
+    use crate::state::modifier::ApplicationMode;
+    use crate::state::player::Player;
+    use crate::state::Visibility;
+
+    fn probe_character(id: &str, strength: i32) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 3,
+            inkable: false,
+            kind: CardKind::Character { version: "1".to_string(), strength, willpower: 3, lore: 1 },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+            deck_copy_limit: None,
+        }
+    }
+
+    fn probe_location(id: &str) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost: 2,
+            inkable: false,
+            kind: CardKind::Location {
+                version: "1".to_string(),
+                move_cost: 2,
+                willpower: 3,
+                lore: 1,
+            },
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+            deck_copy_limit: None,
+        }
+    }
+
+    /// One ready character (strength 3) for player 1; an exerted character
+    /// and a location for player 2. Returns the challenger, the character
+    /// defender, and the location defender.
+    fn challenged_arrangement() -> (GameState, ObjectInstanceId, ObjectInstanceId, ObjectInstanceId)
+    {
+        let challenger_def = probe_character("test-challenger", 3);
+        let defender_def = probe_character("test-defender", 2);
+        let haven_def = probe_location("test-haven");
+        let player = Player::new(PlayerId::new(1));
+        let other = Player::new(PlayerId::new(2));
+        let mut state = GameState::new(0, &[player, other]).expect("valid state");
+        state.add_definition(challenger_def.clone());
+        state.add_definition(defender_def.clone());
+        state.add_definition(haven_def.clone());
+        let challenger_card =
+            state.create_instance(challenger_def.id.clone(), PlayerId::new(1)).expect("create");
+        let defender_card =
+            state.create_instance(defender_def.id.clone(), PlayerId::new(2)).expect("create");
+        let haven_card =
+            state.create_instance(haven_def.id.clone(), PlayerId::new(2)).expect("create");
+        state
+            .place_card(
+                challenger_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        state
+            .place_card(
+                defender_card,
+                Zone::Play,
+                PlayerId::new(2),
+                Visibility::FaceUp,
+                Some(PlayerId::new(2)),
+            )
+            .expect("play");
+        state
+            .place_card(
+                haven_card,
+                Zone::Play,
+                PlayerId::new(2),
+                Visibility::FaceUp,
+                Some(PlayerId::new(2)),
+            )
+            .expect("play");
+        let challenger = state.object_for_instance(challenger_card).expect("challenger");
+        let defender = state.object_for_instance(defender_card).expect("defender");
+        let haven = state.object_for_instance(haven_card).expect("haven");
+        state.set_object_ready_in_place(challenger, true).expect("ready");
+        state.set_object_ready_in_place(defender, false).expect("exerted");
+        (state, challenger, defender, haven)
+    }
+
+    /// Adds a +3 strength modifier to `target` with `duration`, the way an
+    /// effect-created modifier lands (no source effect, resolved amount).
+    fn plus_three(state: &mut GameState, target: ObjectInstanceId, duration: Duration) {
+        state
+            .add_modifier(
+                target,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(3),
+                AmountTiming::Continuous,
+                None,
+                duration,
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("add modifier");
+    }
+
+    fn strength_of(state: &GameState, object: ObjectInstanceId) -> i32 {
+        state.effective_characteristic(object, Characteristic::Strength).expect("strength")
+    }
+
+    fn modifier_ids(state: &GameState) -> Vec<ModifierId> {
+        state.modifier_registry.characteristic.keys().copied().collect()
+    }
+
+    /// P1: a `Duration::While(InChallenge(Challenger))` modifier created by
+    /// an effect never applies, even with its own carrier mid-challenge as
+    /// the challenger: the predicate reads the evaluation *source*, which
+    /// effect-created modifiers do not have.
+    #[test]
+    fn probe_while_in_challenge_modifier_is_constantly_false_for_effect_carriers() {
+        let (mut state, challenger, _defender, haven) = challenged_arrangement();
+        plus_three(
+            &mut state,
+            challenger,
+            Duration::While(Box::new(ConditionExpr::Predicate(Predicate::InChallenge(
+                ChallengeRole::Challenger,
+            )))),
+        );
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(
+            strength_of(&state, challenger),
+            3,
+            "the While(InChallenge) modifier must not contribute while its carrier is the \
+             challenger in an in-progress challenge against a location, because InChallenge \
+             reads the absent effect source"
+        );
+    }
+
+    /// P2: a `Duration::While` modifier is expired — and pruned by the
+    /// expiry pass — whenever its condition is false at a checkpoint, so a
+    /// While duration cannot carry a "while challenging" condition across
+    /// the gaps between challenge windows: the first checkpoint after the
+    /// creating effect (and after each challenge) finds the condition false
+    /// and removes the modifier.
+    #[test]
+    fn probe_while_modifier_is_pruned_when_its_condition_stops_holding() {
+        let (mut state, challenger, _defender, haven) = challenged_arrangement();
+        // A companion character the condition can read; without it the
+        // sourceless modifier has no challenge-aware condition at all (P1).
+        let companion_def = probe_character("test-companion", 1);
+        state.add_definition(companion_def.clone());
+        let companion_card =
+            state.create_instance(companion_def.id.clone(), PlayerId::new(1)).expect("create");
+        state
+            .place_card(
+                companion_card,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play");
+        let companion_query = CardQuery {
+            name: Some(NameFilter {
+                name: "test-companion".to_owned(),
+                mode: NameMatchMode::PrintedName,
+            }),
+            ..CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Character)
+        };
+        plus_three(
+            &mut state,
+            challenger,
+            Duration::While(Box::new(ConditionExpr::Predicate(Predicate::CardExists(Box::new(
+                companion_query,
+            ))))),
+        );
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(
+            strength_of(&state, challenger),
+            6,
+            "a condition that holds lets the modifier apply"
+        );
+
+        // The condition stops holding; the next expiry pass prunes the
+        // modifier, so no later window in the turn can see the bonus.
+        state.challenge = None;
+        state
+            .apply_command(&crate::state::events::Command::MoveObject {
+                object_id: state.object_for_instance(companion_card).expect("companion"),
+                destination: Zone::Discard,
+                destination_owner: PlayerId::new(1),
+                visibility: Visibility::FaceUp,
+            })
+            .expect("banish companion");
+        state.expire_modifiers().expect("expire");
+        assert!(
+            modifier_ids(&state).is_empty(),
+            "the While modifier is pruned once its condition stops holding, so 'while \
+             challenging a location this turn' could not cover a later location challenge"
+        );
+    }
+
+    /// P3: the only effect-created shape that survives the checkpoint is an
+    /// unconditional duration (`ThisTurn`), which cannot constrain the
+    /// defender's kind — it widens the bonus to challenges against
+    /// characters, silently contradicting the wording.
+    #[test]
+    fn probe_this_turn_modifier_widens_to_character_defenders() {
+        let (mut state, challenger, defender, haven) = challenged_arrangement();
+        plus_three(&mut state, challenger, Duration::ThisTurn);
+
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(strength_of(&state, challenger), 6, "buffed against the location");
+        state.challenge = None;
+
+        state.challenge = Some(ActiveChallenge { challenger, defender });
+        assert_eq!(
+            strength_of(&state, challenger),
+            6,
+            "the ThisTurn modifier also applies against a character defender: no existing \
+             condition can constrain the defender's kind"
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Predicate semantics: `InChallengeWith`
+    // ------------------------------------------------------------------
+
+    fn location_query() -> CardQuery {
+        CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Location)
+    }
+
+    fn challenging_condition() -> ConditionExpr {
+        ConditionExpr::Predicate(Predicate::InChallengeWith {
+            role: ChallengeRole::Challenger,
+            other: Box::new(location_query()),
+        })
+    }
+
+    /// The evaluated object is the subject: an effect-created modifier's
+    /// carrier (no source effect anywhere) satisfies the predicate while it
+    /// is the challenger in an in-progress challenge against a matching
+    /// defender, and the declared role is pinned — the same object does not
+    /// satisfy the defender role it does not hold.
+    #[test]
+    fn in_challenge_with_reads_the_evaluated_object_in_the_declared_role() {
+        let (mut state, challenger, _defender, haven) = challenged_arrangement();
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+
+        let as_challenger = state.evaluate_condition(
+            &challenging_condition(),
+            None,
+            Some(challenger),
+            PlayerId::new(1),
+        );
+        assert!(as_challenger.expect("evaluated"), "the carrier is the challenger");
+
+        let as_defender = ConditionExpr::Predicate(Predicate::InChallengeWith {
+            role: ChallengeRole::Defender,
+            other: Box::new(location_query()),
+        });
+        let wrong_role =
+            state.evaluate_condition(&as_defender, None, Some(challenger), PlayerId::new(1));
+        assert!(
+            !wrong_role.expect("evaluated"),
+            "the carrier holds only the challenger role in this challenge"
+        );
+    }
+
+    /// The opposite participant must satisfy the query: challenging a
+    /// character does not satisfy a location query, and challenging a
+    /// location does not satisfy a character query.
+    #[test]
+    fn in_challenge_with_rejects_an_opposite_participant_failing_the_query() {
+        let (mut state, challenger, defender, haven) = challenged_arrangement();
+
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        let against_location = state.evaluate_condition(
+            &challenging_condition(),
+            None,
+            Some(challenger),
+            PlayerId::new(1),
+        );
+        assert!(against_location.expect("evaluated"), "the defender is a location");
+
+        state.challenge = Some(ActiveChallenge { challenger, defender });
+        let against_character = state.evaluate_condition(
+            &challenging_condition(),
+            None,
+            Some(challenger),
+            PlayerId::new(1),
+        );
+        assert!(
+            !against_character.expect("evaluated"),
+            "a character defender does not match the location query"
+        );
+    }
+
+    /// Without an in-progress challenge the relation does not hold; the
+    /// window is the recorded challenge, not the challenge phase alone.
+    #[test]
+    fn in_challenge_with_is_false_without_a_challenge_in_progress() {
+        let (state, challenger, _defender, _haven) = challenged_arrangement();
+        let holds = state.evaluate_condition(
+            &challenging_condition(),
+            None,
+            Some(challenger),
+            PlayerId::new(1),
+        );
+        assert!(!holds.expect("evaluated"), "no challenge is recorded");
+    }
+
+    /// A position without an evaluated object fails loudly: a
+    /// silently-never-true predicate is a bug, not a feature.
+    #[test]
+    fn in_challenge_with_without_an_evaluated_object_fails_loudly() {
+        let (state, _challenger, _defender, _haven) = challenged_arrangement();
+        let result =
+            state.evaluate_condition(&challenging_condition(), None, None, PlayerId::new(1));
+        assert!(matches!(result, Err(GameStateError::UnsupportedValue(_))));
+    }
+
+    /// The opposite participant is an in-play object, so a non-play query
+    /// zone never matches: vacuity, not a dropped clause.
+    #[test]
+    fn in_challenge_with_never_matches_a_non_play_query_zone() {
+        let (mut state, challenger, _defender, haven) = challenged_arrangement();
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        let hand_query = ConditionExpr::Predicate(Predicate::InChallengeWith {
+            role: ChallengeRole::Challenger,
+            other: Box::new(CardQuery::new(Zone::Hand, PlayerRef::Any, KindFilter::Location)),
+        });
+        let holds = state.evaluate_condition(&hand_query, None, Some(challenger), PlayerId::new(1));
+        assert!(!holds.expect("evaluated"), "a hand-zone query cannot match an in-play defender");
+    }
+
+    /// The consumer shape the change enables: an effect-created modifier
+    /// whose continuous amount is conditional on `InChallengeWith` and whose
+    /// duration is `ThisTurn`. Lifetime and application separate: the bonus
+    /// appears only while the carrier challenges a location, in every such
+    /// window of the turn, and the modifier is gone after the turn.
+    #[test]
+    fn continuous_conditional_strength_applies_only_while_challenging_a_location() {
+        let (mut state, challenger, defender, haven) = challenged_arrangement();
+        state
+            .add_modifier(
+                challenger,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Conditional {
+                    condition: challenging_condition(),
+                    then_value: Box::new(ValueExpr::Fixed(3)),
+                    else_value: Box::new(ValueExpr::Fixed(0)),
+                },
+                AmountTiming::Continuous,
+                None,
+                Duration::ThisTurn,
+                ApplicationMode::AppliedAtResolution,
+                None,
+                PlayerId::new(1),
+            )
+            .expect("add conditional modifier");
+
+        assert_eq!(strength_of(&state, challenger), 3, "no bonus outside a challenge");
+
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(strength_of(&state, challenger), 6, "buffed against the location");
+
+        // A second window in the same turn: the modifier still exists, so a
+        // later location challenge is buffed again.
+        state.challenge = Some(ActiveChallenge { challenger, defender });
+        assert_eq!(strength_of(&state, challenger), 3, "no bonus against a character defender");
+
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(strength_of(&state, challenger), 6, "the later location window is buffed again");
+
+        // "This turn": the turn boundary expires the modifier outright.
+        state.challenge = None;
+        state.advance_turn().expect("advance turn");
+        state.challenge = Some(ActiveChallenge { challenger, defender: haven });
+        assert_eq!(
+            strength_of(&state, challenger),
+            3,
+            "the modifier expired with its turn, even mid-challenge"
+        );
+    }
+}
