@@ -75,6 +75,7 @@ fn quest_granter(duration: Duration) -> CardDefinition {
                             filter_group: None,
                             exclude: None,
                             at_location: None,
+                            dynamic_cost: None,
                         },
                         quantity: Quantity::Exactly(2),
                         chooser: Chooser::default(),

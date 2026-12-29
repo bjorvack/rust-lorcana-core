@@ -392,6 +392,7 @@ fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
         filter_group: None,
         exclude: exclude.then(|| Box::new(ReferenceExpr::Source)),
         at_location: None,
+        dynamic_cost: None,
     };
     Some((ConditionExpr::Predicate(Predicate::CardExists(Box::new(query))), rest))
 }
@@ -494,6 +495,7 @@ fn named_character_query(name: &str) -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 
@@ -670,6 +672,7 @@ fn static_target(subject: Subject, at_location: bool) -> Option<StaticTarget> {
                 filter_group: None,
                 exclude: other.then(|| Box::new(ReferenceExpr::Source)),
                 at_location: at_location.then_some(AtLocationFilter::Source),
+                dynamic_cost: None,
             })))
         }
         Subject::Named { owner, name } => Some(StaticTarget::Query(Box::new(CardQuery {
@@ -689,6 +692,7 @@ fn static_target(subject: Subject, at_location: bool) -> Option<StaticTarget> {
             filter_group: None,
             exclude: None,
             at_location: at_location.then_some(AtLocationFilter::Source),
+            dynamic_cost: None,
         }))),
     }
 }
@@ -748,6 +752,7 @@ fn for_each_tail(text: &str) -> Option<(String, Option<ValueExpr>)> {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }))))),
     ))
 }
@@ -1361,6 +1366,7 @@ fn opposing_damaged_condition(text: &str) -> Option<ConditionExpr> {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }))))
 }
 
@@ -1394,6 +1400,7 @@ fn missing_classification_condition(text: &str) -> Option<ConditionExpr> {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         },
     ))))))
 }
@@ -1429,6 +1436,7 @@ fn other_characters_threshold_condition(text: &str) -> Option<ConditionExpr> {
             filter_group: None,
             exclude: Some(Box::new(ReferenceExpr::Source)),
             at_location: None,
+            dynamic_cost: None,
         }))))),
         op: ComparisonOp::GreaterOrEqual,
         right: Box::new(ValueExpr::Fixed(count)),
@@ -1852,6 +1860,7 @@ fn any_characters_query() -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 
@@ -2544,6 +2553,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             }))))
         );
         let location =

@@ -139,6 +139,7 @@ fn defender_side_challenge_triggers_can_reference_the_challenging_player() {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::TriggeringPlayer,

@@ -26,11 +26,12 @@ use lorcana_core::expression::{
     AbilityExpr, AmountSpec, AtLocationFilter, BanishedCardFilter, BanishedCardSource, BindingId,
     CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
     Characteristic, Chooser, ComparisonOp, ConditionExpr, CountSource, DestinationOwner,
-    Distinctness, Duration, EffectExpr, EventQuery, Keyword, KindFilter, ModifierCharacteristic,
-    ModifierOperation, NameMatchMode, ObjectRef, ObjectTarget, PerPlayerScope, Placement,
-    PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter,
-    Quantity, ReferenceExpr, RevealSource, SelectionVisibility, StatFilter, StateFilter,
-    TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming, Zone,
+    Distinctness, Duration, DynamicCostFilter, EffectExpr, EventQuery, Keyword, KindFilter,
+    ModifierCharacteristic, ModifierOperation, NameMatchMode, ObjectRef, ObjectTarget,
+    PerPlayerScope, Placement, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef,
+    Predicate, PrintedCostFilter, Quantity, ReferenceExpr, RevealSource, SelectionVisibility,
+    StatFilter, StateFilter, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming,
+    Zone,
 };
 
 use crate::draft::all_your_characters_query;
@@ -834,6 +835,10 @@ fn render_descriptor(query: &CardQuery, quantity: &Quantity) -> Result<String, R
         words.push_str(&render_cost_filter(*cost)?);
         words.push(' ');
     }
+    if let Some(cost) = &query.dynamic_cost {
+        words.push_str(&render_dynamic_cost_filter(cost)?);
+        words.push(' ');
+    }
     if query.owner == PlayerRef::You && !each {
         words.push_str("of yours");
     }
@@ -855,6 +860,7 @@ fn render_counted_query(source: &CountSource) -> Result<String, RenderError> {
         || query.exclude.is_some()
         || query.at_location.is_some()
         || query.not_card_type.is_some()
+        || query.dynamic_cost.is_some()
     {
         return Err(RenderError::Unsupported("counted query shapes"));
     }
@@ -912,6 +918,28 @@ fn render_cost_filter(cost: PrintedCostFilter) -> Result<String, RenderError> {
         _ => return Err(RenderError::Unsupported("cost comparisons")),
     };
     Ok(format!("with cost {} {op}", cost.value))
+}
+
+/// The dynamic cost qualifier a `with cost equal to or less/more than this
+/// character's {sym}` phrase states (CR 4.6.2: the bound is the referenced
+/// object's current characteristic). The phrase is the corpus's shape —
+/// the source's strength — and other references or comparisons refuse
+/// rather than render a paraphrase the parser cannot read back.
+fn render_dynamic_cost_filter(cost: &DynamicCostFilter) -> Result<String, RenderError> {
+    let op = match cost.op {
+        ComparisonOp::LessOrEqual => "equal to or less than",
+        ComparisonOp::GreaterOrEqual => "equal to or more than",
+        _ => return Err(RenderError::Unsupported("dynamic cost comparisons")),
+    };
+    if !matches!(cost.of, ReferenceExpr::Source) {
+        return Err(RenderError::Unsupported("dynamic cost references"));
+    }
+    let symbol = match cost.characteristic {
+        Characteristic::Strength => "{S}",
+        Characteristic::Willpower => "{W}",
+        Characteristic::Lore => "{L}",
+    };
+    Ok(format!("with cost {op} this character's {symbol}"))
 }
 
 /// The state word a descriptor's damage or readiness filter prints.

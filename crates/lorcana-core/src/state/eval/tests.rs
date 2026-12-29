@@ -295,6 +295,7 @@ mod query_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         };
         filters(&mut query);
         ValueExpr::Count(Box::new(CountSource::Query(Box::new(query))))
@@ -756,6 +757,7 @@ mod query_tests {
                 filter_group: Some(BindingId::new("looked_at").expect("valid")),
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             }))))
         };
 
@@ -1717,6 +1719,7 @@ mod state_primitive_tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     })),
                     keywords: vec![Keyword::Resist(1), Keyword::Ward],
                 },
@@ -1866,6 +1869,7 @@ mod state_primitive_tests {
             filter_group: None,
             exclude: Some(Box::new(ReferenceExpr::Source)),
             at_location: None,
+            dynamic_cost: None,
         };
         let scope = EvalScope::state_only(Some(gone), None, PlayerId::new(1));
         let matched = state.matching_cards(&query, &scope).expect("no error");
@@ -2020,6 +2024,7 @@ mod player_value_and_state_filter_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         };
         let scope = crate::state::EvalScope::state_only(None, None, PlayerId::new(1));
         let matched = state.matching_cards(&challenged_query, &scope).expect("match");
@@ -2146,6 +2151,7 @@ mod location_relation_tests {
             filter_group: None,
             exclude: None,
             at_location,
+            dynamic_cost: None,
         }
     }
 
@@ -2744,5 +2750,221 @@ mod challenge_defender_tests {
             3,
             "the modifier expired with its turn, even mid-challenge"
         );
+    }
+}
+
+/// The dynamic cost filter's tests (the `add-dynamic-cost-filter`
+/// change): a card query may compare a candidate's
+/// printed cost against a referenced object's current characteristic,
+/// read at selection time (CR 4.6.2), where the committed vocabulary only
+/// offers a fixed numeric threshold.
+#[cfg(test)]
+mod dynamic_cost_filter_tests {
+    use super::*;
+    use crate::expression::values::{
+        BindingId, ComparisonOp, DynamicCostFilter, PrintedCostFilter,
+    };
+    use crate::schema::{CardDefinition, CardName, Ink, InkSet};
+    use crate::state::player::Player;
+    use crate::state::{ApplicationMode, Visibility};
+
+    fn definition(id: &str, cost: u8, kind: CardKind) -> CardDefinition {
+        CardDefinition {
+            id: id.parse::<CardDefinitionId>().expect("valid id"),
+            name: CardName { name: id.to_string(), also_named: vec![] },
+            inks: InkSet::from_vec(vec![Ink::Amber]).expect("valid inks"),
+            cost,
+            inkable: true,
+            kind,
+            classifications: vec![],
+            text: String::new(),
+            keywords: vec![],
+            abilities: vec![],
+            effects: vec![],
+            play_options: vec![],
+            deck_copy_limit: None,
+        }
+    }
+
+    fn play(state: &mut GameState, def: &CardDefinition, player: PlayerId) -> CardInstanceId {
+        state.add_definition(def.clone());
+        let card = state.create_instance(def.id.clone(), player).expect("create");
+        state.place_card(card, Zone::Play, player, Visibility::FaceUp, Some(player)).expect("play");
+        card
+    }
+
+    /// One test per spec scenario for the dynamic cost filter (spec
+    /// delta "Dynamic cost filters on card queries"):
+    ///
+    /// - `dynamic_cost_filter_honors_a_modified_characteristic_bound` —
+    ///   the filter reads the referenced characteristic at selection time.
+    /// - `fixed_cost_filter_freezes_its_threshold` — the fixed-threshold
+    ///   filter is unchanged (it is the gap the dynamic form closes).
+    /// - `dynamic_cost_filter_fails_loudly_...` — unresolvable references
+    ///   are typed errors, never a silent match-all or match-none.
+    ///
+    /// The fixture is Magica – Thieving Sorceress's selection: "chosen
+    /// item with cost equal to or less than this character's {S}", whose
+    /// bound is the source's current strength (CR 4.6.2).
+    #[test]
+    fn dynamic_cost_filter_honors_a_modified_characteristic_bound() {
+        let (state, magica_object, _magica_card, controller) =
+            sorceress_board_with_boosted_strength();
+        let query = sorceress_item_query(ComparisonOp::LessOrEqual);
+        let count = count_matching(&state, &query, Some(magica_object), controller);
+        // The printed {S} is 3; the modification makes the bound 4, so the
+        // {cost 4} item is selectable and only the {cost 5} item is not.
+        assert_eq!(count, 2, "the bound must read the modified strength at selection time");
+    }
+
+    /// The expressiveness probe (add-engine-primitive step 0), kept as the
+    /// fixed-threshold filter's semantics pin: the only cost filter the
+    /// committed vocabulary had bakes the printed {S} into a constant, so
+    /// the same board answers 1 — the silent misread under strength
+    /// modification that motivated the dynamic form.
+    #[test]
+    fn fixed_cost_filter_freezes_its_threshold() {
+        let (state, magica_object, _magica_card, controller) =
+            sorceress_board_with_boosted_strength();
+        let mut query = sorceress_item_query(ComparisonOp::LessOrEqual);
+        query.cost = Some(PrintedCostFilter { op: ComparisonOp::LessOrEqual, value: 3 });
+        let count = count_matching(&state, &query, Some(magica_object), controller);
+        assert_eq!(count, 1, "the fixed threshold stays the printed {{S}} baked into card data");
+    }
+
+    #[test]
+    fn dynamic_cost_filter_fails_loudly_when_the_referenced_source_is_dissolved() {
+        let (mut state, magica_object, magica_card, controller) =
+            sorceress_board_with_boosted_strength();
+        // The source left play (banished, bounced — CR 7.1.6 object
+        // dissolution), but a resolving effect still carries its stale
+        // identity in scope.
+        state
+            .move_card(magica_card, Zone::Discard, controller, Visibility::FaceUp, None)
+            .expect("the source leaves play");
+        let query = sorceress_item_query(ComparisonOp::LessOrEqual);
+        let error = state
+            .evaluate_value_in_context(
+                &ValueExpr::Count(Box::new(CountSource::Query(Box::new(query)))),
+                Some(magica_object),
+                None,
+                controller,
+                &ResolutionContext::new(),
+            )
+            .expect_err("a dissolved source has no characteristic to read");
+        assert!(
+            matches!(error, GameStateError::UnknownObject(_)),
+            "the failure must be the typed unknown-object error, not a silent match: {error:?}"
+        );
+    }
+
+    #[test]
+    fn dynamic_cost_filter_fails_loudly_on_an_unpopulated_binding() {
+        let (state, magica_object, _magica_card, controller) =
+            sorceress_board_with_boosted_strength();
+        let mut query = sorceress_item_query(ComparisonOp::LessOrEqual);
+        query.dynamic_cost = Some(DynamicCostFilter {
+            op: ComparisonOp::LessOrEqual,
+            of: ReferenceExpr::Binding(BindingId::new("chosen").expect("valid binding")),
+            characteristic: Characteristic::Strength,
+        });
+        // No `chosen` selection has resolved, so the binding is empty: the
+        // read must fail loudly instead of matching everything or nothing.
+        let error = state
+            .evaluate_value_in_context(
+                &ValueExpr::Count(Box::new(CountSource::Query(Box::new(query)))),
+                Some(magica_object),
+                None,
+                controller,
+                &ResolutionContext::new(),
+            )
+            .expect_err("an unpopulated binding has no referenced object");
+        assert!(
+            matches!(error, GameStateError::UnsupportedValue(_)),
+            "the failure must be the typed unsupported-value error, not a silent match: {error:?}"
+        );
+    }
+
+    /// The board the scenarios share: Magica (printed {S} 3) plus items of
+    /// cost 3, 4, and 5 in play, with her strength modified +1 this turn.
+    fn sorceress_board_with_boosted_strength(
+    ) -> (GameState, ObjectInstanceId, CardInstanceId, PlayerId) {
+        let controller = PlayerId::new(1);
+        let player = Player::new(controller);
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let magica = definition(
+            "test-magica",
+            4,
+            CardKind::Character {
+                version: "Thieving Sorceress".to_owned(),
+                strength: 3,
+                willpower: 4,
+                lore: 2,
+            },
+        );
+        let cheap = definition("test-item-3", 3, CardKind::Item);
+        let boundary = definition("test-item-4", 4, CardKind::Item);
+        let beyond = definition("test-item-5", 5, CardKind::Item);
+        let magica_card = play(&mut state, &magica, controller);
+        play(&mut state, &cheap, controller);
+        play(&mut state, &boundary, controller);
+        play(&mut state, &beyond, controller);
+
+        // The source's strength was modified this turn: printed {S} 3,
+        // currently 4.
+        let magica_object = state.object_for_instance(magica_card).expect("object");
+        state
+            .add_modifier(
+                magica_object,
+                Characteristic::Strength,
+                ModifierOperation::Add,
+                ValueExpr::Fixed(1),
+                AmountTiming::Continuous,
+                None,
+                Duration::IndefiniteWhileSourceInPlay,
+                ApplicationMode::AppliedAtResolution,
+                None,
+                controller,
+            )
+            .expect("add modifier");
+        assert_eq!(
+            state.effective_characteristic(magica_object, Characteristic::Strength).expect("S"),
+            4,
+            "the modification applies"
+        );
+        (state, magica_object, magica_card, controller)
+    }
+
+    /// Magica's item selection: "chosen item with cost equal to or less
+    /// than this character's {S}", the bound read from the source.
+    fn sorceress_item_query(op: ComparisonOp) -> CardQuery {
+        CardQuery {
+            zone: Zone::Play,
+            owner: PlayerRef::Any,
+            card_type: KindFilter::Item,
+            dynamic_cost: Some(DynamicCostFilter {
+                op,
+                of: ReferenceExpr::Source,
+                characteristic: Characteristic::Strength,
+            }),
+            ..CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Item)
+        }
+    }
+
+    fn count_matching(
+        state: &GameState,
+        query: &CardQuery,
+        source: Option<ObjectInstanceId>,
+        controller: PlayerId,
+    ) -> i64 {
+        state
+            .evaluate_value_in_context(
+                &ValueExpr::Count(Box::new(CountSource::Query(Box::new(query.clone())))),
+                source,
+                None,
+                controller,
+                &ResolutionContext::new(),
+            )
+            .expect("evaluate the selection query")
     }
 }

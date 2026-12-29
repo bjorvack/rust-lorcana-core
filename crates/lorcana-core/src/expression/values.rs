@@ -823,6 +823,10 @@ pub struct CardQuery {
     pub inks: Option<InkSet>,
     /// A printed-cost comparison, independent of payment modifiers.
     pub cost: Option<PrintedCostFilter>,
+    /// A printed-cost comparison against a referenced object's current
+    /// characteristic (CR 4.6.2), evaluated at selection time. Sibling of
+    /// [`CardQuery::cost`], which keeps its fixed-threshold form.
+    pub dynamic_cost: Option<DynamicCostFilter>,
     /// A required keyword. In play this reads the effective keyword set —
     /// printed keywords plus active effect-created grants and continuous
     /// static grants (CR 8.1.2, CR 8.2.2); outside play only printed
@@ -905,6 +909,7 @@ impl CardQuery {
             name: None,
             inks: None,
             cost: None,
+            dynamic_cost: None,
             state: None,
             stack_position: None,
             stat: None,
@@ -946,6 +951,8 @@ enum ExplicitQueryForm<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         cost: Option<&'a PrintedCostFilter>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        dynamic_cost: Option<&'a DynamicCostFilter>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         keyword: Option<&'a KeywordKind>,
         #[serde(skip_serializing_if = "Option::is_none")]
         state: Option<&'a StateFilter>,
@@ -985,6 +992,7 @@ impl Serialize for CardQuery {
             name: self.name.as_ref(),
             inks: self.inks.as_ref(),
             cost: self.cost.as_ref(),
+            dynamic_cost: self.dynamic_cost.as_ref(),
             keyword: self.keyword.as_ref(),
             state: self.state.as_ref(),
             stack_position: self.stack_position.as_ref(),
@@ -1031,6 +1039,7 @@ struct ExplicitQueryFields {
     name: Option<NameFilter>,
     inks: Option<InkSet>,
     cost: Option<PrintedCostFilter>,
+    dynamic_cost: Option<DynamicCostFilter>,
     keyword: Option<KeywordKind>,
     state: Option<StateFilter>,
     stack_position: Option<StackPosition>,
@@ -1063,6 +1072,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
             "name",
             "inks",
             "cost",
+            "dynamic_cost",
             "keyword",
             "state",
             "stack_position",
@@ -1085,6 +1095,7 @@ impl<'de> serde::de::Visitor<'de> for ExplicitQueryFieldsVisitor {
                 "name" => self.0.name = map.next_value()?,
                 "inks" => self.0.inks = map.next_value()?,
                 "cost" => self.0.cost = map.next_value()?,
+                "dynamic_cost" => self.0.dynamic_cost = map.next_value()?,
                 "keyword" => self.0.keyword = map.next_value()?,
                 "state" => self.0.state = map.next_value()?,
                 "stack_position" => self.0.stack_position = map.next_value()?,
@@ -1116,6 +1127,7 @@ fn explicit_query_from_fields(fields: ExplicitQueryFields) -> Result<CardQuery, 
         name: fields.name,
         inks: fields.inks,
         cost: fields.cost,
+        dynamic_cost: fields.dynamic_cost,
         state: fields.state,
         stack_position: fields.stack_position,
         stat: fields.stat,
@@ -1171,6 +1183,7 @@ impl<'de> Deserialize<'de> for CardQuery {
                     "name",
                     "inks",
                     "cost",
+                    "dynamic_cost",
                     "keyword",
                     "state",
                     "stack_position",
@@ -1262,6 +1275,27 @@ pub struct PrintedCostFilter {
     pub op: ComparisonOp,
     /// The printed cost compared against.
     pub value: u8,
+}
+
+/// A printed-cost comparison whose bound is a referenced object's current
+/// characteristic value, read at selection time ([CR 4.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-2)
+/// resolution-time characteristic reads), encoding wordings such as
+/// "return chosen item with cost equal to or less than this character's
+/// {S}". The candidate side stays the definition's printed cost, never the
+/// amount paid to play it (CR 1.5.4, CR 4.3.5), matching the
+/// fixed-threshold [`PrintedCostFilter`]; only the bound is live. The
+/// reference resolves like other scalar reads: a dissolved source or an
+/// unpopulated binding fails the selection loudly instead of matching
+/// every candidate or none.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicCostFilter {
+    /// The comparison between the candidate's printed cost and the bound.
+    pub op: ComparisonOp,
+    /// The object whose characteristic supplies the bound.
+    pub of: ReferenceExpr,
+    /// The referenced object's characteristic that supplies the bound.
+    pub characteristic: Characteristic,
 }
 
 /// The play-option family a played-card filter can require: which named
@@ -2030,6 +2064,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::UpTo(2),
             chooser: Chooser::default(),

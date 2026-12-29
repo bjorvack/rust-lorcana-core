@@ -12,6 +12,7 @@
 
 mod support;
 
+use lorcana_core::expression::ability::AbilityId;
 use lorcana_core::expression::keyword::KeywordKind;
 use lorcana_core::expression::values::Characteristic;
 use lorcana_core::state::{PlayerId, Zone};
@@ -1072,4 +1073,32 @@ fn on_your_feet_now_readies_damages_and_bars_questing_for_the_turn() {
     scenario.end_turn(p1).end_turn(p2);
     scenario.quest("sleeper").expect_lore(p1, 1);
     scenario.quest("mate").expect_lore(p1, 2);
+}
+
+/// Pongo's TWILIGHT BARK is once per turn: the second same-turn activation
+/// is rejected and leaves the game state untouched — the rejected-command
+/// seam the declarative scenario runner cannot express (CR 4.4). The paid
+/// activation also exerts nothing: Pongo stays ready under an ink-only cost.
+#[test]
+fn pongo_determined_father_barks_once_per_turn() {
+    let p1 = p1();
+    let mut scenario = BehaviorScenario::for_set(3);
+    scenario
+        .card_in_play("pongo", p1, "pongo-determined-father")
+        .cards_in_inkwell(p1, FILLER, 4)
+        .card_in_deck("taken", p1, "kida-atlantean")
+        .begin_behavior()
+        .activate_ability("pongo", "twilight_bark")
+        .expect_in_zone("taken", Zone::Hand, p1)
+        .expect_object_state("pongo", true, false, 0);
+
+    // The once-per-turn policy rejects the second bark this turn.
+    let pongo = scenario.object("pongo");
+    let ability = AbilityId::new("twilight_bark").expect("ability id syntax");
+    let rejection =
+        scenario.expect_command_rejected(TurnCommand::ActivateAbility { object: pongo, ability });
+    assert!(
+        matches!(rejection.kind, RejectionKind::AbilityAlreadyUsed),
+        "the second same-turn bark was not rejected as used, got {rejection:?}"
+    );
 }

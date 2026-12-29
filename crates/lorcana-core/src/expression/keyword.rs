@@ -218,6 +218,7 @@ fn support_quest_effect() -> Result<EffectExpr, InvalidBindingId> {
                         filter_group: None,
                         exclude: Some(Box::new(ReferenceExpr::Source)),
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,

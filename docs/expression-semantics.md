@@ -55,6 +55,8 @@ A `CardQuery` should support:
 - state,
 - stack position,
 - stat comparison,
+- printed-cost comparison against a fixed threshold (`cost`) or against a
+  referenced object's current characteristic (`dynamic_cost`),
 - bound-group membership,
 - the character-to-location relation (`at_location`: any in-play location,
   no location, the source location, or a bound location).
@@ -152,6 +154,35 @@ filter matches nothing. The evaluation degrades to no-match rather than
 erroring because the printed ability still resolves; it just cannot see
 its former source. Scalar reads that have no sensible empty answer
 (`Stat`, `DamageOn`) keep failing loudly instead.
+
+### Dynamic cost filters
+
+`CardQuery::dynamic_cost` compares a candidate's **printed cost** against
+a referenced object's **current characteristic** — "return chosen item
+with cost equal to or less than this character's {S}":
+
+```text
+DynamicCostFilter {
+    op: ComparisonOp,
+    of: ReferenceExpr,          // Source, ThisCard, or a bound card group
+    characteristic: Characteristic,
+}
+```
+
+The candidate side stays the definition's printed cost, independent of
+payment modifiers ([CR 1.5.4](https://lorcana.gg/rules/comprehensive-rules/#r-1-5-4),
+[CR 4.3.5](https://lorcana.gg/rules/comprehensive-rules/#r-4-3-5)), exactly
+like the fixed-threshold `cost` sibling; only the bound is live. The bound
+is read at selection time ([CR 4.6.2](https://lorcana.gg/rules/comprehensive-rules/#r-4-6-2)
+resolution-time characteristic reads), so a strength modification on the
+referenced object this turn widens or narrows the selection immediately —
+unlike the fixed threshold, which bakes one number into card data. The
+reference resolves like every other scalar characteristic read: it must
+name exactly one in-play object, and a dissolved source, an unpopulated
+binding, or a multi-card group fails the selection with a typed error
+rather than silently matching every candidate or none. It is the sibling
+form of the fixed filter, not a replacement: committed card data keeps the
+fixed shape byte-for-byte, and the two filters never appear in one query.
 
 ## Values
 

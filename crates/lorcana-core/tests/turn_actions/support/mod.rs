@@ -294,6 +294,7 @@ pub(crate) fn fixtures() -> Fixtures {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                 ))))),
                 bind: None,
@@ -423,6 +424,7 @@ pub(crate) fn fixtures() -> Fixtures {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -987,6 +989,7 @@ pub(crate) fn broom_shuffle_action(id: &str) -> CardDefinition {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 }),
                 quantity: Quantity::Exactly(1),
                 reveal: false,
@@ -1274,6 +1277,7 @@ pub(crate) fn sidekick_in_play() -> ConditionExpr {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     })))
 }
 
@@ -1558,6 +1562,7 @@ pub(crate) fn banish_action() -> CardDefinition {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -1604,6 +1609,7 @@ pub(crate) fn damage_action(amount: i32) -> CardDefinition {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -1695,6 +1701,7 @@ pub(crate) fn ally_static_character(
                     filter_group: None,
                     exclude: Some(Box::new(ReferenceExpr::Source)),
                     at_location: None,
+                    dynamic_cost: None,
                 })),
                 characteristic: ModifierCharacteristic::Strength,
                 operation: lorcana_core::expression::effects::ModifierOperation::Add,
@@ -1722,6 +1729,7 @@ pub(crate) fn play_query(owner: PlayerRef) -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 

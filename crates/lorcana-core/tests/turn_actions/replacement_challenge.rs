@@ -40,6 +40,7 @@ fn yours_query() -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 

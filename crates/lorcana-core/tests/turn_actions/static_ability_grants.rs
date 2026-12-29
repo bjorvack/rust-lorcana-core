@@ -50,6 +50,7 @@ fn cogsworth() -> CardDefinition {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 })),
                 ability: AbilityId::new("exert_gain_1_lore").expect("ability id"),
             },

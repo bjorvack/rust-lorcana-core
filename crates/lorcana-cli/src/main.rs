@@ -768,6 +768,7 @@ fn query(zone: Zone, owner: PlayerRef, card_type: KindFilter) -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 
@@ -1132,6 +1133,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                             filter_group: None,
                             exclude: None,
                             at_location: None,
+                            dynamic_cost: None,
                         },
                     )),
                     characteristic: ModifierCharacteristic::Strength,
@@ -1166,6 +1168,7 @@ fn ability_samples() -> Result<Vec<(&'static str, AbilityExpr)>, String> {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     }),
                     protected: lorcana_core::expression::ability::StaticTarget::Source,
                 },

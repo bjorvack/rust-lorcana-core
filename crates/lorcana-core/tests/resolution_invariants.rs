@@ -228,6 +228,7 @@ fn identical_resolutions_replay_identically() {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,

@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::values::{
-    BindingId, CardQuery, Characteristic, ConditionExpr, CountSource, EventKind, KindFilter,
-    PlayerRef, Predicate, Projection, ReferenceExpr, ValueExpr, Zone,
+    BindingId, CardQuery, Characteristic, ConditionExpr, CountSource, DynamicCostFilter, EventKind,
+    KindFilter, PlayerRef, Predicate, Projection, ReferenceExpr, ValueExpr, Zone,
 };
 use crate::schema::{CardDefinitionId, CardKind};
 
@@ -860,34 +860,7 @@ impl GameState {
         }
 
         if let Some(filter) = &query.name {
-            let matched = match &filter.mode {
-                crate::expression::values::NameMatchMode::PrintedName => {
-                    definition.name.matches_printed_name(&filter.name)
-                }
-                crate::expression::values::NameMatchMode::AnyName => {
-                    definition.name.matches_any_name(&filter.name)
-                }
-                crate::expression::values::NameMatchMode::AnyNameOf(reference) => {
-                    let referenced = self.reference_cards(reference, scope)?;
-                    let mut shares = false;
-                    for &card in &referenced {
-                        let referenced_instance =
-                            self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
-                        let referenced_definition = self
-                            .definitions
-                            .get(&referenced_instance.definition_id)
-                            .ok_or_else(|| {
-                                GameStateError::UnknownDefinition(
-                                    referenced_instance.definition_id.clone(),
-                                )
-                            })?;
-                        shares =
-                            shares || definition.name.shares_any_name(&referenced_definition.name);
-                    }
-                    shares
-                }
-            };
-            if !matched {
+            if !self.name_filter_matches(definition, filter, scope)? {
                 return Ok(false);
             }
         }
@@ -901,6 +874,12 @@ impl GameState {
 
         if let Some(cost) = query.cost {
             if !cost.op.holds(i64::from(definition.cost), i64::from(cost.value)) {
+                return Ok(false);
+            }
+        }
+
+        if let Some(filter) = &query.dynamic_cost {
+            if !self.dynamic_cost_filter_matches(definition.cost, filter, scope)? {
                 return Ok(false);
             }
         }
@@ -1019,6 +998,75 @@ impl GameState {
             .and_then(|id| self.instances.get(&id))
             .and_then(|instance| self.definitions.get(&instance.definition_id))
             .is_some_and(|definition| predicate(&definition.kind))
+    }
+
+    /// Whether a candidate satisfies the query's name filter in its
+    /// matching mode: printed name, any name, or any name shared with the
+    /// cards a reference resolves to.
+    fn name_filter_matches(
+        &self,
+        definition: &crate::schema::CardDefinition,
+        filter: &crate::expression::values::NameFilter,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        Ok(match &filter.mode {
+            crate::expression::values::NameMatchMode::PrintedName => {
+                definition.name.matches_printed_name(&filter.name)
+            }
+            crate::expression::values::NameMatchMode::AnyName => {
+                definition.name.matches_any_name(&filter.name)
+            }
+            crate::expression::values::NameMatchMode::AnyNameOf(reference) => {
+                let mut shares = false;
+                for card in self.reference_cards(reference, scope)? {
+                    let referenced_instance =
+                        self.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+                    let referenced_definition = self
+                        .definitions
+                        .get(&referenced_instance.definition_id)
+                        .ok_or_else(|| {
+                            GameStateError::UnknownDefinition(
+                                referenced_instance.definition_id.clone(),
+                            )
+                        })?;
+                    shares = shares || definition.name.shares_any_name(&referenced_definition.name);
+                }
+                shares
+            }
+        })
+    }
+
+    /// Whether a candidate's printed cost satisfies the query's dynamic
+    /// cost filter.
+    ///
+    /// The bound reads the referenced object's current characteristic at
+    /// selection time (CR 4.6.2), while the candidate side stays the
+    /// definition's printed cost (CR 1.5.4). A reference with no single
+    /// live answer — a dissolved source, an unpopulated binding, or a
+    /// multi-card group — fails the selection loudly instead of silently
+    /// matching every candidate or none.
+    fn dynamic_cost_filter_matches(
+        &self,
+        candidate_cost: u8,
+        filter: &DynamicCostFilter,
+        scope: &EvalScope<'_>,
+    ) -> Result<bool, GameStateError> {
+        let mut bound_objects = self.resolve_value_reference(&filter.of, scope)?.into_iter();
+        let bound_object = bound_objects.next().ok_or(GameStateError::UnsupportedValue(
+            "a dynamic cost filter's reference must resolve to exactly one object",
+        ))?;
+        if bound_objects.next().is_some() {
+            return Err(GameStateError::UnsupportedValue(
+                "a dynamic cost filter's reference must resolve to exactly one object",
+            ));
+        }
+        let bound = self.raw_characteristic_with(
+            bound_object,
+            filter.characteristic,
+            scope.excluded,
+            scope.depth + 1,
+        )?;
+        Ok(filter.op.holds(i64::from(candidate_cost), bound))
     }
 
     /// Whether an in-play candidate satisfies the query's state and stat
@@ -1367,6 +1415,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         };
         filters(&mut query);
         query

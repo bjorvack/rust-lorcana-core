@@ -109,6 +109,7 @@ fn query(zone: Zone, kind: KindFilter) -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 

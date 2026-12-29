@@ -66,6 +66,7 @@ fn exerted_with_empty_hand() -> ConditionExpr {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
         ))))),
     ])
@@ -267,6 +268,7 @@ fn effect_initiated_plays_honor_the_prevention() {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,

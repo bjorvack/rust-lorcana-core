@@ -15,11 +15,11 @@ use lorcana_cards::format::to_canonical_ron;
 use lorcana_core::expression::{
     AbilityExpr, AmountSpec, BindingId, CardQuery, CardSelection, Characteristic, Chooser,
     ComparisonOp, ConditionExpr, CostExpr, CountSource, DestinationOwner, Distinctness, Duration,
-    EffectExpr, GroupFilter, Keyword, KeywordKind, KindFilter, ModifierCharacteristic,
-    ModifierOperation, ObjectRef, ObjectTarget, PerPlayerScope, Placement, PlayerRef, Predicate,
-    PrintedCostFilter, Quantity, ReferenceExpr, RevealSource, SelectionVisibility, ShuffleScope,
-    StatFilter, StateFilter, StaticAbility, StaticModifier, StaticTarget, UnencodedAbilityKind,
-    ValueExpr, ValueTiming, Zone,
+    DynamicCostFilter, EffectExpr, GroupFilter, Keyword, KeywordKind, KindFilter,
+    ModifierCharacteristic, ModifierOperation, ObjectRef, ObjectTarget, PerPlayerScope, Placement,
+    PlayerRef, Predicate, PrintedCostFilter, Quantity, ReferenceExpr, RevealSource,
+    SelectionVisibility, ShuffleScope, StatFilter, StateFilter, StaticAbility, StaticModifier,
+    StaticTarget, UnencodedAbilityKind, ValueExpr, ValueTiming, Zone,
 };
 use lorcana_core::schema::{CardDefinition, CardDefinitionId, Classification};
 
@@ -592,6 +592,7 @@ fn iterated_hand_discard(count: u32) -> EffectExpr {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(count),
                 chooser: Chooser::Specific(PlayerRef::Iterated),
@@ -625,6 +626,7 @@ fn controller_hand_discard(count: u32) -> EffectExpr {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::Exactly(count),
             chooser: Chooser::default(),
@@ -748,6 +750,7 @@ struct ObjectWords {
     state: Option<StateFilter>,
     stat: Option<StatFilter>,
     cost: Option<PrintedCostFilter>,
+    dynamic_cost: Option<DynamicCostFilter>,
 }
 
 /// Parses the query-shaping words at the text's start, left to right, until
@@ -770,6 +773,7 @@ fn object_words(text: &str) -> (ObjectWords, &str) {
             }
             ObjectWord::Stat(stat) => words.stat = Some(stat),
             ObjectWord::Cost(cost) => words.cost = Some(cost),
+            ObjectWord::DynamicCost(cost) => words.dynamic_cost = Some(cost),
         }
         rest = after;
     }
@@ -783,6 +787,7 @@ enum ObjectWord {
     Classification(Classification),
     Stat(StatFilter),
     Cost(PrintedCostFilter),
+    DynamicCost(DynamicCostFilter),
 }
 
 /// The next descriptor word or phrase at the text's start, if any.
@@ -821,6 +826,9 @@ fn next_object_word(text: &str) -> Option<(ObjectWord, &str)> {
     if let Some((filter, rest)) = strength_qualifier(text) {
         return Some((ObjectWord::Stat(filter), rest));
     }
+    if let Some((filter, rest)) = dynamic_cost_qualifier(text) {
+        return Some((ObjectWord::DynamicCost(filter), rest));
+    }
     if let Some((filter, rest)) = cost_qualifier(text) {
         return Some((ObjectWord::Cost(filter), rest));
     }
@@ -852,6 +860,7 @@ fn descriptor_query(words: ObjectWords, owner: PlayerRef) -> Option<CardQuery> {
         name: None,
         inks: None,
         cost: words.cost,
+        dynamic_cost: words.dynamic_cost,
         keyword: None,
         state: words.state,
         stack_position: None,
@@ -1009,6 +1018,44 @@ fn less_or_more(text: &str) -> Option<(ComparisonOp, &str)> {
     strip_word(text, "or less")
         .map(|after| (ComparisonOp::LessOrEqual, after))
         .or_else(|| strip_word(text, "or more").map(|after| (ComparisonOp::GreaterOrEqual, after)))
+}
+
+/// The dynamic cost comparison a `with cost equal to or less/more than this
+/// character's {sym}` qualifier states (CR 4.6.2): the bound is the
+/// ability source's current characteristic, read at selection time. The
+/// needle mirrors `render_dynamic_cost_filter`, so the round-trip harness
+/// can prove the two sides agree.
+fn dynamic_cost_qualifier(text: &str) -> Option<(DynamicCostFilter, &str)> {
+    let after_with = strip_word(text, "with")?.trim_start();
+    let after_cost = strip_word(after_with, "cost")?.trim_start();
+    let (op, rest) = equal_to_or_less_or_more(after_cost)?;
+    let after_reference = strip_word(rest.trim_start(), "this character's")?.trim_start();
+    let (modifier_characteristic, symbol_len) = characteristic_of_symbol(after_reference)?;
+    let characteristic = match modifier_characteristic {
+        ModifierCharacteristic::Strength => Characteristic::Strength,
+        ModifierCharacteristic::Willpower => Characteristic::Willpower,
+        ModifierCharacteristic::Lore => Characteristic::Lore,
+        ModifierCharacteristic::CanQuest
+        | ModifierCharacteristic::CanChallenge
+        | ModifierCharacteristic::CanTakeChallengeDamage
+        | ModifierCharacteristic::CanReady
+        | ModifierCharacteristic::Inkable => return None,
+    };
+    Some((
+        DynamicCostFilter { op, of: ReferenceExpr::Source, characteristic },
+        &after_reference[symbol_len..],
+    ))
+}
+
+/// The comparison a `equal to or less/more than` dynamic-cost tail states,
+/// returning the rest (the printed form reads "or less" first).
+fn equal_to_or_less_or_more(text: &str) -> Option<(ComparisonOp, &str)> {
+    strip_word(text, "equal to or less than")
+        .map(|after| (ComparisonOp::LessOrEqual, after))
+        .or_else(|| {
+            strip_word(text, "equal to or more than")
+                .map(|after| (ComparisonOp::GreaterOrEqual, after))
+        })
 }
 
 /// The registered classification at the text's start, trying the two-word
@@ -1263,6 +1310,7 @@ pub(crate) fn all_your_characters_query() -> CardQuery {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     }
 }
 
@@ -1620,6 +1668,7 @@ fn cost_lore_pattern(clause: &str) -> Option<Vec<EffectExpr>> {
         filter_group: None,
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     };
     Some(vec![
         EffectExpr::Select {
@@ -2050,6 +2099,7 @@ fn deck_group_query(
         filter_group: Some(BindingId::new(filter_group).ok()?),
         exclude: None,
         at_location: None,
+        dynamic_cost: None,
     })
 }
 
@@ -2192,7 +2242,13 @@ fn return_pattern(text: &str) -> Option<EffectExpr> {
 /// in the moved card's owner's hand.
 fn hand_destination(text: &str) -> Option<&str> {
     let after_to = strip_word(text, "to")?.trim_start();
-    for form in ["your hand", "their player's hand", "its owner's hand", "their owner's hand"] {
+    for form in [
+        "your hand",
+        "their player's hand",
+        "its player's hand",
+        "its owner's hand",
+        "their owner's hand",
+    ] {
         if let Some(rest) = strip_word(after_to, form) {
             return Some(rest);
         }
@@ -2252,6 +2308,7 @@ fn discard_return(text: &str) -> Option<EffectExpr> {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::default(),
@@ -2580,6 +2637,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -2603,6 +2661,7 @@ mod tests {
             filter_group: None,
             exclude: Some(Box::new(ReferenceExpr::Source)),
             at_location: None,
+            dynamic_cost: None,
         }))
     }
 
@@ -3423,6 +3482,58 @@ mod tests {
         );
         let drafts = suggestions(&card);
         assert_eq!(drafts[0].clause, None);
+    }
+
+    #[test]
+    fn the_dynamic_cost_qualifier_round_trips_through_the_return_clause() {
+        use lorcana_core::expression::{Characteristic, ComparisonOp, DynamicCostFilter};
+        // Magica – Thieving Sorceress's clause: the bound is the source's
+        // current {S}, read at selection time (CR 4.6.2).
+        let clause =
+            "return chosen item with cost equal to or less than this character's {S} to its player's hand";
+        let Some(effect) = return_pattern(clause) else {
+            panic!("the dynamic-cost return clause parses");
+        };
+        let EffectExpr::MoveCards { selection, destination, destination_owner, .. } = &effect
+        else {
+            panic!("move expected");
+        };
+        assert_eq!(
+            **selection,
+            CardSelection {
+                query: CardQuery {
+                    zone: Zone::Play,
+                    owner: PlayerRef::Any,
+                    card_type: KindFilter::Item,
+                    dynamic_cost: Some(DynamicCostFilter {
+                        op: ComparisonOp::LessOrEqual,
+                        of: ReferenceExpr::Source,
+                        characteristic: Characteristic::Strength,
+                    }),
+                    ..CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Item)
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            }
+        );
+        assert_eq!(*destination, Zone::Hand);
+        assert_eq!(*destination_owner, DestinationOwner::CardOwner);
+
+        // The renderer states the comparison with its referenced operand,
+        // and the canonical rendering re-parses to the same effect.
+        let rendered = crate::grammar_render::render_effect_expr(&effect).expect("renders");
+        assert_eq!(
+            rendered,
+            "Return chosen item with cost equal to or less than this character's {S} to their player's hand"
+        );
+        let reparsed = return_pattern(&rendered).expect("the rendering re-parses");
+        assert_eq!(
+            crate::grammar_render::render_effect_expr(&reparsed).expect("re-renders"),
+            rendered,
+            "the render/parse pair is stable"
+        );
     }
 
     #[test]

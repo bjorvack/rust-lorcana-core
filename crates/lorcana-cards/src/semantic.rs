@@ -897,6 +897,13 @@ fn read_query(path: &Path, query: &CardQuery, scope: &Scope, diagnostics: &mut V
     if let Some(stat) = &query.stat {
         read_value(path, &stat.value, scope, diagnostics);
     }
+    if let Some(filter) = &query.dynamic_cost {
+        // The dynamic bound reads a referenced object's characteristic at
+        // evaluation time, so its reference is checked like the other
+        // query references: a dangling binding would fail the selection at
+        // resolution.
+        read_reference(path, &filter.of, scope, diagnostics);
+    }
     // An any-name filter and the exclusion read references: a dangling
     // binding there would silently match nothing at evaluation time.
     if let Some(name) = &query.name {
@@ -2122,9 +2129,9 @@ mod tests {
     use lorcana_core::expression::effects::{AmountSpec, ModifierOperation, ValueTiming};
     use lorcana_core::expression::values::{
         AtLocationFilter, BindingId, CardQuery, CardSelection, Chooser, ComparisonOp,
-        ConditionExpr, CountSource, Distinctness, Duration, EffectStepId, KindFilter,
-        OutcomeMetric, PlayerRef, Predicate, Quantity, SelectionVisibility, TriggerExpr,
-        UsagePolicy, ValueExpr, Zone,
+        ConditionExpr, CountSource, Distinctness, Duration, DynamicCostFilter, EffectStepId,
+        KindFilter, OutcomeMetric, PlayerRef, Predicate, Quantity, SelectionVisibility,
+        TriggerExpr, UsagePolicy, ValueExpr, Zone,
     };
     use lorcana_core::expression::Keyword;
     use lorcana_core::schema::{
@@ -2194,6 +2201,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity,
             chooser: Chooser::default(),
@@ -2589,6 +2597,7 @@ mod tests {
                             filter_group: None,
                             exclude: None,
                             at_location: None,
+                            dynamic_cost: None,
                         },
                         quantity: Quantity::Exactly(1),
                         chooser: Chooser::default(),
@@ -2630,6 +2639,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         };
         let ranking = |owner| {
             Some(lorcana_core::expression::values::PlayerRanking {
@@ -2810,6 +2820,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),
@@ -2824,6 +2835,52 @@ mod tests {
         let unpaid = activated(CostExpr::Ink(ValueExpr::Fixed(1)));
         assert_eq!(
             codes(&validate_references(Path::new("cards/x.ron"), &unpaid)),
+            vec![DiagnosticCode::UnresolvedBinding],
+        );
+    }
+
+    #[test]
+    fn dynamic_cost_filter_references_are_checked_like_other_query_references() {
+        use lorcana_core::expression::values::Characteristic;
+        let selection_of = |of: ReferenceExpr| {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+                id: AbilityId::new("telekinesis").expect("valid"),
+                name: Some("TELEKINESIS".to_owned()),
+                text: None,
+                cost: CostExpr::ExertSource,
+                usage_policy: UsagePolicy::default(),
+                effect: EffectExpr::Select {
+                    selection: Box::new(CardSelection {
+                        query: CardQuery {
+                            dynamic_cost: Some(DynamicCostFilter {
+                                op: ComparisonOp::LessOrEqual,
+                                of,
+                                characteristic: Characteristic::Strength,
+                            }),
+                            ..CardQuery::new(Zone::Play, PlayerRef::Any, KindFilter::Item)
+                        },
+                        quantity: Quantity::Exactly(1),
+                        chooser: Chooser::default(),
+                        visibility: SelectionVisibility::default(),
+                        distinct_by: Distinctness::default(),
+                    }),
+                    bind: BindingId::new("taken").expect("valid"),
+                },
+            }))];
+            definition
+        };
+        // The source read is always in scope: Magica's own wording
+        // validates cleanly.
+        assert_eq!(
+            validate_references(Path::new("cards/x.ron"), &selection_of(ReferenceExpr::Source)),
+            Vec::new(),
+        );
+        // A binding no earlier clause established is unresolved, exactly
+        // like any other query reference.
+        let dangling = ReferenceExpr::Binding(BindingId::new("chosen").expect("valid"));
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &selection_of(dangling))),
             vec![DiagnosticCode::UnresolvedBinding],
         );
     }
@@ -2871,6 +2928,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),
@@ -2918,6 +2976,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::default(),
@@ -3465,6 +3524,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -3556,6 +3616,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::default(),
@@ -3656,6 +3717,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::default(),
@@ -3915,6 +3977,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 })),
                 player: Some(PlayerRef::You),
             },
@@ -4176,6 +4239,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             })))));
         assert!(
             validate_kind_semantics(Path::new("cards/x.ron"), &definition).is_empty(),
@@ -4290,6 +4354,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 })),
             }),
             effect: EffectExpr::Sequence(vec![]),
@@ -4330,6 +4395,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     })),
                 }),
                 ConditionExpr::Predicate(Predicate::ProposedEventChallenge {
@@ -4351,6 +4417,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     }),
                 }),
             ]),
@@ -4394,6 +4461,7 @@ mod tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 }),
             })),
             condition_timing: ConditionTiming::AtTrigger,
@@ -4720,6 +4788,7 @@ mod tests {
                 BindingId::new("missing").expect("valid"),
             ))),
             at_location: None,
+            dynamic_cost: None,
         };
         definition.abilities = vec![AbilityExpr::Static(Box::new(StaticAbility {
             id: None,
@@ -4879,6 +4948,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 

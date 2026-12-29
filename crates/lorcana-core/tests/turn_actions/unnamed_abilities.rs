@@ -67,6 +67,7 @@ fn granted_payload_character() -> CardDefinition {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 })),
                 ability: AbilityId::new("payload_ability").expect("ability id"),
             },
