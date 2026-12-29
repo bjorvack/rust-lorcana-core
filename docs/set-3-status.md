@@ -11,9 +11,9 @@ Last updated: 2026-12-29.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 122 |
+| Verified | encoded and exercised by a behavior test | 127 |
 | Encoded | typed abilities, no test yet | 2 |
-| Pending | `Unencoded` placeholder remains | 80 |
+| Pending | `Unencoded` placeholder remains | 75 |
 | Total | | 204 |
 
 ## Done — verified
@@ -78,17 +78,20 @@ Last updated: 2026-12-29.
 | `lena-sabrewing-rebellious-teenager` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `little-john-robins-pal` | `set_three_behavior::evasive_during_your_turn_statics_turn_off_on_the_opponents_turn` |
 | `louie-chill-nephew` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
+| `lucky-dime` | `scenario::lucky-dime` |
 | `lucky-the-15th-puppy` | `scenario::lucky-the-15th-puppy` |
 | `lythos-rock-titan` | `scenario::lythos-rock-titan` |
 | `madame-medusa-the-boss` | `set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played` |
 | `magic-broom-dancing-duster` | `scenario::magic-broom-dancing-duster` |
 | `magica-de-spell-ambitious-witch` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `magica-de-spell-the-midas-touch` | `scenario::magica-de-spell-the-midas-touch` |
+| `magica-de-spell-thieving-sorceress` | `scenario::magica-de-spell-thieving-sorceress` |
 | `maid-marian-delightful-dreamer` | `set_three_behavior::maid_marian_softens_a_chosen_character_when_played` |
 | `mama-odie-voice-of-wisdom` | `scenario::mama-odie-voice-of-wisdom` |
 | `mauis-place-of-exile-hidden-island` | `set_three_behavior::mauis_place_of_exile_grants_resist_while_here` |
 | `mcduck-manor-scrooges-mansion` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
 | `mickey-mouse-stalwart-explorer` | `scenario::mickey-mouse-stalwart-explorer` |
+| `mickey-mouse-trumpeter` | `scenario::mickey-mouse-trumpeter` |
 | `milo-thatch-clever-cartographer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `milo-thatch-spirited-scholar` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
 | `minnie-mouse-funky-spelunker` | `set_three_behavior::at_location_strength_statics_apply_only_while_at_the_location` |
@@ -106,7 +109,9 @@ Last updated: 2026-12-29.
 | `orville-ace-pilot` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `patch-intimidating-pup` | `scenario::patch-intimidating-pup` |
 | `peter-pan-never-land-hero` | `scenario::peter-pan-never-land-hero` |
+| `pluto-friendly-pooch` | `scenario::pluto-friendly-pooch` |
 | `pluto-mickeys-clever-friend` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
+| `pongo-determined-father` | `scenario::pongo-determined-father` |
 | `prince-eric-expert-helmsman` | `set_three_behavior::prince_eric_banishes_a_chosen_character_when_banished` |
 | `prince-john-phony-king` | `scenario::prince-john-phony-king` |
 | `pyros-lava-titan` | `set_three_behavior::pyros_lava_titan_readies_a_chosen_character_after_a_banishing_challenge` |
@@ -180,18 +185,15 @@ Last updated: 2026-12-29.
 | `jolly-roger-hooks-ship` | _not yet triaged in detail_ |
 | `kuzcos-palace-home-of-the-emperor` | _not yet triaged in detail_ |
 | `little-john-resourceful-outlaw` | _not yet triaged in detail_ |
-| `lucky-dime` | _not yet triaged in detail_ |
 | `lyle-tiberius-rourke-cunning-mercenary` | _not yet triaged in detail_ |
 | `magic-broom-swift-cleaner` | _not yet triaged in detail_ |
 | `magic-carpet-flying-rug` | _not yet triaged in detail_ |
-| `magica-de-spell-thieving-sorceress` | _not yet triaged in detail_ |
 | `maleficent-mistress-of-all-evil` | _not yet triaged in detail_ |
 | `mama-odie-mystical-maven` | _not yet triaged in detail_ |
 | `map-of-treasure-planet` | _not yet triaged in detail_ |
 | `maui-soaring-demigod` | _not yet triaged in detail_ |
 | `maui-whale` | _not yet triaged in detail_ |
 | `mauis-fish-hook` | _not yet triaged in detail_ |
-| `mickey-mouse-trumpeter` | _not yet triaged in detail_ |
 | `milo-thatch-king-of-atlantis` | _not yet triaged in detail_ |
 | `minnie-mouse-musical-artist` | _not yet triaged in detail_ |
 | `moana-born-leader` | _not yet triaged in detail_ |
@@ -203,8 +205,6 @@ Last updated: 2026-12-29.
 | `peter-pan-pirates-bane` | _not yet triaged in detail_ |
 | `piglet-pooh-pirate-captain` | _not yet triaged in detail_ |
 | `pluto-determined-defender` | _not yet triaged in detail_ |
-| `pluto-friendly-pooch` | _not yet triaged in detail_ |
-| `pongo-determined-father` | _not yet triaged in detail_ |
 | `pride-lands-pride-rock` | _not yet triaged in detail_ |
 | `pua-potbellied-buddy` | _not yet triaged in detail_ |
 | `rafiki-mystical-fighter` | _not yet triaged in detail_ |

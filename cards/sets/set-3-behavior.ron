@@ -2606,5 +2606,316 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Lucky Dime (NUMBER ONE): "{E}, 2 {I} — Choose a character of yours
+        // and gain lore equal to their {L}." The gain reads the chosen
+        // character's bound Stat live (CR 4.6.2): the 3-lore Mufasa is
+        // chosen over the 2-lore Nala, so the activation gains exactly 3,
+        // and the {E} cost exerted the Dime itself. The inkwell holds one
+        // more ink than the activation charges, so the auto-payment is not
+        // headroom-limited.
+        Scenario(
+            card: "lucky-dime",
+            setup: [
+                InPlay(
+                    label: "dime",
+                    player: 1,
+                    card: "lucky-dime",
+                ),
+                InPlay(
+                    label: "mufasa",
+                    player: 1,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                InPlay(
+                    label: "nala",
+                    player: 1,
+                    card: "nala-fierce-friend",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 3,
+                ),
+            ],
+            choices: [
+                Cards(["mufasa"]),
+            ],
+            act: [
+                Activate(
+                    label: "dime",
+                    ability: "number_one",
+                ),
+            ],
+            expect: [
+                Lore(
+                    player: 1,
+                    amount: 3,
+                ),
+                // The {E} cost exerted the Dime.
+                ObjectState(
+                    label: "dime",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Mickey Mouse – Trumpeter (SOUND THE CALL): "{E}, 2 {I} — Play a
+        // character for free." The inkwell holds exactly the 2 ink the
+        // activation charges, so a charged play would be unpayable: the
+        // 7-cost Mufasa entering play anyway is the free-ness evidence (CR
+        // 6.1.5.1). The effect play dries like any other (CR 4.3.7), and the
+        // {E} cost exerted Mickey himself.
+        Scenario(
+            card: "mickey-mouse-trumpeter",
+            setup: [
+                InPlay(
+                    label: "trumpeter",
+                    player: 1,
+                    card: "mickey-mouse-trumpeter",
+                ),
+                InHand(
+                    label: "friend",
+                    player: 1,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 2,
+                ),
+            ],
+            choices: [
+                Cards(["friend"]),
+            ],
+            act: [
+                Activate(
+                    label: "trumpeter",
+                    ability: "sound_the_call",
+                ),
+            ],
+            expect: [
+                InPlay(
+                    label: "friend",
+                    controller: 1,
+                ),
+                // The free entry still dries on the turn it was played.
+                ObjectState(
+                    label: "friend",
+                    ready: true,
+                    drying: true,
+                    damage: 0,
+                ),
+                // The {E} cost exerted Mickey himself.
+                ObjectState(
+                    label: "trumpeter",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Pluto – Friendly Pooch (GOOD DOG): "{E} — You pay 1 {I} less for
+        // the next character you play this turn." The stored reduction lets
+        // the 2-cost Jim Hawkins play from a one-ink inkwell; without the
+        // reduction the play would be unpayable and rejected, so the
+        // successful play is the reduction's evidence (the Heart of Atlantis
+        // shape; CR 1.5.5, CR 6.1). The reduction expiring unconsumed at the
+        // turn boundary rides on the same committed CreatePaymentReduction
+        // duration the lantern precedent proved.
+        Scenario(
+            card: "pluto-friendly-pooch",
+            setup: [
+                InPlay(
+                    label: "pooch",
+                    player: 1,
+                    card: "pluto-friendly-pooch",
+                ),
+                InHand(
+                    label: "buddy",
+                    player: 1,
+                    card: "jim-hawkins-thrill-seeker",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 1,
+                ),
+            ],
+            act: [
+                Activate(
+                    label: "pooch",
+                    ability: "good_dog",
+                ),
+                Play("buddy"),
+            ],
+            expect: [
+                // The 2-cost character entered play paying 1 of the 1 ink.
+                InPlay(
+                    label: "buddy",
+                    controller: 1,
+                ),
+                // The {E} cost exerted Pluto himself.
+                ObjectState(
+                    label: "pooch",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Pongo – Determined Father (TWILIGHT BARK): "Once per turn, you may
+        // pay 2 {I} to reveal the top card of your deck. If it's a character
+        // card, put it into your hand. Otherwise, put it on the bottom of
+        // your deck." The dealt deck pins both branches across a turn
+        // boundary: the turn-1 bark reveals the dealt character into hand,
+        // the turn-2 start draw takes the dealt filler, and the turn-2 bark
+        // reveals the dealt item — not a character — which stays in the
+        // deck. The inkwell holds exactly the 4 ink two barks charge, and
+        // Pongo stays ready throughout: the cost is ink only, never an
+        // exert (CR 6.1, CR 7.3). The closed vocabulary asserts zones, never
+        // deck positions, so the bottom placement rides on the committed
+        // move shape (the Jafar – Lamp Thief note above); the once-per-turn
+        // second-activation rejection is proven by the shared test
+        // `pongo_determined_father_barks_once_per_turn`.
+        Scenario(
+            card: "pongo-determined-father",
+            setup: [
+                InPlay(
+                    label: "pongo",
+                    player: 1,
+                    card: "pongo-determined-father",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 4,
+                ),
+                InDeck(
+                    label: "bottomed",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                InDeck(
+                    label: "drawn",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+                InDeck(
+                    label: "taken",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+            ],
+            act: [
+                Activate(
+                    label: "pongo",
+                    ability: "twilight_bark",
+                ),
+                EndTurn(1),
+                EndTurn(2),
+                Activate(
+                    label: "pongo",
+                    ability: "twilight_bark",
+                ),
+            ],
+            expect: [
+                // The turn-1 bark revealed the dealt character...
+                Event(
+                    EventExpectation(
+                        kind: CardRevealed,
+                        affected: ["taken"],
+                    ),
+                ),
+                // ...into hand.
+                InZone(
+                    label: "taken",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                // The turn-2 start draw took the dealt filler card.
+                InZone(
+                    label: "drawn",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                // The turn-2 bark revealed the dealt item...
+                Event(
+                    EventExpectation(
+                        kind: CardRevealed,
+                        affected: ["bottomed"],
+                    ),
+                ),
+                // ...which stayed in the deck.
+                InZone(
+                    label: "bottomed",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                // The ink-only cost never exerted Pongo.
+                ObjectState(
+                    label: "pongo",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Magica De Spell – Thieving Sorceress (TELEKINESIS): "{E} — Return
+        // chosen item with cost equal to or less than this character's {S}
+        // to its player's hand." The pool spans both sides of the field: the
+        // opponent's 2-cost item is a candidate and bounces to its owner's
+        // hand, while the 4-cost item stands above Magica's 3 {S} and stays
+        // in play (CR 6.1, CR 4.6.2). The bound reading a modified strength
+        // is engine-tested; the scenario pins the base behavior.
+        Scenario(
+            card: "magica-de-spell-thieving-sorceress",
+            setup: [
+                InPlay(
+                    label: "magica",
+                    player: 1,
+                    card: "magica-de-spell-thieving-sorceress",
+                ),
+                InPlay(
+                    label: "theirs",
+                    player: 2,
+                    card: "cleansing-rainwater",
+                ),
+                InPlay(
+                    label: "pricey",
+                    player: 1,
+                    card: "heart-of-atlantis",
+                ),
+            ],
+            choices: [
+                Cards(["theirs"]),
+            ],
+            act: [
+                Activate(
+                    label: "magica",
+                    ability: "telekinesis",
+                ),
+            ],
+            expect: [
+                // The bounced item returned to its owner's hand.
+                InZone(
+                    label: "theirs",
+                    zone: Hand,
+                    owner: 2,
+                ),
+                // The above-bound item is not a candidate.
+                InPlay(
+                    label: "pricey",
+                    controller: 1,
+                ),
+                // The {E} cost exerted Magica herself.
+                ObjectState(
+                    label: "magica",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

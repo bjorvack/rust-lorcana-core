@@ -22,11 +22,18 @@ CardFile(
             "Ally",
         ],
         abilities: [
-            Unencoded(
-                name: "GOOD DOG",
-                kind: Activated,
-                text: "{E} — You pay 1 {I} less for the next character you play this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "good_dog",
+                name: Some("GOOD DOG"),
+                text: Some("{E} — You pay 1 {I} less for the next character you play this turn."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(1),
+                    kind: Some(Character),
+                    duration: ThisTurn,
+                ),
+            )),
         ],
     ),
 )

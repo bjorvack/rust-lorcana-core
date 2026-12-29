@@ -22,11 +22,41 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "SOUND THE CALL",
-                kind: Activated,
-                text: "{E}, 2 {I} — Play a character for free.",
-            ),
+            Activated(ActivatedAbility(
+                id: "sound_the_call",
+                name: Some("SOUND THE CALL"),
+                text: Some("{E}, 2 {I} — Play a character for free."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: CardQuery(
+                                zone: Hand,
+                                owner: You,
+                                card_type: Character,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosenplay",
+                    ),
+                    PlayCards(
+                        cards: Binding("chosenplay"),
+                        player: You,
+                        cost: Free,
+                        restrictions: EffectPlayRestrictions(
+                            kind: Some(Character),
+                            source_zone: Some(Hand),
+                        ),
+                    ),
+                ]),
+            )),
         ],
     ),
 )

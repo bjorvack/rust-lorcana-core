@@ -868,10 +868,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 165",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Their {L}\" reads the chosen character's current (effective) lore while it is in play; a 0-lore choice is a clean no-op."),
+            tests: ["scenario::lucky-dime"],
         ),
         CoverageEntry(
             id: "lucky-the-15th-puppy",
@@ -978,10 +978,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 050",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("'Its player's hand' is CardOwner (bounce precedent; the draft parser accepts both its/their spellings, canonical render is 'their'); 'chosen item' is unqualified (owner Any); the cost bound reads the source's current strength at selection time (CR 4.6.2) against the candidate's printed cost (CR 1.5.4) via the add-dynamic-cost-filter primitive."),
+            tests: ["scenario::magica-de-spell-thieving-sorceress"],
         ),
         CoverageEntry(
             id: "maid-marian-delightful-dreamer",
@@ -1098,10 +1098,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 182, 220",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The play is free (PlayCards cost Free); the activation's 2 {I} is the only ink charged; an empty hand resolves as a no-op (CR 6.1.5.1)."),
+            tests: ["scenario::mickey-mouse-trumpeter"],
         ),
         CoverageEntry(
             id: "milo-thatch-clever-cartographer",
@@ -1393,10 +1393,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 018",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Same-wording precedent lantern (Birthday Lights); the reduction adjusts the amount paid only and expires unconsumed at the turn boundary."),
+            tests: ["scenario::pluto-friendly-pooch"],
         ),
         CoverageEntry(
             id: "pluto-mickeys-clever-friend",
@@ -1413,10 +1413,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 019",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The placeholder's Static kind was an import guess: a paid activation (Ink 2, no exert) limited to once per turn; 'you may' gates the activation itself, not a post-payment choice; the kind test reuses the Mufasa reveal pattern; 'into your hand' follows the Lucky The 15th Puppy placement convention."),
+            tests: ["scenario::pongo-determined-father", "set_three_behavior::pongo_determined_father_barks_once_per_turn"],
         ),
         CoverageEntry(
             id: "pride-lands-pride-rock",

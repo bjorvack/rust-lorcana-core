@@ -22,11 +22,52 @@ CardFile(
             "Hero",
         ],
         abilities: [
-            Unencoded(
-                name: "TWILIGHT BARK",
-                kind: Static,
-                text: "Once per turn, you may pay 2 {I} to reveal the top card of your deck. If it\'s a character card, put it into your hand. Otherwise, put it on the bottom of your deck.",
-            ),
+            Activated(ActivatedAbility(
+                id: "twilight_bark",
+                name: Some("TWILIGHT BARK"),
+                text: Some("Once per turn, you may pay 2 {I} to reveal the top card of your deck. If it\'s a character card, put it into your hand. Otherwise, put it on the bottom of your deck."),
+                cost: Ink(Fixed(2)),
+                usage_policy: OncePerTurn,
+                effect: Sequence([
+                    Reveal(
+                        from: TopOfDeck(
+                            count: 1,
+                            owner: You,
+                        ),
+                        visibility: Public,
+                        bind: Some("revealed"),
+                        per_player_bind: None,
+                    ),
+                    If(
+                        condition: Predicate(CardExists(CardQuery(
+                            zone: Deck,
+                            owner: You,
+                            card_type: Character,
+                            filter_group: Some("revealed"),
+                        ))),
+                        then_effect: MoveReferencedCards(
+                            reference: Binding("revealed"),
+                            expected_zone: None,
+                            destination: Hand,
+                            placement: Top,
+                            destination_owner: EffectController,
+                            reveal: false,
+                            enter_exerted: false,
+                            bind: None,
+                        ),
+                        else_effect: Some(MoveReferencedCards(
+                            reference: Binding("revealed"),
+                            expected_zone: None,
+                            destination: Deck,
+                            placement: Bottom,
+                            destination_owner: EffectController,
+                            reveal: false,
+                            enter_exerted: false,
+                            bind: None,
+                        )),
+                    ),
+                ]),
+            )),
         ],
     ),
 )

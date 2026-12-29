@@ -23,11 +23,36 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "TELEKINESIS",
-                kind: Activated,
-                text: "{E} — Return chosen item with cost equal to or less than this character\'s {S} to its player\'s hand.",
-            ),
+            Activated(ActivatedAbility(
+                id: "telekinesis",
+                name: Some("TELEKINESIS"),
+                text: Some("{E} — Return chosen item with cost equal to or less than this character\'s {S} to its player\'s hand."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Item,
+                            dynamic_cost: Some(DynamicCostFilter(
+                                op: LessOrEqual,
+                                of: Source,
+                                characteristic: Strength,
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Hand,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )
