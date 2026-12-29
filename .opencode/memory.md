@@ -123,6 +123,11 @@
 - 2026-12-29: OPEN: lorcana-nn's wasm32 build needs clang (cc-rs) and the dev image doesn't install it, so `bash scripts/check-wasm.sh` still fails at lorcana-nn locally; CI gets clang from the runner image. Adding clang to the Dockerfile would make the local CHECK_WASM=1 gate pass end-to-end.
 - 2026-12-29: The required close gate is the DEFAULT check.sh (green end-to-end); the wasm parity test (`cargo test -p lorcana-wasm --test parity the_trained_agent_matches_the_native_runner`) passes standalone.
 
+## OpenSpec archive + spec sync (2026-12-29)
+
+- 2026-12-29: Archived `enforce-per-set-verification` (tasks reconciled to 14/14 — the code had landed in f49be0a but 8 boxes were unticked), `encode-set3-02-actions-movement-and-riding`, `add-banish-bound-cost`, `add-challenge-defender-condition` (commit 56282f0); all deltas synced to main specs first (card-behavior-testing +3, card-catalog +7/-1 retiring "Kind-specific required statistics" for "Kind-specific statistics for supported card kinds", catalog-crosscheck +1, effect-resolution +1, payments +1, expression-language +1).
+- 2026-12-29: openspec CLI is NOT on the host — run it through the dev container: `scripts/docker-run.sh openspec <cmd>`.
+
 ## RL training policy (2026-12-29)
 
 - 2026-12-29: Train only on fully verified sets — current card data and behavior evidence must derive every card as Verified (sets 1-2 qualify; sets 3-4 stay out until complete).
