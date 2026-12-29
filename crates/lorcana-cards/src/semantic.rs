@@ -205,9 +205,9 @@ fn walk_clause(
     }
 }
 
-/// Collects the payment bindings a cost declares: a `DiscardBound` leaf
-/// names the payment its resources are recorded under, and the paying
-/// ability's effect may read those names.
+/// Collects the payment bindings a cost declares: a `DiscardBound` or
+/// `BanishBound` leaf names the payment its resources are recorded under,
+/// and the paying ability's effect may read those names.
 fn collect_cost_bindings(cost: &lorcana_core::expression::cost::CostExpr, scope: &mut Scope) {
     use lorcana_core::expression::cost::CostExpr;
     match cost {
@@ -216,7 +216,9 @@ fn collect_cost_bindings(cost: &lorcana_core::expression::cost::CostExpr, scope:
                 collect_cost_bindings(inner, scope);
             }
         }
-        CostExpr::DiscardBound { bind, .. } => scope.insert(bind),
+        CostExpr::DiscardBound { bind, .. } | CostExpr::BanishBound { bind, .. } => {
+            scope.insert(bind);
+        }
         _ => {}
     }
 }
@@ -1091,7 +1093,8 @@ fn read_cost(
         CostExpr::Exert(selection)
         | CostExpr::Discard(selection)
         | CostExpr::DiscardBound { selection, .. }
-        | CostExpr::Banish(selection) => {
+        | CostExpr::Banish(selection)
+        | CostExpr::BanishBound { selection, .. } => {
             read_selection(path, selection, scope, diagnostics);
         }
         CostExpr::MoveCards { cards, .. } => {
@@ -2815,6 +2818,93 @@ mod tests {
             codes(&validate_references(Path::new("cards/x.ron"), &unpaid)),
             vec![DiagnosticCode::UnresolvedBinding],
         );
+    }
+
+    #[test]
+    fn banish_bound_costs_resolve_their_payment_bindings() {
+        let bind = BindingId::new("paid_reckless").expect("valid");
+        let stat_of_paid = EffectExpr::GainLore {
+            player: PlayerRef::You,
+            amount: Box::new(ValueExpr::Stat {
+                characteristic: lorcana_core::expression::values::Characteristic::Strength,
+                of: Box::new(ReferenceExpr::PaidWith(bind.clone())),
+            }),
+            bind: None,
+        };
+        let activated = |cost| {
+            let mut definition = character();
+            definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+                id: AbilityId::new("divebomb").expect("valid"),
+                name: Some("DIVEBOMB".to_owned()),
+                text: None,
+                cost,
+                usage_policy: UsagePolicy::default(),
+                effect: stat_of_paid.clone(),
+            }))];
+            definition
+        };
+        // The cost declares the payment binding the effect reads.
+        let paid = activated(CostExpr::BanishBound {
+            selection: Box::new(CardSelection {
+                query: CardQuery {
+                    keyword: None,
+                    zone: Zone::Play,
+                    owner: PlayerRef::You,
+                    card_type: lorcana_core::expression::values::KindFilter::Character,
+                    not_card_type: None,
+                    classifications: None,
+                    name: None,
+                    inks: None,
+                    cost: None,
+                    state: None,
+                    stack_position: None,
+                    stat: None,
+                    group: None,
+                    filter_group: None,
+                    exclude: None,
+                    at_location: None,
+                },
+                quantity: Quantity::Exactly(1),
+                chooser: Chooser::default(),
+                visibility: SelectionVisibility::default(),
+                distinct_by: Distinctness::default(),
+            }),
+            bind: bind.clone(),
+        });
+        assert_eq!(validate_references(Path::new("cards/x.ron"), &paid), Vec::new());
+
+        // A payment reference the cost never bound is unresolved.
+        let unpaid = activated(CostExpr::Ink(ValueExpr::Fixed(1)));
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &unpaid)),
+            vec![DiagnosticCode::UnresolvedBinding],
+        );
+    }
+
+    #[test]
+    fn banish_bound_selections_outside_play_are_rejected() {
+        let mut definition = character();
+        definition.abilities = vec![AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id: AbilityId::new("divebomb").expect("valid"),
+            name: Some("DIVEBOMB".to_owned()),
+            text: None,
+            cost: CostExpr::BanishBound {
+                selection: Box::new(CardSelection {
+                    query: CardQuery::new(Zone::Hand, PlayerRef::You, KindFilter::Character),
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::default(),
+                    visibility: SelectionVisibility::default(),
+                    distinct_by: Distinctness::default(),
+                }),
+                bind: BindingId::new("paid_reckless").expect("valid"),
+            },
+            usage_policy: UsagePolicy::default(),
+            effect: EffectExpr::Sequence(vec![]),
+        }))];
+        // Last-known detail exists only for cards banished from play
+        // (CR 6.7.7), so the cost shape check rejects a hand selection.
+        let diagnostics = validate_kind_semantics(Path::new("cards/x.ron"), &definition);
+        assert_eq!(codes(&diagnostics), vec![DiagnosticCode::CostSelectionZone]);
     }
 
     #[test]

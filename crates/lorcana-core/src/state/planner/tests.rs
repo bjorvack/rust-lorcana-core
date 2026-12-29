@@ -1919,7 +1919,7 @@ mod tests {
                 "stat",
                 Box::new(|s: &mut CardSelection| {
                     s.query.stat = Some(crate::expression::values::StatFilter {
-                        characteristic: crate::expression::values::Characteristic::Strength,
+                        characteristic: Characteristic::Strength,
                         op: crate::expression::values::ComparisonOp::Greater,
                         value: Box::new(ValueExpr::Fixed(1)),
                     });

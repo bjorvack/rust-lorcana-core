@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::expression::cost::{CostExpr, Placement};
 use crate::expression::values::{
-    CardQuery, CardSelection, Chooser, PaymentPurpose, PlayerRef, Quantity, Zone,
+    CardQuery, CardSelection, Characteristic, Chooser, PaymentPurpose, PlayerRef, Quantity, Zone,
 };
-use crate::schema::CardDefinition;
+use crate::schema::{CardDefinition, CardKind};
 
 use crate::state::game::{GameState, GameStateError, ZoneTransition};
 use crate::state::id::{CardInstanceId, PaymentModifierId, PlayerId};
@@ -15,8 +15,8 @@ use crate::state::zone::Visibility;
 
 use super::commit::card_owner;
 use super::{
-    ExertEligibility, NodePlan, PaymentChoices, PaymentContext, PaymentOperation, PaymentPlan,
-    Reservations,
+    ExertEligibility, NodePlan, PaidBinding, PaymentChoices, PaymentContext, PaymentOperation,
+    PaymentPlan, Reservations,
 };
 
 /// The minimal legal quantity a selection demands, given the candidates.
@@ -138,6 +138,14 @@ fn candidates_for_query(
                 if !state.kind_matches(&top.definition_id, query.card_type) {
                     continue;
                 }
+                // In play the keyword filter reads the effective keyword
+                // set, grants included (CR 8.1.2, CR 6.4.2.3). Ignoring it
+                // would plan a keyword-scoped cost on any candidate.
+                if let Some(kind) = query.keyword {
+                    if !state.has_keyword(object_id, kind)? {
+                        continue;
+                    }
+                }
                 if let Some(state_filter) = query.state {
                     if !object_matches_state_filter(state, object, state_filter) {
                         continue;
@@ -160,6 +168,17 @@ fn candidates_for_query(
                         .ok_or(GameStateError::UnknownCard(*instance))?;
                     if !state.kind_matches(&card.definition_id, query.card_type) {
                         continue;
+                    }
+                    // Outside play only printed keywords exist to match;
+                    // grants never apply there (CR 6.4.2.3).
+                    if let Some(kind) = query.keyword {
+                        let holds =
+                            state.definitions.get(&card.definition_id).is_some_and(|definition| {
+                                definition.keywords.iter().any(|k| k.kind() == kind)
+                            });
+                        if !holds {
+                            continue;
+                        }
                     }
                     if let Some(state_filter) = query.state {
                         let matches = match (zone, state_filter) {
@@ -468,7 +487,8 @@ fn plan_node(
             let mut node =
                 plan_leaf(state, selection, CardAction::Discard, ctx, choices, reservations)?;
             // The payment binding records exactly the cards this obligation
-            // paid, read from the planned operations.
+            // paid, read from the planned operations, with the
+            // characteristics they had just before the payment applied.
             let paid: Vec<CardInstanceId> = node
                 .operations
                 .iter()
@@ -477,11 +497,31 @@ fn plan_node(
                     _ => None,
                 })
                 .collect();
-            node.payment_bindings.insert(bind.clone(), paid);
+            let last_known = last_known_characteristics(state, &paid)?;
+            node.payment_bindings.insert(bind.clone(), PaidBinding { cards: paid, last_known });
             node
         }
         QuotedCost::Banish(selection) => {
             plan_leaf(state, selection, CardAction::Banish, ctx, choices, reservations)?
+        }
+        QuotedCost::BanishBound { selection, bind } => {
+            let mut node =
+                plan_leaf(state, selection, CardAction::Banish, ctx, choices, reservations)?;
+            // The payment binds the banished cards (CR 1.5.4's named
+            // payments) with their last-known characteristics (CR 6.7.7):
+            // planning runs before any mutation, so the snapshot is exactly
+            // what the cards were just before they left play.
+            let paid: Vec<CardInstanceId> = node
+                .operations
+                .iter()
+                .filter_map(|operation| match operation {
+                    PaymentOperation::BanishCard { instance, .. } => Some(*instance),
+                    _ => None,
+                })
+                .collect();
+            let last_known = last_known_characteristics(state, &paid)?;
+            node.payment_bindings.insert(bind.clone(), PaidBinding { cards: paid, last_known });
+            node
         }
         QuotedCost::MoveCards { cards, destination, placement } => plan_leaf(
             state,
@@ -740,6 +780,69 @@ pub fn plan_payment(
         purpose: ctx.purpose,
         controller: ctx.controller,
     })
+}
+
+/// The characteristics each card had just before the payment applied
+/// (CR 6.7.7, "last known detail"). A card still in play records its
+/// effective values, modifiers included; a card in a zone without effective
+/// characteristics records its printed values; a kind without the
+/// characteristic records nothing, so a later read fails loudly.
+///
+/// Planning never mutates state, so this runs against the pre-payment state
+/// the payment will be validated against (CR 1.7.6).
+fn last_known_characteristics(
+    state: &GameState,
+    cards: &[CardInstanceId],
+) -> Result<BTreeMap<(CardInstanceId, Characteristic), i64>, GameStateError> {
+    let mut last_known = BTreeMap::new();
+    for &card in cards {
+        let instance = state.instances.get(&card).ok_or(GameStateError::UnknownCard(card))?;
+        let definition = state
+            .definitions
+            .get(&instance.definition_id)
+            .ok_or_else(|| GameStateError::UnknownDefinition(instance.definition_id.clone()))?;
+        let carried: &[Characteristic] = match &definition.kind {
+            CardKind::Character { .. } => {
+                &[Characteristic::Strength, Characteristic::Willpower, Characteristic::Lore]
+            }
+            // Locations have Willpower and Lore but no Strength (CR 5.6.5).
+            CardKind::Location { .. } => &[Characteristic::Willpower, Characteristic::Lore],
+            _ => &[],
+        };
+        let Some(object) = state.object_for_instance(card) else {
+            // Hand, deck, and other non-object zones have no modifiers to
+            // read: the printed values are what the card had (CR 6.7.7).
+            for &characteristic in carried {
+                last_known
+                    .insert((card, characteristic), printed_value(definition, characteristic));
+            }
+            continue;
+        };
+        for &characteristic in carried {
+            let effective = state.effective_characteristic(object, characteristic)?;
+            last_known.insert((card, characteristic), i64::from(effective));
+        }
+    }
+    Ok(last_known)
+}
+
+/// The printed value of a characteristic a card kind carries. A kind
+/// without the characteristic is never asked: the caller records nothing
+/// for it, so a later read fails loudly instead of answering zero.
+fn printed_value(definition: &CardDefinition, characteristic: Characteristic) -> i64 {
+    match &definition.kind {
+        CardKind::Character { strength, willpower, lore, .. } => match characteristic {
+            Characteristic::Strength => i64::from(*strength),
+            Characteristic::Willpower => i64::from(*willpower),
+            Characteristic::Lore => i64::from(*lore),
+        },
+        CardKind::Location { willpower, lore, .. } => match characteristic {
+            Characteristic::Willpower => i64::from(*willpower),
+            Characteristic::Lore => i64::from(*lore),
+            Characteristic::Strength => 0,
+        },
+        _ => 0,
+    }
 }
 
 /// Validates one planned operation against the current candidate state.

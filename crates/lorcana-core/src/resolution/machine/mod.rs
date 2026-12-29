@@ -325,6 +325,14 @@ impl Resolver {
                             let paid: Vec<CardInstanceId> = record.paid_ink_cards.clone();
                             self.context.bind_cards(name, paid);
                         }
+                        // Named payment bindings the cost's leaves declared —
+                        // a `DiscardBound` discard, a `BanishBound` banish —
+                        // seed the dependent effect's context, so its clauses
+                        // read the paid cards through `PaidWith` (CR 1.5.4's
+                        // named payments).
+                        for (name, paid) in record.payment_bindings {
+                            self.context.bind_paid_cards(name, paid.cards, paid.last_known);
+                        }
                         self.run_cursor_work(continuation, state)
                     }
                     // An unpayable cost skips its dependent clause while the
