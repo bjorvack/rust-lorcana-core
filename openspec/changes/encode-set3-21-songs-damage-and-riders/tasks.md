@@ -7,7 +7,7 @@
 
 ## 2. Extras
 
-- [ ] 2.1 `the-bare-necessities` needs `add-opponent-choice-effects` (reveal-and-pick).
+- [ ] 2.1 Probe `the-bare-necessities` against the existing typed chooser, reveal, selection, and binding vocabulary, then hand-encode and run its scenario. The Track C probe discarded `add-opponent-choice-effects` as expressible; create a general primitive change only if this focused probe identifies a concrete gap.
 
 ## 3. Verify
 

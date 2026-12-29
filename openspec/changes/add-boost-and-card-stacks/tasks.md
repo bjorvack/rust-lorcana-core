@@ -3,7 +3,7 @@
 ## 1. Scope
 
 - [ ] 1.1 Confirm which cards in the pinned snapshots need this, with counts.
-  - Measured (2026-12-28 all-sets dry run, `probe/report.md`): 32 Boost
+  - Measured (2026-12-28 all-sets dry run, `all-sets-probe-archive:probe/report.md`): 32 Boost
     findings — set 10 ×18, set 11 ×14; the dry run names every card. No
     Boost wordings occur in sets 5–9, 12–14.
 - [ ] 1.2 Write `design.md` against the Comprehensive Rules 2.3.0 sections.

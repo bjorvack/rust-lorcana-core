@@ -9,7 +9,7 @@
 
 - [x] 2.1 Non-ink Shift costs (discard, ink-drop removal) through the existing cost expression.
 - [ ] 2.2 Universal Shift, Duo Shift (two underlying characters, dual-named counts once), Combo Shift, temporary Shift, and Shift onto non-characters. *(deferred: loud blockers; needs multi-target stacks and delayed triggers)*
-  - Measured (2026-12-28 all-sets dry run, `probe/report.md`): 12
+  - Measured (2026-12-28 all-sets dry run, `all-sets-probe-archive:probe/report.md`): 12
     named-keyword blockers remain — set 7 ×2 (`Universal Shift`,
     `Puppy Shift`), set 13 ×10 (`Duo` 1, `Combo` 2, `Temporary` 4
     including "Temporary Red Panda Shift", `Potato` 1, `Madrigal` 1,

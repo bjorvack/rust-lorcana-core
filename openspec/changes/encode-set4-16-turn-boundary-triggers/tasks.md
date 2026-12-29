@@ -7,7 +7,7 @@
 
 ## 2. Extras
 
-- [ ] 2.1 `vision-slab` needs `add-damage-removal-prevention` (its removal refusal) — encode the draw/lore parts regardless.
+- [ ] 2.1 Encode `vision-slab` with the landed `Permission::RemoveDamage` / `StaticModifier::Prevent` vocabulary and prove protected objects retain damage while unprotected objects heal normally; the duplicate `add-damage-removal-prevention` change is discarded.
 
 ## 3. Verify
 

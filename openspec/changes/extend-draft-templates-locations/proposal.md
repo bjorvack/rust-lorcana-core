@@ -2,13 +2,13 @@
 
 ## Why
 
-19 pending locations carry templated location abilities: lore-when-a-character-arrives, "whenever a character quests while here", move-cost reductions, and while-here statics. They await the location condition and move primitives (add-location-condition-primitives, add-location-move-primitives) before their wording can template.
+19 pending locations carry templated location abilities: lore-when-a-character-arrives, "whenever a character quests while here", move-cost reductions, and while-here statics. Their condition and move vocabulary has landed with `add-location-cards` and `add-location-move-primitives`; the remaining work is precedent-bound template coverage and scenario evidence, not another primitive change.
 
 ## What Changes
 
 - Location trigger templates keyed on arrival and while-here questing, expressed through the location primitives.
 - Location static templates: move-cost reduction for matching characters, while-here stat modifiers.
-- Depends on the location primitives landing first; the oracle gate covers the Sets 1/2 corpus plus Set 3's encoded locations.
+- Use the landed location primitives; the oracle gate covers the Sets 1/2 corpus plus Set 3's encoded locations, and `extend-scenario-runner-for-locations` supplies declarative location evidence where required.
 
 ## Capabilities
 

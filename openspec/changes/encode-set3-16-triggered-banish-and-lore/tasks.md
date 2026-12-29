@@ -7,7 +7,7 @@
 
 ## 2. Extras
 
-- [ ] 2.1 `peter-pan-lost-boy-leader` needs `add-once-per-turn-trigger-gate`.
+- [x] 2.1 Confirmed `peter-pan-lost-boy-leader` uses the once-per-turn frequency support landed by archived `add-once-per-turn-trigger-frequency` (`UsagePolicy::OncePerTurn`); no new gate change is required.
 
 ## 3. Verify
 

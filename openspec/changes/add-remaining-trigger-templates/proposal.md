@@ -2,7 +2,7 @@
 
 ## Why
 
-The all-sets probe (sets 5–14, `probe/report.md`) measures 74 triggered
+The all-sets probe (sets 5–14, `all-sets-probe-archive:probe/report.md`) measures 74 triggered
 abilities whose events `TriggerExpr` already supports but no template
 family owns, so they all land in the triage's unowned bucket: challenge
 events declared/against/damage-dealt/location-challenged (20), banish

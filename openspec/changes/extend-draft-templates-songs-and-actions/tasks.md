@@ -11,7 +11,8 @@
 
 ## 3. Apply
 
-- [ ] 3.1 Run `draft --apply` for Sets 3 and 4; applied output is Encoded, never Verified; unmatched cards stay Unencoded.
+- [ ] 3.1 Run `draft --apply --set 3`; applied output is Encoded, never Verified; unmatched cards stay Unencoded.
+- [ ] 3.2 After `verify-set-3-complete` closes, run `draft --apply --set 4` with the same evidence rules; do not apply Set 4 templates ahead of Set 3.
 
 ## 4. Gate
 

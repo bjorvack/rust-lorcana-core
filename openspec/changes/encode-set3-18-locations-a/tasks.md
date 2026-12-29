@@ -3,7 +3,7 @@
 ## 1. Prerequisites
 
 - [ ] 1.1 Confirm `extend-scenario-runner-for-locations` has landed; otherwise stop this batch.
-- [ ] 1.2 Confirm `add-location-condition-primitives` has landed; otherwise stop this batch.
+- [x] 1.2 Confirmed at-location queries and conditions landed with `add-location-cards`; existing Verified at-location statics provide the expressiveness evidence, so no new location-condition change blocks this batch.
 
 ## 2. Encode
 

@@ -16,6 +16,9 @@ Set 3 (111/204) and Set 4 (102/204) stay out until complete.
 - Filter the training catalog's seated definitions to definitions of fully
   verified sets only; the seated-set list is printed at trainer startup so
   the operator (and the skill's pre-flight check) can confirm it.
+- Reuse the shared evidence evaluation from `enforce-per-set-verification`:
+  a matrix that merely declares every card `Verified` does not qualify when
+  current card data or behavior evidence derives `Pending` or `Encoded`.
 - The vocabulary fixtures follow the seated catalog (they are derived from
   it), so promoting an artifact trained on sets 1–2 changes the vocabulary
   hash only if the seated composition changed.

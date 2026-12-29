@@ -2,7 +2,7 @@
 
 ## Why
 
-Set 4 encoding batch: locations: quest-while-here lore, while-here statics. Cards: `atlantica-concert-hall`, `hidden-cove-tranquil-haven`, `snuggly-duckling-disreputable-pub`, `ursulas-lair-eye-of-the-storm`, `the-underworld-river-styx`, `winter-camp-medical-tent`. Depends on `extend-scenario-runner-for-locations`, `add-location-condition-primitives`.
+Set 4 encoding batch: locations: quest-while-here lore, while-here statics. Cards: `atlantica-concert-hall`, `hidden-cove-tranquil-haven`, `snuggly-duckling-disreputable-pub`, `ursulas-lair-eye-of-the-storm`, `the-underworld-river-styx`, `winter-camp-medical-tent`. Depends on `extend-scenario-runner-for-locations`; at-location queries and conditions already landed with `add-location-cards`, so no new location-condition change is required.
 
 ## What Changes
 

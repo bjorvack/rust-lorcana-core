@@ -2,7 +2,7 @@
 
 ## Why
 
-Set 3 encoding batch: locations: arrival lore, while-here statics, quest-while-here triggers. Cards: `fang-river-city`, `jolly-roger-hooks-ship`, `kuzcos-palace-home-of-the-emperor`, `magic-broom-the-big-sweeper`, `motunui-island-paradise`, `pride-lands-pride-rock`, `the-bayou-mysterious-swamp`, `treasure-guardian-protector-of-the-cave`. Depends on `extend-scenario-runner-for-locations`, `add-location-condition-primitives`.
+Set 3 encoding batch: locations: arrival lore, while-here statics, quest-while-here triggers. Cards: `fang-river-city`, `jolly-roger-hooks-ship`, `kuzcos-palace-home-of-the-emperor`, `magic-broom-the-big-sweeper`, `motunui-island-paradise`, `pride-lands-pride-rock`, `the-bayou-mysterious-swamp`, `treasure-guardian-protector-of-the-cave`. Depends on `extend-scenario-runner-for-locations`; at-location queries and conditions already landed with `add-location-cards`, so no new location-condition change is required.
 
 ## What Changes
 

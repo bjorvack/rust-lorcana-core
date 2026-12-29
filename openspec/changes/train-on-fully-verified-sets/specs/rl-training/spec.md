@@ -15,3 +15,7 @@ seated set list (set id and Verified count) at trainer startup.
 #### Scenario: A partially encoded set is excluded wholesale
 - **WHEN** a set's coverage matrix carries any `Pending` or `Encoded` entry
 - **THEN** none of that set's definitions seat in training, even the verified ones, and the set is absent from the seated-set report
+
+#### Scenario: Over-claimed labels do not seat
+- **WHEN** a matrix declares every entry `Verified` but fresh card data or behavior evidence derives any entry as `Pending` or `Encoded`
+- **THEN** the set is excluded wholesale despite its declared labels

@@ -4,8 +4,9 @@
 
 - [x] 1.1 Add exact-match templates for: "When you play this character" + one clause (draw, discard, deal damage, banish, stat modifier, deck-view, bounce, lore); "Whenever this character quests" + one clause (draw, lore, ready, exert + lockout, stat modifier).
   - [x] paythen-pattern (chernabogs-followers) and shuffle-then-draw-pattern (genie) integrated, alongside the named-pair quest condition (huey), the activated reveal-and-take with cost filter (lucky GOOD AS NEW), and the cost-lore If-guard (magica)
-  - [ ] audrey-ramirez-the-engineer's "ready one of your items" is out of scope for this batch — the earlier ready-pattern note was inaccurate: the descriptor vocabulary carries "chosen"/"each", not the "one of your" single selection, so the wording refuses and stays a placeholder
-- [ ] 1.2 Composing stays trigger-prefix + clause list with typed holes for numbers, classifications, and names; anything unmatched stays Unencoded.
+  - [x] audrey-ramirez-the-engineer's "ready one of your items" remains outside this template family; archived `encode-set3-10-on-quest-lore-and-draw` later hand-encoded it and its `scenario::audrey-ramirez-the-engineer` evidence is Verified, so no placeholder remains
+- [ ] 1.2 Refresh the stale Audrey refusal paragraph in `docs/set-workflow.md` to distinguish the intentional template refusal from the later hand encoding, and verify the documented card status against `gaps --set 3`.
+- [ ] 1.3 Composing stays trigger-prefix + clause list with typed holes for numbers, classifications, and names; anything unmatched stays Unencoded.
 
 ## 2. Oracle gate
 
@@ -14,7 +15,8 @@
 
 ## 3. Apply
 
-- [ ] 3.1 Run `draft --apply` for Sets 3 and 4; applied output is Encoded, never Verified; unmatched cards stay Unencoded.
+- [ ] 3.1 Run `draft --apply --set 3`; applied output is Encoded, never Verified; unmatched cards stay Unencoded.
+- [ ] 3.2 After `verify-set-3-complete` closes, run `draft --apply --set 4` with the same evidence rules; do not apply Set 4 templates ahead of Set 3.
 
 ## 4. Gate
 
