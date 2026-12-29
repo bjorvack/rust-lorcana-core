@@ -1296,10 +1296,13 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 130",
             interpretation: None,
-            tests: [],
+            tests: [
+                "scenario::on-your-feet-now",
+                "set_three_behavior::on_your_feet_now_readies_damages_and_bars_questing_for_the_turn",
+            ],
         ),
         CoverageEntry(
             id: "orville-ace-pilot",
@@ -1986,10 +1989,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 131",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The printed wording names no chooser or scope for the shared destination; moves target only the player's own locations (CR 4.7.1), so the destination is chosen from your locations in play and both characters move to it without paying its move cost."),
+            tests: [
+                "scenario::voyage",
+            ],
         ),
         CoverageEntry(
             id: "webby-vanderquack-enthusiastic-duck",

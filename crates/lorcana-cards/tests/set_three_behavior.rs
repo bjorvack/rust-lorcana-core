@@ -1029,3 +1029,47 @@ fn mauis_place_of_exile_grants_resist_while_here() {
     // deal, zero counters (CR 8.8.2).
     scenario.expect_object_state("guest", false, false, 0);
 }
+
+/// On Your Feet! Now! readies every friendly character, deals each 1
+/// damage, and bars them from questing for the rest of the turn — the
+/// rejected-command seam the declarative scenario runner cannot express
+/// (CR 4.5.1.2, CR 1.2.2).
+#[test]
+fn on_your_feet_now_readies_damages_and_bars_questing_for_the_turn() {
+    let p1 = p1();
+    let p2 = p2();
+    let mut scenario = BehaviorScenario::for_set(3);
+    scenario
+        .card_in_hand("action", p1, "on-your-feet-now")
+        .cards_in_inkwell(p1, FILLER, 4)
+        .card_in_play("sleeper", p1, "robin-hood-beloved-outlaw")
+        .arrange_object("sleeper", ObjectArrangement::new().exerted().dry())
+        .card_in_play("mate", p1, "webby-vanderquack-enthusiastic-duck")
+        .card_in_play("enemy", p2, "the-queen-hateful-rival")
+        .active_player(p1)
+        .begin_behavior()
+        .play_card("action")
+        .expect_object_state("sleeper", true, false, 1)
+        .expect_object_state("mate", true, false, 1)
+        .expect_object_state("enemy", true, false, 0);
+
+    // The readied characters cannot quest for the rest of this turn.
+    let sleeper = scenario.object("sleeper");
+    let mate = scenario.object("mate");
+    let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object: sleeper });
+    assert!(
+        matches!(
+            &rejection.kind,
+            RejectionKind::CharacterNotAvailable { reason } if reason.contains("prevention")
+        ),
+        "the CanQuest ban rejected the quest, got {rejection:?}"
+    );
+    scenario.expect_command_rejected(TurnCommand::Quest { object: mate });
+
+    // The ban ends with the turn: the ready step wakes everyone and the
+    // characters quest freely (robin-hood-beloved-outlaw and
+    // webby-vanderquack-enthusiastic-duck each print 1 lore).
+    scenario.end_turn(p1).end_turn(p2);
+    scenario.quest("sleeper").expect_lore(p1, 1);
+    scenario.quest("mate").expect_lore(p1, 2);
+}

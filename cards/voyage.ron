@@ -17,9 +17,34 @@ CardFile(
         classifications: [],
         text: "Move up to 2 characters of yours to the same location for free.",
         effects: [
-            Unencoded(
-                text: "Move up to 2 characters of yours to the same location\nfor free.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Location,
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "destination",
+                ),
+                MoveToLocation(
+                    characters: Select(CardSelection(
+                        query: YourCharacter,
+                        quantity: UpTo(2),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    destination: Binding("destination"),
+                    free_move: true,
+                    bind: None,
+                ),
+            ]),
         ],
     ),
 )

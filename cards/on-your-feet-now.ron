@@ -17,9 +17,34 @@ CardFile(
         classifications: [],
         text: "Ready all your characters and deal 1 damage to each of them. They can\'t quest for the rest of this turn.",
         effects: [
-            Unencoded(
-                text: "Ready all your characters and deal 1 damage to each of\nthem. They can\'t quest for the rest of this turn.",
-            ),
+            Sequence([
+                Select(
+                    selection: CardSelection(
+                        query: YourCharacter,
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "crew",
+                ),
+                Ready(
+                    target: Binding("crew"),
+                ),
+                DealDamage(
+                    target: Referenced(Binding("crew")),
+                    amount: Exactly(Fixed(1)),
+                    source: None,
+                    bind: None,
+                ),
+                ApplyModifier(
+                    target: Binding("crew"),
+                    characteristic: CanQuest,
+                    amount: Resolved(Fixed(0)),
+                    operation: Set,
+                    duration: ThisTurn,
+                ),
+            ]),
         ],
     ),
 )
