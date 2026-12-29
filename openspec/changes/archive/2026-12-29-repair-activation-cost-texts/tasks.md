@@ -12,4 +12,5 @@
 ## 3. Gate
 
 - [x] 3.1 Triage after repair: interpretation needs 44 → 0; template hits 1 → 6.
-- [ ] 3.2 `scripts/docker-run.sh ./scripts/check.sh` green except the pre-existing stale trained artifact.
+- [x] 3.2 `scripts/docker-run.sh ./scripts/check.sh` green except the pre-existing stale trained artifact.
+  - Superseded 2026-12-29: the retuned-policy promotion (trained.json bound to vocab sha 136653df) turned the artifact tests green — the full gate now passes with no exceptions (GATE_EXIT=0, openspec 86/86).

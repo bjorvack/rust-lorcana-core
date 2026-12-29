@@ -18,5 +18,6 @@
 ## 4. Docs and gate
 
 - [x] 4.1 Document the grammar, renderer, and both gates in `docs/testing.md`.
-- [ ] 4.2 `scripts/docker-run.sh ./scripts/check.sh` green — every stage passes except the pre-existing stale trained artifact (`lorcana-nn/assets/trained` vs the regenerated vocabulary; fails identically on HEAD without this change). A resumable training run is prepared under `runs/refresh-artifact` (`cargo run --release -p lorcana-nn --bin train -- --out runs/refresh-artifact`); promoting its best checkpoint completes this task.
+- [x] 4.2 `scripts/docker-run.sh ./scripts/check.sh` green — every stage passes except the pre-existing stale trained artifact (`lorcana-nn/assets/trained` vs the regenerated vocabulary; fails identically on HEAD without this change). A resumable training run is prepared under `runs/refresh-artifact` (`cargo run --release -p lorcana-nn --bin train -- --out runs/refresh-artifact`); promoting its best checkpoint completes this task.
+  - Completed 2026-12-29 by the retuned-policy promotion (`runs/witness-after2/best`, iteration 150, 62.5% vs heuristic — the refresh-artifact cursor was stale and superseded). The full gate passes with no exceptions (GATE_EXIT=0, openspec 86/86).
 
