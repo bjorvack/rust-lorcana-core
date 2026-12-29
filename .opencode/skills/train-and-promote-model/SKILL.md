@@ -51,6 +51,9 @@ Design invariants that bound every decision:
    ```
    If it reports drift, regenerate and re-check (`vocab --write`, then `--check` again). Note the
    printed `sha256` — the new artifact must bind it, and `trained.json` records it in step 5.
+   Also confirm the training seats only fully verified sets (see the
+   "Train only on fully verified sets" invariant): Sets 1 and 2 as of
+   2026-12-29.
 
 3. **Train a fresh run.**
    ```sh
@@ -102,8 +105,20 @@ Design invariants that bound every decision:
 
 - The stale artifact currently on main makes `trained_agent` + wasm parity red — this skill is the
   fix path. The `delegate-implementation` known-red exception applies *before* promotion, not after.
+- **Train only on fully verified sets.** The training catalog seats only
+  definitions from sets whose coverage matrix is fully `Verified`
+  (every entry Verified with test evidence) — currently Sets 1 and 2.
+  A partially encoded set skews the policy toward whichever cards encoded
+  first (vanillas before mechanics), so its cards stay out of training
+  until the set completes; the trainer's seated-set printout is the
+  pre-flight check. Until the engine enforces the filter
+  (`train-on-fully-verified-sets`, queued), the operator applies it:
+  confirm the seated set list before training and refuse a run whose
+  seated sets include a partially verified set.
 - Only fully encoded definitions seat in training (`catalog.encoded_definitions()`); `Unencoded`
-  placeholders are excluded, so coverage silently shrinks if encoding lags the import.
+  placeholders are excluded, so coverage silently shrinks if encoding lags the import —
+  which is why a partially encoded set is excluded wholesale rather than
+  trained on its encoded subset.
 - Never hand-edit `model.bpk`: weights are written only by the trainer's checkpoint path, which
   binds vocab hash + schema versions at save time (`artifact::save`).
 - Never fake `trained.json` — the hash binding is the point. `load_embedded` verifies it, so a

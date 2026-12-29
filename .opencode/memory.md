@@ -109,6 +109,15 @@
 - 2026-12-24: Canonical card files end WITHOUT trailing newline; writers must not append one (fmt --check enforces).
 - 2026-12-24: Gotcha: `git clean -f cards/` deletes untracked set-3 files including the hand-written set-3.ron manifest — recreate before re-importing.
 
+## RL training policy (2026-12-29)
+
+- 2026-12-29: Train only on fully verified sets — a set's cards seat in training only once its coverage matrix is fully Verified (sets 1-2 today; sets 3-4 stay out until 204/204 each).
+- 2026-12-29: Rationale (user decision): a partially encoded set biases the policy toward early-encoded vanillas; wholesale set exclusion beats skewed subsets.
+- 2026-12-29: Enforcement pending: `catalog.rs` seats encoded definitions from all declared sets; queued change `train-on-fully-verified-sets` adds the per-set Verified filter + seated-set printout. Until it lands, operators check the seated-set list before training.
+- 2026-12-29: Artifact current: retuned-policy best promoted (iter 150, 62.5% vs heuristic / 100% vs random), bound to vocab sha `136653df`; full gate green with no exceptions for the first time since the artifact went stale.
+- 2026-12-29: PPO profile retuned for the 816-def action space (`PpoConfig::smoke`): entropy_bonus 0.003, target_kl 0.03, epochs 3, episodes 16, lr 2.5e-4, entropy_ceiling warning 1.0; validation run peaked 71%, no H0.
+- 2026-12-29: Host discipline: bounded `--max-minutes` cycles with an RSS watcher (7.5 GiB host; eval working set bounded by the harness fix, peak ~2.7 GB); never launch unbounded training here.
+
 ## Set-2 encoding batch 11 (2026-12-17)
 - 2026-12-17: Empty-named `ActivatedAbility` is a grant payload (design D9): direct activation rejects with `AbilityUnknown` unless a static `GrantAbility` covers the object; an unnamed printed self-activated ability cannot be encoded (sword-in-the-stone, Unsure).
 - 2026-12-17: `ReferenceExpr::PaidWith` is declared but unimplemented (eval catch-all → UnsupportedValue) and cost payments never enter effect bindings (activation seam passes empty bindings), so cost-referencing amounts like "the discarded character's {L}" cannot resolve (the-queen-disguised-peddler, Unsure).
