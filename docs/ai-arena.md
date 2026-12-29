@@ -748,3 +748,40 @@ exported model (`public/models/trained.bpk`) only when a player seats the
 trained agent, with a visible download indicator. The model is served
 gzipped (~10.6 MB) from the same Pages origin. Revisit if burn's wasm
 output shrinks in a future version.
+
+## Gate record — promotion refresh attempt (2026-12-29, not promotable)
+
+The committed artifact went stale across the Sets 3–4 encoding rounds
+(vocab `5a75af6f…` → `136653df…`), red-ing `trained_agent` and the wasm
+parity test. A refresh run was attempted against the current 816-definition
+vocabulary and **failed its promotion gate — no promotion, tree untouched**;
+the stale artifact remains the committed baseline and the gate's known-red
+exception stays accurate.
+
+- **Run:** `runs/promote-2026-12-29`, fresh (the prepared
+  `runs/refresh-artifact` cursor binds the older `3925921d…`, so resume
+  was refused — left untouched). Target 3,000 iterations; 576 completed.
+- **Host constraint:** single long runs are not viable on the 7.5 GiB
+  host — the run was SIGKILLed three times at post-checkpoint evals
+  (eval spikes RSS 950 MB → 2.9–4.1 GB; ~25 MB per eval-game is retained,
+  never returned; a NAS ClamAV scan cycles ~0.9 GB on top). Converted the
+  budget into ~9 bounded resume cycles (`--max-minutes 4`) with
+  `--eval-games 25`→`12` and `--no-anchors` — documented deviations.
+  Cursor + SPRT window persisted exactly across every resume.
+- **Result:** best iteration **100 of 576**: 96% vs random / **48% vs
+  heuristic** (50 games) — **G2 (≥50%) not met**. After iteration ~300 the
+  policy diverged rather than plateaued: entropy 0.55 → 1.694 (the
+  2026-12-18 episode peaked at 1.26), vs-heuristic 8–17%, SPRT decided H0
+  twice with window reset.
+- **Diagnostic:** swapping the fresh best artifact into the committed slot
+  makes `the_trained_agent_matches_the_native_runner` pass natively — the
+  wasm abort is purely the staleness symptom. Promoting any G2-passing
+  best is the only remaining blocker for `repair-activation-cost-texts`,
+  `report-pending-ability-triage`, and `add-card-text-grammar`.
+- **Follow-ups (queued, not blocking):** retune the fixed PPO config for
+  the 816-definition action space (entropy target / KL / LR — the current
+  config was tuned on the pre-Set-3 vocabulary), then a longer-budget
+  rerun (resume state intact at iteration 576, incumbent iteration 100);
+  fix eval-time memory retention (~25 MB/eval-game) to restore the
+  one-run training shape on constrained hosts; fix the `train.rs` argument
+  parser quirk where boolean flags swallow the token that follows them.
