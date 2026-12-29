@@ -314,10 +314,12 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 128",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("The 'to' banish of a Reckless character is a resolution cost (PayThen with a BanishBound leaf bound to \"paid_reckless\"); the chosen character may be any character in play weaker than the paid card's last-known strength (CR 6.7.7), so the effect's filter reads PaidWith with Less (ties excluded). With no Reckless character in play the cost is unpayable, so the dependent banish is skipped as a recorded failure (CR 6.1.5.1)."),
+            tests: [
+                "scenario::divebomb",
+            ],
         ),
         CoverageEntry(
             id: "don-karnage-prince-of-pirates",

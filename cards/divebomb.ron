@@ -17,8 +17,45 @@ CardFile(
         classifications: [],
         text: "Banish one of your characters with Reckless to banish chosen character with less {S} than that character.",
         effects: [
-            Unencoded(
-                text: "Banish one of your characters with Reckless to banish\nchosen character with less {S} than that character.",
+            PayThen(
+                cost: BanishBound(
+                    selection: CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            keyword: Some(Reckless),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    bind: "paid_reckless",
+                ),
+                effect: Banish(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: Any,
+                            card_type: Character,
+                            stat: Some(StatFilter(
+                                characteristic: Strength,
+                                op: Less,
+                                value: Stat(
+                                    characteristic: Strength,
+                                    of: PaidWith("paid_reckless"),
+                                ),
+                            )),
+                        ),
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    bind: None,
+                ),
+                bind_payment: None,
             ),
         ],
     ),
