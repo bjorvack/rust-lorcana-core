@@ -52,8 +52,11 @@ Design invariants that bound every decision:
    If it reports drift, regenerate and re-check (`vocab --write`, then `--check` again). Note the
    printed `sha256` — the new artifact must bind it, and `trained.json` records it in step 5.
    Also confirm the training seats only fully verified sets (see the
-   "Train only on fully verified sets" invariant): Sets 1 and 2 as of
-   2026-12-29.
+   "Train only on fully verified sets" invariant). Derive that qualification
+   from current card data and behavior evidence, not from `status:` labels or
+   generated status docs alone: run `gaps --set N` for each imported set and
+   require zero Pending and zero Encoded for every seated set. Sets 1 and 2
+   qualify as of 2026-12-29; Set 3 must close before Set 4 can qualify.
 
 3. **Train a fresh run.**
    ```sh
@@ -103,18 +106,20 @@ Design invariants that bound every decision:
 
 ## Gotchas
 
-- The stale artifact currently on main makes `trained_agent` + wasm parity red — this skill is the
-  fix path. The `delegate-implementation` known-red exception applies *before* promotion, not after.
+- A genuinely stale artifact makes `trained_agent` + wasm parity red — this skill is the fix path.
+  The full gate was green on 2026-12-29, including both suites; no current failure may be ignored
+  as a known-red exception.
 - **Train only on fully verified sets.** The training catalog seats only
-  definitions from sets whose coverage matrix is fully `Verified`
-  (every entry Verified with test evidence) — currently Sets 1 and 2.
-  A partially encoded set skews the policy toward whichever cards encoded
-  first (vanillas before mechanics), so its cards stay out of training
-  until the set completes; the trainer's seated-set printout is the
-  pre-flight check. Until the engine enforces the filter
-  (`train-on-fully-verified-sets`, queued), the operator applies it:
-  confirm the seated set list before training and refuse a run whose
-  seated sets include a partially verified set.
+  definitions from sets whose current card data and referenced behavior
+  evidence derive every card as `Verified`; raw matrix labels and generated
+  status docs are not sufficient. Sets 1 and 2 qualify on the 2026-12-29
+  evidence audit, and Set 3 must close before Set 4 can qualify. A partially
+  encoded set skews the policy toward whichever cards encoded first
+  (vanillas before mechanics), so its cards stay out of training until the
+  set completes. Until `train-on-fully-verified-sets` lands the filter, the
+  operator applies it: run `gaps --set N` for each imported set, confirm the
+  trainer's seated-set printout, and refuse any run that seats a set with
+  Pending or Encoded cards.
 - Only fully encoded definitions seat in training (`catalog.encoded_definitions()`); `Unencoded`
   placeholders are excluded, so coverage silently shrinks if encoding lags the import —
   which is why a partially encoded set is excluded wholesale rather than

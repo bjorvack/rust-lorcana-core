@@ -5,8 +5,9 @@ description: >
   draft templates first, hand-encode the remainder, add one declarative
   behavior scenario per card, flip the coverage matrix, regenerate the set
   status doc, and run the full gate. Use whenever the user says "encode the
-  next batch", "work through encode-set3-01", "verify set 3", "convert these
-  pending cards", or hands you an `encode-setN-*` OpenSpec batch.
+  next batch", "work through encode-set3-01", "verify this batch", "convert
+  these pending cards", or hands you an `encode-setN-*` OpenSpec batch.
+  Closing a whole set belongs to `verify-set-complete`.
 ---
 
 # Encode set batch: pending cards to Verified
@@ -18,6 +19,9 @@ interpretation and no card-specific engine code.
 
 Design invariants that bound every decision (from `AGENTS.md`):
 
+- Work one set at a time. Set 3 is the current target; do not apply Set 4
+  batches until `verify-set-3-complete` has closed. A batch is not a set
+  completion change.
 - Cards are data; behavior comes from typed AST fields, never the `text`
   field and never a branch on a card ID or name in the engine.
 - Unsupported behavior fails loudly; never reduce an ability to a no-op or
@@ -106,8 +110,12 @@ Design invariants that bound every decision (from `AGENTS.md`):
    scripts/docker-run.sh cargo test -p lorcana-cards --test behavior_scenarios
    scripts/docker-run.sh cargo test -p lorcana-cards --test set_three_behavior  # this set's shared-test file, if used
    ```
-   Statuses are re-checked against fresh evidence on every test run, so a
-   claim the runner cannot see fails loudly rather than passing. (`set_one_catalog` is Set 1-only — it does not check this set's matrix.)
+   Run `gaps --set N` and confirm the batch's cards no longer appear.
+   Only Set 1 currently has full matrix membership/status enforcement in
+   the ordinary test gate; Sets 2–4 require this explicit fresh-evidence
+   check and dangling-reference review. Do not claim `cargo test` already
+   validates their matrices. `enforce-per-set-verification` owns the
+   generic gate; do not invent a one-off replacement in a card batch.
 
 7. **Regenerate the status projection** (host python, no cargo):
    ```sh
@@ -119,12 +127,18 @@ Design invariants that bound every decision (from `AGENTS.md`):
 ## Gates
 
 ```sh
-scripts/docker-run.sh cargo run -q -p lorcana-cli -- validate <id>   # per card
-scripts/docker-run.sh ./scripts/check.sh                              # before declaring the batch done
+scripts/docker-run.sh cargo run -q -p lorcana-cli -- validate <id>       # per card
+scripts/docker-run.sh cargo run -q -p lorcana-cli -- gaps --set N        # fresh set evidence
+scripts/docker-run.sh cargo run -q -p lorcana-cli -- crosscheck --set N  # snapshot drift
+scripts/docker-run.sh ./scripts/check.sh                                  # before declaring the batch done
 ```
 
 Plus the step-6 scenario/shared-test runs. Paste actual output; "tests pass"
-without it is not evidence.
+without it is not evidence. Error-level crosscheck findings block closure;
+reminder-text differences remain warnings unless `--strict` is requested.
+
+When every card in the set is Verified, stop here and hand closure to
+`verify-set-complete`; do not mark `verify-set-N-complete` done from a batch.
 
 ## Gotchas
 

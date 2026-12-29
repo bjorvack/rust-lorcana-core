@@ -2,8 +2,8 @@
 name: Delegate Implementation
 description: >
   Delegate this repo's implementation work to subagents: disjoint file
-  scopes, a no-commit rule, the docker gate with its one known-red
-  exception, model-tier choices, and the worktree pattern for bulk
+  scopes, a no-commit rule, the fully green docker gate, model-tier
+  choices, and the worktree pattern for bulk
   experiments. Use whenever the user says "delegate this", "spawn agents
   for X", "run these changes in parallel", "hand this to subagents", or you
   are about to launch a subagent on a Lorcana change.
@@ -32,12 +32,11 @@ Design invariants that bound every decision:
 - **Gate command:** `scripts/docker-run.sh ./scripts/check.sh` — openspec
   validate (strict), rustfmt, Clippy `-D warnings`, card `fmt --check`,
   `vocab --check`, all workspace tests, rustdoc `-D warnings`.
-- **Known-red exception:** the gate is expected green *except* the
-  pre-existing `lorcana-nn` `trained_agent` stale-artifact failures
-  (`crates/lorcana-nn/tests/trained_agent.rs`, committed weights/vocabulary
-  drift). Instruct agents: never chase them, never "fix" them inside an
-  unrelated change, and report them by name when the gate run shows them.
-  Any *other* red is the agent's to fix or report unsure.
+- **Fully green baseline:** the complete gate passed on 2026-12-29,
+  including `lorcana-nn` `trained_agent` and wasm parity. There is no
+  standing known-red exception. Any red is the agent's to fix or report in
+  its **Unsure** section; never dismiss a failure as pre-existing without
+  reproducing it on the unchanged base and naming that evidence.
 
 ## Prompt contract (every subagent prompt, verbatim checklist)
 
@@ -46,8 +45,8 @@ Design invariants that bound every decision:
    deltas) — the tasks list is the worklist, ticked only on green output.
 2. The exact file scope: which files it may create/edit, and explicitly
    which neighboring files are another agent's (hands off).
-3. The gate command above, with the known-red `trained_agent` exception
-   named, plus the narrow test commands for its surface.
+3. The gate command above, the fully green baseline, and the narrow test
+   commands for its surface. No failure is exempt by default.
 4. **No-commit rule:** do not commit, stage, stash, or reset anything.
    Leave the tree dirty; the orchestrator reviews the diff and commits.
 5. Bounded-edit discipline for shared files (coverage matrices, scenario
@@ -107,6 +106,9 @@ run in an isolated worktree, never as pollution in the main tree:
 - **Free models** (`opencode/*-free`): short measurement and authoring runs
   — triage counts, draft reports, scenario authoring for named cards,
   status-doc regeneration. Bounded, easily re-run if cut off.
+- **Research/triage** (`tensic-project-461/GLM-5.3-Flash`): bounded
+  read-only audits, evidence searches, counts, and planning reports. Verify
+  its findings before using them as implementation truth.
 - **Cheap paid** (`tensic-project-461/GPT-OSS-120B`, Qwen3.8-Flash-Next):
   gate-heavy implementation — new primitives, template extensions, import
   vocabulary — where multi-round compiler-driven fixing is the job.
@@ -119,7 +121,7 @@ run in an isolated worktree, never as pollution in the main tree:
 ## Orchestrator reconciliation
 
 1. Read each agent's diff yourself (verbatim files, not its summary).
-2. Run its narrow tests, then the full gate (known-red exception above).
+2. Run its narrow tests, then the full gate; no failure is exempt by default.
 3. Tick only the tasks the evidence supports; queue unsure items with
    reasons attached (they are handoffs to a stronger model, not failures).
 4. Commit per change with exact paths staged; re-check `git status` for
