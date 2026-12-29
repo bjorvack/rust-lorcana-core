@@ -76,9 +76,13 @@ pub struct PpoConfig {
     pub grad_clip: f32,
     /// The KL estimate above which an update aborts its remaining
     /// minibatches and epochs (the early-stop guardrail). `None` disables
-    /// the guardrail. The default 0.05 sits above the healthy 0.02–0.04
-    /// range observed in the smoke run — it bounds runaway policy drift,
-    /// it is not a tuning target to approach.
+    /// the guardrail. The default 0.03 sits inside the healthy 0.02–0.04
+    /// range observed across both training runs, so the early-stop fires
+    /// the moment an update leaves the band — the 2026-12-29 attempt
+    /// showed the old 0.05 cap (tuned pre-Set-3) let drift accumulate
+    /// across minibatches until the policy diverged past iteration ~300
+    /// (the 2026-12-18 record's queued "per-iteration KL target tuning"
+    /// follow-up).
     pub target_kl: Option<f32>,
     /// The per-episode probability that the non-learner seat plays a
     /// policy drawn from [`PpoConfig::opponent_pool`] instead of the
@@ -94,6 +98,15 @@ pub struct PpoConfig {
     /// path. `None` disables the halt. The default 0.25 sits under the
     /// healthy 0.35–0.9 band observed across both training runs.
     pub entropy_floor: Option<f32>,
+    /// The entropy band's upper edge as an early warning (the 2026-12-18
+    /// record's queued "entropy monitoring beyond the floor" follow-up):
+    /// when an iteration's mean entropy exceeds it, the trainer logs a
+    /// warning naming the value. Logged behavior only — unlike
+    /// [`PpoConfig::entropy_floor`] this never halts the run; the 2026-12-29
+    /// attempt's divergence (entropy 0.55 → 1.694) is what an operator
+    /// needs to see coming. `None` disables the warning. The default 1.0
+    /// sits just above the healthy 0.35–0.9 band.
+    pub entropy_ceiling: Option<f32>,
     /// The promotion SPRT's false-accept rate (design D1): the
     /// probability of promoting a challenger that merely matches the
     /// incumbent.
@@ -112,28 +125,53 @@ pub struct PpoConfig {
 
 impl PpoConfig {
     /// The smoke-run profile: small enough for a laptop, complete enough
-    /// to exercise every loop path.
+    /// to exercise every loop path. Retuned 2026-12-29 for the
+    /// 816-definition action space (see the
+    /// `tune-ppo-for-current-vocabulary` design note): the pre-Set-3
+    /// values stalled at 48% vs heuristic and diverged past iteration
+    /// ~300 (entropy 0.55 → 1.694).
     #[must_use]
     pub fn smoke(seed: u64) -> Self {
         Self {
             gamma: 0.99,
             lambda: 0.95,
             clip_epsilon: 0.2,
-            entropy_bonus: 0.01,
+            // The bonus weight is cut 0.01 → 0.003: on 816 definitions
+            // the softmax already explores structurally, and 0.01 let
+            // the bonus gradient overpower a noisy advantage signal —
+            // the recorded divergence.
+            entropy_bonus: 0.003,
             value_weight: 0.5,
             lore_weight: 0.05,
             end_reason_weight: 0.05,
-            learning_rate: 3.0e-4,
-            epochs: 2,
+            // 3.0e-4 → 2.5e-4: the 2026-12-29 run peaked at ~iteration
+            // 100 and declined — a step-size symptom on top of drift;
+            // with doubled episode volume and one more epoch the
+            // learning speed per wall-clock is preserved.
+            learning_rate: 2.5e-4,
+            // 2 → 3: more signal per collected trajectory (collection is
+            // the wall-clock bottleneck); the tighter KL target aborts
+            // the extra epoch when drift leaves the healthy band.
+            epochs: 3,
             minibatch_size: 32,
             grad_clip: 0.5,
-            target_kl: Some(0.05),
+            // 0.05 → 0.03: inside the healthy 0.02–0.04 KL band, so the
+            // early-stop bounds accumulated drift, not just single
+            // updates (the 2026-12-18 record's queued follow-up).
+            target_kl: Some(0.03),
             snapshot_probability: 0.25,
             opponent_pool: None,
             entropy_floor: Some(0.25),
+            // Early warning above the healthy 0.35–0.9 band; logged
+            // only, never halts (the floor owns the halt contract).
+            entropy_ceiling: Some(1.0),
             sprt_alpha: 0.05,
             sprt_beta: 0.05,
-            episodes_per_iteration: 8,
+            // 8 → 16: halves the gradient variance per update — the
+            // common root of both recorded failure modes (a noisy
+            // advantage makes the entropy bonus relatively louder and
+            // the policy peak noisy and early).
+            episodes_per_iteration: 16,
             workers: 2,
             seed,
         }
@@ -350,6 +388,10 @@ impl PpoTrainer {
     /// entropy falls below [`PpoConfig::entropy_floor`] — a loud halt
     /// that fires before the cursor advances, so the on-disk checkpoint
     /// stays the pre-halt state (design D2).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the rollout collection, buffer, update, and the two entropy-band guardrails read as one iteration sequence; splitting it would hide the guardrail-before-cursor-advance ordering"
+    )]
     pub fn train_iteration(
         &mut self,
         players: &[Player],
@@ -462,6 +504,21 @@ impl PpoTrainer {
                     entropy: metrics.entropy,
                     floor,
                 });
+            }
+        }
+        // The ceiling is an early warning, not a halt (the 2026-12-18
+        // record's queued "entropy monitoring beyond the floor"
+        // follow-up): the 2026-12-29 divergence climbed through the
+        // healthy band unnoticed — the operator sees it coming here,
+        // while the floor keeps owning the loud-halt contract.
+        if let Some(ceiling) = self.config.entropy_ceiling {
+            if metrics.entropy > ceiling {
+                eprintln!(
+                    "warning: iteration {}: entropy {:.3} exceeds the ceiling {ceiling:.3} — \
+                     the policy is spreading over the action space; watch for divergence",
+                    self.iteration + 1,
+                    metrics.entropy
+                );
             }
         }
         self.iteration += 1;
@@ -956,4 +1013,27 @@ pub fn pool_snapshots(dir: Option<&Path>) -> Vec<PathBuf> {
         .collect();
     snapshots.sort();
     snapshots
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pins the retuned defaults (the tune-ppo-for-current-vocabulary
+    /// design note): the 2026-12-29 attempt ran the pre-Set-3 values and
+    /// stalled at 48% vs heuristic before diverging — a silent revert of
+    /// any of these must be visible in review, not rediscovered in a
+    /// promotion run.
+    #[test]
+    fn the_smoke_profile_carries_the_retuned_defaults() {
+        let config = PpoConfig::smoke(0x00D1);
+        assert_eq!(config.entropy_bonus, 0.003, "cut from 0.01: the divergence lever");
+        assert_eq!(config.target_kl, Some(0.03), "inside the healthy 0.02-0.04 KL band");
+        assert_eq!(config.epochs, 3);
+        assert_eq!(config.learning_rate, 2.5e-4);
+        assert_eq!(config.episodes_per_iteration, 16);
+        assert_eq!(config.entropy_ceiling, Some(1.0), "the early warning above the healthy band");
+        // The proposal requires keeping the floor halt.
+        assert_eq!(config.entropy_floor, Some(0.25), "the entropy-floor halt stays");
+    }
 }
