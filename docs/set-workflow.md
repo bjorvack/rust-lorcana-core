@@ -136,11 +136,59 @@ wording that matches a known pattern, `lorcana-cli draft <id>` prints
 suggested typed clauses for a card's unencoded placeholders; the echoed
 printed text renders glyphs in the engine's braced notation.
 
+### Three encoding tiers, one gated path
+
+Every encoding that replaces an `Unencoded` placeholder follows the
+three-tier pipeline of the OpenSpec change
+`add-proposed-encoding-contract`. The tiers are pipeline stages, not
+quality grades — they name who or what wrote the bytes, and the author
+does not change the gates the encoding passes:
+
+1. **Template-applied** — `draft --apply` writes exact template matches,
+   each pinned by the oracle (below). The only tier claimed as
+   deterministic output.
+2. **Assisted** — `draft --propose` emits reviewable proposals for
+   near-miss wordings; a human approves, and `draft --approve` writes
+   exactly the approved encoding (below).
+3. **Authored** — the batch agent or a hand writes the typed definition
+   directly, in behavior-family batches.
+
+All three funnel through one gated path:
+
+- **Registry validation.** The written definition must validate against
+  the registry. Any failed gate refuses loudly — a diagnostic naming the
+  card and the failed gate — and the placeholder stays `Unencoded`.
+- **Scenario evidence before `Verified`.** A write moves the coverage
+  entry to `Encoded` at most — or leaves it `Pending` until referenced
+  evidence exists — never `Verified` as a side effect of the write. Only
+  referenced behavior tests, or passed family scenarios (Phase 4), verify
+  a card.
+- **Interpretation provenance.** When the printed text admits more than
+  one reading (severity, timing, target scope), the coverage entry's
+  `interpretation` field names the chosen reading before the card is
+  flipped to `Verified`, and the batch record names the authoring tier,
+  so later audits can distinguish template-applied, approved, and
+  hand-authored bodies. An ambiguous card with no recorded
+  interpretation is unfinished.
+
+The batch loop runs measure → apply → propose → approve → hand; the
+encode-set-batch skill's front-end steps follow the same order.
+
+The flywheel rule: a committed encoding — approved or authored — becomes
+precedent for a template extension only through the oracle. Any later
+template that matches a committed ability is pinned against it by the
+catalog-wide parse oracle and must re-derive it semantically before the
+extension applies anywhere; a proposal is not a template, and approval
+writes exactly that encoding without widening the exact-match catalog or
+changing `draft --apply` output.
+
 `draft --set N` reports a set's template coverage: how many ability
 placeholders the exact templates match, which cards they would fully encode,
 and the unmatched worklist grouped by wording. `draft --apply` (with an id or
-a set) is the one command that writes drafts into card files, sanctioned by
-the OpenSpec change `add-template-assisted-encoding`:
+a set) writes exact template matches into card files, sanctioned by the
+OpenSpec change `add-template-assisted-encoding`; with
+`add-assisted-draft-apply` it is joined by `draft --approve` (below) as
+one of exactly two commands that can modify card files:
 
 - It writes only exact template matches — a trigger prefix plus effect
   clauses (or a static) whose every clause matches a pattern; one unmatched
@@ -153,6 +201,29 @@ the OpenSpec change `add-template-assisted-encoding`:
   corpus encodes two different ways refuses.
 - Applied cards move their coverage entries `Pending` → `Encoded`, never
   `Verified`; only referenced behavior tests move a card to `Verified`.
+
+### Assisted tier: propose, review, approve
+
+`add-assisted-draft-apply` adds the assisted tier's command surface.
+`draft --propose` (per set or card) writes nothing: for each placeholder
+the exact tier refuses, it derives a proposal from the triage-owned
+family nearest the wording and reports the family name, the typed holes
+it filled (numbers, classifications, names, filters), the proposed typed
+encoding in canonical form, and the remainder of the placeholder text the
+proposal does not consume. A placeholder with no owning family, or whose
+remaining clauses the vocabulary cannot express, produces no proposal —
+the report names the refusal reason instead of emitting a partial
+encoding.
+
+`draft --approve` names a reviewed proposal and writes exactly that
+proposal's encoding. Approval is the gate that replaces the oracle where
+no template precedent exists, and it re-validates before writing:
+registry validation of the encoding, and equality of the card's
+placeholder text with the text the proposal was derived from. A drifted
+placeholder or an invalid encoding refuses with the reason and writes
+nothing. A written approval records the assisted tier, its card is
+`Encoded`, and its coverage entry stays `Pending` until referenced
+scenario evidence exists — approved is never Verified.
 
 ### Static template families
 
@@ -256,6 +327,25 @@ configured set on every run: matrix membership (exactly one entry per
 printed gameplay definition), resolvable evidence references, and declared
 status equal to evidence-derived status. An in-progress set's gaps are
 reported without failing the gate merely for being unfinished.
+
+A parameterized family scenario counts as that evidence
+(`add-parameterized-family-scenarios`): the scenario is authored once as
+a family over typed parameters — card under test, names, amounts, zones,
+expected values — and instantiated once per member card bound in the
+family's manifest, each instance executed against the real turn machine
+with that member's encoding. A passed instance is the member's referenced
+executable evidence: the member's quoted definition ID is the evidence
+key, and cards used only in the instance's setup gain no credit, so the
+member derives `Verified` by the ordinary gaps derivation when its
+encoding is `Encoded` and the instance's reference is present in its
+coverage entry. A member whose behavior diverges from the family's shape
+fails alone, named, with its siblings' evidence unaffected; a member
+whose encoding cannot fill the family's parameters refuses at load; and
+a member whose instance has not run or failed derives `Pending` or
+`Encoded` without evidence — never `Verified`. Instantiation is
+deterministic: the same manifest arranges identical state, produces
+identical events, and asserts identical outcomes per member on every
+run.
 
 Closing a set is an explicit review owned by its `verify-set-N-complete`
 change (Set 3 closes before Set 4):

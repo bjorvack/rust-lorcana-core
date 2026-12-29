@@ -2,9 +2,10 @@
 name: Encode Set Batch
 description: >
   Convert a batch of pending Lorcana cards to Verified: apply the exact
-  draft templates first, hand-encode the remainder, add one declarative
-  behavior scenario per card, flip the coverage matrix, regenerate the set
-  status doc, and run the full gate. Use whenever the user says "encode the
+  draft templates, propose and approve near-misses, hand-encode the
+  remainder, add one declarative behavior scenario per card, flip the
+  coverage matrix, regenerate the set status doc, and run the full gate.
+  Use whenever the user says "encode the
   next batch", "work through encode-set3-01", "verify this batch", "convert
   these pending cards", or hands you an `encode-setN-*` OpenSpec batch.
   Closing a whole set belongs to `verify-set-complete`.
@@ -61,8 +62,26 @@ Design invariants that bound every decision (from `AGENTS.md`):
    No host cargo exists on this machine; every cargo run goes through
    `scripts/docker-run.sh`.
 
-2. **Hand-encode only the remainder.** For each batch card the apply run
-   did not fully encode, replace every `Unencoded` placeholder by hand
+2. **Propose near-misses; approve only after review.** For batch
+   placeholders the apply run refused, run `draft --propose` (set or id):
+   it emits one reviewable proposal per near-miss — the owning family,
+   the typed holes it filled, the proposed encoding in canonical form,
+   and the unconsumed remainder of the placeholder text — and writes
+   nothing. A placeholder with no owning family, or a remainder the
+   vocabulary cannot express, gets no proposal and the report names why.
+   Review each proposal against the printed card text (card-review
+   procedure: trigger, chooser, query, quantity, bindings, durations),
+   then `draft --approve` the ones that hold. Approval is the gate: a
+   tier-2 proposal is written only after explicit approval — never
+   because it was emitted — and `--approve` re-validates before writing
+   (registry validation plus unchanged placeholder text), refusing
+   loudly on drift or a validation error. An approved write is
+   `Encoded` with the assisted tier recorded, never `Verified`; evidence
+   still comes from the scenario steps below.
+
+3. **Hand-encode only the remainder.** For each batch card neither the
+   apply run nor an approved proposal fully encoded, replace every
+   `Unencoded` placeholder by hand
    with typed abilities/effects matching the printed text clause by clause
    (card-review procedure: trigger, chooser, query, quantity, bindings,
    durations). Shared primitives only — if a wording needs vocabulary the
@@ -71,12 +90,12 @@ Design invariants that bound every decision (from `AGENTS.md`):
    run `fmt --check` on it (`cards/sets/*.ron` is hand-formatted and is
    never touched by `fmt`).
 
-3. **Record interpretation calls, never silently.** Any reading that the
+4. **Record interpretation calls, never silently.** Any reading that the
    printed text does not fully determine goes in the coverage entry's
    `interpretation` field, citing the official wording. An ambiguous card
    with no recorded interpretation is unfinished, however well it encodes.
 
-4. **Write one scenario per card** in `cards/sets/set-N-behavior.ron`.
+5. **Write one scenario per card** in `cards/sets/set-N-behavior.ron`.
    The format is closed (docs/testing.md): a `Scenario` with `card`,
    `setup` (`InHand`/`InPlay`/`InDiscard`/`InDeck`/`Inkwell`/`Arrangement`/
    `ActivePlayer`/`Lore`), `choices` in offer order, `act`
@@ -93,7 +112,7 @@ Design invariants that bound every decision (from `AGENTS.md`):
    character is drying and cannot quest/challenge the turn it was played —
    cross the turn boundary first.
 
-5. **Shared Rust tests may stand in for scenarios** only when a scenario
+6. **Shared Rust tests may stand in for scenarios** only when a scenario
    cannot express the behavior. Family tests belong in
    `crates/lorcana-cards/tests/set_<word>_behavior.rs` following the
    existing harness (`BehaviorScenario`, `ChoiceScript`, `begin_behavior`);
@@ -102,7 +121,7 @@ Design invariants that bound every decision (from `AGENTS.md`):
    get a `scenario::` entry (the card's *other* abilities may still need
    one). Either way the evidence test's body must mention the card ID.
 
-6. **Flip coverage with small edits.** In `cards/sets/set-N-coverage.ron`,
+7. **Flip coverage with small edits.** In `cards/sets/set-N-coverage.ron`,
    edit (never rewrite) the entry anchored on its unique `id:` line:
    `status: Verified` and `tests: ["scenario::<card-id>"]` (or the real
    `module::function` of the shared test). Verify the blast radius:
@@ -117,12 +136,12 @@ Design invariants that bound every decision (from `AGENTS.md`):
    validates their matrices. `enforce-per-set-verification` owns the
    generic gate; do not invent a one-off replacement in a card batch.
 
-7. **Regenerate the status projection** (host python, no cargo):
+8. **Regenerate the status projection** (host python, no cargo):
    ```sh
    python3 scripts/gen-set-status.py
    ```
 
-8. **Run the gate and tick the batch tasks** only on green output below.
+9. **Run the gate and tick the batch tasks** only on green output below.
 
 ## Gates
 
@@ -133,7 +152,7 @@ scripts/docker-run.sh cargo run -q -p lorcana-cli -- crosscheck --set N  # snaps
 scripts/docker-run.sh ./scripts/check.sh                                  # before declaring the batch done
 ```
 
-Plus the step-6 scenario/shared-test runs. Paste actual output; "tests pass"
+Plus the step-7 scenario/shared-test runs. Paste actual output; "tests pass"
 without it is not evidence. Error-level crosscheck findings block closure;
 reminder-text differences remain warnings unless `--strict` is requested.
 
@@ -148,6 +167,17 @@ When every card in the set is Verified, stop here and hand closure to
 - A refused template match is information, not a failure to work around by
   loosening the pattern in this batch — pattern work belongs to
   `extend-draft-templates`, which requires committed precedent.
+- The flywheel runs through the oracle only: an approved or authored
+  encoding becomes template precedent when a later
+  `extend-draft-templates` change re-derives it under the catalog-wide
+  parse oracle — never by the approval itself. An approved proposal does
+  not widen `draft --apply`; apply stays exact-match.
+- A failed gate is a refusal to record, not a problem to force: when
+  registry validation or a proposal's re-validation fails, the card
+  stays (or returns) at its `Unencoded` placeholder with a diagnostic
+  naming the card and the failed gate, and the batch record lists the
+  failure. An `Unencoded` placeholder plus a recorded failure is a valid
+  batch outcome; a forced or silently weakened encoding is not.
 - Edit shared files (matrix, scenario file) with small anchored `edit`
   operations only; a failed anchor match is re-read and retried tightly,
   never widened into a whole-file rewrite.

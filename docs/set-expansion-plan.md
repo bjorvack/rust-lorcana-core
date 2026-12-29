@@ -36,6 +36,46 @@ recommendation.
    `add-end-turn-requirements-and-rule-modifiers` as the remaining ability
    corpus requires.
 
+## All-14 ordering decision (2026-12-29)
+
+The all-sets probe (2026-12-28, preserved on branch
+`all-sets-probe-archive`: `git show all-sets-probe-archive:probe/report.md`)
+measured the deterministic flow against every pinned snapshot: the six
+sets `--write` accepted (5, 6, 8, 9, 12, 14) carry 997 placeholders on
+1051 new definitions, and the exact-template tier matched 174 of them
+(17%), fully encoding 134 cards (15%), with the 2026-12-28 catalog. That
+17% exact-match floor is the baseline the template flywheel improves on;
+with the probe's queued trigger-template and trigger-AST changes landed,
+the probe projects a 60–70% mechanical conversion floor before the
+residue reaches the assisted and authored tiers.
+
+The `Order of work` items above are the change-level detail behind the
+first two phases of the arc across all 14 sets, now fixed as:
+
+1. **Phase 0 — encoding tooling** (the three changes planned 2026-12-29):
+   `add-proposed-encoding-contract` states the three-tier pipeline and
+   its one gated path (docs-only); `add-assisted-draft-apply` implements
+   the assisted tier (`draft --propose` / `draft --approve`);
+   `add-parameterized-family-scenarios` makes scenario evidence scale by
+   authoring a family once and instantiating it per member card. The
+   tier flow lands before scale: every campaign below runs through its
+   gates.
+2. **Importer completion**: `add-shift-variants`' deferred shapes (12
+   named-keyword Shift blockers: set 7 ×2, set 13 ×10),
+   `add-boost-and-card-stacks` (32 Boost findings, sets 10–11), and the
+   3 duplicate-wording decisions (`Next Stop, Olympus`; `Anna - Soothing
+   Sister`; `Colors of the Wind` — which printing is authoritative);
+   then `import-set --write` for every remaining set once the dry run is
+   clean.
+3. **Sets 3–4 closure** through the tier flow: the open Set 3/4 batches
+   run measure → apply → propose → approve → hand to Verified (Set 3 at
+   111/204 and Set 4 at 102/204 Verified as of 2026-12-29), and close
+   via `verify-set-3-complete` then `verify-set-4-complete` — Set 3
+   first.
+4. **Per-set campaigns, sets 5–14**: each imported set runs the same
+   batch loop to Verified, one set at a time, re-measuring the template
+   floor as the flywheel extends the families.
+
 ## Sets 1–4 verified queue (2026-12-27)
 
 The OpenSpec queue under `openspec/changes/` covers everything between the
