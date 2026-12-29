@@ -13,5 +13,5 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Sets 1/2 oracle gate: re-derivation equals committed encodings; wordings outside the templates stay Unencoded.
+- [ ] 3.1 Sets 1/2 oracle gate: re-derivation equals committed encodings; wordings outside the templates stay Unencoded. Family variants whose only committed precedent is a Set 3/4 encoding (challenge-banish riders, banish-into-inkwell, sing repeats) are pinned against those committed encodings by the catalog-wide parse oracle — land this change after the Set 3 trigger-heavy batches (`encode-set3-06`, `-07`, `-15`, `-16`) commit their precedents and before the Set 4 batches begin, per the 2026-12-29 all-sets ordering.
 - [ ] 3.2 `scripts/docker-run.sh ./scripts/check.sh` green.

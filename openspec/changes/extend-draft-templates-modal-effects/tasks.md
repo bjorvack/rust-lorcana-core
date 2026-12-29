@@ -1,30 +1,42 @@
 # Tasks
 
-## 1. Templates
+## 1. Precedent pass (folded in 2026-12-29)
 
-- [ ] 1.1 Modal headers: "Choose one:", "Choose up to N:", "Choose any number:"; bullet-mode clauses compose per mode into `ChooseOne`/`ChooseModes`.
-- [ ] 1.2 A partially matching mode refuses the whole ability.
+- [ ] 1.0 Encode the five pending mode-header cards first, through the
+  proposed-encoding contract's authored path (`add-proposed-encoding-contract`):
+  set 3 mauis-fish-hook SHAPESHIFT and simba-fighting-prince STEP DOWN OR
+  FIGHT; set 4 camilo-madrigal-prankster MANY FORMS, make-the-potion,
+  the-plank WALK! Each gets scenario evidence and its coverage entry's
+  `interpretation` field records the mode reading. These committed
+  encodings are the precedent task 3.1's oracle extends over.
 
-## 2. Oracle and apply
+## 2. Templates
 
-- [ ] 2.1 Re-derive Sets 1/2 committed modal encodings; require equality before applying to Sets 3/4.
+- [ ] 2.1 Modal headers: "Choose one:", "Choose up to N:", "Choose any number:"; bullet-mode clauses compose per mode into `ChooseOne`/`ChooseModes`.
+- [ ] 2.2 A partially matching mode refuses the whole ability.
 
-## 3. Gate
+## 3. Oracle and apply
 
-- [ ] 3.1 `scripts/docker-run.sh ./scripts/check.sh` green.
+- [ ] 3.1 Re-derive Sets 1/2 committed modal encodings plus the task 1.0
+  mode-header encodings; require equality before applying to Sets 3/4.
+
+## 4. Gate
+
+- [ ] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green.
 
 ## Notes
 
-- 1.1/1.2/2.1 not landed: no committed Set 1/2 hand encoding uses the
+- 2.1/2.2/3.1 not landed: no committed Set 1/2 hand encoding uses the
   "Choose one:" / "Choose up to N:" bullet-header text form (committed
   modals are natural-language "banish her or return...", "either...or...",
   "Put it on either the top or the bottom..." shapes). Per oracle
   discipline, the header family has no committed precedent to pin it;
-  landing it would be an ungated template. The 5 pending mode-header cards
-  (set 3: mauis-fish-hook SHAPESHIFT, simba-fighting-prince STEP DOWN OR
+  landing it would be an ungated template. Task 1.0 creates that
+  precedent with the five pending mode-header cards (set 3:
+  mauis-fish-hook SHAPESHIFT, simba-fighting-prince STEP DOWN OR
   FIGHT; set 4: camilo-madrigal-prankster MANY FORMS, make-the-potion,
-  the-plank WALK!) remain for a hand/precedent-first pass. `it-calls-me`
-  is a selection-quantity wording, not a mode header.
+  the-plank WALK!) instead of leaving them for an unowned pass.
+  `it-calls-me` is a selection-quantity wording, not a mode header.
 - Landed alongside this change (per assignment): "Once during your turn,
   whenever …" trigger prefix → `UsagePolicy::OncePerTurn` (synthetic pin;
   no committed card text in corpus). "Whenever a card is put into your
