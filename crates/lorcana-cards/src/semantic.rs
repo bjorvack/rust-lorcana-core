@@ -154,8 +154,13 @@ fn walk_clause(
                 walk_clause(path, phase, &mut phase_scope, diagnostics);
             }
         }
-        EffectExpr::PayThen { effect, bind_payment, .. } => {
+        EffectExpr::PayThen { cost, effect, bind_payment } => {
+            // The cost is paid before the dependent clause resolves, so its
+            // declared payment bindings are established by the time the
+            // clause runs (CR 6.1.5.1) — the same rationale as the
+            // activated-ability arm below.
             let mut inner = scope.clone();
+            collect_cost_bindings(cost, &mut inner);
             walk_clause(path, effect, &mut inner, diagnostics);
             if let Some(binding) = bind_payment {
                 scope.insert(binding);
@@ -2878,6 +2883,60 @@ mod tests {
         assert_eq!(
             codes(&validate_references(Path::new("cards/x.ron"), &unpaid)),
             vec![DiagnosticCode::UnresolvedBinding],
+        );
+    }
+
+    #[test]
+    fn pay_then_dependent_effects_read_their_costs_payment_bindings() {
+        // "Banish one of your characters with Reckless to banish chosen
+        // character with less {S} than that character" (divebomb): a
+        // PayThen's dependent clause reads the payment its own cost bound,
+        // exactly as an activated ability's effect reads its cost's
+        // bindings.
+        let bind = BindingId::new("paid_reckless").expect("valid");
+        let mut definition = character();
+        definition.effects = vec![EffectExpr::PayThen {
+            cost: Box::new(CostExpr::BanishBound {
+                selection: Box::new(CardSelection {
+                    query: CardQuery {
+                        keyword: None,
+                        zone: Zone::Play,
+                        owner: PlayerRef::You,
+                        card_type: KindFilter::Character,
+                        not_card_type: None,
+                        classifications: None,
+                        name: None,
+                        inks: None,
+                        cost: None,
+                        state: None,
+                        stack_position: None,
+                        stat: None,
+                        group: None,
+                        filter_group: None,
+                        exclude: None,
+                        at_location: None,
+                    },
+                    quantity: Quantity::Exactly(1),
+                    chooser: Chooser::default(),
+                    visibility: SelectionVisibility::default(),
+                    distinct_by: Distinctness::default(),
+                }),
+                bind: bind.clone(),
+            }),
+            effect: Box::new(EffectExpr::GainLore {
+                player: PlayerRef::You,
+                amount: Box::new(ValueExpr::Stat {
+                    characteristic: lorcana_core::expression::values::Characteristic::Strength,
+                    of: Box::new(ReferenceExpr::PaidWith(bind)),
+                }),
+                bind: None,
+            }),
+            bind_payment: None,
+        }];
+        assert_eq!(
+            codes(&validate_references(Path::new("cards/x.ron"), &definition)),
+            vec![],
+            "the PayThen cost's declared payment establishes the binding its dependent clause reads"
         );
     }
 
