@@ -1186,6 +1186,7 @@ mod tests {
                                 filter_group: None,
                                 exclude: None,
                                 at_location: None,
+                                dynamic_cost: None,
                             },
                             quantity: Quantity::Exactly(1),
                             chooser: Chooser::Controller,
@@ -1297,6 +1298,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -1378,6 +1380,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(2),
                     chooser: Chooser::Controller,
@@ -1521,6 +1524,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         };
         let select_chosen = EffectExpr::Select {
             selection: Box::new(CardSelection {
@@ -1601,6 +1605,7 @@ mod tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::default(),
@@ -1905,6 +1910,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -2282,6 +2288,7 @@ mod tests {
             filter_group: None,
             exclude: None,
             at_location: Some(AtLocationFilter::Source),
+            dynamic_cost: None,
         })));
         let effect = EffectExpr::CreatePaymentReduction {
             amount: Box::new(ValueExpr::Fixed(1)),
@@ -2450,6 +2457,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             }))))
         };
         let effect = EffectExpr::ApplyModifier {
@@ -2605,6 +2613,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::Controller,
@@ -2795,6 +2804,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::AllMatching,
             chooser: Chooser::Controller,
@@ -2830,6 +2840,7 @@ mod tests {
                 filter_group: None,
                 exclude: None,
                 at_location: None,
+                dynamic_cost: None,
             },
             quantity: Quantity::Exactly(1),
             chooser: Chooser::Controller,
@@ -3424,6 +3435,7 @@ mod choice_validation_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -3445,6 +3457,7 @@ mod choice_validation_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -4296,6 +4309,7 @@ mod choice_validation_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -5490,6 +5504,7 @@ mod trigger_and_bag_tests {
                             filter_group: None,
                             exclude: None,
                             at_location: None,
+                            dynamic_cost: None,
                         },
                         quantity: Quantity::Exactly(1),
                         chooser: Chooser::Controller,
@@ -5933,6 +5948,7 @@ mod trigger_and_bag_tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(u32::try_from(count).expect("count")),
                     chooser: Chooser::Specific(owner.clone()),
@@ -6341,6 +6357,7 @@ mod trigger_and_bag_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 
@@ -7640,6 +7657,7 @@ mod trigger_and_bag_tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 },
                 quantity: Quantity::Exactly(1),
                 chooser: Chooser::Controller,
@@ -7885,6 +7903,7 @@ mod trigger_and_bag_tests {
                         filter_group: None,
                         exclude: None,
                         at_location: None,
+                        dynamic_cost: None,
                     },
                     quantity: Quantity::Exactly(1),
                     chooser: Chooser::Controller,
@@ -8259,6 +8278,7 @@ mod trigger_and_bag_tests {
                     filter_group: None,
                     exclude: None,
                     at_location: None,
+                    dynamic_cost: None,
                 })),
                 player: Some(PlayerRef::You),
             },
@@ -9016,6 +9036,7 @@ mod duration_and_replacement_tests {
             filter_group: None,
             exclude: None,
             at_location: None,
+            dynamic_cost: None,
         }
     }
 }
