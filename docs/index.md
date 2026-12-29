@@ -36,9 +36,10 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 
 Living status pages regenerated from the coverage matrices by `scripts/gen-set-status.py`:
 
-- [`set-1-status.md`](set-1-status.md) — The First Chapter (complete)
-- [`set-2-status.md`](set-2-status.md) — Rise of the Floodborn (in progress)
-- [`set-3-status.md`](set-3-status.md) — Into the Inklands (in progress)
+- [`set-1-status.md`](set-1-status.md) — The First Chapter (complete, 204/204 Verified)
+- [`set-2-status.md`](set-2-status.md) — Rise of the Floodborn (complete, 204/204 Verified)
+- [`set-3-status.md`](set-3-status.md) — Into the Inklands (current target, in progress — 92 Pending + 1 Encoded outstanding)
+- [`set-4-status.md`](set-4-status.md) — Ursula's Return (imported and queued — 102 Pending)
 
 ## Core architectural commitments
 

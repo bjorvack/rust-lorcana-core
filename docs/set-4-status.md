@@ -1,6 +1,6 @@
 # Set 4 — Ursula's Return: encoding status
 
-Last updated: 2026-12-28.
+Last updated: 2026-12-29.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the

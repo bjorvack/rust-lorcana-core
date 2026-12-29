@@ -3,8 +3,9 @@
 Planning document for adding every released set after Set 2. Sets 1 and 2 are
 complete (204 and 204 cards Verified). Set 3 (Into the Inklands) is imported
 and had its exact-template share applied by `draft --apply`
-(`add-template-assisted-encoding`); 168 of its cards remain placeholders for
-hand rounds. Pinned snapshots for sets 3–14 are committed under
+(`add-template-assisted-encoding`); 92 of its cards remain placeholders for
+hand rounds, plus one more that is encoded but still awaits its exercising
+test. Pinned snapshots for sets 3–14 are committed under
 `research/sets/`, and the all-sets dry run is measured in
 [`set-import-findings.md`](set-import-findings.md). Each engine item is an
 OpenSpec change under `openspec/changes/`; the order below is the current
@@ -39,7 +40,7 @@ recommendation.
 
 The OpenSpec queue under `openspec/changes/` covers everything between the
 current state (Sets 1–2 complete; Set 3 111/204 Verified, Set 4 102/204
-Verified, as of 2026-12-28) and Sets 1–4
+Verified, as of 2026-12-29) and Sets 1–4
 fully Verified, split into ~15-minute changes. Each batch is one sitting:
 encode → scenario-verify → flip coverage → regenerate status → full gate.
 
@@ -66,14 +67,55 @@ encode → scenario-verify → flip coverage → regenerate status → full gate
   `TriggeredCard` location filters, `UsagePolicy::OncePerTurn`, and the
   opponent-choice selection machinery.
 - **Track D — Set 3 batches** (`encode-set3-01` … `encode-set3-22`):
-  22 family-coherent batches covering all 128 pending cards.
+  22 family-coherent batches planned against the 128 then-pending cards
+  (4 archived, 18 open); 92 remain Pending as of 2026-12-29, plus one
+  Encoded card awaiting its exercising test.
 - **Track E — Set 4 batches** (`encode-set4-01` … `encode-set4-20`):
-  20 family-coherent batches covering all 111 pending cards.
+  20 family-coherent batches covering all pending cards (111 when planned);
+  102 remain Pending as of 2026-12-29.
 - **Track F — closure**: `verify-set-3-complete`, `verify-set-4-complete`.
 
 Order: A → B ∥ C1 → confirmed C primitives → D/E interleaved by dependency →
 F. Every batch names its dependencies in its proposal; the triage report is
 the authority on batch membership and primitive gaps.
+
+## Snapshot crosscheck follow-ups (2026-12-29 audit)
+
+Fresh offline `crosscheck --set N` runs on 2026-12-29 (current CLI): Sets 1–3
+pass in default mode with reminder-text warnings only (exit 0); Set 4 fails
+on one error-level identity finding — `we-dont-talk-about-bruno` declares the
+full name "We Don’t Talk About Bruno" where the snapshot spells "We Don't
+Talk About Bruno" (curly vs straight apostrophe). Resolving that mismatch is
+an explicit prerequisite for `verify-set-4-complete`.
+
+Strict mode (`--strict`) currently reports findings in every set: Set 1: 1,
+Set 2: 21, Set 3: 6, Set 4: 8 (7 reminder-text findings plus the identity
+error), counted per printing — unique-card counts are Set 1: 1, Set 2: 20,
+Set 3: 4, Set 4: 8. Three cards each carry a second printing that repeats the
+finding: `beast-relentless` ×2 (printings 070/210), `pride-lands-pride-rock`
+×2 (033/207), `ursula-deceiver-of-all` ×2 (091/212).
+
+Reminder-text warning families by set, one representative card each:
+
+- Set 1 — paraphrased modal wording (`befuddle`, "chosen" vs "a").
+- Set 2 — omitted activation costs / banish-this-item clauses ×16
+  (`binding-contract`; also `gumbo-pot`, `pawpsicle`,
+  `sword-in-the-stone`); ability/keyword ordering ×2 (`madam-mim-fox`);
+  "takes damage" vs "is damaged" ×2 (`beast-relentless`); granted-ability
+  text duplicated (`cogsworth-talking-clock`).
+- Set 3 — "takes damage" vs "is dealt damage" (`hydra-deadly-serpent`);
+  willpower glyph ⛉ vs `{w}` ×2 (`pride-lands-pride-rock`);
+  keyword/ability ordering (`slightly-lost-boy`); paraphrase ×2
+  (`ursula-deceiver-of-all`).
+- Set 4 — glyph rendering (♅/◉ vs `{w}`/`{iw}`) ×3; punctuation/typographic
+  (em-dash vs en-dash) ×2 (`the-plank`); keyword-block condensation
+  (`mickey-mouse-musketeer-captain`); paraphrase
+  (`prince-eric-seafaring-prince`).
+
+These findings are follow-up scope: none is allowlisted, dismissed, or fixed
+by this note. Reminder-text differences keep their warning severity under the
+default gate per the `catalog-crosscheck` severity policy, and the identity
+error keeps blocking Set 4 closure until resolved.
 
 ## What can be converted without engine work
 
