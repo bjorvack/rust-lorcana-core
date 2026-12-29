@@ -19,9 +19,8 @@ use lorcana_core::state::Player;
 use lorcana_encoding::{classify, deck_measures, Encoder, StrategyLabel};
 
 use crate::environment::EpisodeObservation;
-use crate::policy::{encode_observation, PolicyDriver};
+use crate::policy::PolicyDriver;
 use crate::trainer::UpdateMetrics;
-use crate::{card_table_inputs, decision_batch};
 
 /// One imported tournament deck the policy faces as an anchor opponent:
 /// the heuristic agent pilots this decklist while the policy keeps its
@@ -298,30 +297,15 @@ impl Agent for PolicyAgent<'_> {
             actor: view.players.active(),
             turn: view.turn.number,
         };
-        let decision = encode_observation(self.encoder, self.driver.table(), &observation);
-        let device = self.driver.device();
-        let (state, actions) = decision_batch(self.driver.table(), &decision, &device);
-        let output = self.driver.policy().forward(
-            &card_table_inputs(self.driver.table(), &device),
-            &state,
-            &actions,
-        );
-        let probs = flatten(&output.probs);
-        if probs.is_empty() {
-            return 0;
-        }
-        probs.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(0, |(index, _)| index)
+        // The driver's deterministic path, not a hand-rolled forward: the
+        // driver reuses its precomputed card-table inputs, while a
+        // separate forward here rebuilt the full table tensor on every
+        // decision. That per-decision rebuild was the checkpoint eval's
+        // dominant allocation, and its churn ratcheted the eval loop's
+        // RSS ~25 MB per eval-game on a constrained host (the
+        // 2026-12-29 promotion attempt's SIGKills).
+        self.driver.decide(self.encoder, &observation, 0, 0, true).index
     }
-}
-
-/// Flattens an f32 tensor; an extraction failure leaves an empty vector
-/// and the caller falls back to the first action.
-#[expect(
-    clippy::expect_used,
-    reason = "extracting f32 from an f32 tensor cannot fail; a failure is a backend defect, not caller input"
-)]
-fn flatten(tensor: &burn::prelude::Tensor<2>) -> Vec<f32> {
-    tensor.to_data().as_slice::<f32>().expect("f32 tensor").to_vec()
 }
 
 /// Builds the per-game seat decks: the policy seat keeps its assigned
@@ -351,7 +335,20 @@ pub fn matchup_decks(
 /// the policy's seat. With `anchor` set the opponent seat plays the
 /// anchor's decklist, piloted by the heuristic. Returns whether the
 /// policy won.
-#[allow(clippy::too_many_arguments)]
+///
+/// Deliberately main-thread: a watcher-guided variant ran each game on
+/// its own scoped thread to release the game's allocator arena at game
+/// end, but glibc caches thread arenas instead of freeing them, so 48
+/// sequential game arenas summed to a ~3,445 MB eval spike — worse than
+/// the main-thread path's bounded 2,719 MB (see
+/// `runs/witness-after-*`). What actually bounds the eval loop is the
+/// churn reduction below plus the driver-path fix: the first eval
+/// extends the heap once to its working set, and every later eval
+/// reuses it flat.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the game's seat setup is one coherent call: drivers, seed, seating, corpus, and deck lists"
+)]
 fn play_game(
     driver: &PolicyDriver,
     encoder: &Encoder,
@@ -374,8 +371,18 @@ fn play_game(
         [opponent_agent.as_mut(), &mut policy_agent]
     };
     let matchup = matchup_decks(decks, policy_first, anchor);
-    let record =
-        run(seed, players, definitions.to_vec(), &matchup, &mut agents, &EpisodeConfig::default())?;
+    // Lazy per-game clone: `TurnMachine::setup` consumes the definitions
+    // one at a time, so materializing an owned catalog `Vec` per game
+    // (`definitions.to_vec()`) allocated and freed an extra whole-catalog
+    // block on every eval game for no benefit.
+    let record = run(
+        seed,
+        players,
+        definitions.iter().cloned(),
+        &matchup,
+        &mut agents,
+        &EpisodeConfig::default(),
+    )?;
     let policy_seat = usize::from(!policy_first);
     let policy_id = players.get(policy_seat).map_or(PlayerId::new(1), Player::id);
     Ok(record.result.winner == policy_id)
@@ -712,5 +719,101 @@ impl BestTracker {
     #[must_use]
     pub const fn best(&self) -> Option<&BestCheckpoint> {
         self.best.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The eval agent's inference path. The checkpoint eval's memory
+    //! retention (watcher evidence from the 2026-12-29 promotion attempt:
+    //! RSS 1,474 MB across training → 2,958 MB after one 48-game eval,
+    //! never returned — ~26 MB per eval-game) lived in the agent's
+    //! hand-rolled forward, which rebuilt the full card-table tensor on
+    //! every decision. The fix routes the agent through the driver's
+    //! deterministic path, which reuses its precomputed table inputs;
+    //! this module pins that routing.
+
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use burn::prelude::*;
+
+    use lorcana_core::state::game::TurnState;
+    use lorcana_core::state::id::{CardInstanceId, ObjectInstanceId};
+    use lorcana_core::turn::TurnCommand;
+    use lorcana_encoding::CardVocabulary;
+
+    use crate::{CardTable, PlayPolicyConfig};
+
+    /// A driver and encoder over the committed vocabulary. The table
+    /// keeps its full vocabulary-shaped row count (the allocation shape
+    /// the eval loop runs against); the rows themselves are not under
+    /// test, so no card catalog is loaded.
+    fn driver_and_encoder() -> (PolicyDriver, Encoder) {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("fixtures")
+            .join("vocab")
+            .join("card-vocab.ron");
+        let text = std::fs::read_to_string(&path).expect("vocab fixture exists");
+        let vocabulary: CardVocabulary = ron::from_str(&text).expect("vocab parses");
+        vocabulary.verify().expect("committed vocabulary verifies");
+        let definitions = BTreeMap::new();
+        let encoder = Encoder::new(vocabulary.clone(), &definitions).expect("encoder builds");
+        let table = CardTable::new(&vocabulary, &BTreeMap::new());
+        let policy = PlayPolicyConfig::from_table(&table).init(&Device::flex());
+        let driver = PolicyDriver::new(policy, table, &Device::flex());
+        (driver, encoder)
+    }
+
+    /// A command-action decision surface: four turn commands over
+    /// unknown references (the table's unknown row), exercising the
+    /// same encode → batch → forward path a corpus game runs.
+    fn surface() -> (GameView, Vec<lorcana_arena::LegalAction>) {
+        let player = PlayerId::new(1);
+        let view = GameView {
+            players: lorcana_core::state::PlayerOrder::new(vec![player, PlayerId::new(2)])
+                .expect("two players"),
+            turn: TurnState::new(player),
+            lore: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            objects: BTreeMap::new(),
+            modifiers: Vec::new(),
+        };
+        let legal = vec![
+            lorcana_arena::LegalAction::Command(TurnCommand::Ink { card: CardInstanceId::new(1) }),
+            lorcana_arena::LegalAction::Command(TurnCommand::PlayCard {
+                card: CardInstanceId::new(2),
+                option: None,
+                shift_target: None,
+                enter_exerted: false,
+            }),
+            lorcana_arena::LegalAction::Command(TurnCommand::Quest {
+                object: ObjectInstanceId::new(1),
+            }),
+            lorcana_arena::LegalAction::Command(TurnCommand::EndTurn { player }),
+        ];
+        (view, legal)
+    }
+
+    #[test]
+    fn the_eval_agent_decides_through_the_driver() {
+        let (driver, encoder) = driver_and_encoder();
+        let (view, legal) = surface();
+        let observation = EpisodeObservation {
+            view: view.clone(),
+            legal: legal.clone(),
+            actor: view.players.active(),
+            turn: view.turn.number,
+        };
+        let mut agent = PolicyAgent::new(&driver, &encoder);
+        let agent_index = agent.decide(&view, &[], &lorcana_arena::Knowledge::default(), &legal);
+        let driver_index = driver.decide(&encoder, &observation, 0, 0, true).index;
+        assert!(agent_index < legal.len(), "the agent chose outside the enumeration");
+        assert_eq!(
+            agent_index, driver_index,
+            "the eval agent must decide with the driver's deterministic path"
+        );
     }
 }

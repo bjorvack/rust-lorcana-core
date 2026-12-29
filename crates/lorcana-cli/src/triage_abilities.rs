@@ -214,7 +214,7 @@ fn classify_body(text: &str, kind: UnencodedAbilityKind, location_kind: bool) ->
 /// Primitive-need wordings: the first group with all words present wins.
 ///
 /// Lifecycle: an entry is added when a primitive need is queued as an
-/// OpenSpec change (the classifier routes the wording to its owner), and
+/// OpenSpec-style change (the classifier routes the wording to its owner), and
 /// removed once the change lands and archives — `Primitive` means "no
 /// template can synthesize this and no landed primitive exists", so a
 /// landed primitive makes the wording grammar work in its template
