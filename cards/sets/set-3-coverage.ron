@@ -444,7 +444,7 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Encoded,
             reference: "SET3 143, 217",
             interpretation: None,
             tests: [],

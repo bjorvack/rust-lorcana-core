@@ -28,11 +28,20 @@ CardFile(
             ),
         ],
         abilities: [
-            Unencoded(
-                name: "DO YOU KNOW WHO YOU ARE?",
-                kind: Triggered,
-                text: "Whenever a card is put into your inkwell, gain 1 lore.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("DO YOU KNOW WHO YOU ARE?"),
+                text: Some("Whenever a card is put into your inkwell, gain 1 lore."),
+                trigger: CardInked(
+                    inkwell: Some(You),
+                ),
+                condition_timing: AtTrigger,
+                effect: GainLore(
+                    player: You,
+                    amount: Fixed(1),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
