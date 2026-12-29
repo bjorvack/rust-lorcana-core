@@ -11,9 +11,9 @@ Last updated: 2026-12-29.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 115 |
+| Verified | encoded and exercised by a behavior test | 122 |
 | Encoded | typed abilities, no test yet | 2 |
-| Pending | `Unencoded` placeholder remains | 87 |
+| Pending | `Unencoded` placeholder remains | 80 |
 | Total | | 204 |
 
 ## Done — verified
@@ -21,6 +21,8 @@ Last updated: 2026-12-29.
 | Card | Behavior test |
 | --- | --- |
 | `agrabah-marketplace` | `set_three_behavior::vanilla_location_representatives_enter_play_gain_lore_and_take_characters` |
+| `airfoil` | `scenario::airfoil` |
+| `alice-tea-alchemist` | `scenario::alice-tea-alchemist` |
 | `ariel-adventurous-collector` | `set_three_behavior::ariel_adventurous_collector_grants_evasive_when_a_song_is_played` |
 | `audrey-ramirez-the-engineer` | `scenario::audrey-ramirez-the-engineer` |
 | `ba-boom` | `scenario::ba-boom` |
@@ -46,9 +48,14 @@ Last updated: 2026-12-29.
 | `friar-tuck-priest-of-nottingham` | `scenario::friar-tuck-priest-of-nottingham` |
 | `genie-cramped-in-the-lamp` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `genie-supportive-friend` | `scenario::genie-supportive-friend` |
+| `gizmosuit` | `scenario::gizmosuit` |
 | `gramma-tala-keeper-of-ancient-stories` | `scenario::gramma-tala-keeper-of-ancient-stories` |
+| `gyro-gearloose-gadget-whiz` | `scenario::gyro-gearloose-gadget-whiz` |
+| `hades-hotheaded-ruler` | `scenario::hades-hotheaded-ruler` |
 | `has-set-my-heaaaaaaart` | `scenario::has-set-my-heaaaaaaart` |
 | `heal-what-has-been-hurt` | `set_three_behavior::heal_what_has_been_hurt_removes_damage_and_draws` |
+| `heart-of-atlantis` | `scenario::heart-of-atlantis` |
+| `heart-of-te-fiti` | `scenario::heart-of-te-fiti` |
 | `helga-sinclair-femme-fatale` | `set_three_behavior::helga_sinclair_femme_fatale_deals_damage_on_quest_to_a_damaged_character` |
 | `helga-sinclair-right-hand-woman` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `how-far-ill-go` | `scenario::how-far-ill-go` |
@@ -148,8 +155,6 @@ Last updated: 2026-12-29.
 | Card | What it still needs |
 | --- | --- |
 | `99-puppies` | _not yet triaged in detail_ |
-| `airfoil` | _not yet triaged in detail_ |
-| `alice-tea-alchemist` | _not yet triaged in detail_ |
 | `and-then-along-came-zeus` | _not yet triaged in detail_ |
 | `aurelian-gyrosensor` | _not yet triaged in detail_ |
 | `belles-house-maurices-workshop` | _not yet triaged in detail_ |
@@ -162,12 +167,7 @@ Last updated: 2026-12-29.
 | `diablo-faithful-pet` | _not yet triaged in detail_ |
 | `fang-river-city` | _not yet triaged in detail_ |
 | `friend-like-me` | _not yet triaged in detail_ |
-| `gizmosuit` | _not yet triaged in detail_ |
 | `gustav-the-giant-terror-of-the-kingdom` | _not yet triaged in detail_ |
-| `gyro-gearloose-gadget-whiz` | _not yet triaged in detail_ |
-| `hades-hotheaded-ruler` | _not yet triaged in detail_ |
-| `heart-of-atlantis` | _not yet triaged in detail_ |
-| `heart-of-te-fiti` | _not yet triaged in detail_ |
 | `heihei-accidental-explorer` | _not yet triaged in detail_ |
 | `helga-sinclair-vengeful-partner` | _not yet triaged in detail_ |
 | `hydra-deadly-serpent` | _not yet triaged in detail_ |

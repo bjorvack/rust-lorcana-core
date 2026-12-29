@@ -14,11 +14,18 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "LIFE GIVER",
-                kind: Activated,
-                text: "{E} — You pay 2 {I} less for the next character you play this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "life_giver",
+                name: Some("LIFE GIVER"),
+                text: Some("{E} — You pay 2 {I} less for the next character you play this turn."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: CreatePaymentReduction(
+                    amount: Fixed(2),
+                    kind: Some(Character),
+                    duration: ThisTurn,
+                ),
+            )),
         ],
     ),
 )

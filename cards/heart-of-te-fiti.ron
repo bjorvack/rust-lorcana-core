@@ -14,11 +14,30 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "CREATE LIFE",
-                kind: Activated,
-                text: "{E}, 2 {I} — Put the top card of your deck into your inkwell facedown and exerted.",
-            ),
+            Activated(ActivatedAbility(
+                id: "create_life",
+                name: Some("CREATE LIFE"),
+                text: Some("{E}, 2 {I} — Put the top card of your deck into your inkwell facedown and exerted."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: YourDeck,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Inkwell,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: true,
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

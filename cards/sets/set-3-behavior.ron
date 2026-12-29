@@ -2123,5 +2123,488 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Airfoil (I GOT TO BE GOING): "{E} — If you've played 2 or more
+        // actions this turn, draw a card." The two played actions open the
+        // gate on turn 1 and the activation draws the dealt top card (the
+        // event names the item as the draw's source); after the turn
+        // boundary, with no actions played this turn, the same activation
+        // exerts the item again and draws nothing. The turn draw takes the
+        // middle dealt card, so the three dealt cards pin both windows: the
+        // turn-1 draw, the CR 3.2.3 turn draw, and the card the gate must
+        // leave in the deck (CR 3.2.3, CR 6.1).
+        Scenario(
+            card: "airfoil",
+            setup: [
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "airfoil",
+                ),
+                InHand(
+                    label: "act-a",
+                    player: 1,
+                    card: "olympus-would-be-that-way",
+                ),
+                InHand(
+                    label: "act-b",
+                    player: 1,
+                    card: "olympus-would-be-that-way",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 2,
+                ),
+                InDeck(
+                    label: "kept",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+                InDeck(
+                    label: "turn-draw",
+                    player: 1,
+                    card: "robin-hood-beloved-outlaw",
+                ),
+                InDeck(
+                    label: "activation-draw",
+                    player: 1,
+                    card: "webby-vanderquack-enthusiastic-duck",
+                ),
+            ],
+            act: [
+                Play("act-a"),
+                Play("act-b"),
+                Activate(
+                    label: "item",
+                    ability: "i_got_to_be_going",
+                ),
+                EndTurn(1),
+                EndTurn(2),
+                Activate(
+                    label: "item",
+                    ability: "i_got_to_be_going",
+                ),
+            ],
+            expect: [
+                Event(
+                    EventExpectation(
+                        kind: CardDrawn,
+                        source: Some("item"),
+                        affected: ["activation-draw"],
+                    ),
+                ),
+                InZone(
+                    label: "activation-draw",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "turn-draw",
+                    zone: Hand,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "kept",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                // The second activation's {E} cost re-exerted the item.
+                ObjectState(
+                    label: "item",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Alice – Tea Alchemist (CURIOUSER AND CURIOUSER): "{E} — Exert
+        // chosen opposing character and all other opposing characters with
+        // the same name." The chosen Simba and its same-named twin are both
+        // exerted; the differently named Mufasa stands outside the sweep,
+        // and the {E} cost exerts Alice herself (CR 6.1).
+        Scenario(
+            card: "alice-tea-alchemist",
+            setup: [
+                InPlay(
+                    label: "alice",
+                    player: 1,
+                    card: "alice-tea-alchemist",
+                ),
+                InPlay(
+                    label: "twin-a",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+                InPlay(
+                    label: "twin-b",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+                InPlay(
+                    label: "odd",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+            ],
+            choices: [
+                Cards(["twin-a"]),
+            ],
+            act: [
+                Activate(
+                    label: "alice",
+                    ability: "curiouser_and_curiouser",
+                ),
+            ],
+            expect: [
+                ObjectState(
+                    label: "twin-a",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+                // The same-named twin is swept with the chosen character.
+                ObjectState(
+                    label: "twin-b",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+                // A differently named opposing character is untouched.
+                ObjectState(
+                    label: "odd",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                // The {E} cost exerted Alice herself.
+                ObjectState(
+                    label: "alice",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Gizmosuit (CYBERNETIC ARMOR): "Banish this item — Chosen character
+        // gains Resist +2 until the start of your next turn." The item
+        // banishes itself to pay the cost, the grant reaches the opposing
+        // side ("Chosen character" is AnyCharacter), and the reduction is
+        // observable in the damage step: the challenger's 3 {S} lands as 1
+        // counter on the Resist bearer, while the challenger takes the
+        // bearer's full 3 back (CR 4.6.6.1, CR 7.1, CR 8.8.1).
+        Scenario(
+            card: "gizmosuit",
+            setup: [
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "gizmosuit",
+                ),
+                InPlay(
+                    label: "challenger",
+                    player: 1,
+                    card: "webby-vanderquack-enthusiastic-duck",
+                ),
+                InPlay(
+                    label: "enemy",
+                    player: 2,
+                    card: "mufasa-champion-of-the-pride-lands",
+                ),
+                Arrangement(
+                    label: "enemy",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                Cards(["enemy"]),
+            ],
+            act: [
+                Activate(
+                    label: "item",
+                    ability: "cybernetic_armor",
+                ),
+                Challenge(
+                    challenger: "challenger",
+                    defender: "enemy",
+                ),
+            ],
+            expect: [
+                // Banish this item: the cost banished the suit itself.
+                InZone(
+                    label: "item",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                Keyword(
+                    label: "enemy",
+                    kind: Resist,
+                    present: true,
+                ),
+                // The challenger's 3 damage arrived as 3 - 2 Resist = 1.
+                ObjectState(
+                    label: "enemy",
+                    ready: false,
+                    drying: false,
+                    damage: 1,
+                ),
+                // The un-buffed challenger took the bearer's full 3 back.
+                ObjectState(
+                    label: "challenger",
+                    ready: false,
+                    drying: false,
+                    damage: 3,
+                ),
+            ],
+        ),
+        // Gyro Gearloose – Gadget Whiz (NOW TRY TO KEEP UP): "{E} — Put an
+        // item card from your discard on the top of your deck." The chosen
+        // item leaves the discard for the deck while the unchosen item stays
+        // behind, and the {E} cost exerts Gyro. The closed vocabulary
+        // asserts zones, never deck positions, so the top placement itself
+        // rides on the committed move shape (the Jafar – Lamp Thief note
+        // above; CR 6.1).
+        Scenario(
+            card: "gyro-gearloose-gadget-whiz",
+            setup: [
+                InPlay(
+                    label: "gyro",
+                    player: 1,
+                    card: "gyro-gearloose-gadget-whiz",
+                ),
+                InDiscard(
+                    label: "item-a",
+                    player: 1,
+                    card: "cleansing-rainwater",
+                ),
+                InDiscard(
+                    label: "item-b",
+                    player: 1,
+                    card: "gizmosuit",
+                ),
+            ],
+            choices: [
+                Cards(["item-a"]),
+            ],
+            act: [
+                Activate(
+                    label: "gyro",
+                    ability: "now_try_to_keep_up",
+                ),
+            ],
+            expect: [
+                InZone(
+                    label: "item-a",
+                    zone: Deck,
+                    owner: 1,
+                ),
+                // The unchosen item stayed in the discard.
+                InZone(
+                    label: "item-b",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                Event(
+                    EventExpectation(
+                        kind: CardMoved,
+                        affected: ["item-a"],
+                    ),
+                ),
+                // The {E} cost exerted Gyro himself.
+                ObjectState(
+                    label: "gyro",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Hades – Hotheaded Ruler (CALL THE TITANS): "{E} — Ready your Titan
+        // characters." Both exerted Titans ready while the exerted non-Titan
+        // stays down, and the {E} cost leaves Hades himself exerted (CR
+        // 6.1).
+        Scenario(
+            card: "hades-hotheaded-ruler",
+            setup: [
+                InPlay(
+                    label: "hades",
+                    player: 1,
+                    card: "hades-hotheaded-ruler",
+                ),
+                InPlay(
+                    label: "titan-a",
+                    player: 1,
+                    card: "hydros-ice-titan",
+                ),
+                InPlay(
+                    label: "titan-b",
+                    player: 1,
+                    card: "lythos-rock-titan",
+                ),
+                InPlay(
+                    label: "other",
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                ),
+                Arrangement(
+                    label: "titan-a",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+                Arrangement(
+                    label: "titan-b",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+                Arrangement(
+                    label: "other",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            act: [
+                Activate(
+                    label: "hades",
+                    ability: "call_the_titans",
+                ),
+            ],
+            expect: [
+                ObjectState(
+                    label: "titan-a",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                ObjectState(
+                    label: "titan-b",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+                // Simba is no Titan: still exerted.
+                ObjectState(
+                    label: "other",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+                // The {E} cost exerted Hades himself.
+                ObjectState(
+                    label: "hades",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Heart of Atlantis (LIFE GIVER): "{E} — You pay 2 {I} less for the
+        // next character you play this turn." The stored reduction lets the
+        // 3-cost Webby play from a one-ink inkwell; without the reduction
+        // the play would be unpayable and rejected, so the successful play
+        // is the reduction's evidence (the Scrooge McDuck – Uncle Moneybags
+        // shape; CR 1.5.5, CR 6.1).
+        Scenario(
+            card: "heart-of-atlantis",
+            setup: [
+                InPlay(
+                    label: "atlantis",
+                    player: 1,
+                    card: "heart-of-atlantis",
+                ),
+                InHand(
+                    label: "char",
+                    player: 1,
+                    card: "webby-vanderquack-enthusiastic-duck",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 1,
+                ),
+            ],
+            act: [
+                Activate(
+                    label: "atlantis",
+                    ability: "life_giver",
+                ),
+                Play("char"),
+            ],
+            expect: [
+                // The 3-cost character entered play paying 1 of the 1 ink.
+                InPlay(
+                    label: "char",
+                    controller: 1,
+                ),
+                // The {E} cost exerted the item.
+                ObjectState(
+                    label: "atlantis",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
+        // Heart of Te Fiti (CREATE LIFE): "{E}, 2 {I} — Put the top card of
+        // your deck into your inkwell facedown and exerted." The dealt top
+        // card moves into the inkwell (the committed YourDeck/Exactly(1)
+        // top-card convention) while the {E} cost exerts the item and the 2
+        // {I} auto-pay from ready ink, leaving the third ink ready. The
+        // closed vocabulary cannot see inkwell faces or ink exertion
+        // (inkwell cards have no in-play object), so the facedown-and-
+        // exerted entry rides on the move's committed shape (CR 6.1, CR
+        // 7.5.6).
+        Scenario(
+            card: "heart-of-te-fiti",
+            setup: [
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "heart-of-te-fiti",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "simba-scrappy-cub",
+                    count: 3,
+                ),
+                InDeck(
+                    label: "top",
+                    player: 1,
+                    card: "kida-atlantean",
+                ),
+            ],
+            choices: [
+                Cards(["top"]),
+            ],
+            act: [
+                Activate(
+                    label: "item",
+                    ability: "create_life",
+                ),
+            ],
+            expect: [
+                InZone(
+                    label: "top",
+                    zone: Inkwell,
+                    owner: 1,
+                ),
+                Event(
+                    EventExpectation(
+                        kind: CardMoved,
+                        affected: ["top"],
+                    ),
+                ),
+                // The {E} cost exerted the item.
+                ObjectState(
+                    label: "item",
+                    ready: false,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

@@ -14,11 +14,28 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "I GOT TO BE GOING",
-                kind: Activated,
-                text: "{E} — If you\'ve played 2 or more actions this turn, draw a card.",
-            ),
+            Activated(ActivatedAbility(
+                id: "i_got_to_be_going",
+                name: Some("I GOT TO BE GOING"),
+                text: Some("{E} — If you\'ve played 2 or more actions this turn, draw a card."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: If(
+                    condition: Predicate(ValueComparison(
+                        left: EventCount(CountKindPlayedThisTurn(
+                            kind: Action,
+                        )),
+                        op: GreaterOrEqual,
+                        right: Fixed(2),
+                    )),
+                    then_effect: Draw(
+                        player: You,
+                        count: Fixed(1),
+                        bind: None,
+                    ),
+                    else_effect: None,
+                ),
+            )),
         ],
     ),
 )

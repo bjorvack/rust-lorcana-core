@@ -23,11 +23,29 @@ CardFile(
             "Deity",
         ],
         abilities: [
-            Unencoded(
-                name: "CALL THE TITANS",
-                kind: Activated,
-                text: "{E} — Ready your Titan characters.",
-            ),
+            Activated(ActivatedAbility(
+                id: "call_the_titans",
+                name: Some("CALL THE TITANS"),
+                text: Some("{E} — Ready your Titan characters."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Ready(
+                    target: Select(CardSelection(
+                        query: CardQuery(
+                            zone: Play,
+                            owner: You,
+                            card_type: Character,
+                            classifications: Some([
+                                "Titan",
+                            ]),
+                        ),
+                        quantity: AllMatching,
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                ),
+            )),
         ],
     ),
 )

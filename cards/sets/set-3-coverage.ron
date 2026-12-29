@@ -32,20 +32,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 097",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Songs count toward the action count (songs are actions — CR; matches minnie-mouse-wide-eyed-diver reading)."),
+            tests: ["scenario::airfoil"],
         ),
         CoverageEntry(
             id: "alice-tea-alchemist",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 035",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"The same name\" is any-name intersection against the chosen card (AnyNameOf binding); the sweep is scoped to opposing characters; \"other\" is an explicit exclusion of the chosen card."),
+            tests: ["scenario::alice-tea-alchemist"],
         ),
         CoverageEntry(
             id: "and-then-along-came-zeus",
@@ -426,10 +426,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 200",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Chosen character\" is either side (AnyCharacter), per mouse-armor's identical wording."),
+            tests: ["scenario::gizmosuit"],
         ),
         CoverageEntry(
             id: "gramma-tala-keeper-of-ancient-stories",
@@ -466,20 +466,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 144",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("destination_owner CardOwner is the committed convention for self-zone moves (semantically equal to EffectController here)."),
+            tests: ["scenario::gyro-gearloose-gadget-whiz"],
         ),
         CoverageEntry(
             id: "hades-hotheaded-ruler",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 174",
             interpretation: None,
-            tests: [],
+            tests: ["scenario::hades-hotheaded-ruler"],
         ),
         CoverageEntry(
             id: "has-set-my-heaaaaaaart",
@@ -508,20 +508,20 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 030",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Same-wording precedent lantern (Birthday Lights); reduction adjusts the amount paid only and expires unconsumed at the turn boundary."),
+            tests: ["scenario::heart-of-atlantis"],
         ),
         CoverageEntry(
             id: "heart-of-te-fiti",
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 164",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("Top-card selection follows the committed YourDeck/Exactly(1) convention (no first-use of stack_position); destination_owner CardOwner (equal to EffectController here); \"facedown\" is inherent to inkwell entry."),
+            tests: ["scenario::heart-of-te-fiti"],
         ),
         CoverageEntry(
             id: "heihei-accidental-explorer",

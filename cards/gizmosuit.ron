@@ -14,11 +14,24 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "CYBERNETIC ARMOR",
-                kind: Activated,
-                text: "Banish this item — Chosen character gains Resist +2 until the start of your next turn. (Damage dealt to them is reduced by 2.)",
-            ),
+            Activated(ActivatedAbility(
+                id: "cybernetic_armor",
+                name: Some("CYBERNETIC ARMOR"),
+                text: Some("Banish this item — Chosen character gains Resist +2 until the start of your next turn. (Damage dealt to them is reduced by 2.)"),
+                cost: BanishSource,
+                usage_policy: Unlimited,
+                effect: GrantKeyword(
+                    target: Select(CardSelection(
+                        query: AnyCharacter,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    )),
+                    keyword: Resist(2),
+                    duration: UntilStartOfNextTurn(You),
+                ),
+            )),
         ],
     ),
 )

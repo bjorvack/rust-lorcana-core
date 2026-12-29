@@ -23,11 +23,27 @@ CardFile(
             "Inventor",
         ],
         abilities: [
-            Unencoded(
-                name: "NOW TRY TO KEEP UP",
-                kind: Activated,
-                text: "{E} — Put an item card from your discard on the top of your deck.",
-            ),
+            Activated(ActivatedAbility(
+                id: "now_try_to_keep_up",
+                name: Some("NOW TRY TO KEEP UP"),
+                text: Some("{E} — Put an item card from your discard on the top of your deck."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: MoveCards(
+                    selection: CardSelection(
+                        query: YourDiscardItems,
+                        quantity: Exactly(1),
+                        chooser: Controller,
+                        visibility: Public,
+                        distinct_by: CardInstance,
+                    ),
+                    destination: Deck,
+                    placement: Top,
+                    destination_owner: CardOwner,
+                    enter_exerted: false,
+                    bind: None,
+                ),
+            )),
         ],
     ),
 )

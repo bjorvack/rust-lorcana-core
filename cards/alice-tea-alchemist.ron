@@ -23,11 +23,48 @@ CardFile(
             "Sorcerer",
         ],
         abilities: [
-            Unencoded(
-                name: "CURIOUSER AND CURIOUSER",
-                kind: Activated,
-                text: "{E} — Exert chosen opposing character and all other opposing characters with the same name.",
-            ),
+            Activated(ActivatedAbility(
+                id: "curiouser_and_curiouser",
+                name: Some("CURIOUSER AND CURIOUSER"),
+                text: Some("{E} — Exert chosen opposing character and all other opposing characters with the same name."),
+                cost: ExertSource,
+                usage_policy: Unlimited,
+                effect: Sequence([
+                    Select(
+                        selection: CardSelection(
+                            query: OpposingCharacter,
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        ),
+                        bind: "chosen",
+                    ),
+                    Exert(
+                        target: Binding("chosen"),
+                        bind: None,
+                    ),
+                    Exert(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Opponent,
+                                card_type: Character,
+                                name: Some(NameFilter(
+                                    name: "",
+                                    mode: AnyNameOf(Binding("chosen")),
+                                )),
+                                exclude: Some(Binding("chosen")),
+                            ),
+                            quantity: AllMatching,
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                ]),
+            )),
         ],
     ),
 )
