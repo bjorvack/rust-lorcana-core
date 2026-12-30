@@ -4,7 +4,7 @@
 use super::Resolver;
 use crate::expression::effects::{AmountSpec, EffectExpr, ObjectTarget};
 use crate::expression::keyword::KeywordKind;
-use crate::expression::values::{Characteristic, ConditionExpr, EventKind, Zone};
+use crate::expression::values::{Characteristic, ConditionExpr, Duration, EventKind, Zone};
 use crate::resolution::error::ResolutionError;
 use crate::resolution::step::{EffectCursor, EffectFrame};
 use crate::state::events::EventCause;
@@ -53,15 +53,21 @@ impl Resolver {
     }
 
     /// Collects the replacements that may rewrite the node currently being
-    /// proposed, ordered self-replacements first (CR 6.5.2). Replacements
-    /// already applied to this node are excluded: one application applies
-    /// per event, and duplicate instances do not stack.
+    /// proposed, split into self-replacements — the proposing context's own
+    /// source — and the remaining applicants, each group in stable
+    /// identifier order (CR 6.5.2). Replacements already applied to this
+    /// node are excluded: one application applies per event, and duplicate
+    /// instances do not stack.
     pub(super) fn applicable_replacements(
         &mut self,
         context: &EffectContext,
         state: &GameState,
-    ) -> Result<Vec<crate::state::EffectInstanceId>, ResolutionError> {
-        let mut applicable = Vec::new();
+    ) -> Result<
+        (Vec<crate::state::EffectInstanceId>, Vec<crate::state::EffectInstanceId>),
+        ResolutionError,
+    > {
+        let mut selfs = Vec::new();
+        let mut others = Vec::new();
         for replacement in state.durations.replacements.values() {
             if self.applied_replacements.contains(&replacement.id) {
                 continue;
@@ -84,12 +90,54 @@ impl Resolver {
                 continue;
             }
             if replacement.source == context.source {
-                applicable.insert(0, replacement.id);
+                selfs.push(replacement.id);
             } else {
-                applicable.push(replacement.id);
+                others.push(replacement.id);
             }
         }
-        Ok(applicable)
+        Ok((selfs, others))
+    }
+
+    /// The identity of a replacement effect for the duplicate-instance rule
+    /// (CR 6.5.8): two instances of the same effect share its condition, its
+    /// rewriting clause, and its duration. The source object, the controller,
+    /// and the creation bookkeeping differ per instance and are not part of
+    /// the identity.
+    fn replacement_identity(
+        replacement: &crate::state::game::ReplacementEffect,
+    ) -> (&ConditionExpr, &EffectExpr, &Duration) {
+        (&replacement.applies_to, &replacement.effect, &replacement.duration)
+    }
+
+    /// CR 6.5.8: when the affected player chooses one instance of a
+    /// replacement effect, the other offered instances of that same effect
+    /// cease to exist — removed from the registry without applying,
+    /// consuming receipts, or recording history. Instances of distinct
+    /// effects are untouched: they remain applicable to future events.
+    pub(crate) fn cease_unchosen_duplicates(
+        state: &mut GameState,
+        options: &[crate::state::EffectInstanceId],
+        chosen: crate::state::EffectInstanceId,
+    ) {
+        let Some(chosen_effect) = state.durations.replacements.get(&chosen) else {
+            return;
+        };
+        let identity = Self::replacement_identity(chosen_effect);
+        let duplicates: Vec<crate::state::EffectInstanceId> = options
+            .iter()
+            .copied()
+            .filter(|id| *id != chosen)
+            .filter(|id| {
+                state
+                    .durations
+                    .replacements
+                    .get(id)
+                    .is_some_and(|other| Self::replacement_identity(other) == identity)
+            })
+            .collect();
+        for id in duplicates {
+            state.durations.replacements.remove(&id);
+        }
     }
 
     /// Whether one replacement's `applies_to` holds for `facts`, evaluated

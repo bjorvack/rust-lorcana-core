@@ -718,8 +718,10 @@ Challenge damage reaches the same pipeline even though the challenge
 process deals it outside the resolver. The Challenge step proposes each
 side's damage event to the typed replacements first (amount = the dealt
 amount before Resist, so a rewrite still sees "that many" when Resist
-reduces the actual placement); if a replacement applies, the pass moves to
-a `DamageRewrites` step that drains one rewrite per pass as ordinary
+reduces the actual placement); a single applicable replacement schedules
+its rewrite directly, while several applicants park the step on the
+affected player's choice (described below); once chosen, the pass moves
+to a `DamageRewrites` step that drains one rewrite per pass as ordinary
 machine effect work, with a context carrying the replacement's source,
 its controller, and the proposed event facts. The rewrite's resolution can
 queue triggers like any other clause; remaining damage passes continue
@@ -737,12 +739,31 @@ Applicability scopes per replacement: each candidate is evaluated with its
 own source and controller, so "yours" in a victim filter resolves against
 the replacement's controller, not the proposing effect's.
 
-Tracked limitation ([CR 6.5.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-3)
-requires the affected player to choose among applicable replacements):
-when several replacements apply to the same challenge-damage event, the
-machine applies the first in a fixed order — the victim's own replacement
-before others, then by ability/source identifier — rather than asking the
-affected player. Player choice among rewrites is not yet implemented.
+Implemented: the affected player chooses among applicable replacements.
+When more than one applicant applies to a proposed event — at the
+resolver seam and at the challenge-damage seam alike — the machine
+presents them in a stable order (the victim's own replacement first,
+then identifier order) and suspends on a typed choice
+(`ChoiceRequest::Replacement`) for the affected player
+([CR 6.5.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-3));
+there is no default first pick, and an unscripted or illegal answer
+fails loudly at the ordinary choice seam. The chosen rewrite applies
+([CR 6.5.7.2](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-7-2));
+the remaining applicants re-evaluate against the event as it now exists
+and silently drop out when their expectation no longer matches
+([CR 6.5.7.3](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-7-3)).
+Several instances of one effect offer an instance choice, and the
+unchosen instances cease to exist — removed without applying, consuming
+receipts, or recording history
+([CR 6.5.8](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-8));
+the SN10 ruling for Rapunzel – Ready for Adventure is the canonical
+case — two instances on one event, the player chooses, the other
+ceases (see the
+[set release notes](https://disneylorcana.com/en/news/2026/10/disney-lorcana-tcg-set-release-notes-hyperia-city/)).
+A single applicant applies silently, including a lone self-replacement,
+which applies before any choice is offered
+([CR 6.5.7.1](https://lorcana.gg/rules/comprehensive-rules/#r-6-5-7-1)),
+so committed single-applicant scenarios gain no choice step.
 
 ## Multiplayer
 

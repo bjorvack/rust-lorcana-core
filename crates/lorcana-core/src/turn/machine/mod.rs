@@ -12,7 +12,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use crate::expression::values::{EventKind, Zone};
 use crate::resolution::{
-    OptionalAnswer, PendingChoice, PendingDecision, ResolutionError, ResolutionOutcome, Resolver,
+    ChoiceRequest, OptionalAnswer, PendingChoice, PendingDecision, ResolutionError,
+    ResolutionOutcome, Resolver,
 };
 use crate::schema::{CardDefinition, CardDefinitionId};
 use crate::state::{
@@ -161,6 +162,24 @@ struct PendingChallengeRewrite {
     facts: crate::state::ProposedEventFacts,
 }
 
+/// One challenge-damage replacement choice (CR 6.5.3): several applicable
+/// applicants for one side's proposed damage event, and the affected player
+/// — the victim's controller (CR 6.5.7) — chooses which applies. The
+/// unchosen duplicate instances of the chosen effect cease to exist
+/// (CR 6.5.8). A settled entry (`chosen` filled) is consumed by the next
+/// damage proposal; the list clears when the proposal completes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ChallengeReplacementChoice {
+    /// The victim whose proposed damage event is at stake.
+    victim: ObjectInstanceId,
+    /// The player who chooses: the affected character's controller.
+    chooser: PlayerId,
+    /// The offered applicant instances, in presentation order.
+    options: Vec<crate::state::EffectInstanceId>,
+    /// The chosen instance; `None` while the choice waits for its answer.
+    chosen: Option<crate::state::EffectInstanceId>,
+}
+
 /// The Start-of-Turn steps (CR 3.2).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum StartStep {
@@ -213,6 +232,9 @@ pub struct TurnMachine {
     state: GameState,
     resolution: Option<Resolver>,
     stage: Stage,
+    /// Challenge-damage replacement choices still to settle or settled and
+    /// awaiting consumption (CR 6.5.3), in proposal order.
+    challenge_replacements: Vec<ChallengeReplacementChoice>,
 }
 
 /// Turn-action choices that accompany a declared play-cost option.
@@ -288,6 +310,7 @@ impl TurnMachine {
             state,
             resolution: None,
             stage: Stage::Setup { remaining, altered: BTreeMap::new() },
+            challenge_replacements: Vec::new(),
         };
         Ok(machine)
     }
@@ -355,11 +378,26 @@ impl TurnMachine {
     /// The pending resolution decision, if any.
     #[must_use]
     pub fn pending_choice(&self) -> Option<PendingChoice> {
-        self.resolution.as_ref().and_then(Resolver::pending_choice)
+        self.resolution
+            .as_ref()
+            .and_then(Resolver::pending_choice)
+            .or_else(|| self.parked_challenge_choice())
+    }
+
+    /// The challenge-damage replacement choice the machine waits on, if any
+    /// (CR 6.5.3): the first parked choice whose answer has not arrived yet.
+    #[must_use]
+    fn parked_challenge_choice(&self) -> Option<PendingChoice> {
+        let entry = self.challenge_replacements.iter().find(|entry| entry.chosen.is_none())?;
+        Some(PendingChoice {
+            request: ChoiceRequest::Replacement { options: entry.options.clone() },
+            chooser: entry.chooser,
+        })
     }
 
     /// The decision context the machine waits on, if any: a pending
-    /// resolution choice with its source, or the setup mulligan decision.
+    /// resolution choice with its source, a parked challenge-damage
+    /// replacement choice (CR 6.5.3), or the setup mulligan decision.
     /// `None` when the machine awaits a command rather than an answer.
     ///
     /// # Errors
@@ -370,8 +408,15 @@ impl TurnMachine {
         if let Some(player) = self.awaiting_mulligan() {
             let hand = self.state.zones.cards_in_zone(Zone::Hand, player)?.to_vec();
             return Ok(Some(PendingDecision {
-                request: crate::resolution::ChoiceRequest::Mulligan { hand },
+                request: ChoiceRequest::Mulligan { hand },
                 chooser: player,
+                source: None,
+            }));
+        }
+        if let Some(pending) = self.parked_challenge_choice() {
+            return Ok(Some(PendingDecision {
+                request: pending.request,
+                chooser: pending.chooser,
                 source: None,
             }));
         }
@@ -484,6 +529,25 @@ impl TurnMachine {
         &mut self,
         replacement: crate::state::EffectInstanceId,
     ) -> TurnResult {
+        // A challenge-damage replacement choice is parked on the turn
+        // machine itself (CR 6.5.3): the answer belongs to the challenge
+        // proposal, not the resolver.
+        if let Some(entry) =
+            self.challenge_replacements.iter_mut().find(|entry| entry.chosen.is_none())
+        {
+            if !entry.options.contains(&replacement) {
+                return Err(ResolutionError::IllegalChoice {
+                    reason: "the chosen replacement is not among the offered options",
+                }
+                .into());
+            }
+            // CR 6.5.8: the unchosen instances of the same effect cease to
+            // exist — removed without applying, consuming receipts, or
+            // recording history.
+            Resolver::cease_unchosen_duplicates(&mut self.state, &entry.options, replacement);
+            entry.chosen = Some(replacement);
+            return self.drive();
+        }
         self.with_resolution(|resolver| resolver.submit_replacement(replacement))
     }
 
@@ -650,6 +714,13 @@ impl TurnMachine {
                     }
                 }
                 continue;
+            }
+
+            // A challenge-damage replacement choice waits for the affected
+            // player (CR 6.5.3): surface it instead of re-running the
+            // damage proposal.
+            if let Some(pending) = self.parked_challenge_choice() {
+                return Ok(TurnOutcome::AwaitingChoice(pending));
             }
 
             match self.stage.clone() {

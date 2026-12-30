@@ -11,8 +11,8 @@
 use self::matching::object_ref_from;
 use super::error::ResolutionError;
 use super::step::{
-    ChoiceRequest, DamageDelivery, EffectCursor, EffectFrame, FrameOutcomeBinding, PendingChoice,
-    PendingPayment, ResolutionOutcome, ResolutionStep, SelectionAction,
+    ChoiceAnswer, ChoiceRequest, DamageDelivery, EffectCursor, EffectFrame, FrameOutcomeBinding,
+    PendingChoice, PendingPayment, ResolutionOutcome, ResolutionStep, SelectionAction,
 };
 use crate::expression::ability::{ConditionTiming, TriggeredAbility};
 use crate::expression::cost::CostExpr;
@@ -370,6 +370,15 @@ impl Resolver {
                     });
                     return Ok(StepResume::Suspend(ResolutionOutcome::AwaitingChoice(pending)));
                 };
+                // CR 6.5.8: when the player chooses one instance of a
+                // replacement effect, the other offered instances of that
+                // same effect cease to exist — removed without applying,
+                // consuming receipts, or recording history.
+                if let (ChoiceRequest::Replacement { options }, ChoiceAnswer::Replacement(chosen)) =
+                    (&request, &answer)
+                {
+                    Self::cease_unchosen_duplicates(state, options, *chosen);
+                }
                 match self.apply_choice(
                     answer,
                     &mut continuation,
@@ -511,29 +520,47 @@ impl Resolver {
                 EffectFrame::Sequence { .. } => {}
             }
             // The replacement pipeline runs before the node occurs (CR 6.5):
-            // self-replacements first, one application per node, duplicates
-            // do not stack, and the affected player chooses among multiple
-            // applicable replacements. A rewritten node executes the
+            // self-replacements apply first, the affected player chooses
+            // among multiple applicants, one application per node, duplicates
+            // do not stack, and the remaining applicants re-evaluate against
+            // the rewritten event (CR 6.5.7.3). A rewritten node executes the
             // replacement's clause instead of the proposed one; sibling
-            // clauses continue as originally defined. The pipeline never
-            // re-proposes its own output.
-            if !cursor.top_frame_from_replacement() {
-                let context = cursor.top_context();
+            // clauses continue as originally defined. A rewrite re-proposes
+            // only while its clause proposes facts — a rewrite that proposes
+            // nothing is terminal for its node, and the pipeline never
+            // re-proposes an output it cannot describe.
+            let from_replacement = cursor.top_frame_from_replacement();
+            if !from_replacement {
                 self.applied_replacements.clear();
-                // Derive the proposed event's facts from the clause about to
-                // run so replacement predicates can match the node and the
-                // rewrite can read its amount (CR 6.5).
-                let clause = match cursor.frames.last() {
-                    Some(EffectFrame::Sequence { clauses, next, .. }) => clauses.get(*next),
-                    _ => None,
-                };
-                let derived = self.proposed_event_facts(clause, &context, state)?;
+            }
+            // Derive the proposed event's facts from the clause about to
+            // run so replacement predicates can match the node and the
+            // rewrite can read its amount (CR 6.5).
+            let clause = match cursor.frames.last() {
+                Some(EffectFrame::Sequence { clauses, next, .. }) => clauses.get(*next),
+                _ => None,
+            };
+            let context = cursor.top_context();
+            let derived = self.proposed_event_facts(clause, &context, state)?;
+            if !from_replacement || derived.is_some() {
                 self.proposed_event = derived;
-                let candidates = self.applicable_replacements(&context, state)?;
-                match candidates.len() {
+                let (selfs, others) = self.applicable_replacements(&context, state)?;
+                // CR 6.5.7.1: a self-replacement applies first — a single one
+                // applies without a choice, and several self-applicants are
+                // chosen among. The remaining applicants face the event as it
+                // now exists: on a re-proposal pass that is the rewritten
+                // event (CR 6.5.7.3).
+                if selfs.len() == 1 {
+                    let chosen = selfs[0];
+                    let _ = cursor.take_current_clause();
+                    self.apply_node_replacement(chosen, cursor, state)?;
+                    continue;
+                }
+                let offered = if selfs.is_empty() { others } else { selfs };
+                match offered.len() {
                     0 => {}
                     1 => {
-                        let chosen = candidates[0];
+                        let chosen = offered[0];
                         let _ = cursor.take_current_clause();
                         self.apply_node_replacement(chosen, cursor, state)?;
                         continue;
@@ -546,7 +573,7 @@ impl Resolver {
                         let continuation = Self::sub_cursor(cursor, Vec::new());
                         let chooser = continuation.context.controller;
                         return Ok(CursorFlow::Yielded(Box::new(ResolutionStep::Choice {
-                            request: ChoiceRequest::Replacement { options: candidates },
+                            request: ChoiceRequest::Replacement { options: offered },
                             answer: None,
                             continuation,
                             bind_outcome: None,
