@@ -32,7 +32,7 @@
 
 ## 4. Gate
 
-- [ ] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green.
+- [x] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green. Green on main after the merge + conflict fix (af369cf).
 
 ## Notes
 
