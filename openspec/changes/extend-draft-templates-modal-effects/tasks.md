@@ -2,13 +2,23 @@
 
 ## 1. Precedent pass (folded in 2026-12-29)
 
-- [ ] 1.0 Encode the five pending mode-header cards first, through the
+- [x] 1.0 Encode the five pending mode-header cards first, through the
   proposed-encoding contract's authored path (`add-proposed-encoding-contract`):
   set 3 mauis-fish-hook SHAPESHIFT and simba-fighting-prince STEP DOWN OR
   FIGHT; set 4 camilo-madrigal-prankster MANY FORMS, make-the-potion,
   the-plank WALK! Each gets scenario evidence and its coverage entry's
   `interpretation` field records the mode reading. These committed
   encodings are the precedent task 3.1's oracle extends over.
+  Landed 2026-12-30 (5f6e84d): four cards Verified with scenario
+  evidence; mauis SHAPESHIFT committed as precedent while IT'S MAUI
+  TIME! stays Pending — a named blocker needing a free-ability
+  activation primitive (`PaymentReduction` targets play costs only; no
+  `AbilityActivated` event kind; candidate `add-engine-primitive`
+  change). The scenario DSL gained `Choice::Mode`; declarative runs
+  defer the unused-choice check to `check_expect` (handwritten tests
+  keep the strict per-pump check). The superseded
+  `propose_refuses_modal_choice` pin was rewritten at merge
+  (`propose_refuses_mauis_remaining_static`).
 
 ## 2. Templates
 

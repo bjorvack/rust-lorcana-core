@@ -2693,18 +2693,30 @@ mod tests {
         );
     }
 
-    /// Task 1.3 / design D2: a modal choice is a typed refusal, not a
-    /// proposal — composing the modes as a sequence would silently resolve
-    /// all of them.
+    /// Task 1.0 of `extend-draft-templates-modal-effects` committed the
+    /// mode-header encodings (SHAPESHIFT among them), so the modal refusal
+    /// this test used to pin is superseded by oracle precedent: the
+    /// committed modal is the shape task 2.1's templates must re-derive.
+    /// The remaining mauis placeholder refuses as a static the grammar
+    /// cannot compose.
     #[test]
-    fn propose_refuses_modal_choice() {
+    fn propose_refuses_mauis_remaining_static() {
         let cards_dir = real_cards_dir();
         let derivation =
             derive_proposals(&cards_dir, Some("mauis-fish-hook"), None).expect("derive");
         assert!(
-            derivation.refusals.iter().any(|refusal| refusal.reason.contains("modal choice")),
-            "the modal refusal names the choice: {:?}",
-            derivation.refusals
+            derivation.proposals.is_empty(),
+            "the free-ability static composes no proposal: {:?}",
+            derivation.proposals
+        );
+        let refusal = derivation
+            .refusals
+            .iter()
+            .find(|refusal| refusal.ability == "IT'S MAUI TIME!")
+            .expect("the mauis static refusal");
+        assert!(
+            refusal.reason.contains("does not compose"),
+            "the refusal names the uncomposable static: {refusal:?}"
         );
     }
 
