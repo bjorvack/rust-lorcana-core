@@ -28,6 +28,14 @@
 //!   the card's unencoded placeholders, report a set's template coverage,
 //!   or — with `--apply` — write exactly the template matches into card
 //!   files (coverage moves to `Encoded`; refusals stay placeholders).
+//! - `draft --propose [<id> | --set N] [--out PATH]`: derive one reviewable
+//!   proposal per refusing placeholder (family, filled holes, typed
+//!   encoding, unconsumed remainder) and print it; writes nothing unless
+//!   `--out` names an artifact outside `cards/`.
+//! - `draft --approve ARTIFACT [<id> [<ability>]]`: write exactly one
+//!   reviewed proposal after the drift check, the re-derivation comparison,
+//!   the partial-composition refusal, and registry validation; coverage
+//!   records the assisted tier, never `Verified`.
 //! - `export-catalog <out.json>`: write every committed definition as the
 //!   wasm facade's JSON payload, sorted by definition id; byte-identical
 //!   for identical input so downstream builds can hash-pin it. Consumed by
@@ -93,6 +101,10 @@ commands:
                                      diff the registry against a Lorcast snapshot; --strict makes reminder-text drift fatal, --refresh fetches live
   crosscheck --completed [--strict]  crosscheck every set in the shared completed-set registry against its pinned snapshot (error-level findings fail; reminder-text findings warn)
   draft [<id> | --set N] [--apply]   suggest clauses; report set coverage; --apply writes exact matches
+  draft --propose [<id> | --set N] [--out PATH]
+                                     derive reviewable near-miss proposals; write nothing (artifact outside cards/)
+  draft --approve ARTIFACT [<id> [<ability>]]
+                                     write one reviewed proposal after drift check + re-validation
   import-anchors [--cache-dir PATH] [--snapshot PATH] [--out DIR]
                                      import tournament deck anchors from the sibling inkdecks cache
    mine-synergy [--cache-dir PATH] [--top K] [--min-count N] [--out DIR]

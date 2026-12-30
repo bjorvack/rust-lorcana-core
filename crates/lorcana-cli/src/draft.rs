@@ -196,6 +196,26 @@ fn effect_clause(text: &str) -> Option<SuggestedClause> {
     }
 }
 
+/// The composed outcome of one effect text: the steps the consumed clauses
+/// composed into, in printed order; the non-reminder clauses no pattern
+/// consumed; the reminder clauses both modes ignore; and the optional/total
+/// clause counts the mixing rule reads. The strict mode (the applier's)
+/// refuses whenever `unconsumed` would be non-empty, so the fields only
+/// carry content in the collecting mode.
+pub(crate) struct Composed {
+    /// The steps the consumed clauses composed into.
+    pub steps: Vec<EffectExpr>,
+    /// The non-reminder clauses no pattern consumed, in printed order.
+    pub unconsumed: Vec<String>,
+    /// The reminder clauses ignored: generated from typed data, never
+    /// encoded (the apply tier's reminder rule).
+    pub reminders: Vec<String>,
+    /// Optional ("you may") clauses among the non-reminder clauses.
+    pub optional_clauses: usize,
+    /// All non-reminder clauses seen.
+    pub total_clauses: usize,
+}
+
 /// The composed steps for a printed effect text. `strict` is the applier's
 /// mode: every non-reminder clause must match, and conditional clauses
 /// refuse. Both modes share the shape rules the committed corpus pins:
@@ -203,26 +223,47 @@ fn effect_clause(text: &str) -> Option<SuggestedClause> {
 /// step), a wholly optional wording wraps in `Optional`, and "X and Y"
 /// splits when both halves are player-level effects.
 pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>> {
+    compose(text, strict).map(|composed| composed.steps)
+}
+
+/// The shared clause composer behind [`compose_effect`]. The strict mode is
+/// the applier's all-or-nothing match; the collecting mode accumulates the
+/// clauses the vocabulary could not consume instead of refusing, so the
+/// propose tier can report them (and refuse the proposal on them). Both
+/// modes share the shape rules, the family pre-passes, and the wrapping
+/// tail, so a collecting composition with an empty remainder is exactly the
+/// strict composition.
+pub(crate) fn compose(text: &str, strict: bool) -> Option<Composed> {
+    let reminders: Vec<String> =
+        clauses(text).into_iter().filter(|clause| is_reminder_clause(clause)).collect();
     if strict && modal_header(text).is_some() {
         // A modal header ("Choose one:", "Choose up to 3:") states a choice
         // among modes the template vocabulary cannot synthesize; composing
         // the modes as a sequence would silently resolve all of them.
         return None;
     }
+    let whole = |steps: Vec<EffectExpr>| Composed {
+        steps,
+        unconsumed: Vec::new(),
+        reminders: reminders.clone(),
+        optional_clauses: 0,
+        total_clauses: 0,
+    };
     // The look-at family composes as a whole before the clause loop: its
     // "You may reveal/put ..." clause states quantity optionality (an UpTo
     // selection, the committed corpus's shape), not an Optional wrapper, so
     // the loop's mixed optional/mandatory rule does not describe it.
     if let Some(steps) = look_at_family(text) {
-        return Some(steps);
+        return Some(whole(steps));
     }
     // The reveal-and-take family composes the same way: its "You may put
     // each ..." clause states an AnyNumber selection over the revealed
     // group (the committed Lucky shape), not an Optional wrapper.
     if let Some(steps) = reveal_take_family(text) {
-        return Some(steps);
+        return Some(whole(steps));
     }
     let mut steps = Vec::new();
+    let mut unconsumed = Vec::new();
     let mut selections = 0usize;
     let mut optional_clauses = 0usize;
     let mut total_clauses = 0usize;
@@ -240,10 +281,13 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
             // A clause led by a trigger word is trigger text the prefix
             // parser did not consume (an action's "Whenever one of your
             // characters quests this turn, gain 1 lore") — never an effect
-            // clause; drafting it as one would drop the trigger.
+            // clause; drafting it as one would drop the trigger. The
+            // collecting mode records it: a second trigger is a second
+            // behavior this composition cannot carry.
             if strict {
                 return None;
             }
+            unconsumed.push(clause);
             continue;
         }
         if starts_with_you_may(&clause) {
@@ -255,6 +299,7 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
             if strict {
                 return None;
             }
+            unconsumed.push(clause);
             continue;
         };
         if matches!(clause_steps.first(), Some(EffectExpr::Select { .. })) {
@@ -262,17 +307,16 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
         }
         steps.extend(clause_steps);
     }
-    if steps.is_empty() {
-        return None;
-    }
     if strict && optional_clauses > 0 && optional_clauses != total_clauses {
         // An optional clause beside mandatory ones reads its outcome
         // through bindings no template synthesizes.
         return None;
     }
     // The suggestion path keeps partial compositions visible: an optional
-    // clause beside unmatched ones wraps nothing.
-    let wrapping = optional_clauses > 0 && optional_clauses == total_clauses;
+    // clause beside unmatched ones wraps nothing, and an empty composition
+    // wraps nothing either — `Optional` of no steps would state "may do
+    // nothing" for clauses the vocabulary never consumed.
+    let wrapping = !steps.is_empty() && optional_clauses > 0 && optional_clauses == total_clauses;
     let mut steps = inline_single_selection(steps);
     if wrapping {
         let effect = match steps.len() {
@@ -281,7 +325,7 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
         };
         steps = vec![EffectExpr::Optional { effect: Box::new(effect), bind_outcome: None }];
     }
-    Some(steps)
+    Some(Composed { steps, unconsumed, reminders, optional_clauses, total_clauses })
 }
 
 /// The steps of a "X and Y" clause whose halves are both player-level
@@ -2424,8 +2468,10 @@ pub(crate) fn starts_with_you_may(clause: &str) -> bool {
 /// The modal header a printed effect text states a choice with: "Choose
 /// one:", "Choose 2:", "Choose up to 3:", "Choose any number:". The
 /// template vocabulary synthesizes no `ChooseOne`/`ChooseModes` clause, so
-/// a modal wording must refuse instead of composing its modes.
-fn modal_header(text: &str) -> Option<&str> {
+/// a modal wording must refuse instead of composing its modes. The
+/// collecting mode's collectors check this too: composing a choice's modes
+/// as a sequence would silently resolve all of them.
+pub(crate) fn modal_header(text: &str) -> Option<&str> {
     let mut offset = 0;
     while let Some(position) = find_ci(&text[offset..], "choose") {
         let start = offset + position;
