@@ -4,6 +4,8 @@ This document maps the official Comprehensive Rules to the engine’s design con
 
 The authoritative source is [Comprehensive Rules 2.3.0](https://files.disneylorcana.com/CRUpdate_EN_Oct-2026.pdf). The searchable HTML mirror at [lorcana.gg](https://lorcana.gg/rules/comprehensive-rules/) is useful for stable anchors, but the official PDF remains the governing document.
 
+The engine-facing verdict record for this baseline is [`rules-conformance-2-3-0.md`](rules-conformance-2-3-0.md) (audit of 2026-12-30: verdict table, ranked follow-ups, and open items). Re-run the currency check with the `check-rules-currency` skill; each run writes its own per-version record.
+
 ## Concepts
 
 | Official rules area | Engine concept | Design notes |

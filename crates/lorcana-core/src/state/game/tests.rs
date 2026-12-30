@@ -455,6 +455,72 @@ mod tests {
         assert_eq!(state.zones.play(), [] as [ObjectInstanceId; 0]);
     }
 
+    /// CR 7.2.3/7.2.3.1: a stack of faceup cards leaving play for a deck
+    /// moves as one atomic batch. Every card goes together; the stack's
+    /// internal bottom-to-top order is preserved, so the order in which the
+    /// faceup cards were added to the deck is known to all players (CR
+    /// 7.2.3), and the stack combines with the deck's existing cards as one
+    /// contiguous unit (CR 7.2.3.1: no states are applied or removed until
+    /// the cards are added to the deck).
+    #[test]
+    fn stack_to_deck_mixing_moves_atomically_with_faceup_order_known() {
+        let player = Player::new(PlayerId::new(1));
+        let mut state = GameState::new(0, &[player]).expect("valid state");
+        let def = "ariel-spectacular-singer".parse::<CardDefinitionId>().expect("valid id");
+
+        // A card already in the deck before the stack arrives.
+        let deck_card =
+            state.create_instance(def.clone(), PlayerId::new(1)).expect("create deck card");
+        state
+            .place_card(deck_card, Zone::Deck, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deck card");
+
+        // A three-card faceup stack in play: bottom, middle, top. The two
+        // upper cards start in hand, like any Shift arrival.
+        let bottom = state.create_instance(def.clone(), PlayerId::new(1)).expect("create bottom");
+        let middle = state.create_instance(def.clone(), PlayerId::new(1)).expect("create middle");
+        let top = state.create_instance(def, PlayerId::new(1)).expect("create top");
+        state
+            .place_card(
+                bottom,
+                Zone::Play,
+                PlayerId::new(1),
+                Visibility::FaceUp,
+                Some(PlayerId::new(1)),
+            )
+            .expect("play bottom");
+        state
+            .place_card(middle, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal middle");
+        state
+            .place_card(top, Zone::Hand, PlayerId::new(1), Visibility::FaceDown, None)
+            .expect("deal top");
+        let object = state.object_for_instance(bottom).expect("bottom in play");
+        state
+            .shift_card_onto_object(object, middle, Visibility::FaceUp, PlayerId::new(1))
+            .expect("shift middle");
+        state
+            .shift_card_onto_object(object, top, Visibility::FaceUp, PlayerId::new(1))
+            .expect("shift top");
+
+        // The whole stack leaves play for the deck in one atomic move.
+        state
+            .move_object(object, Zone::Deck, PlayerId::new(1), Visibility::FaceDown)
+            .expect("stack to deck");
+
+        assert_eq!(state.zones.play(), [] as [ObjectInstanceId; 0]);
+        assert!(state.object_for_instance(bottom).is_none());
+
+        // CR 7.2.3: the faceup cards' added order is known — the stack lands
+        // as one contiguous batch preserving its bottom-to-top internal
+        // order on top of the deck's existing cards (the end of the deck
+        // list is the top of the deck), so the stack's top card is the new
+        // deck top.
+        let deck = state.zones.cards_in_zone(Zone::Deck, PlayerId::new(1)).expect("view deck");
+        assert_eq!(deck, &[deck_card, bottom, middle, top]);
+        assert_eq!(state.deck_top(PlayerId::new(1)).expect("deck top"), Some(top));
+    }
+
     #[test]
     fn extract_top_card_leaves_remaining_object_in_play() {
         let player = Player::new(PlayerId::new(1));

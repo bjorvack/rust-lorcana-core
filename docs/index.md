@@ -18,6 +18,7 @@ The First Chapter set notes remain useful for original timing clarifications, bu
 | --- | --- |
 | [`design-overview.md`](design-overview.md) | Goals, architecture, invariants, and high-level flow |
 | [`rules-map.md`](rules-map.md) | Official rules sections mapped to engine concepts |
+| [`rules-conformance-2-3-0.md`](rules-conformance-2-3-0.md) | Conformance record for the CR 2.3.0 baseline: verdicts, follow-ups, open items |
 | [`card-schema.md`](card-schema.md) | RON card configuration, identity, and validation |
 | [`expression-semantics.md`](expression-semantics.md) | Choices, references, values, triggers, durations, and outcomes |
 | [`golden-expression-matrix.md`](golden-expression-matrix.md) | Twelve-case proof of the expression vocabulary against high-risk official interactions |

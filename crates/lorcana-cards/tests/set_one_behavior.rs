@@ -1622,6 +1622,54 @@ fn moana_of_motunui_declines_readies_every_princess_and_stays_quiet_without_any(
     assert!(scenario.machine().pending_choice().is_none());
 }
 
+/// WE CAN FIX IT on a mixed board (the committed First Chapter wording,
+/// golden matrix case 12: the older printing's selection has no state
+/// filter and the quest ban targets the selected set independently): the
+/// selection is all other Princesses at once — there is no subset choice
+/// (SN9 Fabled Q&A: "you can't choose only some of them"). One acceptance
+/// readies the exerted Princess, leaves the already-ready Princess ready
+/// (readying an already-ready object is no readying, CR 3.2.1.1), and bans
+/// every selected Princess from questing — including the ready one. The
+/// state assertions below only pass if no card-selection choice interrupted
+/// the resolution, which is the all-or-nothing evidence.
+#[test]
+fn moana_of_motunui_ready_selection_is_all_or_nothing_across_a_mixed_board() {
+    let p1 = PlayerId::new(1);
+
+    let mut scenario = BehaviorScenario::new();
+    scenario
+        .card_in_play("moana", p1, "moana-of-motunui")
+        .card_in_play("exerted-princess", p1, "ariel-on-human-legs")
+        .arrange_object("exerted-princess", ObjectArrangement::new().exerted().dry())
+        .card_in_play("ready-princess", p1, "aurora-regal-princess")
+        .cards_in_inkwell(p1, "abu-mischievous-monkey", 3)
+        .begin_behavior()
+        .script([ChoiceScript::bag_from_source("moana"), ChoiceScript::accept()])
+        .quest("moana");
+
+    // The whole selected group is readied in one acceptance (CR 6.2.5
+    // trigger resolution): the exerted Princess transitions to ready, the
+    // ready Princess stays ready with no readied event (CR 3.2.1.1).
+    scenario.expect_object_state("exerted-princess", true, false, 0).expect_object_state(
+        "ready-princess",
+        true,
+        false,
+        0,
+    );
+
+    // "They can't quest" applies to the entire selected set regardless of
+    // prior readiness (golden matrix case 12, older-wording shape: the
+    // modifier targets the selection independently of the ready outcome).
+    for label in ["exerted-princess", "ready-princess"] {
+        let object = scenario.object(label);
+        let rejection = scenario.expect_command_rejected(TurnCommand::Quest { object });
+        assert!(matches!(
+            rejection.kind,
+            lorcana_core::turn::RejectionKind::CharacterNotAvailable { .. }
+        ));
+    }
+}
+
 /// IT'S TOO EASY! (ursula-power-hungry): declining keeps the lost lore lost
 /// and draws nothing; an opponent already at 0 lore loses nothing (no
 /// `LoreLost` event), the optional draw is still offered, and accepting it
