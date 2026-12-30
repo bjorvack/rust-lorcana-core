@@ -19,11 +19,38 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "SHOW ME THE WAY",
-                kind: Triggered,
-                text: "Whenever a character quests while here, you may draw a card, then choose and discard a card.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("SHOW ME THE WAY"),
+                text: Some("Whenever a character quests while here, you may draw a card, then choose and discard a card."),
+                trigger: EventAtLocation(
+                    subject: EventSource,
+                    trigger: CharacterQuested(
+                        card: None,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: Sequence([
+                        Draw(
+                            player: You,
+                            count: Fixed(1),
+                            bind: None,
+                        ),
+                        Discard(
+                            selection: CardSelection(
+                                query: YourHand,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            ),
+                            bind: None,
+                        ),
+                    ]),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

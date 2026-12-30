@@ -19,11 +19,25 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "LABORATORY",
-                kind: Static,
-                text: "If you have a character here, you pay 1 {I} less to play items.",
-            ),
+            Static(StaticAbility(
+                name: Some("LABORATORY"),
+                text: Some("If you have a character here, you pay 1 {I} less to play items."),
+                condition: Some(Predicate(CardExists(CardQuery(
+                    zone: Play,
+                    owner: You,
+                    card_type: Character,
+                    at_location: Some(Source),
+                )))),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: Cards(CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Item,
+                    )),
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

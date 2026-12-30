@@ -19,11 +19,33 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "REINCARNATION",
-                kind: Triggered,
-                text: "Whenever a character is banished while here, you may put that card into your inkwell facedown and exerted.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("REINCARNATION"),
+                text: Some("Whenever a character is banished while here, you may put that card into your inkwell facedown and exerted."),
+                trigger: EventAtLocation(
+                    subject: EventSource,
+                    trigger: CharacterBanished(
+                        filter: BanishedCardFilter(
+                            source: Any,
+                        ),
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: MoveReferencedCards(
+                        reference: TriggeringCard,
+                        expected_zone: None,
+                        destination: Inkwell,
+                        placement: Top,
+                        destination_owner: CardOwner,
+                        reveal: false,
+                        enter_exerted: true,
+                        bind: None,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

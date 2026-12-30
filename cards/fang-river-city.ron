@@ -19,11 +19,23 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "SURROUNDED BY WATER",
-                kind: Static,
-                text: "Characters gain Ward and Evasive while here. (Opponents can\'t choose them except to challenge. Only characters with Evasive can challenge them.)",
-            ),
+            Static(StaticAbility(
+                name: Some("SURROUNDED BY WATER"),
+                text: Some("Characters gain Ward and Evasive while here. (Opponents can\'t choose them except to challenge. Only characters with Evasive can challenge them.)"),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: GrantKeywords(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    keywords: [
+                        Ward,
+                        Evasive,
+                    ],
+                ),
+            )),
         ],
     ),
 )

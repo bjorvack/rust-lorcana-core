@@ -12,8 +12,8 @@ Last updated: 2026-12-30.
 | Status | Meaning | Count |
 | --- | --- | --- |
 | Verified | encoded and exercised by a behavior test | 128 |
-| Encoded | typed abilities, no test yet | 2 |
-| Pending | `Unencoded` placeholder remains | 74 |
+| Encoded | typed abilities, no test yet | 9 |
+| Pending | `Unencoded` placeholder remains | 67 |
 | Total | | 204 |
 
 ## Done — verified
@@ -153,8 +153,15 @@ Last updated: 2026-12-30.
 
 | Card |
 | --- |
+| `belles-house-maurices-workshop` |
+| `fang-river-city` |
 | `gramma-tala-spirit-of-the-ocean` |
+| `helga-sinclair-vengeful-partner` |
+| `kuzcos-palace-home-of-the-emperor` |
 | `magic-broom-the-big-sweeper` |
+| `motunui-island-paradise` |
+| `pride-lands-pride-rock` |
+| `the-bayou-mysterious-swamp` |
 
 ## Still needed
 
@@ -163,7 +170,6 @@ Last updated: 2026-12-30.
 | `99-puppies` | _not yet triaged in detail_ |
 | `and-then-along-came-zeus` | _not yet triaged in detail_ |
 | `aurelian-gyrosensor` | _not yet triaged in detail_ |
-| `belles-house-maurices-workshop` | _not yet triaged in detail_ |
 | `bernard-brand-new-agent` | _not yet triaged in detail_ |
 | `captain-hook-master-swordsman` | _not yet triaged in detail_ |
 | `captain-hooks-rapier` | _not yet triaged in detail_ |
@@ -171,11 +177,9 @@ Last updated: 2026-12-30.
 | `cubby-mighty-lost-boy` | _not yet triaged in detail_ |
 | `dalmatian-puppy-tail-wagger` | _not yet triaged in detail_ |
 | `diablo-faithful-pet` | _not yet triaged in detail_ |
-| `fang-river-city` | _not yet triaged in detail_ |
 | `friend-like-me` | _not yet triaged in detail_ |
 | `gustav-the-giant-terror-of-the-kingdom` | _not yet triaged in detail_ |
 | `heihei-accidental-explorer` | _not yet triaged in detail_ |
-| `helga-sinclair-vengeful-partner` | _not yet triaged in detail_ |
 | `hydra-deadly-serpent` | _not yet triaged in detail_ |
 | `i-will-find-my-way` | _not yet triaged in detail_ |
 | `it-calls-me` | _not yet triaged in detail_ |
@@ -184,7 +188,6 @@ Last updated: 2026-12-30.
 | `jim-hawkins-space-traveler` | _not yet triaged in detail_ |
 | `john-silver-greedy-treasure-seeker` | _not yet triaged in detail_ |
 | `jolly-roger-hooks-ship` | _not yet triaged in detail_ |
-| `kuzcos-palace-home-of-the-emperor` | _not yet triaged in detail_ |
 | `little-john-resourceful-outlaw` | _not yet triaged in detail_ |
 | `lyle-tiberius-rourke-cunning-mercenary` | _not yet triaged in detail_ |
 | `magic-broom-swift-cleaner` | _not yet triaged in detail_ |
@@ -199,14 +202,12 @@ Last updated: 2026-12-30.
 | `minnie-mouse-musical-artist` | _not yet triaged in detail_ |
 | `moana-born-leader` | _not yet triaged in detail_ |
 | `morph-space-goo` | _not yet triaged in detail_ |
-| `motunui-island-paradise` | _not yet triaged in detail_ |
 | `mr-smee-bumbling-mate` | _not yet triaged in detail_ |
 | `perdita-devoted-mother` | _not yet triaged in detail_ |
 | `peter-pan-lost-boy-leader` | _not yet triaged in detail_ |
 | `peter-pan-pirates-bane` | _not yet triaged in detail_ |
 | `piglet-pooh-pirate-captain` | _not yet triaged in detail_ |
 | `pluto-determined-defender` | _not yet triaged in detail_ |
-| `pride-lands-pride-rock` | _not yet triaged in detail_ |
 | `pua-potbellied-buddy` | _not yet triaged in detail_ |
 | `rafiki-mystical-fighter` | _not yet triaged in detail_ |
 | `rls-legacy-solar-galleon` | _not yet triaged in detail_ |
@@ -222,7 +223,6 @@ Last updated: 2026-12-30.
 | `stratos-tornado-titan` | _not yet triaged in detail_ |
 | `sumerian-talisman` | _not yet triaged in detail_ |
 | `the-bare-necessities` | _not yet triaged in detail_ |
-| `the-bayou-mysterious-swamp` | _not yet triaged in detail_ |
 | `the-boss-is-on-a-roll` | _not yet triaged in detail_ |
 | `the-lamp` | _not yet triaged in detail_ |
 | `the-queens-castle-mirror-chamber` | _not yet triaged in detail_ |

@@ -19,16 +19,55 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "WE ARE ALL CONNECTED",
-                kind: Static,
-                text: "Characters get +2 ⛉ while here.",
-            ),
-            Unencoded(
-                name: "LION HOME",
-                kind: Static,
-                text: "If you have a Prince or King character here, you pay 1 {I} less to play characters.",
-            ),
+            Static(StaticAbility(
+                name: Some("WE ARE ALL CONNECTED"),
+                text: Some("Characters get +2 ⛉ while here."),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: Characteristic(
+                    target: Query(CardQuery(
+                        zone: Play,
+                        owner: Any,
+                        card_type: Character,
+                        at_location: Some(Source),
+                    )),
+                    characteristic: Willpower,
+                    operation: Add,
+                    amount: Fixed(2),
+                ),
+            )),
+            Static(StaticAbility(
+                name: Some("LION HOME"),
+                text: Some("If you have a Prince or King character here, you pay 1 {I} less to play characters."),
+                condition: Some(Any([
+                    Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "Prince",
+                        ]),
+                        at_location: Some(Source),
+                    ))),
+                    Predicate(CardExists(CardQuery(
+                        zone: Play,
+                        owner: You,
+                        card_type: Character,
+                        classifications: Some([
+                            "King",
+                        ]),
+                        at_location: Some(Source),
+                    ))),
+                ])),
+                duration: IndefiniteWhileSourceInPlay,
+                modifier: PaymentReduction(
+                    target: Cards(CardQuery(
+                        zone: Hand,
+                        owner: You,
+                        card_type: Character,
+                    )),
+                    amount: Fixed(1),
+                ),
+            )),
         ],
     ),
 )

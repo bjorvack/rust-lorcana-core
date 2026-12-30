@@ -877,6 +877,7 @@
     "CharacterQuested",
     "DamageRemoved",
     "EndOfTurn",
+    "EventAtLocation",
     "ObjectReadied",
     "StartOfTurn",
     "ThisCardPlayed"
@@ -929,5 +930,5 @@
     "Shift",
     "Sing"
   ],
-  "content_sha256": "35feb467b35d3539ed94c7e8a52c24c7fc1dad4be48169b54f2bcdb477d81f1d"
+  "content_sha256": "2bfd6caa418c818061c5171e3a6690107947cfe004701e4384a1925a1b8c9405"
 }

@@ -22,11 +22,19 @@ CardFile(
             "Villain",
         ],
         abilities: [
-            Unencoded(
-                name: "NOTHING PERSONAL",
-                kind: Triggered,
-                text: "When this character is challenged and banished, banish the challenging character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("NOTHING PERSONAL"),
+                text: Some("When this character is challenged and banished, banish the challenging character."),
+                trigger: CharacterBanishedInChallenge(
+                    participation: DefenderVictim,
+                ),
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Referenced(TriggeringChallengeBanisher),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

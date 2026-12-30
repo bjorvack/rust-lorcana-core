@@ -19,11 +19,22 @@ CardFile(
         ),
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "CITY WALLS",
-                kind: Triggered,
-                text: "Whenever a character is challenged and banished while here, banish the challenging character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("CITY WALLS"),
+                text: Some("Whenever a character is challenged and banished while here, banish the challenging character."),
+                trigger: EventAtLocation(
+                    subject: EventSource,
+                    trigger: CharacterBanishedInChallenge(
+                        participation: DefenderVictim,
+                    ),
+                ),
+                condition_timing: AtTrigger,
+                effect: Banish(
+                    target: Referenced(TriggeringChallengeBanisher),
+                    bind: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )
