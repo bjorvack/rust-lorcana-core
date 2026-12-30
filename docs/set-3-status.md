@@ -11,8 +11,8 @@ Last updated: 2026-12-30.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 128 |
-| Encoded | typed abilities, no test yet | 9 |
+| Verified | encoded and exercised by a behavior test | 129 |
+| Encoded | typed abilities, no test yet | 8 |
 | Pending | `Unencoded` placeholder remains | 67 |
 | Total | | 204 |
 
@@ -83,6 +83,7 @@ Last updated: 2026-12-30.
 | `lythos-rock-titan` | `scenario::lythos-rock-titan` |
 | `madame-medusa-the-boss` | `set_three_behavior::madame_medusa_banishes_a_small_opposing_character_when_played` |
 | `magic-broom-dancing-duster` | `scenario::magic-broom-dancing-duster` |
+| `magic-broom-the-big-sweeper` | `scenario::magic-broom-the-big-sweeper` |
 | `magica-de-spell-ambitious-witch` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `magica-de-spell-the-midas-touch` | `scenario::magica-de-spell-the-midas-touch` |
 | `magica-de-spell-thieving-sorceress` | `scenario::magica-de-spell-thieving-sorceress` |
@@ -158,7 +159,6 @@ Last updated: 2026-12-30.
 | `gramma-tala-spirit-of-the-ocean` |
 | `helga-sinclair-vengeful-partner` |
 | `kuzcos-palace-home-of-the-emperor` |
-| `magic-broom-the-big-sweeper` |
 | `motunui-island-paradise` |
 | `pride-lands-pride-rock` |
 | `the-bayou-mysterious-swamp` |

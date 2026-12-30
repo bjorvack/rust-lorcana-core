@@ -72,6 +72,17 @@ pub enum Setup {
         /// The definition id.
         card: String,
     },
+    /// A location card placed in play under a label (CR 5.6). The placed
+    /// location keeps its printed version, move cost, willpower, and lore;
+    /// the arrangement refuses any definition that is not a location.
+    LocationInPlay {
+        /// The label later steps and assertions refer to.
+        label: String,
+        /// The controlling player, 1 or 2.
+        player: u8,
+        /// The definition id; must be a location.
+        card: String,
+    },
     /// A card placed in a player's discard under a label.
     InDiscard {
         /// The label later steps and assertions refer to.
@@ -165,6 +176,16 @@ pub enum Act {
         /// The ability's printed name.
         ability: String,
     },
+    /// Move the labelled character to the labelled location through the
+    /// real turn action (CR 4.7): the location's move cost is paid in
+    /// full, the character's location relation is set, and the move
+    /// event resolves before the expectations run.
+    MoveToLocation {
+        /// The character's label.
+        character: String,
+        /// The destination location's label.
+        location: String,
+    },
     /// End the given player's turn.
     EndTurn(u8),
 }
@@ -189,6 +210,15 @@ pub enum Expect {
         /// The controlling player, 1 or 2.
         controller: u8,
     },
+    /// The labelled character is at the labelled location (CR 4.7.4):
+    /// the runner checks the engine's effective location membership,
+    /// not a restatement of the scenario's intent.
+    AtLocation {
+        /// The character's label.
+        label: String,
+        /// The location's label.
+        location: String,
+    },
     /// The labelled card's ready / drying / damage state.
     ObjectState {
         /// The label.
@@ -204,6 +234,15 @@ pub enum Expect {
     Lore {
         /// The player, 1 or 2.
         player: u8,
+        /// The expected lore.
+        amount: u32,
+    },
+    /// The labelled location's effective lore value (CR 5.6.5): the stat
+    /// its controller gains at the Set step (CR 3.2.2.2). The label must
+    /// identify a location; a non-location refuses the assertion.
+    LocationLore {
+        /// The location's label.
+        label: String,
         /// The expected lore.
         amount: u32,
     },
