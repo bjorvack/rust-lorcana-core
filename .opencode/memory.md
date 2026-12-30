@@ -1,5 +1,10 @@
 # rust-lorcana-core — architecture decisions
 
+## Rules baseline (2026-12-30)
+
+- 2026-12-30: The pinned baseline CR 2.3.0 (effective 2026-10-16, Hyperia City) is the LATEST official version as of today — docs/rules-map.md already links the Oct-2026 PDF (files.disneylorcana.com/CRUpdate_EN_Oct-2026.pdf). 2.3.0 changed ~11 substantive rules; engine-facing ones to conformance-check: Shift-stack cards may mix into the deck (CRD 7.2.3.1), "enters" effects are statics with the card's own text first (CRD 6.7.9), unvalued keywords don't stack — longer duration wins (CRD 8.1.2), "last known" characteristic values defined (section 7), forced quest at 0 lore earns no points (5 named cards), free-play cannot Shift (since 2.0). Tournament Rules (2026-07-14) are format-level, out of engine scope.
+- 2026-12-30: Standing mechanism: automation `aut_2c5f260c3001yylalhGABLgX3l` ("lorcana-rules-currency-check", monthly cron 2nd 09:00 CET) probes duels.ink/rules/en/history for a version bump; on change it wakes this session with re-pin + conformance-audit instructions. A CR-conformance audit report (research agent) feeds an `audit` OpenSpec change with per-item verdicts; implementation of any divergence is delegated separately.
+
 ## New-set import (lorcana-cli)
 - 2026-12-15: Sets bootstrap from pinned snapshots in `research/sets/set-N/` (cards.json=Lorcast, abilities.json=LorcanaJSON, SOURCE.ron with per-file SHA-256); `import-set` verifies hashes before anything else.
 - 2026-12-15: Import is append-only and typed-only: new-ID card files with `Unencoded` placeholders, Pending matrix entries, field-level drift reported never applied; `--check` fails CI on `missing-ability` (one CI line per imported set).
