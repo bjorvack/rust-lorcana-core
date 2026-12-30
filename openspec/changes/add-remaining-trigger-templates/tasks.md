@@ -1,5 +1,16 @@
 # Tasks
 
+## 0. Sequencing (recorded 2026-12-30)
+
+- [x] 0.1 Dependency: the set-3/4 variants of these families (challenge-banish
+  riders, banish-into-inkwell, sing repeats) need committed precedents from
+  the Set 3 trigger-heavy batches — `encode-set3-06` (challenge), `-07`
+  (turn-boundary), `-15` (triggered damage/discard), `-16` (triggered
+  banish/lore) — which have not run; this change lands after them and
+  before the Set 4 batches. The set-1/2-proven families (the
+  Sets-1/2-proven challenge-banish wording, draw/ready/state-change
+  events) MAY be templated earlier; batch work verifies per-family.
+
 ## 1. Templates
 
 - [ ] 1.1 Challenge templates: declared (challenger or challenged participation), damage dealt in a challenge, location-challenged and banished.
