@@ -2202,6 +2202,54 @@ mod tests {
         );
     }
 
+    /// Task 2.1's Set 3 clause: the encoded Set 3 locations re-derive
+    /// unchanged. The generic oracle enforces "claimed ⇒ equal" and skips an
+    /// unclaimed committed shape silently, so these five while-here
+    /// precedents get a two-way pin: the extended grammar must still claim
+    /// each wording, and its encoding must equal the committed hand encoding.
+    #[test]
+    fn the_set_three_location_precedents_rederive_unchanged() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        for (card_id, name) in [
+            // "Characters gain Evasive while here." — the single-keyword
+            // grant the keyword chain emits as `GrantKeyword`.
+            ("rls-legacy-solar-galleon", "THIS IS OUR SHIP"),
+            // "Characters gain Rush while here." — same shape, reminder
+            // parenthetical included.
+            ("jolly-roger-hooks-ship", "LOOK ALIVE, YOU SWABS!"),
+            // "Characters get +1 {L} while here." — the while-here stat
+            // modifier over the source-scoped query.
+            ("the-sorcerers-tower-wondrous-workspace", "MAGICAL POWER"),
+            // "Characters can't be challenged while here." — the while-here
+            // challenge prevention; the committed `AnyCharacter` challenger
+            // deserializes to the query the template emits.
+            ("tianas-palace-jazz-restaurant", "NIGHT OUT"),
+            // "Characters gain Resist +1 while here." — the valued keyword
+            // grant.
+            ("mauis-place-of-exile-hidden-island", "ISOLATED"),
+        ] {
+            let definition = registry
+                .definitions()
+                .find(|definition| definition.id.to_string() == card_id)
+                .unwrap_or_else(|| panic!("{card_id} is in the catalog"));
+            let committed = definition
+                .abilities
+                .iter()
+                .find(|ability| ability_name(ability) == Some(name))
+                .unwrap_or_else(|| panic!("{card_id} / {name} is committed"));
+            let text = ability_text(committed).expect("printed text");
+            let kind = demoted_kind(committed).expect("demotable kind");
+            let produced = crate::draft_templates::exact_ability(name, kind, text).unwrap_or_else(|| {
+                panic!("{card_id} / {name}: the grammar no longer claims this committed location shape")
+            });
+            assert!(
+                oracle_equal(&produced, committed),
+                "{card_id} / {name} re-derives differently:\n  template: {produced:?}\n  committed: {committed:?}"
+            );
+        }
+    }
+
     fn ability_text(ability: &AbilityExpr) -> Option<&str> {
         match ability {
             AbilityExpr::Triggered(triggered) => triggered.text.as_deref(),
@@ -2619,31 +2667,23 @@ mod tests {
     }
 
     /// The set-3 near-miss proposals (task 1.4): one per landed family the
-    /// committed catalog exercises — locations, songs-and-actions, activated
-    /// — each carrying its family, the filled holes, and the unconsumed
-    /// remainder (design D2).
+    /// committed catalog still exercises — songs-and-actions and activated —
+    /// each carrying its family, the filled holes, and the unconsumed
+    /// remainder (design D2). The locations family's near-miss
+    /// (fang-river-city) graduated to an exact template hit with
+    /// extend-draft-templates-locations: the while-here statics, the here
+    /// existence conditions, and the while-here triggers compose exactly
+    /// now, so it carries no proposal at all.
     #[test]
-    fn propose_derives_the_four_set_three_near_misses() {
+    fn propose_derives_the_three_set_three_near_misses() {
         let cards_dir = real_cards_dir();
         let derivation = derive_proposals(&cards_dir, None, Some(3)).expect("derive");
 
-        // Locations: the keyword/classification/zone holes, the
-        // parenthetical fragments in the remainder.
-        let fang = proposal_for(&derivation, "fang-river-city");
-        assert_eq!(fang.family, "locations");
-        assert_eq!(fang.ability.as_deref(), Some("SURROUNDED BY WATER"));
-        assert!(fang.holes.contains(&"keyword: Ward".to_owned()), "{:?}", fang.holes);
-        assert!(fang.holes.contains(&"keyword: Evasive".to_owned()), "{:?}", fang.holes);
-        assert!(fang.holes.contains(&"kind: Character".to_owned()), "{:?}", fang.holes);
-        assert!(fang.holes.contains(&"zone: Play".to_owned()), "{:?}", fang.holes);
-        let fang_remainder = fang.remainder.join(" ");
+        // The locations family graduated: fang's while-here static is an
+        // exact-tier match the propose tier skips, never a proposal.
         assert!(
-            fang_remainder.contains("Opponents can't choose them except to challenge"),
-            "{fang_remainder}"
-        );
-        assert!(
-            fang_remainder.contains("Only characters with Evasive can challenge them"),
-            "{fang_remainder}"
+            derivation.proposals.iter().all(|proposal| proposal.card != "fang-river-city"),
+            "fang graduated to an exact template hit"
         );
 
         // Songs-and-actions: the draw quantity, the free-move remainder.
@@ -2748,20 +2788,20 @@ mod tests {
         let before = hash_tree(&cards_dir);
         // An artifact under cards/ is refused.
         let inside = cards_dir.join("artifact.ron");
-        let error = run_propose(&cards_dir, Some("fang-river-city"), None, Some(&inside))
+        let error = run_propose(&cards_dir, Some("the-sorcerers-hat"), None, Some(&inside))
             .expect_err("an artifact under cards/ is refused");
         assert!(error.contains("outside the catalog"), "{error}");
         // An artifact outside the catalog writes a parseable proposal.
         let outside = std::env::temp_dir().join("lorcana-propose-artifact-test.ron");
         assert_eq!(
-            run_propose(&cards_dir, Some("fang-river-city"), None, Some(&outside))
+            run_propose(&cards_dir, Some("the-sorcerers-hat"), None, Some(&outside))
                 .expect("propose with --out"),
             0
         );
         let text = std::fs::read_to_string(&outside).expect("read artifact");
         let artifact: Artifact = ron::from_str(&text).expect("parse artifact");
         assert_eq!(artifact.proposals.len(), 1);
-        assert_eq!(artifact.proposals[0].card, "fang-river-city");
+        assert_eq!(artifact.proposals[0].card, "the-sorcerers-hat");
         let _ = std::fs::remove_file(&outside);
         assert_eq!(hash_tree(&cards_dir), before, "the catalog is untouched");
     }
@@ -2803,11 +2843,13 @@ mod tests {
     fn holes_digest_reads_the_rendered_encoding() {
         let cards_dir = real_cards_dir();
         let derivation = derive_proposals(&cards_dir, None, Some(3)).expect("derive");
-        let fang = proposal_for(&derivation, "fang-river-city");
-        assert!(fang.holes.contains(&"keyword: Ward".to_owned()), "{:?}", fang.holes);
-        assert!(fang.holes.contains(&"kind: Character".to_owned()), "{:?}", fang.holes);
+        // The hat's activated proposal: the reveal count and the deck owner
+        // are the holes; the ability's own name never rides them.
+        let hat = proposal_for(&derivation, "the-sorcerers-hat");
+        assert!(hat.holes.contains(&"count: 1".to_owned()), "{:?}", hat.holes);
+        assert!(hat.holes.contains(&"owner: You".to_owned()), "{:?}", hat.holes);
         assert!(
-            !fang.holes.iter().any(|hole| hole.contains("SURROUNDED BY WATER")),
+            !hat.holes.iter().any(|hole| hole.contains("INCREDIBLE ENERGY")),
             "the ability's own echo never rides the holes"
         );
         let way = proposal_for(&derivation, "i-will-find-my-way");

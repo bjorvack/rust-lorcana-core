@@ -313,6 +313,54 @@ encodes it and no pending snapshot card carries it), and the other
 look-at shapes the corpus spells divergently (top-and-bottom splits, "put
 them back on the top", per-opponent decks, conditional reveals).
 
+### Location template families
+
+`extend-draft-templates-locations` extends the grammar to the recurring Set 3
+location wordings. The five encoded Set 3 locations (rls-legacy, jolly-roger,
+the-sorcerers-tower, tianas-palace, and maui's-place) are pinned two ways:
+the catalog-wide oracle enforces "claimed ⇒ equal", and
+`the_set_three_location_precedents_rederive_unchanged` additionally requires
+the grammar to keep claiming each wording and re-derive the committed
+encoding — an oracle skip would be silent, a lost claim would not. Covered
+families:
+
+- While-here statics: keyword grants (single, "and"-joined pairs, and valued
+  ones like "Resist +1"), stat modifiers, and challenge prevention, each
+  scoped by a "while here" tail onto the source location
+  (`at_location: Source` over a `Play`/`Any`/`Character` query) instead of
+  becoming a condition.
+- Here-existence conditions: "if you have a character here" and classified
+  forms; "a Prince or King character here" is an `Any` of two `CardExists`
+  queries, because `CardQuery.classifications` is conjunctive.
+- The subjectless payment reduction "you pay N {I} less to play
+  items/characters" (`StaticModifier::PaymentReduction` over a hand query).
+- While-here trigger arms: "whenever a character quests / is banished / is
+  challenged and banished while here" wraps the inner trigger in
+  `TriggerExpr::EventAtLocation { subject: EventSource, ... }`.
+- Whole-text effect families the ", then" clause loop cannot split:
+  draw-then-discard (the-bayou), "banish the challenging character" (kuzco's
+  Palace; Helga Sinclair shares the effect without the location wrapper),
+  and "you may put that card into your inkwell facedown and exerted"
+  (Motunui).
+- The willpower glyph ⛉ normalizes to `{W}` with the other stat glyphs, so
+  the Set 3/4 sources that print the glyph match the braced convention.
+
+Wordings the location vocabulary cannot carry refuse loudly, with named
+regression tests: move-cost reductions ("you pay N {I} less to move ..." —
+`StaticModifier` carries no move-cost variant; `PaymentReduction` is
+play-only, and the landed `add-location-move-primitives` is the effect-level
+`MoveToLocation`), static and activated free moves ("may move here for free"
+— jolly-roger, the-sorcerers-tower, magic-carpet; no move-permission static
+exists and the activated family is still unlanded), self-move watchers
+(cubby, heihei, peter-pan — no "mover == source" trigger filter, and no
+`ReferenceExpr` names an event's destination location, so peter-pan's
+destination-lore value is unencodable), qualified while-here challengers
+(snuggly's "with 3 {S} or more" plus escalation), and arrival-trigger lore
+("when a character moves here, gain lore" — no committed Set 1/2 instance
+and no self-move trigger). These are primitive and family gaps, not template
+gaps: a future primitive change lands the vocabulary and the templates follow
+through this same oracle gate.
+
 The retired Python pipeline once pasted unreviewed drafts straight into card
 files; that path stays closed — everything `--apply` writes is provably the
 same encoding the oracle pinned, and the `git diff` of an apply run is the

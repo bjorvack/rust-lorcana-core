@@ -177,10 +177,15 @@ fn strip_activation_prefix(text: &str) -> &str {
 /// Scimitar, Eye of the Fates). Applied to rendered suggestions, the
 /// report's printed-text echo, and the texts `import-set --write` stores, so
 /// every rendered or stored text carries the corpus convention; the pinned
-/// research snapshots themselves are never modified. Lorcana prints no
-/// willpower glyph, so nothing maps to `{W}`.
+/// research snapshots themselves are never modified. The set 3/4 research
+/// sources print the willpower glyph ⛉ (the 2026-12-29 crosscheck audit
+/// found it against `{w}` on pride-lands-pride-rock), so it maps to `{W}`.
 pub(crate) fn braced_symbols(text: &str) -> String {
-    text.replace('¤', "{S}").replace('◊', "{L}").replace('⬡', "{I}").replace('⟳', "{E}")
+    text.replace('¤', "{S}")
+        .replace('◊', "{L}")
+        .replace('⬡', "{I}")
+        .replace('⟳', "{E}")
+        .replace('⛉', "{W}")
 }
 
 /// The suggested effect for unencoded action effects and for ability
@@ -260,6 +265,15 @@ pub(crate) fn compose(text: &str, strict: bool) -> Option<Composed> {
     // each ..." clause states an AnyNumber selection over the revealed
     // group (the committed Lucky shape), not an Optional wrapper.
     if let Some(steps) = reveal_take_family(text) {
+        return Some(whole(steps));
+    }
+    // The draw-then-discard family composes as a whole before the clause
+    // loop: "you may draw a card, then choose and discard a card" is one
+    // optional sequence (the committed cinderella-knight-in-training and
+    // simba-future-king shape). The clause loop's ", then" split would read
+    // the mandatory discard as a clause beside the optional draw — a mixing
+    // the vocabulary refuses — so the whole-text match keeps it whole.
+    if let Some(steps) = draw_then_discard_family(text) {
         return Some(whole(steps));
     }
     let mut steps = Vec::new();
@@ -442,7 +456,7 @@ fn inline_single_selection(steps: Vec<EffectExpr>) -> Vec<EffectExpr> {
 pub(crate) fn clauses(text: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut rest = text;
-    while let Some(position) = find_ci(rest, ", then") {
+    while let Some(position) = find_ci_outside_parens(rest, ", then") {
         parts.push(&rest[..position]);
         rest = rest[position + ", then".len()..].trim_start_matches([' ', ',']);
     }
@@ -460,16 +474,55 @@ pub(crate) fn clauses(text: &str) -> Vec<String> {
 }
 
 /// The offset of the next sentence-ending period: a `.` followed by
-/// whitespace or the end of the text.
+/// whitespace or the end of the text. A period inside a parenthetical
+/// reminder does not end the clause: the whole parenthetical stays one
+/// clause, so `is_reminder_clause` sees it fully wrapped and both paths
+/// ignore it as a generated reminder.
 fn next_sentence_end(text: &str) -> Option<usize> {
     let mut offset = 0;
-    while let Some(position) = text[offset..].find('.') {
-        let absolute = offset + position;
-        let after = &text[absolute + 1..];
-        if after.is_empty() || after.starts_with([' ', '\n', '\r', '\t']) {
-            return Some(absolute);
+    let mut depth = 0i32;
+    while offset < text.len() {
+        let ch = text[offset..].chars().next()?;
+        if ch == '.' && depth == 0 {
+            let after = &text[offset + 1..];
+            if after.is_empty() || after.starts_with([' ', '\n', '\r', '\t']) {
+                return Some(offset);
+            }
         }
-        offset = absolute + 1;
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = (depth - 1).max(0),
+            _ => {}
+        }
+        offset += ch.len_utf8();
+    }
+    None
+}
+
+/// The offset of the next case-insensitive `needle` occurrence outside any
+/// parenthetical: a separator printed inside a reminder does not split the
+/// clause, so the reminder stays one fully-wrapped clause.
+fn find_ci_outside_parens(haystack: &str, needle: &str) -> Option<usize> {
+    if needle.is_empty() {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut offset = 0;
+    while offset < haystack.len() {
+        if depth == 0 {
+            if let Some(window) = haystack.get(offset..offset + needle.len()) {
+                if window.eq_ignore_ascii_case(needle) {
+                    return Some(offset);
+                }
+            }
+        }
+        let ch = haystack[offset..].chars().next()?;
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = (depth - 1).max(0),
+            _ => {}
+        }
+        offset += ch.len_utf8();
     }
     None
 }
@@ -533,6 +586,24 @@ fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
 /// The player-level clauses: effects that need no game-object selection.
 #[allow(clippy::too_many_lines)] // one arm per pattern family, all alike
 fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
+    // The challenge-banish retarget: "banish the challenging character"
+    // names the event provenance's banisher (the committed cheshire-cat
+    // shape), not a fresh selection — a strict whole-clause match.
+    if let Some(rest) = strip_ci(clause.trim(), "banish the challenging character") {
+        if rest.trim().is_empty() {
+            return Some(vec![EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
+                bind: None,
+            }]);
+        }
+    }
+    // The "that card" inkwell move under a banishment trigger: the
+    // triggering card enters the inkwell facedown and exerted (the
+    // committed gramma-tala/james shape). The "you may" stays in the
+    // clause; the wrapping rule states the optionality.
+    if let Some(steps) = put_that_card_inkwell_pattern(clause) {
+        return Some(vec![steps]);
+    }
     if let Some(amount) = gain_lore_fixed(clause) {
         return Some(vec![EffectExpr::GainLore {
             player: PlayerRef::You,
@@ -679,6 +750,58 @@ fn controller_hand_discard(count: u32) -> EffectExpr {
         }),
         bind: None,
     }
+}
+
+/// The draw-then-discard family: `you may draw a card, then choose and
+/// discard a card` — one optional clause whose two halves sequence (the
+/// committed cinderella-knight-in-training shape: `Draw` then the
+/// controller's own exactly-one discard). The printed trailing period is
+/// the clause's own; nothing else may follow, and a reminder beside it
+/// falls through to the clause loop, which refuses the mixing.
+fn draw_then_discard_family(text: &str) -> Option<Vec<EffectExpr>> {
+    let trimmed = text.trim();
+    let trimmed = trimmed.strip_suffix('.').unwrap_or(trimmed).trim_end();
+    let rest = strip_ci(trimmed, "you may draw a card, then choose and discard a card")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(vec![EffectExpr::Optional {
+        effect: Box::new(EffectExpr::Sequence(vec![
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            },
+            controller_hand_discard(1),
+        ])),
+        bind_outcome: None,
+    }])
+}
+
+/// The "that card" inkwell move: `you may put that card into your inkwell
+/// facedown and exerted` — the triggering (banished) card enters the
+/// inkwell facedown and exerted, typed as `MoveReferencedCards` over the
+/// `TriggeringCard` reference (the committed gramma-tala/james shape; the
+/// while-here banishment trigger's provenance still names the card). The
+/// whole clause must match: a different destination, placement, or subject
+/// refuses rather than borrowing the shape.
+fn put_that_card_inkwell_pattern(clause: &str) -> Option<EffectExpr> {
+    let after_may = strip_ci(clause.trim(), "you may ")?;
+    let after_may = after_may.trim_start();
+    let rest = strip_ci(after_may, "put that card into your inkwell facedown and exerted")?;
+    if !rest.trim().is_empty() {
+        return None;
+    }
+    Some(EffectExpr::MoveReferencedCards {
+        reference: ReferenceExpr::TriggeringCard,
+        expected_zone: None,
+        destination: Zone::Inkwell,
+        placement: Placement::Top,
+        destination_owner: DestinationOwner::CardOwner,
+        reveal: false,
+        enter_exerted: true,
+        bind: None,
+    })
 }
 
 /// The object-level clauses: each selects first and references its binding.
@@ -1216,7 +1339,8 @@ pub(crate) fn signed_stat(
 
 /// The characteristic a printed symbol names, with the symbol's byte length:
 /// the braced notation or the research sources' glyphs (¤ is strength, ◊ is
-/// lore; Lorcana prints no willpower glyph).
+/// lore, ⛉ is willpower — the set 3/4 sources print it where the committed
+/// encodings carry `{w}`).
 fn characteristic_of_symbol(symbol: &str) -> Option<(ModifierCharacteristic, usize)> {
     for (token, characteristic) in [
         ("{s}", ModifierCharacteristic::Strength),
@@ -1230,6 +1354,7 @@ fn characteristic_of_symbol(symbol: &str) -> Option<(ModifierCharacteristic, usi
     match symbol.chars().next()? {
         '¤' => Some((ModifierCharacteristic::Strength, '¤'.len_utf8())),
         '◊' => Some((ModifierCharacteristic::Lore, '◊'.len_utf8())),
+        '⛉' => Some((ModifierCharacteristic::Willpower, '⛉'.len_utf8())),
         _ => None,
     }
 }
@@ -1564,11 +1689,21 @@ fn ready_pattern(text: &str) -> Option<ChosenDescriptor> {
 }
 
 /// The chosen-object keyword pattern: a `chosen ...` descriptor followed by
-/// `gains <keyword>`.
+/// `gains <keyword>`. The tail after the keyword must be empty or a printed
+/// duration: a second keyword ("and Resist +2") is a second grant the
+/// one-keyword pattern cannot carry, and dropping it would silently halve
+/// the wording (the charge shape refuses rather than half-composing).
 fn chosen_keyword_pattern(text: &str) -> Option<(ChosenDescriptor, Keyword)> {
     let (_before, chosen, rest) = located_chosen(text)?;
     let after_gains = strip_any_word(rest.trim_start(), &["gains", "gain"])?.trim_start();
-    let keyword = keyword_at(after_gains)?;
+    let (keyword, tail) = keyword_at_with_rest(after_gains)?;
+    let tail = tail.trim();
+    if !matches!(
+        tail,
+        "" | "this turn" | "until the start of your next turn" | "during their next turn"
+    ) {
+        return None;
+    }
     Some((chosen, keyword))
 }
 
@@ -3874,6 +4009,38 @@ mod tests {
     }
 
     #[test]
+    fn the_willpower_glyph_maps_to_the_braced_convention() {
+        // The set 3/4 research sources print the willpower glyph ⛉ where
+        // the committed encodings carry {w} (the 2026-12-29 crosscheck
+        // audit's pride-rock finding).
+        assert_eq!(
+            braced_symbols("Characters get +2 ⛉ while here."),
+            "Characters get +2 {W} while here."
+        );
+    }
+
+    #[test]
+    fn a_parenthetical_reminder_with_internal_periods_stays_one_clause() {
+        // The fang regression: a period inside a parenthetical reminder
+        // does not end the clause, so the whole reminder stays one
+        // fully-wrapped clause the generated-reminder rule ignores — the
+        // old split left an unwrapped fragment that composed as nothing.
+        let text = "Characters gain Ward while here. (Opponents can't choose them except to challenge. Only characters with Evasive can challenge them.)";
+        let parts = clauses(text);
+        assert_eq!(parts.len(), 2);
+        assert!(is_reminder_clause(&parts[1]), "{:?}", parts[1]);
+    }
+
+    #[test]
+    fn a_then_separator_inside_a_reminder_does_not_split_either() {
+        // The paren-aware ", then" split keeps a separator printed inside a
+        // reminder from dividing it: the reminder stays one clause.
+        let parts = clauses("Draw a card. (You may discard a card, then draw a card.)");
+        assert_eq!(parts.len(), 2);
+        assert!(is_reminder_clause(&parts[1]), "{:?}", parts[1]);
+    }
+
+    #[test]
     fn the_printed_text_echo_renders_braced() {
         let card = definition(
             vec![ability_placeholder(
@@ -3957,13 +4124,16 @@ mod tests {
         // The floor dropped from 101 to 87 when trigger-led placeholder
         // texts stopped drafting as bare effects (the 99-puppies lossy
         // shape): the exact triggered templates now cover the fully
-        // matchable ones and the rest refuse honestly. It ratchets to the
-        // measured 89 here — the on-play/quest families land no new Set 2
-        // match (none of their five precedent wordings appear in the
-        // snapshot), so 89 pins the coverage the landed templates already
-        // reach against regression.
+        // matchable ones and the rest refuse honestly. It ratcheted to 89
+        // with the on-play/quest families, and drops to 88 with the
+        // location templates: `chosen_keyword_pattern` now refuses a
+        // non-duration tail after the keyword, so the charge shape
+        // ("Chosen character gains Challenger +2 and Resist +2 this
+        // turn") no longer drafts as a lossy single-keyword grant that
+        // silently halves the wording — the committed encoding is a
+        // two-grant sequence the one-keyword pattern cannot carry.
         assert!(
-            matched >= 89,
+            matched >= 88,
             "set-2 draft coverage regressed: {matched}/{total} placeholder texts matched"
         );
         println!("set-2 draft coverage: {matched}/{total} placeholder texts matched");
