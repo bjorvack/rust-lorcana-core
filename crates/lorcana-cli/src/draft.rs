@@ -619,8 +619,12 @@ fn is_duration_tail(tail: &str) -> bool {
 fn player_clauses(clause: &str) -> Option<Vec<EffectExpr>> {
     // The challenge-banish retarget: "banish the challenging character"
     // names the event provenance's banisher (the committed cheshire-cat
-    // shape), not a fresh selection — a strict whole-clause match.
-    if let Some(rest) = strip_ci(clause.trim(), "banish the challenging character") {
+    // shape), not a fresh selection — a strict whole-clause match. The
+    // optional "you may" (the committed kuzco-temperamental/prince-phillip
+    // shape) stays in the clause; the wrapping rule states the
+    // optionality.
+    let banish_clause = strip_ci(clause.trim(), "you may ").map_or(clause.trim(), str::trim_start);
+    if let Some(rest) = strip_ci(banish_clause, "banish the challenging character") {
         if rest.trim().is_empty() {
             return Some(vec![EffectExpr::Banish {
                 target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
@@ -879,6 +883,26 @@ fn object_clauses(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr
                 operation,
                 duration: duration_for(clause),
                 unless: None,
+            },
+        ]);
+    }
+    // The double valued-keyword grant comes first: "gains Challenger +2
+    // and Resist +2" states two valued grants sharing one selection —
+    // the committed charge shape — which the one-keyword pattern cannot
+    // carry without halving the wording.
+    if let Some((chosen, keyword, second)) = chosen_double_keyword_pattern(clause) {
+        let duration = duration_for(clause);
+        return Some(vec![
+            select_step(chosen, &bind),
+            EffectExpr::GrantKeyword {
+                target: ObjectRef::Binding(bind.clone()),
+                keyword,
+                duration: duration.clone(),
+            },
+            EffectExpr::GrantKeyword {
+                target: ObjectRef::Binding(bind),
+                keyword: second,
+                duration,
             },
         ]);
     }
@@ -1751,9 +1775,10 @@ fn ready_pattern(text: &str) -> Option<ChosenDescriptor> {
 
 /// The chosen-object keyword pattern: a `chosen ...` descriptor followed by
 /// `gains <keyword>`. The tail after the keyword must be empty or a printed
-/// duration: a second keyword ("and Resist +2") is a second grant the
-/// one-keyword pattern cannot carry, and dropping it would silently halve
-/// the wording (the charge shape refuses rather than half-composing).
+/// duration: the double valued-keyword form ("and Resist +2") composes
+/// through [`chosen_double_keyword_pattern`] instead, and any other tail —
+/// a second keyword the valued pair cannot carry, a condition — refuses
+/// rather than silently halving the wording.
 fn chosen_keyword_pattern(text: &str) -> Option<(ChosenDescriptor, Keyword)> {
     let (_before, chosen, rest) = located_chosen(text)?;
     let after_gains = strip_any_word(rest.trim_start(), &["gains", "gain"])?.trim_start();
@@ -1766,6 +1791,44 @@ fn chosen_keyword_pattern(text: &str) -> Option<(ChosenDescriptor, Keyword)> {
         return None;
     }
     Some((chosen, keyword))
+}
+
+/// The chosen-object double valued-keyword pattern: a `chosen ...`
+/// descriptor followed by `gains <valued keyword> and <valued keyword>` —
+/// the committed charge shape, where one selection feeds two grants. Both
+/// keywords must be the valued pair (Challenger/Resist) carrying their
+/// printed `+N`; a mismatched or unvalued keyword refuses rather than
+/// dropping a grant, and the tail follows the one-keyword pattern's
+/// duration rule. Both print orders match; the grants keep the printed
+/// order.
+fn chosen_double_keyword_pattern(text: &str) -> Option<(ChosenDescriptor, Keyword, Keyword)> {
+    let (_before, chosen, rest) = located_chosen(text)?;
+    let after_gains = strip_any_word(rest.trim_start(), &["gains", "gain"])?.trim_start();
+    let (keyword, after_first) = keyword_at_with_rest(after_gains)?;
+    if !is_valued_grant(&keyword) {
+        return None;
+    }
+    let after_and = strip_any_word(after_first.trim_start(), &["and"])?.trim_start();
+    let (second, tail) = keyword_at_with_rest(after_and)?;
+    if !is_valued_grant(&second) {
+        return None;
+    }
+    let tail = tail.trim();
+    if !matches!(
+        tail,
+        "" | "this turn" | "until the start of your next turn" | "during their next turn"
+    ) {
+        return None;
+    }
+    Some((chosen, keyword, second))
+}
+
+/// Whether a parsed keyword is one of the valued grants. Challenger and
+/// Resist only ever parse with their positive printed `+N` (the bonus
+/// parsers refuse anything else), so this is the valued-pair check the
+/// double-grant pattern's typed holes require.
+fn is_valued_grant(keyword: &Keyword) -> bool {
+    matches!(keyword, Keyword::Challenger(_) | Keyword::Resist(_))
 }
 
 /// The draw pattern: an imperative or `you (may) draw` clause drawing a
@@ -4299,15 +4362,16 @@ mod tests {
         // texts stopped drafting as bare effects (the 99-puppies lossy
         // shape): the exact triggered templates now cover the fully
         // matchable ones and the rest refuse honestly. It ratcheted to 89
-        // with the on-play/quest families, and drops to 88 with the
-        // location templates: `chosen_keyword_pattern` now refuses a
+        // with the on-play/quest families, and dropped to 88 with the
+        // location templates: `chosen_keyword_pattern` then refused a
         // non-duration tail after the keyword, so the charge shape
         // ("Chosen character gains Challenger +2 and Resist +2 this
-        // turn") no longer drafts as a lossy single-keyword grant that
-        // silently halves the wording — the committed encoding is a
-        // two-grant sequence the one-keyword pattern cannot carry.
+        // turn") no longer drafted as a lossy single-keyword grant that
+        // silently halved the wording. The double valued-keyword pattern
+        // restores it to 89: the charge wording composes as the
+        // committed two-grant sequence over one shared selection.
         assert!(
-            matched >= 88,
+            matched >= 89,
             "set-2 draft coverage regressed: {matched}/{total} placeholder texts matched"
         );
         println!("set-2 draft coverage: {matched}/{total} placeholder texts matched");

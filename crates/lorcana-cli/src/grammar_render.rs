@@ -26,8 +26,8 @@ use lorcana_core::expression::{
     AbilityExpr, AmountSpec, AtLocationFilter, BanishedCardFilter, BanishedCardSource, BindingId,
     CardQuery, CardSelection, ChallengeDeclarationParticipation, ChallengeParticipation,
     Characteristic, Chooser, ComparisonOp, ConditionExpr, CountSource, DestinationOwner,
-    Distinctness, Duration, DynamicCostFilter, EffectExpr, EventQuery, Keyword, KindFilter,
-    ModifierCharacteristic, ModifierOperation, NameMatchMode, ObjectRef, ObjectTarget,
+    Distinctness, Duration, DynamicCostFilter, EffectExpr, EventQuery, HereSubject, Keyword,
+    KindFilter, ModifierCharacteristic, ModifierOperation, NameMatchMode, ObjectRef, ObjectTarget,
     PerPlayerScope, Placement, PlayOptionFilter, PlayedCardFilter, PlayedCardSource, PlayerRef,
     Predicate, PrintedCostFilter, Quantity, ReferenceExpr, RevealSource, SelectionVisibility,
     StatFilter, StateFilter, TriggerExpr, TriggeredAbility, UsagePolicy, ValueExpr, ValueTiming,
@@ -204,6 +204,28 @@ fn render_bare_trigger(trigger: &TriggerExpr) -> Result<String, RenderError> {
         TriggerExpr::DamageRemoved { card: None, player: Some(PlayerRef::You) } => {
             Ok("Whenever you remove 1 or more damage from one of your characters".to_owned())
         }
+        // The location while-here family (CR 5.6.6): the EventSource
+        // subject reads the event's character through the watching
+        // location, and the inner trigger spells the event phrase the
+        // template parser reads back.
+        TriggerExpr::EventAtLocation { subject: HereSubject::EventSource, trigger } => {
+            match trigger.as_ref() {
+                TriggerExpr::CharacterQuested { card: None, player: None } => {
+                    Ok("Whenever a character quests while here".to_owned())
+                }
+                TriggerExpr::CharacterBanished { filter } if is_any_banished_filter(filter) => {
+                    Ok("Whenever a character is banished while here".to_owned())
+                }
+                TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::DefenderVictim,
+                    filter: None,
+                } => Ok("Whenever a character is challenged and banished while here".to_owned()),
+                _ => Err(RenderError::Unsupported("while-here trigger shapes")),
+            }
+        }
+        TriggerExpr::EventAtLocation { .. } => {
+            Err(RenderError::Unsupported("while-here event subjects"))
+        }
         _ => Err(RenderError::Unsupported("this trigger family")),
     }
 }
@@ -220,6 +242,16 @@ fn is_self_banished_filter(trigger: &TriggerExpr) -> bool {
 /// A banished-card filter naming only the source itself.
 fn is_source_only_filter(filter: &BanishedCardFilter) -> bool {
     matches!(filter.source, BanishedCardSource::Source)
+        && filter.owner.is_none()
+        && filter.keyword.is_none()
+        && filter.classifications.is_none()
+        && filter.name.is_none()
+}
+
+/// Whether the banished-card filter is the unfiltered "a character" scope:
+/// any source, with no owner, keyword, classification, or name narrowing.
+fn is_any_banished_filter(filter: &BanishedCardFilter) -> bool {
+    matches!(filter.source, BanishedCardSource::Any)
         && filter.owner.is_none()
         && filter.keyword.is_none()
         && filter.classifications.is_none()
@@ -489,6 +521,19 @@ fn render_step(
                     }
                 }
             }
+            // The banishment-trigger inkwell move the while-here family and
+            // the committed gramma-tala/james shapes carry: the triggering
+            // card enters the inkwell facedown and exerted.
+            let triggering_inkwell = matches!(reference, ReferenceExpr::TriggeringCard)
+                && expected_zone.is_none()
+                && *destination == Zone::Inkwell
+                && *placement == Placement::Top
+                && *destination_owner == DestinationOwner::CardOwner
+                && !*reveal
+                && *enter_exerted;
+            if triggering_inkwell {
+                return Ok("Put that card into your inkwell facedown and exerted".to_owned());
+            }
             Err(RenderError::Unsupported("referenced-move shapes"))
         }
         EffectExpr::Draw { player, count, bind } => {
@@ -744,6 +789,10 @@ fn ref_target_descriptor(
             Some((selection, pending_bind)) if pending_bind == bind => render_selection(selection),
             _ => Err(RenderError::Unsupported("unresolved target bindings")),
         },
+        // The challenge provenance's banisher: the character that dealt the
+        // damage which banished the victim (the committed kuzco/cheshire
+        // retarget).
+        ObjectRef::TriggeringChallengeBanisher => Ok("the challenging character".to_owned()),
         _ => Err(RenderError::Unsupported("target references")),
     }
 }
@@ -1109,6 +1158,49 @@ mod tests {
         ))
         .expect("renders");
         assert_eq!(rendered, "Whenever this character quests while at a location, Draw a card");
+    }
+
+    #[test]
+    fn a_while_here_trigger_renders_and_reparses() {
+        // The location family's three committed trigger shapes: each
+        // renders to the phrase the template parser reads back.
+        for (text, rendered) in [
+            (
+                "Whenever a character quests while here, draw a card.",
+                "Whenever a character quests while here, Draw a card",
+            ),
+            (
+                "Whenever a character is banished while here, draw a card.",
+                "Whenever a character is banished while here, Draw a card",
+            ),
+            (
+                "Whenever a character is challenged and banished while here, draw a card.",
+                "Whenever a character is challenged and banished while here, Draw a card",
+            ),
+        ] {
+            let rendered_actual = render_ability(&parse_fixture("HERE", text)).expect("renders");
+            assert_eq!(rendered_actual, rendered);
+            assert!(reparse("HERE", &rendered_actual).is_some());
+        }
+    }
+
+    #[test]
+    fn a_banisher_subject_while_here_trigger_refuses() {
+        // The Banisher subject has no committed template instance; only
+        // the EventSource subject renders.
+        let mut ability =
+            parse_fixture("HERE", "Whenever a character quests while here, draw a card.");
+        match &mut ability {
+            AbilityExpr::Triggered(triggered) => match &mut triggered.trigger {
+                TriggerExpr::EventAtLocation { subject, .. } => *subject = HereSubject::Banisher,
+                other => panic!("unexpected trigger: {other:?}"),
+            },
+            other => panic!("unexpected ability: {other:?}"),
+        }
+        assert!(matches!(
+            render_ability(&ability),
+            Err(RenderError::Unsupported("while-here event subjects"))
+        ));
     }
 
     /// Parses a committed-shape triggered ability through the template

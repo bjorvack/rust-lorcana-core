@@ -4213,13 +4213,53 @@ mod tests {
     }
 
     #[test]
-    fn a_double_keyword_grant_refuses_instead_of_halving() {
-        // The charge shape (set-2 floor 89→88): "gains Challenger +2 and
-        // Resist +2" states two valued grants the one-keyword chosen
-        // pattern cannot carry; it refuses instead of drafting a lossy
-        // single-keyword grant that silently halves the wording.
-        assert!(
-            exact_effect("Chosen character gains Challenger +2 and Resist +2 this turn.").is_none()
-        );
+    fn a_double_valued_keyword_grant_composes_in_both_orders() {
+        // The charge shape (the set-2 floor's 89→88 drop, restored): "gains
+        // Challenger +2 and Resist +2" states two valued grants sharing one
+        // selection — the committed charge encoding's
+        // Sequence[Select, GrantKeyword, GrantKeyword] — in either print
+        // order, the grants keeping the printed order.
+        for text in [
+            "Chosen character gains Challenger +2 and Resist +2 this turn.",
+            "Chosen character gains Resist +2 and Challenger +2 this turn.",
+        ] {
+            let Some(effect) = exact_effect(text) else {
+                panic!("the double valued-keyword grant must compose: {text}");
+            };
+            let EffectExpr::Sequence(steps) = effect else {
+                panic!("expected the shared-selection sequence: {effect:?}");
+            };
+            assert_eq!(steps.len(), 3, "one selection plus two grants: {steps:?}");
+            assert!(matches!(steps[0], EffectExpr::Select { .. }), "selection first: {steps:?}");
+            assert!(
+                matches!(steps[1], EffectExpr::GrantKeyword { .. }),
+                "grants follow: {steps:?}"
+            );
+            assert!(
+                matches!(steps[2], EffectExpr::GrantKeyword { .. }),
+                "grants follow: {steps:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mismatched_or_unvalued_double_keyword_grant_refuses() {
+        // The refusal the one-keyword pattern made honest (set-2 floor
+        // 89→88): a second keyword the valued pair's typed holes cannot
+        // fill refuses by name rather than drafting a lossy single-grant
+        // encoding that silently halves the wording.
+        for text in [
+            // Unvalued second keyword: Resist without its printed +N.
+            "Chosen character gains Challenger +2 and Resist this turn.",
+            // Unvalued first keyword: Challenger without its printed +N.
+            "Chosen character gains Challenger and Resist +2 this turn.",
+            // Mismatched second keyword: not one of the valued pair.
+            "Chosen character gains Challenger +2 and Ward this turn.",
+            "Chosen character gains Ward and Challenger +2 this turn.",
+            // A tail that is neither empty nor a printed duration.
+            "Chosen character gains Challenger +2 and Resist +2 forever.",
+        ] {
+            assert!(exact_effect(text).is_none(), "must refuse: {text}");
+        }
     }
 }

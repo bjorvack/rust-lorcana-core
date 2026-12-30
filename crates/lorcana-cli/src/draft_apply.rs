@@ -2319,6 +2319,79 @@ mod tests {
         );
     }
 
+    /// Task 1.2's charge pin: the committed double valued-keyword grant
+    /// re-derives unchanged. The generic oracle enforces "claimed ⇒ equal"
+    /// and skips an unclaimed committed shape silently, so this one gets a
+    /// two-way pin like the location precedents: the grammar must still
+    /// claim the wording, and its encoding must equal the committed hand
+    /// encoding. Charge is an action: the printed line lives on the
+    /// definition and the committed effect is its only entry, so the pin
+    /// re-parses the definition text against the committed effects.
+    #[test]
+    fn the_charge_double_grant_rederives_unchanged() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        let definition = registry
+            .definitions()
+            .find(|definition| definition.id.to_string() == "charge")
+            .unwrap_or_else(|| panic!("charge is in the catalog"));
+        let produced =
+            crate::draft_templates::exact_effect(&definition.text).unwrap_or_else(|| {
+                panic!("charge: the grammar no longer claims this committed double grant")
+            });
+        let committed = match definition.effects.as_slice() {
+            [one] => one.clone(),
+            many => EffectExpr::Sequence(many.to_vec()),
+        };
+        assert_eq!(
+            canonical_effect(produced.clone()),
+            canonical_effect(committed.clone()),
+            "charge re-derives differently:\n  template: {produced:?}\n  committed: {committed:?}"
+        );
+    }
+
+    /// Task 2.1's location-family pin: the three committed while-here
+    /// triggered abilities render through the `EventAtLocation` arm and
+    /// re-parse to the committed encoding — the round-trip gate counts the
+    /// location family covered like any other covered shape.
+    #[test]
+    fn the_location_family_round_trips_through_the_renderer() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        for (card_id, name) in [
+            // the-bayou: quests while here + the optional draw-then-discard.
+            ("the-bayou-mysterious-swamp", "SHOW ME THE WAY"),
+            // motunui: banished while here + the inkwell move.
+            ("motunui-island-paradise", "REINCARNATION"),
+            // kuzco's palace: challenged-and-banished while here + the
+            // banisher retarget.
+            ("kuzcos-palace-home-of-the-emperor", "CITY WALLS"),
+        ] {
+            let definition = registry
+                .definitions()
+                .find(|definition| definition.id.to_string() == card_id)
+                .unwrap_or_else(|| panic!("{card_id} is in the catalog"));
+            let committed = definition
+                .abilities
+                .iter()
+                .find(|ability| ability_name(ability) == Some(name))
+                .unwrap_or_else(|| panic!("{card_id} / {name} is committed"));
+            let rendered = crate::grammar_render::render_ability(committed)
+                .unwrap_or_else(|error| panic!("{card_id} / {name} must render: {error}"));
+            let normalized = crate::grammar_render::normalize_text(&rendered);
+            let kind = demoted_kind(committed).expect("demotable kind");
+            let reparsed = crate::draft_templates::exact_ability(name, kind, &normalized)
+                .unwrap_or_else(|| {
+                    panic!("{card_id} / {name}: rendered text does not re-parse: {rendered}")
+                });
+            let reparsed = with_stored_text(reparsed, committed.text().unwrap_or_default());
+            assert!(
+                oracle_equal(&reparsed, committed),
+                "{card_id} / {name} round-trips differently:\n  rendered: {rendered}\n  roundtrip: {reparsed:?}\n  committed: {committed:?}"
+            );
+        }
+    }
+
     /// Task 3.1's Sets 1/2 side: the committed natural-language modals —
     /// "banish her or return...", "either 2 cards or 1 action card", "Put
     /// it on either the top or the bottom ..." — have no header-form
