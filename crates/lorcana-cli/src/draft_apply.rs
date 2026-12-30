@@ -2250,6 +2250,116 @@ mod tests {
         }
     }
 
+    /// Task 2.1's mode-header precedent: the five mode-header cards task 1.0
+    /// committed re-derive unchanged through the new templates. The generic
+    /// oracle enforces "claimed ⇒ equal" and skips an unclaimed committed
+    /// shape silently, so these five get a two-way pin: the grammar must
+    /// still claim each wording, and its encoding must equal the committed
+    /// hand encoding.
+    #[test]
+    fn the_mode_header_precedents_rederive_unchanged() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        for (card_id, name) in [
+            // "{E}, 2 {I} — Choose one: • Chosen character gains Evasive ..."
+            // — the chosen-keyword and chosen-stat modes under one choice.
+            ("mauis-fish-hook", "SHAPESHIFT"),
+            // "When you play this character and whenever he banishes another
+            // character in a challenge during your turn, you may choose one:
+            // ..." — the pronoun challenge-banish trigger, the turn-scoped
+            // condition, and the you-may wrapper.
+            ("simba-fighting-prince", "STEP DOWN OR FIGHT"),
+            // "At the start of your turn, you may choose one: • This character
+            // gets +1 {L} this turn. • This character gains Challenger +2 this
+            // turn. ..." — the self-modifier modes, the valued keyword's
+            // duration tail included.
+            ("camilo-madrigal-prankster", "MANY FORMS"),
+            // "2 {I}, Banish this item — Choose one: ..." — the
+            // source-banishment cost and the anaphoric quest ban.
+            ("the-plank", "WALK!"),
+        ] {
+            let definition = registry
+                .definitions()
+                .find(|definition| definition.id.to_string() == card_id)
+                .unwrap_or_else(|| panic!("{card_id} is in the catalog"));
+            let committed = definition
+                .abilities
+                .iter()
+                .find(|ability| ability_name(ability) == Some(name))
+                .unwrap_or_else(|| panic!("{card_id} / {name} is committed"));
+            let text = ability_text(committed).expect("printed text");
+            let kind = demoted_kind(committed).expect("demotable kind");
+            let produced = crate::draft_templates::exact_ability(name, kind, text).unwrap_or_else(|| {
+                panic!("{card_id} / {name}: the grammar no longer claims this committed mode header")
+            });
+            assert!(
+                oracle_equal(&produced, committed),
+                "{card_id} / {name} re-derives differently:\n  template: {produced:?}\n  committed: {committed:?}"
+            );
+        }
+        // make-the-potion is an action: the printed line lives on the
+        // definition and the committed effect is its only entry, so the pin
+        // re-parses the definition text against the committed effects.
+        let definition = registry
+            .definitions()
+            .find(|definition| definition.id.to_string() == "make-the-potion")
+            .unwrap_or_else(|| panic!("make-the-potion is in the catalog"));
+        let produced =
+            crate::draft_templates::exact_effect(&definition.text).unwrap_or_else(|| {
+                panic!("make-the-potion: the grammar no longer claims this committed mode header")
+            });
+        let committed = match definition.effects.as_slice() {
+            [one] => one.clone(),
+            many => EffectExpr::Sequence(many.to_vec()),
+        };
+        assert_eq!(
+            canonical_effect(produced.clone()),
+            canonical_effect(committed.clone()),
+            "make-the-potion re-derives differently:\n  template: {produced:?}\n  committed: {committed:?}"
+        );
+    }
+
+    /// Task 3.1's Sets 1/2 side: the committed natural-language modals —
+    /// "banish her or return...", "either 2 cards or 1 action card", "Put
+    /// it on either the top or the bottom ..." — have no header-form
+    /// precedent, and the grammar synthesizes no `or`/`either` choice, so
+    /// they stay unclaimed. The generic oracle enforces "claimed ⇒ equal"
+    /// only; this pin makes the unclaimed side explicit, so a future
+    /// synthesis must face these encodings head-on.
+    #[test]
+    fn the_natural_language_modals_stay_unclaimed() {
+        let cards_dir = real_cards_dir();
+        let (registry, _) = crate::load_catalog(&cards_dir).expect("catalog");
+        for (card_id, name) in [
+            // "banish her or return another chosen character of yours ..."
+            ("madam-mim-fox", "CHASING THE RABBIT"),
+            ("madam-mim-purple-dragon", "I WIN, I WIN!"),
+            ("madam-mim-snake", "JUST YOU WAIT"),
+            // "each opponent chooses and discards either 2 cards or 1 action card"
+            ("lucifer-cunning-cat", "MOUSE CATCHER"),
+            // "look at the top card ... Put it on either the top or the bottom ..."
+            ("yzma-alchemist", "YOU'RE EXCUSED"),
+            ("merlin-squirrel", "LOOK BEFORE YOU LEAP"),
+        ] {
+            let definition = registry
+                .definitions()
+                .find(|definition| definition.id.to_string() == card_id)
+                .unwrap_or_else(|| panic!("{card_id} is in the catalog"));
+            let ability = definition
+                .abilities
+                .iter()
+                .find(|ability| ability_name(ability) == Some(name))
+                .unwrap_or_else(|| panic!("{card_id} / {name} is committed"));
+            let text = ability_text(ability).expect("printed text");
+            let kind = demoted_kind(ability).expect("demotable kind");
+            assert!(
+                crate::draft_templates::exact_ability(name, kind, text).is_none(),
+                "{card_id} / {name}: the grammar claims a natural-language modal \
+                 it has no precedent to pin"
+            );
+        }
+    }
+
     fn ability_text(ability: &AbilityExpr) -> Option<&str> {
         match ability {
             AbilityExpr::Triggered(triggered) => triggered.text.as_deref(),

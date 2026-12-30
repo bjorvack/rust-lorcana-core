@@ -366,6 +366,48 @@ files; that path stays closed — everything `--apply` writes is provably the
 same encoding the oracle pinned, and the `git diff` of an apply run is the
 review surface.
 
+### Modal choice template families
+
+`extend-draft-templates-modal-effects` extends the grammar to the mode-header
+modal wordings: "Choose one:", "Choose up to N:", and "Choose any number:",
+each optionally preceded by "you may ". A claimed header must head the effect
+text and end in a colon; the text after it splits on the printed `•` bullets,
+one mode per bullet, and every mode's clauses compose through the shared
+strict composer into `ChooseOne` (exactly one mode) or `ChooseModes`
+("up to N" / "any number"), the whole choice wrapped in `Optional` under the
+"you may " prefix (the simba/camilo shape).
+
+The family is all-or-nothing: any mode whose clauses do not all compose
+refuses the whole ability. A partial choice would silently narrow the printed
+options, so a mode is never partially encoded — the refusal names the text
+(the collecting tier's `Modal` refusal carries it into the propose report).
+
+The five task 1.0 precedents (mauis SHAPESHIFT, simba STEP DOWN OR FIGHT,
+camilo MANY FORMS, make-the-potion, the-plank WALK!) are pinned two ways:
+the catalog-wide oracle enforces "claimed ⇒ equal", and
+`the_mode_header_precedents_rederive_unchanged` additionally requires the
+grammar to keep claiming each wording and re-derive the committed encoding.
+Claiming them filled four named grammar gaps, each pinned by a committed
+precedent: the source-banishment activation cost ("Banish this item",
+`CostExpr::BanishSource`, the-plank/cleansing-rainwater), the pronoun
+challenge-banish trigger with its printed turn scope ("whenever he banishes
+another character in a challenge during your turn" → `ControllerIsActive`
+intervening, simba), the valued keyword's duration tail ("This character
+gains Challenger +2 this turn.", camilo), and the anaphoric quest ban ("They
+can't quest for the rest of this turn." modifies the most recent selection's
+binding, the-plank/go-the-distance/fan-the-flames/shield-of-virtue).
+
+Wordings the modal vocabulary does not claim refuse loudly, with named
+regression tests: the Set 1/2 natural-language modals ("banish her or
+return...", "either 2 cards or 1 action card", "Put it on either the top or
+the bottom..." — madam-mim-fox, lucifer, madam-mim-purple-dragon,
+madam-mim-snake, yzma, merlin; no `or`/`either` synthesis exists, and they
+have no committed header-form precedent to pin), selection-quantity wordings
+that are not mode headers (it-calls-me's "choose up to 3 cards from chosen
+opponent's discard", ratigan's "Choose one of your characters" — no colon,
+no bullets), and headers with no bullets or text between the header and the
+first bullet. `it-calls-me` stays a named refusal in the triage modal bucket.
+
 ## Phase 4: Verify
 
 The coverage matrix remains the single committed source for per-card

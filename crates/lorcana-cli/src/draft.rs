@@ -241,11 +241,26 @@ pub(crate) fn compose_effect(text: &str, strict: bool) -> Option<Vec<EffectExpr>
 pub(crate) fn compose(text: &str, strict: bool) -> Option<Composed> {
     let reminders: Vec<String> =
         clauses(text).into_iter().filter(|clause| is_reminder_clause(clause)).collect();
-    if strict && modal_header(text).is_some() {
-        // A modal header ("Choose one:", "Choose up to 3:") states a choice
-        // among modes the template vocabulary cannot synthesize; composing
-        // the modes as a sequence would silently resolve all of them.
-        return None;
+    if strict {
+        if let Some((choice, bullet_reminders)) = modal_choice(text) {
+            // A claimed modal header: the choice composes whole, and the
+            // reminder clauses the mode composition ignored are the
+            // composition's reminders (task 2.1's mode-header family).
+            return Some(Composed {
+                steps: vec![choice],
+                unconsumed: Vec::new(),
+                reminders: bullet_reminders,
+                optional_clauses: 0,
+                total_clauses: 0,
+            });
+        }
+        if modal_header(text).is_some() {
+            // A modal header the mode templates do not claim states a choice
+            // among modes the vocabulary cannot synthesize: composing the
+            // modes as a sequence would silently resolve all of them, and a
+            // partial mode match would silently narrow the printed options.
+            return None;
+        }
     }
     let whole = |steps: Vec<EffectExpr>| Composed {
         steps,
@@ -573,7 +588,10 @@ fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
         }]);
     }
     let (keyword, remainder) = keyword_at_with_rest(&after_verb)?;
-    if !remainder.trim().is_empty() && find_ci(remainder, "while").is_none() {
+    if !remainder.trim().is_empty()
+        && find_ci(remainder, "while").is_none()
+        && !is_duration_tail(remainder)
+    {
         return None;
     }
     Some(vec![EffectExpr::GrantKeyword {
@@ -581,6 +599,19 @@ fn self_modifier_clause(clause: &str) -> Option<Vec<EffectExpr>> {
         keyword,
         duration: duration_for(clause),
     }])
+}
+
+/// Whether a keyword grant's tail is one of the printed durations the
+/// grammar carries: the valued-keyword wording ("This character gains
+/// Challenger +2 this turn.") keeps its duration instead of refusing (the
+/// committed camilo-madrigal-prankster shape). The tail must end the clause
+/// — a second grant or a condition is not a duration.
+fn is_duration_tail(tail: &str) -> bool {
+    let tail = tail.trim().trim_end_matches('.').trim_end();
+    matches!(
+        tail.to_ascii_lowercase().as_str(),
+        "this turn" | "until the start of your next turn" | "during their next turn"
+    )
 }
 
 /// The player-level clauses: effects that need no game-object selection.
@@ -804,8 +835,38 @@ fn put_that_card_inkwell_pattern(clause: &str) -> Option<EffectExpr> {
     })
 }
 
+/// The anaphoric quest ban: "They can't quest for the rest of this turn."
+/// modifies the most recent selection's binding — the committed
+/// go-the-distance/fan-the-flames/shield-of-virtue/the-plank shape. Only
+/// this exact form is claimed: other pronoun subjects ("He can't quest ...",
+/// "This character can't quest ..."), other scopes, and a missing prior
+/// selection stay unclaimed.
+fn they_cant_quest_pattern(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr>> {
+    if selection_index == 0 {
+        return None;
+    }
+    let tail = clause.trim().trim_end_matches('.').trim_end();
+    if !tail.eq_ignore_ascii_case("they can't quest for the rest of this turn") {
+        return None;
+    }
+    let bind = bind_name(selection_index - 1)?;
+    Some(vec![EffectExpr::ApplyModifier {
+        target: ObjectRef::Binding(bind),
+        characteristic: ModifierCharacteristic::CanQuest,
+        amount: ValueTiming::Resolved(Box::new(ValueExpr::Fixed(0))),
+        operation: ModifierOperation::Set,
+        duration: Duration::ThisTurn,
+        unless: None,
+    }])
+}
+
 /// The object-level clauses: each selects first and references its binding.
 fn object_clauses(clause: &str, selection_index: usize) -> Option<Vec<EffectExpr>> {
+    // The anaphoric quest ban first: it names no object of its own, it
+    // modifies the selection the preceding clause established.
+    if let Some(steps) = they_cant_quest_pattern(clause, selection_index) {
+        return Some(steps);
+    }
     let bind = bind_name(selection_index)?;
     if let Some((chosen, amount, characteristic, operation)) = chosen_stat_pattern(clause) {
         let _ = &chosen;
@@ -2601,11 +2662,14 @@ pub(crate) fn starts_with_you_may(clause: &str) -> bool {
 }
 
 /// The modal header a printed effect text states a choice with: "Choose
-/// one:", "Choose 2:", "Choose up to 3:", "Choose any number:". The
-/// template vocabulary synthesizes no `ChooseOne`/`ChooseModes` clause, so
-/// a modal wording must refuse instead of composing its modes. The
-/// collecting mode's collectors check this too: composing a choice's modes
-/// as a sequence would silently resolve all of them.
+/// one:", "Choose 2:", "Choose up to 3:", "Choose any number:". This is the
+/// broad detector: it fires on the word "choose" anywhere, so it also
+/// catches selection-quantity wordings ("choose up to 3 cards from ...")
+/// that are not mode headers. The claimed mode-header family
+/// ([`modal_choice_header`]) checks first; whatever it does not claim, this
+/// detector refuses, because composing a choice's modes as a sequence would
+/// silently resolve all of them. The collecting mode's collectors check this
+/// too.
 pub(crate) fn modal_header(text: &str) -> Option<&str> {
     let mut offset = 0;
     while let Some(position) = find_ci(&text[offset..], "choose") {
@@ -2621,6 +2685,116 @@ pub(crate) fn modal_header(text: &str) -> Option<&str> {
         offset = start + "choose".len();
     }
     None
+}
+
+/// The choice a claimed modal header states: exactly one mode, up to `n`
+/// modes, or any number of modes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ModalChoiceKind {
+    /// "Choose one:" — exactly one mode resolves.
+    One,
+    /// "Choose up to N:" — up to `n` modes resolve.
+    UpTo(u32),
+    /// "Choose any number:" — any number of modes resolve.
+    AnyNumber,
+}
+
+/// The claimed modal header a printed effect text opens with: the
+/// colon-terminated "Choose one:", "Choose up to N:", or "Choose any
+/// number:", optionally preceded by "you may ". Returns the choice kind,
+/// whether the whole choice is optional, and the text after the header.
+///
+/// Unlike [`modal_header`], which fires on the word "choose" anywhere in
+/// the text, a claimed header must head the effect text and end in a colon:
+/// a selection-quantity wording ("choose up to 3 cards from chosen
+/// opponent's discard") or an object-naming "Choose one of your characters"
+/// is not a mode header and stays unclaimed.
+pub(crate) fn modal_choice_header(text: &str) -> Option<(ModalChoiceKind, bool, &str)> {
+    let trimmed = text.trim_start();
+    let (optional, rest) = match strip_word(trimmed, "you may") {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, trimmed),
+    };
+    if let Some(rest) = strip_ci(rest, "choose one:") {
+        return Some((ModalChoiceKind::One, optional, rest.trim_start()));
+    }
+    if let Some(rest) = strip_ci(rest, "choose any number:") {
+        return Some((ModalChoiceKind::AnyNumber, optional, rest.trim_start()));
+    }
+    if let Some(rest) = strip_ci(rest, "choose up to ") {
+        let digits_end = rest.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(rest.len());
+        if digits_end > 0 {
+            let count: u32 = rest[..digits_end].parse().ok()?;
+            if count >= 1 {
+                let after = rest[digits_end..].trim_start();
+                if let Some(after) = strip_ci(after, ":") {
+                    return Some((ModalChoiceKind::UpTo(count), optional, after.trim_start()));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The modal choice a printed effect text states, when its header is one of
+/// the claimed forms and every mode composes through the shared composer's
+/// strict mode. All-or-nothing (task 2.2): any mode whose clauses do not all
+/// compose refuses the whole ability — a partial choice would silently
+/// narrow the printed options. The returned reminders are the parenthetical
+/// clauses the mode compositions ignored.
+pub(crate) fn modal_choice(text: &str) -> Option<(EffectExpr, Vec<String>)> {
+    let (kind, optional, rest) = modal_choice_header(text)?;
+    let mut bullets = rest.split('•');
+    // The text between the header and the first bullet is not a mode.
+    let before_first = bullets.next()?;
+    if !before_first.trim().is_empty() {
+        return None;
+    }
+    let mut modes = Vec::new();
+    let mut reminders = Vec::new();
+    for bullet in bullets {
+        let bullet = bullet.trim();
+        if bullet.is_empty() {
+            return None;
+        }
+        // Every mode composes through the strict composer: a clause the
+        // vocabulary cannot compose leaves `unconsumed` content, which is
+        // the whole ability's refusal (a mode is never partially encoded).
+        let mut composed = compose(bullet, true)?;
+        if composed.steps.is_empty() || !composed.unconsumed.is_empty() {
+            return None;
+        }
+        reminders.extend(composed.reminders);
+        let mode = match composed.steps.len() {
+            1 => composed.steps.remove(0),
+            _ => EffectExpr::Sequence(composed.steps),
+        };
+        modes.push(mode);
+    }
+    if modes.is_empty() {
+        return None;
+    }
+    let choice = match kind {
+        ModalChoiceKind::One => {
+            EffectExpr::ChooseOne { modes, bind_mode: None, chooser: Chooser::default() }
+        }
+        ModalChoiceKind::UpTo(count) => EffectExpr::ChooseModes {
+            modes,
+            quantity: Quantity::UpTo(count),
+            chooser: Chooser::default(),
+        },
+        ModalChoiceKind::AnyNumber => EffectExpr::ChooseModes {
+            modes,
+            quantity: Quantity::AnyNumber,
+            chooser: Chooser::default(),
+        },
+    };
+    let choice = if optional {
+        EffectExpr::Optional { effect: Box::new(choice), bind_outcome: None }
+    } else {
+        choice
+    };
+    Some((choice, reminders))
 }
 
 /// The first of `words` whose whole word starts the text, trimmed.

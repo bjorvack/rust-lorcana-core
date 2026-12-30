@@ -102,6 +102,16 @@ encode → scenario-verify → flip coverage → regenerate status → full gate
   named refusals — their gaps are primitive and family gaps (no static
   move-cost variant, no self-move trigger, the activated family unlanded),
   not template gaps.
+  `extend-draft-templates-modal-effects` implements its template and
+  oracle-gate tasks (2026-12-30): the "Choose one:" / "Choose up to N:" /
+  "Choose any number:" bullet-header modes compose into
+  `ChooseOne`/`ChooseModes` all-or-nothing (a partial mode match refuses the
+  whole ability), the five task 1.0 precedents re-derive unchanged under a
+  two-way pin, and claiming them filled the source-banishment cost, the
+  pronoun challenge-banish trigger, the valued-keyword duration tail, and the
+  anaphoric quest ban. The Set 1/2 natural-language modals and the
+  it-calls-me/ratigan selection-quantity wordings stay named refusals; Set
+  3/4 application still waits on the batch loop.
 - **Track C — triage and primitives**:
   `report-pending-ability-triage` (landed, then retriaged after the
   expressiveness probes: 261 placeholders — 1 template hit, 195 grammar

@@ -81,9 +81,11 @@ fn exact_activated(name: &str, text: &str) -> Option<AbilityExpr> {
     })))
 }
 
-/// The printed activation cost: `{E} —`, `{E}, N {I} —`, or `N {I} —`,
-/// followed by the effect text. A single obligation stays bare (`ExertSource`,
-/// `Ink`); two or more compose under `All`, the committed corpus's shape.
+/// The printed activation cost: `{E} —`, `{E}, N {I} —`, `N {I} —`, or a
+/// source banishment ("Banish this item"), in any of those combinations,
+/// followed by the effect text. A single obligation stays bare
+/// (`ExertSource`, `Ink`, `BanishSource`); two or more compose under `All`,
+/// the committed corpus's shape.
 fn parse_activation_cost(text: &str) -> Option<(CostExpr, &str)> {
     let dash = text.find('—')?;
     let (prefix, rest) = (&text[..dash], &text[dash + '—'.len_utf8()..]);
@@ -102,6 +104,20 @@ fn parse_activation_cost(text: &str) -> Option<(CostExpr, &str)> {
             parts.push(CostExpr::Ink(ValueExpr::Fixed(i32::try_from(count).ok()?)));
             cursor = strip_ci(after, "{i}").map_or(after, str::trim_start);
         }
+    }
+    // "Banish this item"/"Banish this character": the source banishes
+    // itself as part of the activation cost (the committed
+    // cleansing-rainwater/the-plank shape), an obligation beside the ink
+    // or exert parts above. A comma-separated obligation may still carry
+    // its separator, which the arm's match must look past.
+    let cursor_trimmed = cursor.trim_start();
+    let cursor_uncomma = strip_ci(cursor_trimmed, ",").map_or(cursor_trimmed, str::trim_start);
+    if let Some(after) = strip_ci(cursor_uncomma, "banish this item")
+        .or_else(|| strip_ci(cursor_uncomma, "banish this character"))
+    {
+        parts.push(CostExpr::BanishSource);
+        cursor = after.trim_start();
+        cursor = strip_ci(cursor, ",").map_or(cursor, str::trim_start);
     }
     if cursor.trim().is_empty() && !parts.is_empty() {
         let cost = match parts.as_slice() {
@@ -348,6 +364,15 @@ fn collect_activated(name: &str, text: &str) -> Result<Collected<AbilityExpr>, C
 /// the remainder; the caller refuses a proposal with no encoding and states
 /// a non-empty remainder for review.
 fn collect_clauses(text: &str) -> Result<Collected<EffectExpr>, CollectRefusal> {
+    if crate::draft::modal_choice_header(text).is_some() {
+        // A claimed modal header: the choice composes whole or the ability
+        // refuses — a partial mode match would silently narrow the printed
+        // options (task 2.2's all-or-nothing rule). The proposal carries the
+        // complete choice, never its parts.
+        let (choice, reminders) = crate::draft::modal_choice(text)
+            .ok_or_else(|| CollectRefusal::Modal(collapse(text)))?;
+        return Ok(Collected { encoding: Some(choice), remainder: Vec::new(), reminders });
+    }
     if let Some(header) = crate::draft::modal_header(text) {
         return Err(CollectRefusal::Modal(header.to_owned()));
     }
@@ -1263,6 +1288,36 @@ fn one_trigger_prefix(
             ConditionTiming::Intervening,
             rest.to_owned(),
         ));
+    }
+    // The pronoun form of the challenge-banish trigger (the committed
+    // simba-fighting-prince's "whenever he banishes another character in a
+    // challenge during your turn"): the printed "during your turn" scopes
+    // the banishment to the controller's turn, the same ControllerIsActive
+    // condition the leading turn-scoped prefix states.
+    for subject in ["he", "she"] {
+        let needle = format!("whenever {subject} banishes another character in a challenge");
+        if let Some(after) = strip_prefix_word(text, &needle) {
+            let after = after.trim_start();
+            let (condition, timing, after) =
+                if let Some(after) = strip_ci(after, "during your turn") {
+                    (
+                        Some(ConditionExpr::Predicate(Predicate::ControllerIsActive)),
+                        ConditionTiming::Intervening,
+                        after.trim_start(),
+                    )
+                } else {
+                    (None, ConditionTiming::Intervening, after)
+                };
+            return Some((
+                vec![TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::Banisher,
+                    filter: None,
+                }],
+                condition,
+                timing,
+                after.to_owned(),
+            ));
+        }
     }
     if let Some(rest) =
         strip_prefix_word(text, "whenever one of your other characters is banished in a challenge")
@@ -2355,15 +2410,89 @@ mod tests {
     }
 
     #[test]
-    fn a_modal_header_refuses_instead_of_sequencing_the_modes() {
-        // Regression: "Choose one:" stated a choice the template vocabulary
-        // cannot synthesize (make-the-potion); composing the modes as a
-        // sequence would silently resolve all of them.
+    fn a_mode_header_composes_the_choice_instead_of_sequencing_the_modes() {
+        // Task 2.1 of extend-draft-templates-modal-effects: the mode-header
+        // family claims "Choose one:" and synthesizes ChooseOne
+        // (make-the-potion's shape). The regression this test used to pin —
+        // the header refusing — is superseded: composing the modes as a
+        // sequence would still be wrong, and the choice synthesizes instead.
+        let effect = exact_effect(
+            "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character.",
+        )
+        .expect("the mode header composes");
+        let EffectExpr::ChooseOne { modes, .. } = effect else {
+            panic!("the header composes a choice: {effect:?}");
+        };
+        assert_eq!(modes.len(), 2, "one mode per bullet: {modes:?}");
+        assert!(matches!(modes[0], EffectExpr::Banish { .. }), "{:?}", modes[0]);
+        assert!(matches!(modes[1], EffectExpr::DealDamage { .. }), "{:?}", modes[1]);
+    }
+
+    #[test]
+    fn a_selection_quantity_wording_is_not_a_mode_header() {
+        // "Choose up to 3 cards from your deck." states a selection quantity,
+        // not a mode choice: no colon, no bullets (it-calls-me's wording).
+        // The claimed header must head the text and end in a colon, so this
+        // stays unclaimed.
+        assert!(exact_effect("Choose up to 3 cards from your deck.").is_none());
+        // "Choose one of your characters" names an object, not a mode header
+        // (ratigan's wording).
+        assert!(exact_effect("Choose one of your characters and ready them.").is_none());
+    }
+
+    #[test]
+    fn a_choose_up_to_header_composes_the_modes_with_the_quantity() {
+        let effect =
+            exact_effect("Choose up to 2:\n• Gain 1 lore.\n• Draw a card.").expect("match");
+        let EffectExpr::ChooseModes { modes, quantity, .. } = effect else {
+            panic!("the header composes a multi-mode choice: {effect:?}");
+        };
+        assert_eq!(modes.len(), 2, "{modes:?}");
+        assert_eq!(quantity, Quantity::UpTo(2));
+    }
+
+    #[test]
+    fn a_choose_any_number_header_composes_the_modes() {
+        let effect =
+            exact_effect("Choose any number:\n• Gain 1 lore.\n• Draw a card.").expect("match");
+        let EffectExpr::ChooseModes { modes, quantity, .. } = effect else {
+            panic!("the header composes a multi-mode choice: {effect:?}");
+        };
+        assert_eq!(modes.len(), 2, "{modes:?}");
+        assert_eq!(quantity, Quantity::AnyNumber);
+    }
+
+    #[test]
+    fn a_you_may_mode_header_wraps_the_choice_in_optional() {
+        // The simba-fighting-prince/camilo-madrigal-prankster shape: the
+        // "you may " prefix makes the whole choice optional.
+        let effect =
+            exact_effect("You may choose one:\n• Gain 1 lore.\n• Draw a card.").expect("match");
+        let EffectExpr::Optional { effect, bind_outcome } = effect else {
+            panic!("the you-may header wraps the choice: {effect:?}");
+        };
+        assert!(bind_outcome.is_none());
+        assert!(matches!(*effect, EffectExpr::ChooseOne { .. }), "{:?}", *effect);
+    }
+
+    #[test]
+    fn a_partial_mode_match_refuses_the_whole_ability() {
+        // Task 2.2's all-or-nothing rule: one composable mode beside one the
+        // vocabulary cannot compose refuses the whole ability — a partial
+        // choice would silently narrow the printed options.
         assert!(exact_effect(
-            "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character."
+            "Choose one:\n• Gain 1 lore.\n• This character deals 2 damage to each character."
         )
         .is_none());
-        assert!(exact_effect("Choose up to 3 cards from your deck.").is_none());
+        // The you-may wrapper is no thinner than the choice.
+        assert!(exact_effect(
+            "You may choose one:\n• Gain 1 lore.\n• This character deals 2 damage to each character."
+        )
+        .is_none());
+        // A header with no bullets states no modes at all.
+        assert!(exact_effect("Choose one:").is_none());
+        // Text between the header and the first bullet is not a mode.
+        assert!(exact_effect("Choose one: do the thing\n• Gain 1 lore.").is_none());
     }
 
     #[test]
