@@ -1,6 +1,6 @@
 # Set 1 — The First Chapter: encoding status
 
-Last updated: 2026-12-29.
+Last updated: 2026-12-30.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the

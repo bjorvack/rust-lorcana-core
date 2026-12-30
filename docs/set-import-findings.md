@@ -89,6 +89,33 @@ character counts as being named both Flotsam and Jetsam.`) maps to
 generated-never-stored treatment as the sing reminder — so either-name
 Shift targets work without hand edits.
 
+## SN14 errata: pre-errata snapshot drift for sets 10–14 (2026-12-30)
+
+The Hyperia City set notes (SN14, 2026-10-19) announce wording updates that
+the pinned `research/sets/` snapshots do not carry. Recorded here so the
+import path handles them before the affected sets encode (audit follow-up
+F5; see [`rules-conformance-2-3-0.md`](rules-conformance-2-3-0.md)):
+
+- **Five pre-Adventurous wording updates** (SN14: "we're updating five cards
+  from previous sets with wording we used before Adventurous"): Cobra Bubbles
+  – Dedicated Official (set 11), This Growing Pressure (set 12), Ariel –
+  Curious Traveler (set 12), Woody – Town Sheriff (set 13), and Gaston –
+  Frightful Bully (set 10). Verified drift for Ariel – Curious Traveler:
+  the set-12 snapshot text reads "…can't challenge and must quest during
+  their next turn if able" with no Adventurous wording.
+- **Jukebox erratum** (set 14 card): printed "the same name as a card in
+  your discard" is corrected to "…as **another** card in your discard",
+  preventing a song from counting towards itself on the turn it is played.
+  The card is not in the repo yet (no Jukebox definition or snapshot text
+  committed).
+
+None of these target committed set 1–4 cards, so there is no committed-card
+drift. But `import-set --check` and `crosscheck` compare against the pinned
+snapshots: encoding sets 10–14 against pre-errata snapshots would bless
+stale text. Before those sets encode, either refresh the snapshots or carry
+the corrections as LorcanaJSON-shaped `errata` entries (the Befuddle
+precedent above: an erratum entry replaces stale Lorcast display text).
+
 ## Next steps
 
 1. `add-shift-variants`'s deferred shapes (26 findings, concentrated in set 13)

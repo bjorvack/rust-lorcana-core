@@ -1409,6 +1409,7 @@ CoverageMatrix(
             tests: [
                 "set_one_behavior::moana_readies_other_princesses_but_blocks_their_questing",
                 "set_one_behavior::moana_of_motunui_declines_readies_every_princess_and_stays_quiet_without_any",
+                "set_one_behavior::moana_of_motunui_ready_selection_is_all_or_nothing_across_a_mixed_board",
             ],
         ),
         CoverageEntry(
