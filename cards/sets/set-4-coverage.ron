@@ -290,10 +290,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 040",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"at the start of your turn\" fires only on the controller's turn (ControllerIsActive at AtTrigger); both modes target this character and last this turn."),
+            tests: ["scenario::camilo-madrigal-prankster"],
         ),
         CoverageEntry(
             id: "casa-madrigal-casita",
@@ -1028,10 +1028,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 094",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Choose one\" without \"may\" is mandatory; mode 0 banishes any item, mode 1 deals 2 damage to any damaged character."),
+            tests: ["scenario::make-the-potion"],
         ),
         CoverageEntry(
             id: "marshmallow-terrifying-snowman",
@@ -1726,10 +1726,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET4 133",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"Choose one\" without \"may\" is mandatory; mode 1 readies the chosen Villain and locks its questing for the rest of the turn (CanQuest set to 0)."),
+            tests: ["scenario::the-plank"],
         ),
         CoverageEntry(
             id: "the-queen-diviner",

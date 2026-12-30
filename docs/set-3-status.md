@@ -1,6 +1,6 @@
 # Set 3 — Into the Inklands: encoding status
 
-Last updated: 2026-12-29.
+Last updated: 2026-12-30.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the
@@ -11,9 +11,9 @@ Last updated: 2026-12-29.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 127 |
+| Verified | encoded and exercised by a behavior test | 128 |
 | Encoded | typed abilities, no test yet | 2 |
-| Pending | `Unencoded` placeholder remains | 75 |
+| Pending | `Unencoded` placeholder remains | 74 |
 | Total | | 204 |
 
 ## Done — verified
@@ -125,6 +125,7 @@ Last updated: 2026-12-29.
 | `robin-hood-daydreamer` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `rolly-hungry-pup` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `scrooge-mcduck-uncle-moneybags` | `scenario::scrooge-mcduck-uncle-moneybags` |
+| `simba-fighting-prince` | `scenario::simba-fighting-prince` |
 | `simba-scrappy-cub` | `set_three_behavior::vanilla_character_representatives_play_quest_across_the_turn_boundary` |
 | `sir-hiss-aggravating-asp` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
 | `skippy-energetic-rabbit` | `set_three_behavior::keyword_representatives_carry_their_keywords` |
@@ -216,7 +217,6 @@ Last updated: 2026-12-29.
 | `scroop-backstabber` | _not yet triaged in detail_ |
 | `shenzi-hyena-pack-leader` | _not yet triaged in detail_ |
 | `sheriff-of-nottingham-corrupt-official` | _not yet triaged in detail_ |
-| `simba-fighting-prince` | _not yet triaged in detail_ |
 | `simba-rightful-king` | _not yet triaged in detail_ |
 | `starlight-vial` | _not yet triaged in detail_ |
 | `stratos-tornado-titan` | _not yet triaged in detail_ |

@@ -1,6 +1,6 @@
 # Set 4 — Ursula's Return: encoding status
 
-Last updated: 2026-12-29.
+Last updated: 2026-12-30.
 
 > Living document, regenerated after each encoding batch with
 > `python3 scripts/gen-set-status.py`. Source of truth is the
@@ -11,9 +11,9 @@ Last updated: 2026-12-29.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| Verified | encoded and exercised by a behavior test | 102 |
+| Verified | encoded and exercised by a behavior test | 105 |
 | Encoded | typed abilities, no test yet | 0 |
-| Pending | `Unencoded` placeholder remains | 102 |
+| Pending | `Unencoded` placeholder remains | 99 |
 | Total | | 204 |
 
 ## Done — verified
@@ -35,6 +35,7 @@ Last updated: 2026-12-29.
 | `benja-bold-uniter` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `brawl` | `scenario::brawl` |
 | `brunos-return` | `scenario::brunos-return` |
+| `camilo-madrigal-prankster` | `scenario::camilo-madrigal-prankster` |
 | `chi-fu-imperial-advisor` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `chien-po-imperial-soldier` | `set_four_behavior::bodyguard_representatives_gate_the_opposing_challenge` |
 | `cogsworth-majordomo` | `scenario::cogsworth-majordomo` |
@@ -73,6 +74,7 @@ Last updated: 2026-12-29.
 | `magic-broom-brigade-commander` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `magic-broom-lively-sweeper` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `magical-maid-feather-duster` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
+| `make-the-potion` | `scenario::make-the-potion` |
 | `marshmallow-terrifying-snowman` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `max-loyal-sheepdog` | `set_four_behavior::named_character_payment_reductions_reduce_ink_while_condition_holds` |
 | `mickey-mouse-leader-of-the-band` | `scenario::mickey-mouse-leader-of-the-band` |
@@ -110,6 +112,7 @@ Last updated: 2026-12-29.
 | `stitch-alien-dancer` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `swing-into-action` | `scenario::swing-into-action` |
 | `the-muses-proclaimers-of-heroes` | `scenario::the-muses-proclaimers-of-heroes` |
+| `the-plank` | `scenario::the-plank` |
 | `the-wall-border-fortress` | `set_four_behavior::static_conditional_stat_and_count_modifiers_track_state` |
 | `tick-tock-ever-present-pursuer` | `set_four_behavior::vanilla_character_representatives_play_and_quest` |
 | `tong-survivor` | `set_four_behavior::keyword_representatives_carry_their_keywords` |
@@ -144,7 +147,6 @@ _None — every encoded card is verified._
 | `belle-untrained-mystic` | _not yet triaged in detail_ |
 | `bruno-madrigal-out-of-the-shadows` | _not yet triaged in detail_ |
 | `bruno-madrigal-undetected-uncle` | _not yet triaged in detail_ |
-| `camilo-madrigal-prankster` | _not yet triaged in detail_ |
 | `casa-madrigal-casita` | _not yet triaged in detail_ |
 | `cinderella-melody-weaver` | _not yet triaged in detail_ |
 | `cri-kee-lucky-cricket` | _not yet triaged in detail_ |
@@ -179,7 +181,6 @@ _None — every encoded card is verified._
 | `lefou-opportunistic-flunky` | _not yet triaged in detail_ |
 | `lost-in-the-woods` | _not yet triaged in detail_ |
 | `magic-broom-illuminary-keeper` | _not yet triaged in detail_ |
-| `make-the-potion` | _not yet triaged in detail_ |
 | `medallion-weights` | _not yet triaged in detail_ |
 | `megara-captivating-cynic` | _not yet triaged in detail_ |
 | `megara-liberated-one` | _not yet triaged in detail_ |
@@ -211,7 +212,6 @@ _None — every encoded card is verified._
 | `snuggly-duckling-disreputable-pub` | _not yet triaged in detail_ |
 | `the-fates-only-one-eye` | _not yet triaged in detail_ |
 | `the-mob-song` | _not yet triaged in detail_ |
-| `the-plank` | _not yet triaged in detail_ |
 | `the-queen-diviner` | _not yet triaged in detail_ |
 | `the-underworld-river-styx` | _not yet triaged in detail_ |
 | `thebes-the-big-olive` | _not yet triaged in detail_ |

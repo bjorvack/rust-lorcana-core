@@ -19,11 +19,46 @@ CardFile(
                 kind: Static,
                 text: "If you have a character named Maui in play, you may use this item\'s Shapeshift ability for free.",
             ),
-            Unencoded(
-                name: "SHAPESHIFT",
-                kind: Activated,
-                text: "{E}, 2 {I} — Choose one: • Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.) • Chosen character gets +3 {S} this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "shapeshift",
+                name: Some("SHAPESHIFT"),
+                text: Some("{E}, 2 {I} — Choose one: • Chosen character gains Evasive until the start of your next turn. (Only characters with Evasive can challenge them.) • Chosen character gets +3 {S} this turn."),
+                cost: All([
+                    ExertSource,
+                    Ink(Fixed(2)),
+                ]),
+                usage_policy: Unlimited,
+                effect: ChooseOne(
+                    modes: [
+                        GrantKeyword(
+                            target: Select(CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            )),
+                            keyword: Evasive,
+                            duration: UntilStartOfNextTurn(You),
+                        ),
+                        ApplyModifier(
+                            target: Select(CardSelection(
+                                query: AnyCharacter,
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            )),
+                            characteristic: Strength,
+                            amount: Resolved(Fixed(3)),
+                            operation: Add,
+                            duration: ThisTurn,
+                        ),
+                    ],
+                    bind_mode: None,
+                    chooser: Controller,
+                ),
+            )),
         ],
     ),
 )

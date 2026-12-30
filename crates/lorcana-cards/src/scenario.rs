@@ -138,6 +138,9 @@ pub enum Choice {
     Ordering(Vec<String>),
     /// Choose from the source's first bag entry.
     BagFromSource(String),
+    /// Choose the numbered mode of a `ChooseOne` offer, zero-based, in
+    /// printed mode order.
+    Mode(usize),
 }
 
 /// One action that drives the behavior window.

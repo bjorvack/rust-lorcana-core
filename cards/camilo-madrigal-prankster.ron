@@ -23,11 +23,35 @@ CardFile(
             "Madrigal",
         ],
         abilities: [
-            Unencoded(
-                name: "MANY FORMS",
-                kind: Triggered,
-                text: "At the start of your turn, you may choose one: • This character gets +1 {L} this turn. • This character gains Challenger +2 this turn. (While challenging, this character gets +2 {S}.)",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("MANY FORMS"),
+                text: Some("At the start of your turn, you may choose one: • This character gets +1 {L} this turn. • This character gains Challenger +2 this turn. (While challenging, this character gets +2 {S}.)"),
+                trigger: StartOfTurn,
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: AtTrigger,
+                effect: Optional(
+                    effect: ChooseOne(
+                        modes: [
+                            ApplyModifier(
+                                target: ThisCard,
+                                characteristic: Lore,
+                                amount: Resolved(Fixed(1)),
+                                operation: Add,
+                                duration: ThisTurn,
+                            ),
+                            GrantKeyword(
+                                target: ThisCard,
+                                keyword: Challenger(2),
+                                duration: ThisTurn,
+                            ),
+                        ],
+                        bind_mode: None,
+                        chooser: Controller,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

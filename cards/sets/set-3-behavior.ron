@@ -2917,5 +2917,111 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Simba – Fighting Prince: "When you play this character and whenever
+        // he banishes another character in a challenge during your turn, you
+        // may choose one: ..." One scenario exercises both modes: the played
+        // trigger draws and discards (mode 0), and the challenge-banish
+        // trigger deals damage (mode 1). Simba leaves drying only at the
+        // start of its controller's next turn, so the challenge happens a
+        // full turn cycle later; the defender is exerted because only
+        // exerted characters can be challenged (CR 4.6.4.2).
+        Scenario(
+            card: "simba-fighting-prince",
+            setup: [
+                InHand(
+                    label: "simba",
+                    player: 1,
+                    card: "simba-fighting-prince",
+                ),
+                // The two cards the played trigger draws and discards.
+                InDeck(
+                    label: "drawn-a",
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                ),
+                InDeck(
+                    label: "drawn-b",
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                ),
+                // Simba costs 7 ink to play.
+                Inkwell(
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                    count: 7,
+                ),
+                // The challenge victim, exerted: only exerted characters
+                // can be challenged.
+                InPlay(
+                    label: "cub",
+                    player: 2,
+                    card: "simba-scrappy-cub",
+                ),
+                Arrangement(
+                    label: "cub",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                // Played trigger: accept, draw 2 and discard 2 (mode 0).
+                BagFromSource("simba"),
+                Accept,
+                Mode(0),
+                Cards(["drawn-a", "drawn-b"]),
+                // Challenge-banish trigger: accept, deal 2 damage to Simba
+                // itself (mode 1).
+                BagFromSource("simba"),
+                Accept,
+                Mode(1),
+                Cards(["simba"]),
+            ],
+            act: [
+                Play("simba"),
+                EndTurn(1),
+                // The Ready step re-readies the active player's characters
+                // at the start of each turn, so the cub quests on its own
+                // turn to stay exerted for the challenge.
+                Quest("cub"),
+                EndTurn(2),
+                Challenge(
+                    challenger: "simba",
+                    defender: "cub",
+                ),
+            ],
+            expect: [
+                // Simba survives: 1 challenge damage from the cub plus 2
+                // from its own mode-1 trigger, on a 7-willpower body; it
+                // is exerted as the challenger and no longer drying.
+                ObjectState(
+                    label: "simba",
+                    ready: false,
+                    drying: false,
+                    damage: 3,
+                ),
+                InPlay(
+                    label: "simba",
+                    controller: 1,
+                ),
+                // The cub was banished by Simba's challenge damage.
+                InZone(
+                    label: "cub",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                // Both cards drawn by mode 0 ended in the discard.
+                InZone(
+                    label: "drawn-a",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "drawn-b",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
     ],
 )
