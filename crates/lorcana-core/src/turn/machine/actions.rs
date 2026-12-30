@@ -5,7 +5,7 @@ use crate::expression::ability::AbilityId;
 use crate::expression::cost::CostExpr;
 use crate::expression::keyword::{is_support_trigger, KeywordKind};
 use crate::expression::values::{Duration, EventKind, PaymentPurpose, UsagePolicy, Zone};
-use crate::resolution::Resolver;
+use crate::resolution::{ResolutionError, Resolver};
 use crate::schema::{CardDefinition, CardKind};
 use crate::state::planner::{self, DeterministicChoices, PaymentContext, ResolvedPlayOption};
 use crate::state::queue::EffectContext;
@@ -17,8 +17,8 @@ use crate::state::{
 use crate::turn::command::{ActionRejection, RejectionKind, TurnOutcome};
 
 use super::{
-    ChallengeStep, PendingChallengeRewrite, PlayDeclaration, Stage, TurnError, TurnFlow,
-    TurnMachine, TurnResult,
+    ChallengeReplacementChoice, ChallengeStep, PendingChallengeRewrite, PlayDeclaration, Stage,
+    TurnError, TurnFlow, TurnMachine, TurnResult,
 };
 
 /// The challenge target validated by [`TurnMachine::validate_defender`].
@@ -30,6 +30,21 @@ struct ValidatedDefender {
     /// Locations have no ready/exerted state and no character-only
     /// challenge requirements (CR 4.6.8.2, CR 8.3.3).
     is_location: bool,
+}
+
+/// How one side's proposed challenge damage is settled (CR 6.5): a
+/// replacement rewrite was scheduled instead of the damage, several
+/// applicable applicants parked the affected player's choice, or no
+/// replacement applies and the damage is dealt directly.
+enum SideProposal {
+    /// The settled or sole applicant's rewrite was scheduled in place of
+    /// the damage.
+    Rewritten,
+    /// Several applicable applicants: the choice parks until the
+    /// affected player answers (CR 6.5.3).
+    Park,
+    /// No replacement applies: the damage is dealt directly (CR 1.8.1.4).
+    Deal,
 }
 
 /// Maps a payment-planning failure to its player-facing rejection: a cost
@@ -1263,8 +1278,14 @@ impl TurnMachine {
                 // CR 4.6.6.3: the post-damage check scans from before the
                 // damage events so the check sees them exactly once.
                 *damage_watermark = self.watermark();
-                self.propose_challenge_damage(challenger, defender, pending_rewrites)?;
-                if pending_rewrites.is_empty() {
+                let parked =
+                    self.propose_challenge_damage(challenger, defender, pending_rewrites)?;
+                if parked {
+                    // A replacement choice is parked (CR 6.5.3): the stage
+                    // stays at Damage so the proposal re-runs once the
+                    // affected player answers.
+                    Ok(Some(ChallengeStep::Damage))
+                } else if pending_rewrites.is_empty() {
                     self.seed_checkpoints(*damage_watermark);
                     Ok(Some(ChallengeStep::End))
                 } else {
@@ -1317,62 +1338,34 @@ impl TurnMachine {
     }
 
     /// Computes both sides' challenge damage and proposes each deal as an
-    /// event (CR 6.5): an applicable replacement's rewrite is scheduled
-    /// instead of the damage; a side with no replacement applies directly
-    /// with its challenge-damage mark (CR 1.8.1.4). The proposed amount is
-    /// the pre-Resist dealt amount — the same reading as the clause-shaped
-    /// proposal path, where the proposed amount is the clause's amount and
-    /// Resist reduces at application.
+    /// event (CR 6.5): the affected player chooses among several applicable
+    /// applicants for one side's damage (CR 6.5.3), a single applicable
+    /// replacement's rewrite is scheduled instead of the damage, and a side
+    /// with no replacement applies directly with its challenge-damage mark
+    /// (CR 1.8.1.4). The proposed amount is the pre-Resist dealt amount —
+    /// the same reading as the clause-shaped proposal path, where the
+    /// proposed amount is the clause's amount and Resist reduces at
+    /// application. When a choice is parked nothing commits: the whole
+    /// proposal re-runs once the affected player answers, so a side's
+    /// damage can never be committed twice (CR 4.6.6.2).
+    ///
+    /// Returns whether a replacement choice is parked and unanswered.
     fn propose_challenge_damage(
         &mut self,
         challenger: ObjectInstanceId,
         defender: ObjectInstanceId,
         pending_rewrites: &mut Vec<PendingChallengeRewrite>,
-    ) -> Result<(), TurnError> {
-        // CR 4.6.6.1: calculate each character's damage; negative strength
-        // counts as zero. CR 8.5.1: the challenging character gains its
-        // Challenger bonus while challenging; the challenged character
-        // never does (CR 8.5.2). The bonus is computed only here, so it
-        // ends with the challenge (CR 4.6.7).
-        let challenger_dealt = {
-            let strength = self
-                .state
-                .effective_characteristic(
-                    challenger,
-                    crate::expression::values::Characteristic::Strength,
-                )?
-                .saturating_add(self.state.challenger_bonus(challenger)?);
-            u32::try_from(strength.max(0)).unwrap_or(u32::MAX)
-        };
-        let strength_of = |state: &GameState, object| {
-            state
-                .effective_characteristic(
-                    object,
-                    crate::expression::values::Characteristic::Strength,
-                )
-                .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
-        };
-        let defender_dealt = strength_of(&self.state, defender)?;
-        // CR 8.8.1: the victim's total effective Resist reduces the damage
-        // dealt to it before the counters are placed (CR 1.9.4.2,
-        // CR 4.6.6.1), floored at zero; reduced to zero means no damage
-        // (CR 8.8.2). The pre-Resist amounts stay the dealt amounts: a
-        // deal fully reduced by Resist still counts as dealing damage
-        // (CR 8.8.2's example), so its event fires even though no counters
-        // are placed.
-        let resist_of = |state: &GameState, object: ObjectInstanceId| {
-            state
-                .resist_total(object)
-                .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
-        };
-        let challenger_damage = challenger_dealt.saturating_sub(resist_of(&self.state, defender)?);
-        let defender_damage = defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
+    ) -> Result<bool, TurnError> {
+        let (challenger_dealt, defender_dealt, challenger_damage, defender_damage) =
+            self.challenge_damage_amounts(challenger, defender)?;
 
         let mut candidate = self.state.clone();
         // CR 4.6.6.2: the damage is simultaneous, so both proposals read
         // the pre-damage state — neither side's placed damage may make the
         // other side's applicability see a changed board mid-application.
         let proposal_state = self.state.clone();
+        let mut parked = false;
+        let mut deferred: Vec<PendingChallengeRewrite> = Vec::new();
         for (attacker, victim, dealt, placed, victim_role) in [
             (
                 challenger,
@@ -1407,63 +1400,183 @@ impl TurnMachine {
                 amount: Some(i64::from(dealt)),
                 challenge: Some(crate::state::ProposedEventChallenge { challenger, defender }),
             };
-            if let Some(replacement) =
-                Self::first_applicable_challenge_replacement(&proposal_state, victim, &facts)?
-            {
-                pending_rewrites.push(PendingChallengeRewrite {
-                    effect: replacement.effect.clone(),
-                    source: replacement.source,
-                    controller: replacement.controller,
-                    facts,
-                });
-                continue;
-            }
-            if placed > 0 {
-                if let Some(victim_object) = candidate.objects.get_mut(&victim) {
-                    // CR 4.6.6.2: all damage is dealt simultaneously. The
-                    // victim carries a mark of the challenge damage so the
-                    // following game state check can attribute a
-                    // banishment to the challenge (CR 1.8.1.4).
-                    victim_object.damage = victim_object.damage.saturating_add(placed);
-                    victim_object.challenge_damage =
-                        Some(crate::state::events::ChallengeDamageMark {
-                            banisher: attacker,
-                            victim_role,
-                        });
+            match self.side_proposal(victim, facts, &proposal_state, &mut deferred)? {
+                SideProposal::Rewritten => {}
+                SideProposal::Park => parked = true,
+                SideProposal::Deal => {
+                    if placed > 0 {
+                        if let Some(victim_object) = candidate.objects.get_mut(&victim) {
+                            // CR 4.6.6.2: all damage is dealt simultaneously.
+                            // The victim carries a mark of the challenge
+                            // damage so the following game state check can
+                            // attribute a banishment to the challenge
+                            // (CR 1.8.1.4).
+                            victim_object.damage = victim_object.damage.saturating_add(placed);
+                            victim_object.challenge_damage =
+                                Some(crate::state::events::ChallengeDamageMark {
+                                    banisher: attacker,
+                                    victim_role,
+                                });
+                        }
+                    }
+                    Self::record_challenge_deal_event(
+                        &mut candidate,
+                        attacker,
+                        victim,
+                        dealt,
+                        victim_role,
+                    )?;
                 }
             }
-            Self::record_challenge_deal_event(
-                &mut candidate,
-                attacker,
-                victim,
-                dealt,
-                victim_role,
-            )?;
         }
+        if parked {
+            // Nothing commits while a choice is unanswered: the proposal
+            // re-runs after the answer, and a partial commit would place
+            // the other side's damage twice (CR 4.6.6.2).
+            return Ok(true);
+        }
+        pending_rewrites.extend(deferred);
         self.state = candidate;
-        Ok(())
+        // Every settled entry was consumed by the proposal above.
+        self.challenge_replacements.clear();
+        Ok(false)
     }
 
-    /// The first replacement whose `applies_to` holds for the proposed
-    /// challenge damage: the victim's own replacement first (a self-shield
-    /// outranks a bystander's redirect), then definition order
-    /// (CR 6.5.2). The affected player choosing among several applicable
-    /// replacements (CR 6.5.3) is a tracked limitation: the engine applies
-    /// the first in this order.
-    fn first_applicable_challenge_replacement<'a>(
-        state: &'a GameState,
+    /// Each side's dealt and placed challenge damage: `(challenger_dealt,
+    /// defender_dealt, challenger_damage, defender_damage)`, negative
+    /// strength counting as zero.
+    ///
+    /// CR 4.6.6.1: calculate each character's damage. CR 8.5.1: the
+    /// challenging character gains its Challenger bonus while challenging;
+    /// the challenged character never does (CR 8.5.2). The bonus is
+    /// computed only here, so it ends with the challenge (CR 4.6.7). CR
+    /// 8.8.1: the victim's total effective Resist reduces the damage dealt
+    /// to it before the counters are placed (CR 1.9.4.2, CR 4.6.6.1),
+    /// floored at zero; reduced to zero means no damage (CR 8.8.2). The
+    /// pre-Resist amounts stay the dealt amounts: a deal fully reduced by
+    /// Resist still counts as dealing damage (CR 8.8.2's example), so its
+    /// event fires even though no counters are placed.
+    fn challenge_damage_amounts(
+        &self,
+        challenger: ObjectInstanceId,
+        defender: ObjectInstanceId,
+    ) -> Result<(u32, u32, u32, u32), TurnError> {
+        let challenger_dealt = {
+            let strength = self
+                .state
+                .effective_characteristic(
+                    challenger,
+                    crate::expression::values::Characteristic::Strength,
+                )?
+                .saturating_add(self.state.challenger_bonus(challenger)?);
+            u32::try_from(strength.max(0)).unwrap_or(u32::MAX)
+        };
+        let strength_of = |state: &GameState, object| {
+            state
+                .effective_characteristic(
+                    object,
+                    crate::expression::values::Characteristic::Strength,
+                )
+                .map(|strength| u32::try_from(strength.max(0)).unwrap_or(u32::MAX))
+        };
+        let defender_dealt = strength_of(&self.state, defender)?;
+        let resist_of = |state: &GameState, object: ObjectInstanceId| {
+            state
+                .resist_total(object)
+                .map(|resist| u32::try_from(resist.max(0)).unwrap_or(u32::MAX))
+        };
+        let challenger_damage = challenger_dealt.saturating_sub(resist_of(&self.state, defender)?);
+        let defender_damage = defender_dealt.saturating_sub(resist_of(&self.state, challenger)?);
+        Ok((challenger_dealt, defender_dealt, challenger_damage, defender_damage))
+    }
+
+    /// Decides how one side's proposed damage is settled (CR 6.5): a
+    /// settled choice's rewrite or a single applicant's rewrite is
+    /// scheduled in `deferred`, several applicants park a choice, or the
+    /// damage is dealt directly.
+    fn side_proposal(
+        &mut self,
+        victim: ObjectInstanceId,
+        facts: crate::state::ProposedEventFacts,
+        proposal_state: &GameState,
+        deferred: &mut Vec<PendingChallengeRewrite>,
+    ) -> Result<SideProposal, TurnError> {
+        // A settled choice consumes the answer for this side: the
+        // chosen instance rewrites the deal (CR 6.5.3).
+        let settled = self
+            .challenge_replacements
+            .iter()
+            .find(|entry| entry.victim == victim)
+            .and_then(|entry| entry.chosen);
+        if let Some(chosen) = settled {
+            let replacement = proposal_state.durations.replacements.get(&chosen).ok_or(
+                ResolutionError::Unsupported("the chosen challenge replacement no longer exists"),
+            )?;
+            deferred.push(PendingChallengeRewrite {
+                effect: replacement.effect.clone(),
+                source: replacement.source,
+                controller: replacement.controller,
+                facts,
+            });
+            return Ok(SideProposal::Rewritten);
+        }
+        let applicable = Self::applicable_challenge_replacements(proposal_state, victim, &facts)?;
+        if applicable.len() > 1 {
+            // Several applicable applicants: the affected player — the
+            // victim's controller (CR 6.5.7) — chooses which rewrites
+            // the deal (CR 6.5.3). No default first pick: the choice
+            // parks until the answer arrives.
+            let chooser = self
+                .state
+                .objects
+                .get(&victim)
+                .map(|object| object.controller)
+                .ok_or(GameStateError::UnknownObject(victim))?;
+            match self.challenge_replacements.iter().position(|entry| entry.victim == victim) {
+                Some(position) => {
+                    // The side parked before and is still unanswered;
+                    // the applicants are unchanged.
+                    self.challenge_replacements[position].options = applicable;
+                }
+                None => self.challenge_replacements.push(ChallengeReplacementChoice {
+                    victim,
+                    chooser,
+                    options: applicable,
+                    chosen: None,
+                }),
+            }
+            return Ok(SideProposal::Park);
+        }
+        if let Some(replacement_id) = applicable.first() {
+            let replacement = &proposal_state.durations.replacements[replacement_id];
+            deferred.push(PendingChallengeRewrite {
+                effect: replacement.effect.clone(),
+                source: replacement.source,
+                controller: replacement.controller,
+                facts,
+            });
+            return Ok(SideProposal::Rewritten);
+        }
+        Ok(SideProposal::Deal)
+    }
+
+    /// All replacements whose `applies_to` holds for the proposed challenge
+    /// damage, in presentation order: the victim's own replacement first (a
+    /// self-shield outranks a bystander's redirect), then identifier order
+    /// (CR 6.5.2). Several applicants mean the affected player chooses
+    /// (CR 6.5.3); a single applicant applies without a choice.
+    fn applicable_challenge_replacements(
+        state: &GameState,
         victim: ObjectInstanceId,
         facts: &crate::state::ProposedEventFacts,
-    ) -> Result<Option<&'a crate::state::game::ReplacementEffect>, TurnError> {
-        let mut applicable: Vec<&crate::state::game::ReplacementEffect> = Vec::new();
+    ) -> Result<Vec<crate::state::EffectInstanceId>, TurnError> {
+        let mut applicable: Vec<(bool, crate::state::EffectInstanceId)> = Vec::new();
         for replacement in state.durations.replacements.values() {
             if Resolver::replacement_applies_to_facts(state, replacement, facts)? {
-                applicable.push(replacement);
+                applicable.push((replacement.source != Some(victim), replacement.id));
             }
         }
-        applicable.sort_by_key(|replacement| {
-            (usize::from(replacement.source != Some(victim)), replacement.id)
-        });
-        Ok(applicable.first().copied())
+        applicable.sort_by_key(|(not_self, id)| (*not_self, *id));
+        Ok(applicable.into_iter().map(|(_, id)| id).collect())
     }
 }

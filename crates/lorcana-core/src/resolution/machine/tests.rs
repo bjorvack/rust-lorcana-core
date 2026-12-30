@@ -9039,4 +9039,415 @@ mod duration_and_replacement_tests {
             dynamic_cost: None,
         }
     }
+
+    /// A character query pinned to one printed name, for conditions that
+    /// match one proposed victim and no other.
+    fn named_character_query(name: &str) -> CardQuery {
+        CardQuery {
+            name: Some(crate::expression::values::NameFilter {
+                name: name.to_owned(),
+                mode: crate::expression::values::NameMatchMode::PrintedName,
+            }),
+            ..yours_character_query()
+        }
+    }
+
+    /// The proposed clause: damage to the bound `victim`, the shape the
+    /// replacement pipeline re-proposes (CR 6.5).
+    fn proposed_damage(amount: i32) -> EffectExpr {
+        EffectExpr::DealDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Binding(
+                BindingId::new("victim").expect("valid id"),
+            ))),
+            amount: AmountSpec::Exactly(Box::new(ValueExpr::Fixed(amount))),
+            source: None,
+            bind: None,
+        }
+    }
+
+    /// A rewrite clause that puts damage on the replacement's own source,
+    /// reading the proposed amount — a damage-shaped rewrite, so the
+    /// pipeline re-proposes the rewritten event (CR 6.5.7.3).
+    fn put_damage_to_source(amount: ValueExpr) -> EffectExpr {
+        EffectExpr::PutDamage {
+            target: ObjectTarget::Referenced(Box::new(ObjectRef::Source)),
+            amount: AmountSpec::Exactly(Box::new(amount)),
+            bind: None,
+        }
+    }
+
+    /// A resolver context proposing damage to `victim` from `object`.
+    fn context_proposing_damage(
+        state: &GameState,
+        object: ObjectInstanceId,
+        victim: ObjectInstanceId,
+    ) -> EffectContext {
+        let mut context = context_for(object);
+        let victim_card = state
+            .objects
+            .get(&victim)
+            .and_then(crate::state::stack::Object::top_instance)
+            .expect("victim has a card instance");
+        context.bindings.insert(
+            BindingId::new("victim").expect("valid id"),
+            Binding::Cards(BTreeSet::from([victim_card])),
+        );
+        context
+    }
+
+    /// Suspends the resolver on the replacement choice and returns it.
+    fn suspended_replacement_choice(
+        outcome: ResolutionOutcome,
+    ) -> (Vec<crate::state::EffectInstanceId>, PlayerId) {
+        let PendingChoice { request, chooser } = match outcome {
+            ResolutionOutcome::AwaitingChoice(choice) => choice,
+            other => panic!("expected a replacement choice, got {other:?}"),
+        };
+        let ChoiceRequest::Replacement { options } = request else {
+            panic!("expected a replacement choice");
+        };
+        (options, chooser)
+    }
+
+    #[test]
+    fn duplicate_instances_of_one_effect_cease_when_the_player_chooses() {
+        let (mut state, object) = play_state();
+        // The SN10 Rapunzel shape: two instances of one replacement effect
+        // — identical condition, rewriting clause, and duration — created
+        // from two different sources. The affected player chooses one; the
+        // other ceases to exist (CR 6.5.8).
+        let first = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create first instance");
+        let second = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create second instance");
+        assert_ne!(first, second, "two instances of one effect");
+
+        let mut resolver = Resolver::for_effect(gain(5), context_for(object));
+        let outcome = resolver.run(&mut state).expect("suspends for the choice");
+        let (options, chooser) = suspended_replacement_choice(outcome);
+        assert_eq!(chooser, PlayerId::new(1));
+        assert_eq!(options, vec![first, second], "both instances are offered, in stable order");
+
+        // Choose one instance: the other ceases — removed without applying,
+        // consuming receipts, or recording history (CR 6.5.8).
+        resolver.submit_replacement(second).expect("choose the second instance");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(lore(&state), 1, "only the chosen instance rewrites the node");
+        assert!(
+            !state.durations.replacements.contains_key(&first),
+            "the unchosen duplicate ceased to exist"
+        );
+        assert!(
+            !state.durations.replacements.contains_key(&second),
+            "the chosen instance was spent rewriting the node"
+        );
+        let gained_events =
+            state.events.log.iter().filter(|event| event.kind == EventKind::LoreGained).count();
+        assert_eq!(gained_events, 1, "the ceased instance recorded no history");
+    }
+
+    #[test]
+    fn the_second_applicant_applies_to_the_rewritten_event_when_it_still_matches() {
+        let (mut state, object) = play_state();
+        let victim = survivor(&mut state, "test-victim", PlayerId::new(1));
+        let shield = survivor(&mut state, "test-shield-a", PlayerId::new(1));
+        let redirect = survivor(&mut state, "test-redirect-b", PlayerId::new(1));
+
+        // Applicant one rewrites the proposed damage onto its own source —
+        // a damage-shaped rewrite, so the rewritten event is re-proposed.
+        let first = state
+            .create_replacement(
+                Some(shield),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                put_damage_to_source(ValueExpr::ProposedEventAmount),
+                Duration::ThisTurn,
+            )
+            .expect("create first applicant");
+        // Applicant two also matches the original proposal — the victim is
+        // a character of the controller's — so the player chooses.
+        let second = state
+            .create_replacement(
+                Some(redirect),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                gain(2),
+                Duration::ThisTurn,
+            )
+            .expect("create second applicant");
+
+        let context = context_proposing_damage(&state, object, victim);
+        let mut resolver = Resolver::for_effect(proposed_damage(3), context);
+        let outcome = resolver.run(&mut state).expect("suspends for the choice");
+        let (options, chooser) = suspended_replacement_choice(outcome);
+        assert_eq!(chooser, PlayerId::new(1));
+        assert_eq!(options, vec![first, second]);
+
+        resolver.submit_replacement(first).expect("choose the first applicant");
+        resolver.run(&mut state).expect("completes");
+
+        // The chosen rewrite re-proposes the event as damage onto its own
+        // source; the second applicant still matches that rewritten event
+        // (CR 6.5.7.3) and applies silently as the single remaining
+        // applicant, replacing the rewrite in turn.
+        assert_eq!(
+            state.objects.get(&victim).expect("victim").damage,
+            0,
+            "the proposed damage was rewritten away"
+        );
+        assert_eq!(
+            state.objects.get(&shield).expect("shield").damage,
+            0,
+            "the first rewrite was itself replaced before it occurred"
+        );
+        assert_eq!(lore(&state), 2, "the second applicant's clause rewrote the event");
+        assert!(state.durations.replacements.is_empty(), "both applicants were spent");
+    }
+
+    #[test]
+    fn the_second_applicant_drops_out_when_the_rewritten_event_no_longer_matches() {
+        let (mut state, object) = play_state();
+        let victim = survivor(&mut state, "test-victim", PlayerId::new(1));
+        let shield = survivor(&mut state, "test-shield-a", PlayerId::new(1));
+        let redirect = survivor(&mut state, "test-redirect-b", PlayerId::new(1));
+
+        let first = state
+            .create_replacement(
+                Some(shield),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                put_damage_to_source(ValueExpr::ProposedEventAmount),
+                Duration::ThisTurn,
+            )
+            .expect("create first applicant");
+        // The second applicant's gate is pinned to the original victim by
+        // name: it matches the original proposal, so the player chooses,
+        // but not the rewritten event.
+        let second = state
+            .create_replacement(
+                Some(redirect),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(named_character_query("test-victim"))),
+                }),
+                gain(2),
+                Duration::ThisTurn,
+            )
+            .expect("create second applicant");
+
+        let context = context_proposing_damage(&state, object, victim);
+        let mut resolver = Resolver::for_effect(proposed_damage(3), context);
+        let outcome = resolver.run(&mut state).expect("suspends for the choice");
+        let (options, _) = suspended_replacement_choice(outcome);
+        assert_eq!(options, vec![first, second], "both match the original proposal");
+
+        resolver.submit_replacement(first).expect("choose the first applicant");
+        resolver.run(&mut state).expect("completes");
+
+        // The rewritten event (damage onto the shield) no longer matches
+        // the second applicant's gate: it silently drops out (CR 6.5.7.3)
+        // and the chosen rewrite executes as written.
+        assert_eq!(state.objects.get(&victim).expect("victim").damage, 0);
+        assert_eq!(
+            state.objects.get(&shield).expect("shield").damage,
+            3,
+            "the chosen rewrite landed once the second applicant dropped out"
+        );
+        assert_eq!(state.objects.get(&redirect).expect("redirect").damage, 0);
+        assert!(
+            state.durations.replacements.contains_key(&second),
+            "the dropped-out applicant stays applicable to future events"
+        );
+    }
+
+    #[test]
+    fn a_self_replacement_applies_before_the_choice_is_offered() {
+        let (mut state, object) = play_state();
+        let victim = survivor(&mut state, "test-victim", PlayerId::new(1));
+        let shield = survivor(&mut state, "test-shield-b", PlayerId::new(1));
+        let redirect = survivor(&mut state, "test-redirect-c", PlayerId::new(1));
+
+        // The proposing context's own replacement — a self-shield.
+        let self_applicant = state
+            .create_replacement(
+                Some(object),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                put_damage_to_source(ValueExpr::ProposedEventAmount),
+                Duration::ThisTurn,
+            )
+            .expect("create self applicant");
+        let other_one = state
+            .create_replacement(
+                Some(shield),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create first other");
+        let other_two = state
+            .create_replacement(
+                Some(redirect),
+                PlayerId::new(1),
+                ConditionExpr::Predicate(Predicate::ProposedEvent {
+                    kind: EventKind::DamageDealt,
+                    victim: Some(Box::new(yours_character_query())),
+                }),
+                gain(3),
+                Duration::ThisTurn,
+            )
+            .expect("create second other");
+
+        let context = context_proposing_damage(&state, object, victim);
+        let mut resolver = Resolver::for_effect(proposed_damage(3), context);
+        let outcome = resolver.run(&mut state).expect("suspends for the choice");
+
+        // The self applied first without a choice (CR 6.5.7.1); the choice
+        // is offered only among the remaining applicants, re-evaluated
+        // against the rewritten event (CR 6.5.7.3).
+        let (options, chooser) = suspended_replacement_choice(outcome);
+        assert_eq!(chooser, PlayerId::new(1));
+        assert!(!options.contains(&self_applicant), "the self already applied");
+        assert_eq!(options, vec![other_one, other_two]);
+
+        resolver.submit_replacement(other_two).expect("choose the second other");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(lore(&state), 3, "the chosen other rewrote the event");
+        assert_eq!(
+            state.objects.get(&object).expect("source").damage,
+            0,
+            "the self's rewrite was itself replaced before it occurred"
+        );
+        assert_eq!(state.objects.get(&victim).expect("victim").damage, 0);
+        assert!(
+            state.durations.replacements.contains_key(&other_one),
+            "the unchosen other stays applicable to future events"
+        );
+        assert!(
+            !state.durations.replacements.contains_key(&self_applicant),
+            "the self was spent rewriting the node"
+        );
+    }
+
+    #[test]
+    fn a_terminal_self_rewrite_ends_the_node_without_offering_a_choice() {
+        let (mut state, object) = play_state();
+        // The self's rewrite proposes no facts (a lore gain, not damage),
+        // so the node is terminal: the other applicant never faces the
+        // rewritten event and no choice is offered (CR 6.5.7.3).
+        let self_applicant = state
+            .create_replacement(
+                Some(object),
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create self applicant");
+        let other = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(3),
+                Duration::ThisTurn,
+            )
+            .expect("create other applicant");
+
+        let mut resolver = Resolver::for_effect(gain(5), context_for(object));
+        let outcome = resolver.run(&mut state).expect("resolves");
+        assert!(
+            matches!(outcome, ResolutionOutcome::Completed),
+            "no choice is offered: the self applied and the node is terminal"
+        );
+        assert_eq!(lore(&state), 1, "the self rewrote the node");
+        assert!(
+            state.durations.replacements.contains_key(&other),
+            "the other applicant never faced the node"
+        );
+        assert!(!state.durations.replacements.contains_key(&self_applicant));
+    }
+
+    #[test]
+    fn an_unscripted_replacement_choice_suspends_and_an_unoffered_answer_fails_loudly() {
+        let (mut state, object) = play_state();
+        let first = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(1),
+                Duration::ThisTurn,
+            )
+            .expect("create first");
+        let second = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(3),
+                Duration::ThisTurn,
+            )
+            .expect("create second");
+
+        let mut resolver = Resolver::for_effect(gain(5), context_for(object));
+        // No default first pick: with no answer scripted the machine
+        // suspends and the node has not occurred (CR 6.5.3).
+        let outcome = resolver.run(&mut state).expect("suspends");
+        assert!(matches!(outcome, ResolutionOutcome::AwaitingChoice(_)));
+        assert_eq!(lore(&state), 0, "nothing applied while the choice waits");
+
+        // An answer outside the offered options fails loudly.
+        let stranger = state
+            .create_replacement(
+                None,
+                PlayerId::new(1),
+                condition_always(true),
+                gain(7),
+                Duration::ThisTurn,
+            )
+            .expect("create stranger");
+        assert!(matches!(
+            resolver.submit_replacement(stranger),
+            Err(ResolutionError::IllegalChoice { .. })
+        ));
+        assert_eq!(lore(&state), 0, "the illegal answer changed nothing");
+
+        // A legitimate answer still completes the node.
+        resolver.submit_replacement(first).expect("choose the first");
+        resolver.run(&mut state).expect("completes");
+        assert_eq!(lore(&state), 1);
+        assert!(state.durations.replacements.contains_key(&second));
+    }
 }

@@ -131,17 +131,14 @@ removed "turn action" entry has no engine dependency.
 Full item-by-item verdicts are in `report.md` §3. Highlights:
 
 - **SN10 / CR 6.5.3 + 6.5.8 — replacement choice among applicants:
-  DIVERGES (partial, tracked).** The general resolution seam offers the
-  affected player a choice (`ChoiceRequest::Replacement`,
-  `resolution/machine/mod.rs`; committed test
-  `the_affected_player_chooses_among_applicable_replacements`), but the
-  **challenge-damage checkpoint applies the first applicable replacement in
-  a fixed order** instead of asking (`turn/machine/actions.rs`
-  `first_applicable_challenge_replacement`; tracked at
-  [`engine-model.md`](engine-model.md)). Duplicate-instance ceasing is
-  designed but unimplemented. Owned by the
-  `add-replacement-choice-ordering` change (F1). Note the reachability
-  correction above: the SN10 Rapunzel card is set 10, not committed.
+  CONFORMS (implemented by the `add-replacement-choice-ordering` change,
+  F1).** The general resolution seam and the challenge-damage checkpoint
+  both offer the affected player a choice (`ChoiceRequest::Replacement`;
+  `resolution/machine/mod.rs`, `turn/machine/actions.rs`
+  `applicable_challenge_replacements`), and unchosen duplicate instances
+  cease to exist without receipts or history (CR 6.5.8). Note the
+  reachability correction above: the SN10 Rapunzel card is set 10, not
+  committed.
 - **SN11 — Belle – Strange but Special wording errata (the only committed
   set 1–4 erratum found).** Behavior already conforms
   (`AdditionalInk(player: You, amount: 1)`); the committed `text` field
