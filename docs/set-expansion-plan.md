@@ -93,6 +93,15 @@ encode → scenario-verify → flip coverage → regenerate status → full gate
   `extend-draft-templates-songs-and-actions`, `extend-draft-templates-locations`,
   plus the two the triage surfaced: `extend-draft-templates-activated-abilities`,
   `extend-draft-templates-modal-effects`.
+  `extend-draft-templates-locations` implements its template and oracle-gate
+  tasks (2026-12-30): while-here statics and triggers, here-existence
+  conditions, and the ⛉ → `{W}` glyph normalization; the five encoded Set 3
+  locations re-derive unchanged under a two-way pin. Set 3 application
+  (`draft --apply --set 3`) still waits on the batch loop (tasks 3.1/3.2),
+  and the move-cost-reduction, free-move, and arrival-trigger wordings stay
+  named refusals — their gaps are primitive and family gaps (no static
+  move-cost variant, no self-move trigger, the activated family unlanded),
+  not template gaps.
 - **Track C — triage and primitives**:
   `report-pending-ability-triage` (landed, then retriaged after the
   expressiveness probes: 261 placeholders — 1 template hit, 195 grammar

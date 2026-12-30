@@ -14,10 +14,10 @@ use lorcana_core::expression::{
     AbilityExpr, AbilityId, ActivatedAbility, AtLocationFilter, BanishedCardFilter,
     BanishedCardSource, CardQuery, ChallengeDeclarationParticipation, ChallengeParticipation,
     ChallengeRole, Characteristic, ComparisonOp, ConditionExpr, ConditionTiming, CostExpr,
-    CountSource, Duration, EffectExpr, EventQuery, KindFilter, NameFilter, NameMatchMode,
-    PaymentAmountBound, PaymentKind, PaymentReductionTarget, PlayOptionFilter, PlayedCardFilter,
-    PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter, ReferenceExpr, StateFilter,
-    StaticAbility, StaticModifier, StaticTarget, TriggerExpr, TriggeredAbility,
+    CountSource, Duration, EffectExpr, EventQuery, HereSubject, KindFilter, NameFilter,
+    NameMatchMode, PaymentAmountBound, PaymentKind, PaymentReductionTarget, PlayOptionFilter,
+    PlayedCardFilter, PlayedCardSource, PlayerRef, Predicate, PrintedCostFilter, ReferenceExpr,
+    StateFilter, StaticAbility, StaticModifier, StaticTarget, TriggerExpr, TriggeredAbility,
     UnencodedAbilityKind, UsagePolicy, ValueExpr, Zone,
 };
 use lorcana_core::schema::Classification;
@@ -602,12 +602,15 @@ fn undamaged_condition(body: &str) -> Option<(ConditionExpr, String)> {
 }
 
 /// The play-zone existence condition: "while/if you have \[another\] \[a\]
-/// \[&lt;class&gt;\] character \[named &lt;name&gt;\] in play, ". The committed shapes are
+/// \[&lt;class&gt;\] character \[named &lt;name&gt;\] in play, " or the location form
+/// "... \[&lt;class1&gt; or &lt;class2&gt;\] character here, ". The committed shapes are
 /// a named character (rapunzel-appreciative-artist, flounder-collectors-
 /// companion), a classified character (starkey-hooks-henchman), another
 /// character (luisa-madrigal), and another classified character
-/// (anna-braving-the-storm). Counted forms ("2 or more"), items, and
-/// locations have no committed character-static instance and refuse.
+/// (anna-braving-the-storm); the "here" boundary and the classified
+/// disjunction are the Set 3/4 location wordings (belles-house,
+/// pride-lands). Counted forms ("2 or more"), items, and locations as the
+/// counted subject have no committed character-static instance and refuse.
 fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
     let rest =
         strip_ci(body, "while you have ").or_else(|| strip_ci(body, "if you have "))?.trim_start();
@@ -623,6 +626,15 @@ fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
     let named = strip_ci(rest, "character named ")
         .and_then(|tail| named_existence_tail(tail.trim_start()))
         .map(|(candidate, rest)| (Some(candidate), rest));
+    // "a <class1> or <class2> character here/in play": the disjunction of
+    // two classified existentials (the pride-lands "a Prince or King
+    // character here" shape). CardQuery.classifications is conjunctive, so
+    // Any of two CardExists queries is the only correct composition.
+    if named.is_none() && !exclude {
+        if let Some((condition, rest)) = or_classification_existence(rest) {
+            return Some((condition, rest));
+        }
+    }
     let (name, classification, rest) = if let Some((name, rest)) = named {
         (name, None, rest)
     } else if let Some((classification, rest)) = classification_at(rest) {
@@ -634,7 +646,7 @@ fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
         let rest = strip_word(rest, "character")?;
         (None, None, rest.to_owned())
     };
-    let rest = play_zone_tail(&rest)?;
+    let (at_location, rest) = existence_tail(&rest)?;
     let query = CardQuery {
         zone: Zone::Play,
         owner: PlayerRef::You,
@@ -651,10 +663,62 @@ fn existence_condition(body: &str) -> Option<(ConditionExpr, String)> {
         group: None,
         filter_group: None,
         exclude: exclude.then(|| Box::new(ReferenceExpr::Source)),
-        at_location: None,
+        at_location,
         dynamic_cost: None,
     };
     Some((ConditionExpr::Predicate(Predicate::CardExists(Box::new(query))), rest))
+}
+
+/// The disjunctive classified existence: "a `<class1>` or `<class2>`
+/// character `<boundary>`". Each disjunct is its own classified
+/// `CardExists`; one query carrying both classifications would read "a
+/// character that is both", which the printed disjunction never means.
+fn or_classification_existence(rest: &str) -> Option<(ConditionExpr, String)> {
+    let (first, after_first) = classification_at(rest)?;
+    let after_or = strip_word(after_first.trim_start(), "or")?.trim_start();
+    let (second, after_second) = classification_at(after_or)?;
+    let after_character = strip_word(after_second.trim_start(), "character")?;
+    let (at_location, rest) = existence_tail(after_character)?;
+    Some((
+        ConditionExpr::Any(vec![
+            ConditionExpr::Predicate(Predicate::CardExists(Box::new(classified_existence(
+                first,
+                at_location.clone(),
+            )))),
+            ConditionExpr::Predicate(Predicate::CardExists(Box::new(classified_existence(
+                second,
+                at_location,
+            )))),
+        ]),
+        rest,
+    ))
+}
+
+/// The classified existence query: one of the controller's characters
+/// carrying the classification, optionally scoped to the source location.
+fn classified_existence(
+    classification: Classification,
+    at_location: Option<AtLocationFilter>,
+) -> CardQuery {
+    CardQuery {
+        zone: Zone::Play,
+        owner: PlayerRef::You,
+        card_type: KindFilter::Character,
+        not_card_type: None,
+        classifications: Some(vec![classification]),
+        name: None,
+        inks: None,
+        cost: None,
+        keyword: None,
+        state: None,
+        stack_position: None,
+        stat: None,
+        group: None,
+        filter_group: None,
+        exclude: None,
+        at_location,
+        dynamic_cost: None,
+    }
 }
 
 /// The named form's tail: the character's printed name runs to the
@@ -681,6 +745,19 @@ fn play_zone_tail(rest: &str) -> Option<String> {
     let rest = rest.trim_start();
     let rest = rest.strip_prefix(',')?;
     Some(rest.trim_start().to_owned())
+}
+
+/// The existence condition's boundary: "in play, " (the committed play-zone
+/// form, no location scoping) or "here, " (the location form, scoping the
+/// query onto the source location — the Set 3/4 location wordings). Any
+/// other continuation refuses.
+fn existence_tail(rest: &str) -> Option<(Option<AtLocationFilter>, String)> {
+    if let Some(rest) = play_zone_tail(rest) {
+        return Some((None, rest));
+    }
+    let rest = strip_ci(rest.trim_start(), "here")?.trim_start();
+    let rest = rest.strip_prefix(',')?;
+    Some((Some(AtLocationFilter::Source), rest.trim_start().to_owned()))
 }
 
 /// The named-pair quest condition: ", if you have characters named X and Y
@@ -1021,8 +1098,12 @@ fn for_each_tail(text: &str) -> Option<(String, Option<ValueExpr>)> {
 /// this character" reduces the static's own play cost (the committed
 /// flounder-collectors-companion shape). The reduction targets `ThisCard`,
 /// which applies from the non-Play zone the card is played from (CR 4.3.6);
-/// reductions naming a played kind instead ("to play Broom characters")
-/// have no committed self-static instance here and refuse.
+/// the location wordings name a played kind instead — "to play items" /
+/// "to play characters" (belles-house, pride-lands) — which reduces the
+/// cost of the controller's hand cards of that kind, mirroring the
+/// committed wayward-sorcerer `Cards` target. Reductions naming a
+/// classified kind ("to play Broom characters") have no bare-form instance
+/// here and refuse.
 fn subjectless_modifier(body: &str) -> Option<(Duration, StaticModifier)> {
     let body = body.trim();
     let body = body.strip_suffix('.').unwrap_or(body).trim_end();
@@ -1034,16 +1115,35 @@ fn subjectless_modifier(body: &str) -> Option<(Duration, StaticModifier)> {
     let amount = rest[..digits_end].parse::<i32>().ok()?;
     let rest = rest[digits_end..].trim_start();
     let rest = strip_ci(rest, "{i}")?.trim_start();
-    let rest = strip_ci(rest, "less to play this character")?;
-    if !rest.trim().is_empty() {
-        return None;
-    }
+    let rest = strip_ci(rest, "less to play ")?;
+    let target = if let Some(rest) = strip_ci(rest, "this character") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        PaymentReductionTarget::ThisCard
+    } else if let Some(rest) = strip_ci(rest, "items") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        PaymentReductionTarget::Cards(Box::new(CardQuery::new(
+            Zone::Hand,
+            PlayerRef::You,
+            KindFilter::Item,
+        )))
+    } else {
+        let rest = strip_ci(rest, "characters")?;
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        PaymentReductionTarget::Cards(Box::new(CardQuery::new(
+            Zone::Hand,
+            PlayerRef::You,
+            KindFilter::Character,
+        )))
+    };
     Some((
         Duration::IndefiniteWhileSourceInPlay,
-        StaticModifier::PaymentReduction {
-            target: PaymentReductionTarget::ThisCard,
-            amount: Box::new(ValueExpr::Fixed(amount)),
-        },
+        StaticModifier::PaymentReduction { target, amount: Box::new(ValueExpr::Fixed(amount)) },
     ))
 }
 
@@ -1100,6 +1200,57 @@ fn one_trigger_prefix(
         ));
     }
     // Longest prefixes first so a shorter one cannot strand a tail.
+    // The "while here" location triggers (CR 5.6.6): the event's source
+    // character must be at the watching location, and the inner trigger
+    // reads the event through that character. The EventAtLocation wrapper
+    // is the location-family spelling; validation pairs each inner event
+    // with the EventSource subject.
+    if let Some(rest) =
+        strip_prefix_word(text, "whenever a character is challenged and banished while here")
+    {
+        return Some((
+            vec![TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::DefenderVictim,
+                    filter: None,
+                }),
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever a character is banished while here") {
+        return Some((
+            vec![TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterBanished {
+                    filter: BanishedCardFilter {
+                        source: BanishedCardSource::Any,
+                        owner: None,
+                        keyword: None,
+                        classifications: None,
+                        name: None,
+                    },
+                }),
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
+    if let Some(rest) = strip_prefix_word(text, "whenever a character quests while here") {
+        return Some((
+            vec![TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterQuested { card: None, player: None }),
+            }],
+            None,
+            ConditionTiming::AtTrigger,
+            rest.to_owned(),
+        ));
+    }
     if let Some(rest) =
         strip_prefix_word(text, "whenever this character banishes another character in a challenge")
     {
@@ -3589,5 +3740,357 @@ mod tests {
             Some(ConditionExpr::Predicate(Predicate::ControllerIsActive))
         );
         assert_eq!(ability.usage_policy, UsagePolicy::OncePerTurn);
+    }
+
+    // ------------------------------------------------------------------
+    // The location templates (extend-draft-templates-locations): the
+    // while-here statics and triggers, the here existence conditions, and
+    // the named refusals the location vocabulary cannot carry.
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn a_while_here_static_scopes_its_keyword_chain_onto_the_source_location() {
+        // fang-river-city: the keyword chain carries both keywords, the
+        // subject is any player's characters, and the "while here" tail
+        // scopes the query onto the source location. The reminder (with its
+        // internal periods) stays generated — the paren-aware clause split
+        // keeps it one fully-wrapped clause, so this test also pins that
+        // fix.
+        let ability = static_text(
+            "SURROUNDED BY WATER",
+            "Characters gain Ward and Evasive while here. (Opponents can't choose them except to challenge. Only characters with Evasive can challenge them.)",
+        )
+        .expect("match");
+        assert_eq!(ability.condition, None);
+        assert_eq!(ability.duration, Duration::IndefiniteWhileSourceInPlay);
+        match &ability.modifier {
+            StaticModifier::GrantKeywords { target, keywords } => {
+                assert_eq!(keywords, &[Keyword::Ward, Keyword::Evasive]);
+                match target {
+                    StaticTarget::Query(query) => {
+                        assert_eq!(query.zone, Zone::Play);
+                        assert_eq!(query.owner, PlayerRef::Any);
+                        assert_eq!(query.card_type, KindFilter::Character);
+                        assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+                    }
+                    other => panic!("unexpected target: {other:?}"),
+                }
+            }
+            other => panic!("unexpected modifier: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_willpower_glyph_drafts_as_a_willpower_stat_modifier() {
+        // pride-lands-pride-rock: the set 3/4 sources print the willpower
+        // glyph ⛉ where the committed encodings carry {w} (the 2026-12-29
+        // crosscheck audit's pride-rock finding).
+        let ability =
+            static_text("WE ARE ALL CONNECTED", "Characters get +2 ⛉ while here.").expect("match");
+        assert_eq!(ability.condition, None);
+        match &ability.modifier {
+            StaticModifier::Characteristic { target, characteristic, operation, amount } => {
+                assert_eq!(*characteristic, ModifierCharacteristic::Willpower);
+                assert_eq!(*operation, ModifierOperation::Add);
+                assert_eq!(**amount, ValueExpr::Fixed(2));
+                match target {
+                    StaticTarget::Query(query) => {
+                        assert_eq!(query.owner, PlayerRef::Any);
+                        assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+                    }
+                    other => panic!("unexpected target: {other:?}"),
+                }
+            }
+            other => panic!("unexpected modifier: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_here_existence_condition_scopes_the_query_and_reduces_item_play() {
+        // belles-house-maurices-workshop: "a character here" is a
+        // source-location-scoped CardExists, and "you pay N {I} less to
+        // play items" reduces the controller's hand items.
+        let ability = static_text(
+            "LABORATORY",
+            "If you have a character here, you pay 1 {I} less to play items.",
+        )
+        .expect("match");
+        assert_eq!(ability.duration, Duration::IndefiniteWhileSourceInPlay);
+        match ability.condition.as_ref().expect("condition") {
+            ConditionExpr::Predicate(Predicate::CardExists(query)) => {
+                assert_eq!(query.zone, Zone::Play);
+                assert_eq!(query.owner, PlayerRef::You);
+                assert_eq!(query.card_type, KindFilter::Character);
+                assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+            }
+            other => panic!("unexpected condition: {other:?}"),
+        }
+        match &ability.modifier {
+            StaticModifier::PaymentReduction { target, amount } => {
+                match target {
+                    PaymentReductionTarget::Cards(query) => {
+                        assert_eq!(query.zone, Zone::Hand);
+                        assert_eq!(query.owner, PlayerRef::You);
+                        assert_eq!(query.card_type, KindFilter::Item);
+                    }
+                    PaymentReductionTarget::ThisCard => panic!("unexpected target"),
+                }
+                assert_eq!(**amount, ValueExpr::Fixed(1));
+            }
+            other => panic!("unexpected modifier: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_or_classification_here_condition_composes_two_existentials() {
+        // pride-lands-pride-rock: CardQuery.classifications is conjunctive,
+        // so "a Prince or King character here" is an Any of two classified
+        // CardExists queries — never one query carrying both.
+        let ability = static_text(
+            "LION HOME",
+            "If you have a Prince or King character here, you pay 1 {I} less to play characters.",
+        )
+        .expect("match");
+        let ConditionExpr::Any(branches) = ability.condition.as_ref().expect("condition") else {
+            panic!("expected an Any disjunction");
+        };
+        assert_eq!(branches.len(), 2);
+        for (branch, classification) in branches.iter().zip([
+            Classification::from_case_insensitive("Prince").expect("Prince is a classification"),
+            Classification::from_case_insensitive("King").expect("King is a classification"),
+        ]) {
+            match branch {
+                ConditionExpr::Predicate(Predicate::CardExists(query)) => {
+                    assert_eq!(query.classifications, Some(vec![classification.clone()]));
+                    assert_eq!(query.card_type, KindFilter::Character);
+                    assert_eq!(query.at_location, Some(AtLocationFilter::Source));
+                }
+                other => panic!("unexpected branch: {other:?}"),
+            }
+        }
+        match &ability.modifier {
+            StaticModifier::PaymentReduction { target, amount } => {
+                match target {
+                    PaymentReductionTarget::Cards(query) => {
+                        assert_eq!(query.zone, Zone::Hand);
+                        assert_eq!(query.card_type, KindFilter::Character);
+                    }
+                    PaymentReductionTarget::ThisCard => panic!("unexpected target"),
+                }
+                assert_eq!(**amount, ValueExpr::Fixed(1));
+            }
+            other => panic!("unexpected modifier: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_while_here_challenge_banish_trigger_retargets_the_banisher() {
+        // kuzcos-palace: "challenged and banished while here" reads the
+        // challenge provenance's victim through the EventSource subject
+        // (the engine's pinned while-here pair), and the effect retargets
+        // the triggering challenge's banisher (the committed cheshire
+        // shape).
+        let ability = triggered_text(
+            "CITY WALLS",
+            "Whenever a character is challenged and banished while here, banish the challenging character.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterBanishedInChallenge {
+                    participation: ChallengeParticipation::DefenderVictim,
+                    filter: None,
+                }),
+            }
+        );
+        assert_eq!(
+            ability.effect,
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
+                bind: None,
+            }
+        );
+        assert_eq!(ability.condition, None);
+        assert_eq!(ability.condition_timing, ConditionTiming::AtTrigger);
+        assert_eq!(ability.usage_policy, UsagePolicy::Unlimited);
+    }
+
+    #[test]
+    fn the_while_here_banish_trigger_moves_the_card_to_the_inkwell() {
+        // motunui-island-paradise: the banishment trigger reads the event's
+        // character through the EventSource subject (the engine test's
+        // pinned motunui inner), and "that card" enters the inkwell facedown
+        // and exerted under the optional wrap (the committed gramma-tala /
+        // james shape).
+        let ability = triggered_text(
+            "REINCARNATION",
+            "Whenever a character is banished while here, you may put that card into your inkwell facedown and exerted.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterBanished {
+                    filter: BanishedCardFilter {
+                        source: BanishedCardSource::Any,
+                        owner: None,
+                        keyword: None,
+                        classifications: None,
+                        name: None,
+                    },
+                }),
+            }
+        );
+        assert_eq!(
+            ability.effect,
+            EffectExpr::Optional {
+                effect: Box::new(EffectExpr::MoveReferencedCards {
+                    reference: ReferenceExpr::TriggeringCard,
+                    expected_zone: None,
+                    destination: Zone::Inkwell,
+                    placement: Placement::Top,
+                    destination_owner: DestinationOwner::CardOwner,
+                    reveal: false,
+                    enter_exerted: true,
+                    bind: None,
+                }),
+                bind_outcome: None,
+            }
+        );
+        assert_eq!(ability.usage_policy, UsagePolicy::Unlimited);
+    }
+
+    #[test]
+    fn the_while_here_quest_trigger_draws_then_discards() {
+        // the-bayou: the questing trigger reads the event's character
+        // through the EventSource subject, and the draw-then-discard wording
+        // composes as one optional sequence (the committed cinderella
+        // shape) — the whole-text pre-pass keeps the ", then" halves from
+        // splitting into an optional/mandatory mixing the vocabulary
+        // refuses.
+        let ability = triggered_text(
+            "SHOW ME THE WAY",
+            "Whenever a character quests while here, you may draw a card, then choose and discard a card.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::EventAtLocation {
+                subject: HereSubject::EventSource,
+                trigger: Box::new(TriggerExpr::CharacterQuested { card: None, player: None }),
+            }
+        );
+        let EffectExpr::Optional { effect, bind_outcome } = &ability.effect else {
+            panic!("expected an Optional effect");
+        };
+        assert!(bind_outcome.is_none());
+        let EffectExpr::Sequence(steps) = &**effect else {
+            panic!("expected the optional sequence");
+        };
+        assert_eq!(steps.len(), 2);
+        assert_eq!(
+            steps[0],
+            EffectExpr::Draw {
+                player: PlayerRef::You,
+                count: Box::new(ValueExpr::Fixed(1)),
+                bind: None,
+            }
+        );
+        match &steps[1] {
+            EffectExpr::Discard { selection, bind } => {
+                assert!(bind.is_none());
+                assert_eq!(selection.query.zone, Zone::Hand);
+                assert_eq!(selection.query.owner, PlayerRef::You);
+                assert_eq!(selection.query.card_type, KindFilter::Any);
+                assert_eq!(selection.quantity, Quantity::Exactly(1));
+            }
+            other => panic!("unexpected second step: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_challenge_banish_trigger_completes_without_the_location_wrapper() {
+        // helga-sinclair: the character-card wording shares kuzco's effect
+        // but not its location wrapper — the trigger reads the challenge
+        // provenance directly (the committed cheshire-cat shape).
+        let ability = triggered_text(
+            "NOTHING PERSONAL",
+            "When this character is challenged and banished, banish the challenging character.",
+        )
+        .expect("match");
+        assert_eq!(
+            ability.trigger,
+            TriggerExpr::CharacterBanishedInChallenge {
+                participation: ChallengeParticipation::DefenderVictim,
+                filter: None,
+            }
+        );
+        assert_eq!(
+            ability.effect,
+            EffectExpr::Banish {
+                target: ObjectTarget::Referenced(Box::new(ObjectRef::TriggeringChallengeBanisher)),
+                bind: None,
+            }
+        );
+    }
+
+    #[test]
+    fn a_move_cost_reduction_refuses_without_a_primitive() {
+        // rls-legacy-solar-galleon and map-of-treasure: no StaticModifier
+        // carries a move-cost reduction (PaymentReduction covers play
+        // only), so these location wordings refuse instead of dropping the
+        // reduction — a named blocker for the move-primitives vocabulary.
+        assert!(static_text(
+            "HEAVE TOGETHER NOW",
+            "If you have a character here, you pay 2 {I} less to move a character of yours here.",
+        )
+        .is_none());
+        assert!(static_text(
+            "SHOW THE WAY",
+            "You pay 1 {I} less to move your characters to a location.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_static_free_move_refuses_without_a_permission_primitive() {
+        // jolly-roger and sorcerers-tower: "may move here for free" is a
+        // move-permission static the vocabulary does not carry.
+        assert!(static_text(
+            "ALL HANDS ON DECK!",
+            "Your Pirate characters may move here for free.",
+        )
+        .is_none());
+        assert!(static_text(
+            "BROOM CLOSET",
+            "Your characters named Magic Broom may move here for free.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_filtered_while_here_challenger_trigger_refuses() {
+        // snuggly-duckling: the "with 3 {S} or more" qualifier and the
+        // second-sentence escalation have no committed template instance;
+        // the bare while-here arms must not consume the qualified wording.
+        assert!(triggered_text(
+            "ROUTINE RUCKUS",
+            "Whenever a character with 3 {S} or more challenges another character while here, gain 1 lore. If the challenging character has 6 {S} or more, gain 3 lore instead.",
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_double_keyword_grant_refuses_instead_of_halving() {
+        // The charge shape (set-2 floor 89→88): "gains Challenger +2 and
+        // Resist +2" states two valued grants the one-keyword chosen
+        // pattern cannot carry; it refuses instead of drafting a lossy
+        // single-keyword grant that silently halves the wording.
+        assert!(
+            exact_effect("Chosen character gains Challenger +2 and Resist +2 this turn.").is_none()
+        );
     }
 }
