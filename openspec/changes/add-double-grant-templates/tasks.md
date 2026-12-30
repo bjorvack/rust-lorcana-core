@@ -9,6 +9,13 @@
 - [x] 1.2 Oracle tests: charge re-derives byte-equal (two-way pin, named
   like the location precedents test); set-2 floor restored to 89+
   (`draft --set 2` measured).
+  Landed 2026-12-30 (0c69548): floor ratcheted 88→89/156 via the
+  snapshot test — `draft --set 2` is a no-op on a fully-Verified set
+  (0 placeholders), so the snapshot test is the measurement; charge
+  pinned two-way. draft.rs joined the scope by necessity (the floor and
+  propose tiers route through its clause grammar); the optional-"you
+  may" banisher arm repaired four committed shapes surfacing in the
+  round-trip harness.
 
 ## 2. Renderer arm
 
