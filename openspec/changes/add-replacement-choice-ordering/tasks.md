@@ -16,10 +16,11 @@
 
 ## 2. Tests
 
-- [ ] 2.1 Rapunzel – Ready for Adventure regression (committed set-2
-  card): two applicable instances on one event → the affected player
-  chooses → one applies, the other ceases with no receipt consumption
-  (SN10 ruling shape).
+- [ ] 2.1 Synthetic two-instance regression (SN10 Rapunzel shape): two
+  applicable instances of one replacement on one event → the affected
+  player chooses → one applies, the other ceases with no receipt
+  consumption. (The card itself is set-10/uncommitted; its scenario
+  lands with that set's batch.)
 - [ ] 2.2 Distinct-effect ordering: two different applicable
   replacements → player-chosen first applicant rewrites the event, the
   second applies only if it still matches.
