@@ -528,6 +528,29 @@ impl BehaviorScenario {
         self
     }
 
+    /// Places a location card in play under a label (CR 5.6), preserving
+    /// its printed version, move cost, willpower, and lore. A definition
+    /// that is not a location refuses the arrangement: the operation
+    /// means "a location enters play", and a non-location would only
+    /// fail confusingly at the first move or lore read.
+    pub(crate) fn location_in_play(
+        &mut self,
+        label: &str,
+        player: PlayerId,
+        definition: &str,
+    ) -> &mut Self {
+        let id = self.definition(definition);
+        let is_location =
+            self.machine.state().definitions.get(&id).is_some_and(|def| {
+                matches!(def.kind, lorcana_core::schema::CardKind::Location { .. })
+            });
+        assert!(
+            is_location,
+            "invalid arrangement: {definition} is not a location and cannot be placed as one"
+        );
+        self.card_in_play(label, player, definition)
+    }
+
     pub(crate) fn arrange_object(
         &mut self,
         label: &str,
@@ -598,6 +621,21 @@ impl BehaviorScenario {
         self
     }
 
+    /// Moves the labelled character to the labelled location through the
+    /// real turn action (CR 4.7.1–4.7.5): the location's move cost is
+    /// paid from ready ink, the location relation is set, and the move
+    /// event (with any arrival triggers it queues) resolves before this
+    /// returns.
+    pub(crate) fn move_to_location(&mut self, character: &str, location: &str) -> &mut Self {
+        let character = self.object(character);
+        let location = self.object(location);
+        self.machine
+            .submit(TurnCommand::MoveCharacterToLocation { character, location })
+            .expect("scenario move should be legal");
+        self.pump().expect("move resolution");
+        self
+    }
+
     pub(crate) fn end_turn(&mut self, player: PlayerId) -> &mut Self {
         self.machine
             .submit(TurnCommand::EndTurn { player })
@@ -647,6 +685,25 @@ impl BehaviorScenario {
         self
     }
 
+    /// Asserts the engine's effective location membership (CR 4.7.4): the
+    /// labelled character's recorded location is exactly the labelled
+    /// location. A label that identifies a non-location can never satisfy
+    /// the relation, so the membership check itself fails loudly.
+    pub(crate) fn expect_at_location(&self, label: &str, location: &str) -> &Self {
+        let character = self.object(label);
+        let destination = self.object(location);
+        let state =
+            self.machine.state().objects.get(&character).unwrap_or_else(|| {
+                panic!("label {label} does not identify a current in-play object")
+            });
+        assert_eq!(
+            state.at_location,
+            Some(destination),
+            "expected {label} to be at {location} ({destination:?})"
+        );
+        self
+    }
+
     pub(crate) fn expect_not_in_zone(&self, label: &str, zone: Zone, owner: PlayerId) -> &Self {
         let card = self.card(label);
         let cards = self.machine.state().zones.cards_in_zone(zone, owner).expect("zone contents");
@@ -685,6 +742,30 @@ impl BehaviorScenario {
 
     pub(crate) fn expect_lore(&self, player: PlayerId, lore: u32) -> &Self {
         assert_eq!(self.machine.state().lore_of(player).expect("lore"), lore);
+        self
+    }
+
+    /// Asserts the labelled location's effective lore value (CR 5.6.5).
+    /// The label must identify a location: a non-location label would
+    /// read some other kind's lore and could pass vacuously, so the
+    /// arrangement kind is checked first.
+    pub(crate) fn expect_location_lore(&self, label: &str, amount: u32) -> &Self {
+        let object = self.object(label);
+        let definition =
+            self.machine.state().definition_of_object(object).unwrap_or_else(|| {
+                panic!("label {label} does not identify a current in-play object")
+            });
+        assert!(
+            matches!(definition.kind, lorcana_core::schema::CardKind::Location { .. }),
+            "invalid expectation: {label} is not a location and carries no location lore"
+        );
+        let lore = self
+            .machine
+            .state()
+            .effective_characteristic(object, Characteristic::Lore)
+            .expect("location lore");
+        let expected = i32::try_from(amount).expect("lore amount fits the signed read");
+        assert_eq!(lore, expected, "unexpected lore for {label}");
         self
     }
 
@@ -1039,6 +1120,9 @@ pub(crate) fn apply_setup(scenario: &mut BehaviorScenario, setup: &Setup) {
         Setup::InPlay { label, player, card } => {
             scenario.card_in_play(label, pid(*player), card);
         }
+        Setup::LocationInPlay { label, player, card } => {
+            scenario.location_in_play(label, pid(*player), card);
+        }
         Setup::InDiscard { label, player, card } => {
             scenario.card_in_discard(label, pid(*player), card);
         }
@@ -1087,6 +1171,9 @@ pub(crate) fn run_act(scenario: &mut BehaviorScenario, act: &Act) {
         Act::Activate { label, ability } => {
             scenario.activate_ability(label, ability);
         }
+        Act::MoveToLocation { character, location } => {
+            scenario.move_to_location(character, location);
+        }
         Act::EndTurn(id) => {
             scenario.end_turn(pid(*id));
         }
@@ -1109,11 +1196,17 @@ pub(crate) fn check_expect(scenario: &BehaviorScenario, expect: &Expect) {
         Expect::InPlay { label, controller } => {
             scenario.expect_in_play(label, pid(*controller));
         }
+        Expect::AtLocation { label, location } => {
+            scenario.expect_at_location(label, location);
+        }
         Expect::ObjectState { label, ready, drying, damage } => {
             scenario.expect_object_state(label, *ready, *drying, *damage);
         }
         Expect::Lore { player, amount } => {
             scenario.expect_lore(pid(*player), *amount);
+        }
+        Expect::LocationLore { label, amount } => {
+            scenario.expect_location_lore(label, *amount);
         }
         Expect::Keyword { label, kind, present } => {
             scenario.expect_keyword(label, *kind, *present);

@@ -3023,5 +3023,70 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Magic Broom – The Big Sweeper: "While this character is at a
+        // location, it gets +2 {S}." (CLEAN SWEEP.) The move action takes
+        // one copy to Fang – River City for its printed move cost while a
+        // second copy stays home: the character at the location reads 2
+        // over its printed strength, the stationary copy keeps its printed
+        // strength, so the bonus is conditional on location membership
+        // (CR 4.7, CR 5.6). The placed location preserved its printed
+        // lore.
+        Scenario(
+            card: "magic-broom-the-big-sweeper",
+            setup: [
+                InPlay(
+                    label: "sweeper-home",
+                    player: 1,
+                    card: "magic-broom-the-big-sweeper",
+                ),
+                InPlay(
+                    label: "sweeper",
+                    player: 1,
+                    card: "magic-broom-the-big-sweeper",
+                ),
+                LocationInPlay(
+                    label: "river-city",
+                    player: 1,
+                    card: "fang-river-city",
+                ),
+                Inkwell(
+                    player: 1,
+                    card: "billy-bones-keeper-of-the-map",
+                    count: 3,
+                ),
+                ActivePlayer(1),
+            ],
+            act: [
+                MoveToLocation(
+                    character: "sweeper",
+                    location: "river-city",
+                ),
+            ],
+            expect: [
+                // The move resolved through the real flow: the character
+                // is at the location and CLEAN SWEEP applies.
+                AtLocation(
+                    label: "sweeper",
+                    location: "river-city",
+                ),
+                Characteristic(
+                    label: "sweeper",
+                    which: Strength,
+                    value: 3,
+                ),
+                // The copy that never moved keeps its printed strength:
+                // the bonus is conditional on location membership.
+                Characteristic(
+                    label: "sweeper-home",
+                    which: Strength,
+                    value: 1,
+                ),
+                // The placed location preserved its printed lore.
+                LocationLore(
+                    label: "river-city",
+                    amount: 2,
+                ),
+            ],
+        ),
     ],
 )

@@ -938,10 +938,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Encoded,
+            status: Verified,
             reference: "SET3 046",
-            interpretation: Some("CLEAN SWEEP conditions on SourceAtLocation, which the declarative scenario runner cannot yet arrange: the Setup vocabulary has no place-a-character-at-a-location operation. Verifiable once extend-scenario-runner-for-locations lands its Act variant; left Encoded rather than weakened to a non-location scenario."),
-            tests: [],
+            interpretation: Some("CLEAN SWEEP is verified through the real move flow: one copy moves to Fang – River City paying its printed move cost while a second copy stays home — the copy at the location reads +2 {S} over its printed strength and the stationary copy keeps it, proving the bonus is conditional on location membership (CR 4.7, CR 5.6)."),
+            tests: ["scenario::magic-broom-the-big-sweeper"],
         ),
         CoverageEntry(
             id: "magic-carpet-flying-rug",
