@@ -22,15 +22,21 @@
 
 ## 2. Templates
 
-- [ ] 2.1 Modal headers: "Choose one:", "Choose up to N:", "Choose any number:"; bullet-mode clauses compose per mode into `ChooseOne`/`ChooseModes`.
-- [ ] 2.2 A partially matching mode refuses the whole ability.
+- [x] 2.1 Modal headers: "Choose one:", "Choose up to N:", "Choose any number:"; bullet-mode clauses compose per mode into `ChooseOne`/`ChooseModes`.
+- [x] 2.2 A partially matching mode refuses the whole ability.
 
 ## 3. Oracle and apply
 
-- [ ] 3.1 Re-derive Sets 1/2 committed modal encodings plus the task 1.0
+- [x] 3.1 Re-derive Sets 1/2 committed modal encodings plus the task 1.0
   mode-header encodings; require equality before applying to Sets 3/4.
 
 ## 4. Gate
+
+Landed 2026-12-30 (ad01d81 + the apply): the five task-1.0 encodings
+pinned two-way
+(`the_mode_header_precedents_rederive_unchanged`), set-1/2
+natural-language modals pinned unclaimed, starlight-vial applied
+deterministically. The apply for set 4 stays gated on set-3 closure.
 
 - [x] 4.1 `scripts/docker-run.sh ./scripts/check.sh` green. Green on main after the merge + conflict fix (af369cf).
 
