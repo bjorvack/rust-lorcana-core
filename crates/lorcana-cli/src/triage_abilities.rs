@@ -25,8 +25,10 @@ use lorcana_core::schema::{CardDefinition, CardKind};
 
 use crate::grammar_render::normalize_text;
 
-/// Whether the definition is a location card.
-fn is_location(definition: &CardDefinition) -> bool {
+/// Whether the definition is a location card. The propose tier routes
+/// placeholders through the same classifier, so it reads the same kind
+/// test.
+pub(crate) fn is_location(definition: &CardDefinition) -> bool {
     matches!(definition.kind, CardKind::Location { .. })
 }
 
@@ -98,7 +100,10 @@ pub(crate) fn classify_sets(cards_dir: &Path, sets: &[u16]) -> Result<Vec<Entry>
 
 /// The class of one ability placeholder. First match wins; the primitive
 /// patterns precede the template families because they are more specific.
-fn classify(
+/// The propose tier (`draft --propose`) routes each refusing placeholder
+/// through this same classifier (design D4: triage is the single authority
+/// on family membership).
+pub(crate) fn classify(
     name: &str,
     kind: UnencodedAbilityKind,
     text: &str,
@@ -111,7 +116,7 @@ fn classify(
 }
 
 /// The class of one action-effect placeholder.
-fn classify_effect(text: &str) -> Classification {
+pub(crate) fn classify_effect(text: &str) -> Classification {
     if crate::draft_templates::exact_effect(text).is_some() {
         return Classification::TemplateHit;
     }
@@ -304,7 +309,10 @@ pub(crate) fn manifested_sets(cards_dir: &Path) -> Result<Vec<u16>, String> {
 
 /// Definition id → the set numbers that print it, from the manifests and
 /// printings files.
-fn set_membership(cards_dir: &Path) -> Result<BTreeMap<String, Vec<u16>>, String> {
+/// Definition id → the sets that print it. The propose tier reuses this
+/// membership so a set-wide propose covers exactly the cards the triage and
+/// the coverage tooling count.
+pub(crate) fn set_membership(cards_dir: &Path) -> Result<BTreeMap<String, Vec<u16>>, String> {
     let (_, manifests, printings_files) = crate::load_corpus(cards_dir)?;
     let set_by_stem: BTreeMap<String, u16> = manifests
         .iter()

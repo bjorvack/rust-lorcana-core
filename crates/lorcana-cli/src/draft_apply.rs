@@ -1,26 +1,35 @@
-//! Template-assisted encoding: report, apply, and the accuracy gate.
+//! Template-assisted encoding: report, apply, propose, approve, and the
+//! accuracy gate.
 //!
 //! `draft --set N` reports what the exact templates can encode across a set;
 //! `draft --apply` (with an id or a set) writes exactly those matches into
 //! card files and moves their coverage entries to `Encoded`. Everything the
 //! templates cannot reproduce exactly stays an `Unencoded` placeholder for
-//! hand rounds. The oracle tests pin every template to the committed set 1
-//! and 2 hand encodings: a template that would write a different encoding
-//! than a human chose is a test failure.
+//! hand rounds — or, through the assisted tier, for review: `draft
+//! --propose` derives a reviewable proposal per refusing placeholder (the
+//! owning family, the filled holes, the typed encoding, the unconsumed
+//! remainder) and writes nothing, while `draft --approve` writes exactly one
+//! reviewed proposal after the drift check, the re-derivation comparison,
+//! the partial-composition refusal, and the registry's own validation. The oracle tests pin every template
+//! to the committed set 1 and 2 hand encodings: a template that would write
+//! a different encoding than a human chose is a test failure.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lorcana_core::expression::{AbilityExpr, EffectExpr};
+use lorcana_core::expression::{AbilityExpr, EffectExpr, UnencodedAbilityKind};
 #[cfg(test)]
 use lorcana_core::expression::{
     AbilityId, BindingId, CardQuery, CardSelection, ConditionExpr, CountSource, ModifierOperation,
     NameMatchMode, ObjectRef, ObjectTarget, Predicate, ReferenceExpr, StaticAbility,
     StaticModifier, StaticTarget, ValueExpr, ValueTiming,
 };
-use lorcana_core::schema::{CardDefinition, CardDefinitionId};
+use lorcana_core::schema::{CardDefinition, CardDefinitionId, CardFile};
+use serde::{Deserialize, Serialize};
 
-use crate::draft::{braced_symbols, draft as draft_report};
+use crate::draft::{braced_symbols, draft as draft_report, is_reminder_clause};
+use crate::draft_templates::{CollectRefusal, Collected};
+use crate::triage_abilities::{classify, classify_effect, is_location, Classification};
 
 /// What applying one card did.
 pub(crate) enum Applied {
@@ -30,47 +39,186 @@ pub(crate) enum Applied {
     Written(Vec<String>),
 }
 
-/// Runs the `draft` command extensions: `[id | --set N] [--apply]`.
-///
-/// Without `--apply` this is the per-card suggestion report (`draft <id>`,
-/// unchanged) or a per-set template report. With `--apply` the exact
-/// template matches are written into card files and their coverage entries
-/// move `Pending` → `Encoded`; refusals stay placeholders.
+/// One reviewable proposal: the typed encoding the owning family's grammar
+/// composed for one refusing placeholder, plus everything a reviewer needs
+/// to weigh it — the family, the filled holes, the unconsumed remainder,
+/// and the ignored reminders (design D2).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Proposal {
+    /// The definition id of the card carrying the placeholder.
+    pub card: String,
+    /// The printed ability name; `None` for the card's action effect.
+    pub ability: Option<String>,
+    /// The triage family whose grammar structured the wording (design D4:
+    /// triage is the single authority on family membership).
+    pub family: String,
+    /// The owning change triage names for the family.
+    pub owner: Option<String>,
+    /// The placeholder text the proposal was derived from, verbatim: the
+    /// approval's drift check compares the card's current text against this.
+    pub placeholder: String,
+    /// The typed holes the family grammar filled from the printed text
+    /// (numbers, classifications, names, filters): a quick-scan digest;
+    /// the full canonical encoding rides in `encoding`.
+    pub holes: Vec<String>,
+    /// The non-reminder clauses the composition did not consume, in printed
+    /// order: the near-miss qualifier the reviewer weighs at review. The
+    /// approval's write path refuses a remainder carrying such text — a
+    /// partial composition reviews, it never writes — and its
+    /// re-derivation gate refuses a remainder that has drifted from what
+    /// the grammar leaves unconsumed: a blanked remainder beside a
+    /// non-empty re-derived one is drift, never a complete-composition
+    /// claim.
+    pub remainder: Vec<String>,
+    /// The reminder clauses the grammar ignored — safe to ignore, under the
+    /// apply tier's reminder rules.
+    pub reminders: Vec<String>,
+    /// The composed encoding, in typed form.
+    pub encoding: Encoding,
+}
+
+/// The composed clause of a proposal: an ability or an action effect.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub(crate) enum Encoding {
+    /// A triggered, static, or activated ability.
+    Ability(AbilityExpr),
+    /// An action effect.
+    Effect(EffectExpr),
+}
+
+/// The proposal artifact one `--propose --out` run writes: every proposal,
+/// in deterministic order. Refusals ride in the report, not the artifact —
+/// the artifact is the set of proposals a reviewer can approve.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Artifact {
+    /// The proposals, sorted by (card, ability).
+    pub proposals: Vec<Proposal>,
+}
+
+/// One refusal the propose run records: the placeholder, the typed reason,
+/// and the printed clause the reason names (task 1.3).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct RefusalRow {
+    card: String,
+    ability: String,
+    reason: String,
+    clause: String,
+}
+
+/// The parsed `draft` invocation: the selection (`id` or `--set`), the one
+/// write path, and the write path's own arguments.
+#[derive(Debug)]
+struct DraftRequest {
+    set: Option<u16>,
+    id: Option<String>,
+    ability: Option<String>,
+    apply: bool,
+    propose: bool,
+    approve: Option<String>,
+    out: Option<String>,
+}
+
+/// Parses and validates the `draft` arguments: one write path at a time,
+/// `--out` only with `--propose`, and an ability name only with `--approve`
+/// and a card id.
 ///
 /// # Errors
 ///
-/// Returns an error message when arguments are invalid, the catalog or
-/// coverage matrix fails to load, or a write fails.
-pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> {
-    let mut set: Option<u16> = None;
-    let mut id: Option<String> = None;
-    let mut apply = false;
+/// Returns an error message when the arguments are invalid.
+fn parse_draft_args(args: &[String]) -> Result<DraftRequest, String> {
+    let mut request = DraftRequest {
+        set: None,
+        id: None,
+        ability: None,
+        apply: false,
+        propose: false,
+        approve: None,
+        out: None,
+    };
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
-            "--apply" => apply = true,
+            "--apply" => request.apply = true,
+            "--propose" => request.propose = true,
+            "--approve" => {
+                index += 1;
+                let value = args.get(index).ok_or("--approve requires a proposal artifact path")?;
+                request.approve = Some(value.clone());
+            }
+            "--out" => {
+                index += 1;
+                let value = args.get(index).ok_or("--out requires a path")?;
+                request.out = Some(value.clone());
+            }
             "--set" => {
                 index += 1;
                 let value = args.get(index).ok_or("--set requires a number")?;
-                set = Some(
+                request.set = Some(
                     value
                         .parse()
                         .map_err(|_| format!("--set expects a number, found {value:?}"))?,
                 );
             }
             other => {
-                if id.is_some() {
-                    return Err(format!("unexpected draft argument {other:?}"));
+                if request.id.is_some() {
+                    if request.approve.is_some() && request.ability.is_none() {
+                        request.ability = Some(other.to_owned());
+                    } else {
+                        return Err(format!("unexpected draft argument {other:?}"));
+                    }
+                } else {
+                    request.id = Some(other.to_owned());
                 }
-                id = Some(other.to_owned());
             }
         }
         index += 1;
     }
-    match (id, set) {
+    let write_paths = usize::from(request.apply)
+        + usize::from(request.propose)
+        + usize::from(request.approve.is_some());
+    if write_paths > 1 {
+        return Err("draft takes one write path: --apply, --propose, or --approve".to_owned());
+    }
+    if request.out.is_some() && !request.propose {
+        return Err("--out requires --propose".to_owned());
+    }
+    if request.approve.is_some() && request.set.is_some() {
+        return Err("draft --approve takes a proposal artifact, not --set".to_owned());
+    }
+    if request.ability.is_some() && (request.approve.is_none() || request.id.is_none()) {
+        return Err("an ability name requires --approve with a card id".to_owned());
+    }
+    Ok(request)
+}
+
+/// Runs the `draft` command extensions:
+/// `[id | --set N] [--apply | --propose [--out <path>] | --approve <artifact> [id [ability]]]`.
+///
+/// Without a write flag this is the per-card suggestion report (`draft
+/// <id>`, unchanged) or a per-set template report. `--apply` writes the
+/// exact template matches into card files and moves their coverage entries
+/// to `Encoded`; `--propose` derives the assisted tier's reviewable
+/// proposals and writes nothing (`--out` names an artifact outside
+/// `cards/`); `--approve` writes exactly one reviewed proposal after the
+/// drift check, the re-derivation comparison, the partial-composition
+/// refusal, and the registry's own validation. The three write flags are
+/// mutually exclusive: template
+/// apply and proposal approval are the two enumerable write paths.
+///
+/// # Errors
+///
+/// Returns an error message when arguments are invalid, the catalog or
+/// coverage matrix fails to load, or a write fails.
+pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> {
+    let DraftRequest { set, id, ability, apply, propose, approve, out } = parse_draft_args(args)?;
+    let out_path = out.as_deref().map(Path::new);
+    match (id.as_deref(), set) {
         (Some(id), None) => {
-            if apply {
-                let applied = apply_card(cards_dir, &id)?;
+            if let Some(artifact) = approve.as_deref() {
+                run_approve(cards_dir, Path::new(artifact), Some(id), ability.as_deref())?;
+                Ok(0)
+            } else if apply {
+                let applied = apply_card(cards_dir, id)?;
                 match applied {
                     Applied::Nothing => println!("{id}: no exact template match; nothing written"),
                     Applied::Written(names) => {
@@ -78,25 +226,39 @@ pub(crate) fn command(cards_dir: &Path, args: &[String]) -> Result<i32, String> 
                         for name in names {
                             println!("  + {name}");
                         }
-                        if placeholders_left(cards_dir, &id)? == 0 {
-                            flip_coverage(cards_dir, &[id])?;
+                        if placeholders_left(cards_dir, id)? == 0 {
+                            flip_coverage(cards_dir, &[id.to_owned()])?;
                         }
                     }
                 }
+                Ok(0)
+            } else if propose {
+                run_propose(cards_dir, Some(id), None, out_path)
             } else {
-                println!("{}", draft_report(cards_dir, &id)?);
+                println!("{}", draft_report(cards_dir, id)?);
+                Ok(0)
             }
-            Ok(0)
         }
         (Some(_), Some(_)) => Err("draft takes an id or --set, not both".to_owned()),
         (None, Some(set)) => {
             if apply {
                 apply_set(cards_dir, set)
+            } else if propose {
+                run_propose(cards_dir, None, Some(set), out_path)
             } else {
                 report_set(cards_dir, set)
             }
         }
-        (None, None) => Err("draft requires a card id or --set N".to_owned()),
+        (None, None) => {
+            if let Some(artifact) = approve.as_deref() {
+                run_approve(cards_dir, Path::new(artifact), None, None)?;
+                Ok(0)
+            } else if propose {
+                Err("--propose requires a card id or --set N".to_owned())
+            } else {
+                Err("draft requires a card id or --set N".to_owned())
+            }
+        }
     }
 }
 
@@ -381,6 +543,1128 @@ fn percent(part: usize, whole: usize) -> u64 {
         return 0;
     }
     u64::try_from(part * 100 / whole).unwrap_or(0)
+}
+
+// ── The assisted tier: proposals and approval ────────────────────────────
+//
+// The exact tier refuses every placeholder it cannot reproduce byte-exactly;
+// the assisted tier turns each refusal into a reviewable proposal (design
+// D2) or a typed refusal (task 1.3), and writes a card only through an
+// explicit approval that re-validates everything (design D3).
+
+/// What the derivation found: the proposals, the typed refusals, and the
+/// count of exact-tier matches `draft --apply` owns.
+struct Derivation {
+    proposals: Vec<Proposal>,
+    refusals: Vec<RefusalRow>,
+    skipped: usize,
+}
+
+/// The assisted tier's derivation over one card or one set: every
+/// placeholder the exact tier refuses, routed through the triage to its
+/// owning family's collecting composer (design D4). Proposals carry the
+/// family, the filled holes, the typed encoding, and the unconsumed
+/// remainder; refusals name their reason and the clause they name.
+/// Deterministic (design D1): same catalog, same proposals.
+///
+/// # Errors
+///
+/// Returns an error message when the catalog fails to load or the id is
+/// unknown.
+fn derive_proposals(
+    cards_dir: &Path,
+    id: Option<&str>,
+    set: Option<u16>,
+) -> Result<Derivation, String> {
+    let (registry, _) = crate::load_catalog(cards_dir)?;
+    let membership = crate::triage_abilities::set_membership(cards_dir)?;
+    let mut definitions: Vec<&CardDefinition> = registry.definitions().collect();
+    definitions.sort_by_key(|definition| definition.id.as_str());
+    let mut proposals: Vec<Proposal> = Vec::new();
+    let mut refusals: Vec<RefusalRow> = Vec::new();
+    let mut skipped = 0usize;
+    let mut card_found = id.is_none();
+    for definition in definitions {
+        if let Some(id) = id {
+            if definition.id.as_str() != id {
+                continue;
+            }
+            card_found = true;
+        } else if let Some(set) = set {
+            let printed =
+                membership.get(definition.id.as_str()).is_some_and(|sets| sets.contains(&set));
+            if !printed {
+                continue;
+            }
+        }
+        for ability in &definition.abilities {
+            let AbilityExpr::Unencoded { name, kind, text } = ability else {
+                continue;
+            };
+            route_ability(
+                definition,
+                name,
+                *kind,
+                text,
+                &mut proposals,
+                &mut refusals,
+                &mut skipped,
+            )?;
+        }
+        for effect in &definition.effects {
+            let EffectExpr::Unencoded { text } = effect else {
+                continue;
+            };
+            route_effect(definition, text, &mut proposals, &mut refusals, &mut skipped)?;
+        }
+    }
+    if !card_found {
+        return Err(format!("unknown card id: {}", id.unwrap_or_default()));
+    }
+    proposals
+        .sort_by(|left, right| (&left.card, &left.ability).cmp(&(&right.card, &right.ability)));
+    refusals.sort();
+    Ok(Derivation { proposals, refusals, skipped })
+}
+
+/// The `--propose` report: the derivation printed for review, plus the
+/// optional artifact write. Nothing under `cards/` is written: `--out` must
+/// name an artifact outside the catalog.
+///
+/// # Errors
+///
+/// Returns an error message when the derivation fails, an encoding fails
+/// to render, or the artifact write fails.
+fn run_propose(
+    cards_dir: &Path,
+    id: Option<&str>,
+    set: Option<u16>,
+    out: Option<&Path>,
+) -> Result<i32, String> {
+    let Derivation { proposals, refusals, skipped } = derive_proposals(cards_dir, id, set)?;
+    match (id, set) {
+        (Some(id), _) => println!("{id} assisted proposals"),
+        (None, Some(set)) => println!("set {set} assisted proposals"),
+        (None, None) => println!("assisted proposals"),
+    }
+    if proposals.is_empty() {
+        println!("  no proposals: every refusing placeholder is a typed refusal");
+    }
+    for proposal in &proposals {
+        println!();
+        println!(
+            "  {} — {} [family: {}]",
+            proposal.card,
+            proposal.ability.as_deref().unwrap_or("(action effect)"),
+            proposal.family
+        );
+        println!("    printed text: {}", collapse_text(&proposal.placeholder));
+        println!("    holes: {}", join_or_none(&proposal.holes, "; "));
+        println!("    remainder: {}", join_or_none(&proposal.remainder, " | "));
+        println!("    reminders: {}", join_or_none(&proposal.reminders, " | "));
+        println!("    proposed encoding (canonical RON):");
+        for line in encoding_ron(&proposal.encoding)?.lines() {
+            println!("      {line}");
+        }
+    }
+    if !refusals.is_empty() {
+        println!();
+        println!("  refusals:");
+        for refusal in &refusals {
+            println!(
+                "    {} — {}: {} — \"{}\"",
+                refusal.card,
+                refusal.ability,
+                refusal.reason,
+                collapse_text(&refusal.clause)
+            );
+        }
+    }
+    println!();
+    println!(
+        "  summary: {} proposal(s), {} refusal(s), {} exact-tier match(es) left to --apply",
+        proposals.len(),
+        refusals.len(),
+        skipped
+    );
+    if let Some(out) = out {
+        refuse_catalog_artifact(cards_dir, out)?;
+        let rendered = lorcana_cards::format::to_canonical_ron(&Artifact { proposals })
+            .map_err(|error| format!("cannot render the proposal artifact: {error}"))?;
+        std::fs::write(out, rendered)
+            .map_err(|error| format!("cannot write {}: {error}", out.display()))?;
+        println!("  artifact: written to {}", out.display());
+    }
+    Ok(0)
+}
+
+/// Routes one ability placeholder: the triage first (design D4), then the
+/// owning family's collecting composer. A `TemplateHit` is the exact tier's
+/// — `draft --apply` writes those, the propose tier counts and skips them.
+fn route_ability(
+    definition: &CardDefinition,
+    name: &str,
+    kind: UnencodedAbilityKind,
+    text: &str,
+    proposals: &mut Vec<Proposal>,
+    refusals: &mut Vec<RefusalRow>,
+    skipped: &mut usize,
+) -> Result<(), String> {
+    match classify(name, kind, text, is_location(definition)) {
+        Classification::TemplateHit => {
+            *skipped += 1;
+            Ok(())
+        }
+        Classification::Grammar { family, owner: Some(owner) } => record_collection(
+            definition,
+            Some(name),
+            family,
+            owner,
+            text,
+            crate::draft_templates::collect_ability(name, kind, text),
+            Encoding::Ability,
+            proposals,
+            refusals,
+        ),
+        Classification::Grammar { .. } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: name.to_owned(),
+                reason: "triage owns no family for this wording".to_owned(),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+        Classification::Primitive { owner } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: name.to_owned(),
+                reason: format!("the wording needs an engine primitive ({owner})"),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+        Classification::Interpretation { reason } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: name.to_owned(),
+                reason: format!("the wording needs a recorded decision ({reason})"),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+    }
+}
+
+/// Routes one action-effect placeholder: the same triage-first routing as
+/// [`route_ability`], over the effect classifier and composer.
+fn route_effect(
+    definition: &CardDefinition,
+    text: &str,
+    proposals: &mut Vec<Proposal>,
+    refusals: &mut Vec<RefusalRow>,
+    skipped: &mut usize,
+) -> Result<(), String> {
+    match classify_effect(text) {
+        Classification::TemplateHit => {
+            *skipped += 1;
+            Ok(())
+        }
+        Classification::Grammar { family, owner: Some(owner) } => record_collection(
+            definition,
+            None,
+            family,
+            owner,
+            text,
+            crate::draft_templates::collect_effect(text),
+            Encoding::Effect,
+            proposals,
+            refusals,
+        ),
+        Classification::Grammar { .. } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: "(action effect)".to_owned(),
+                reason: "triage owns no family for this wording".to_owned(),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+        Classification::Primitive { owner } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: "(action effect)".to_owned(),
+                reason: format!("the wording needs an engine primitive ({owner})"),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+        Classification::Interpretation { reason } => {
+            refusals.push(RefusalRow {
+                card: definition.id.to_string(),
+                ability: "(action effect)".to_owned(),
+                reason: format!("the wording needs a recorded decision ({reason})"),
+                clause: text.to_owned(),
+            });
+            Ok(())
+        }
+    }
+}
+
+/// Files one collection outcome: a proposal when the composing produced an
+/// encoding, a typed refusal when the grammar refused or no clause composed
+/// (the remainder then names the clauses the vocabulary could not express).
+#[allow(clippy::too_many_arguments)] // one argument per routing fact: the slot, the outcome, and the two sinks
+fn record_collection<T>(
+    definition: &CardDefinition,
+    ability: Option<&str>,
+    family: &str,
+    owner: &str,
+    text: &str,
+    collected: Result<Collected<T>, CollectRefusal>,
+    wrap: impl FnOnce(T) -> Encoding,
+    proposals: &mut Vec<Proposal>,
+    refusals: &mut Vec<RefusalRow>,
+) -> Result<(), String> {
+    let card = definition.id.to_string();
+    let ability_label = ability.unwrap_or("(action effect)").to_owned();
+    match collected {
+        Err(refusal) => {
+            refusals.push(RefusalRow {
+                card,
+                ability: ability_label,
+                reason: refusal.reason().to_owned(),
+                clause: refusal.clause().to_owned(),
+            });
+        }
+        Ok(collected) => {
+            if let Some(encoding) = collected.encoding {
+                let mut proposal = Proposal {
+                    card: definition.id.to_string(),
+                    ability: ability.map(str::to_owned),
+                    family: family.to_owned(),
+                    owner: Some(owner.to_owned()),
+                    placeholder: text.to_owned(),
+                    holes: Vec::new(),
+                    remainder: collected.remainder,
+                    reminders: collected.reminders,
+                    encoding: wrap(encoding),
+                };
+                proposal.holes = holes_of(
+                    &proposal.encoding,
+                    &proposal.placeholder,
+                    proposal.ability.as_deref(),
+                )?;
+                proposals.push(proposal);
+            } else {
+                refusals.push(RefusalRow {
+                    card: definition.id.to_string(),
+                    ability: ability_label,
+                    reason: "the vocabulary composed no clause of this placeholder".to_owned(),
+                    // Name the clauses the vocabulary could not compose; a
+                    // reminder-only remainder still names the full text, so
+                    // the refusal never carries an empty clause.
+                    clause: if collected.remainder.is_empty() {
+                        text.to_owned()
+                    } else {
+                        collected.remainder.join(" ")
+                    },
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The assisted tier's write path: one reviewed proposal, written verbatim
+/// after the drift check, the re-derivation comparison, the
+/// partial-composition refusal, and the registry's per-file validation. The
+/// coverage entry moves `Pending` → `Encoded` only
+/// when the write removed the card's last placeholder, and the entry's
+/// `interpretation` field records the assisted tier when it carries none —
+/// never `Verified`: status is the coverage tooling's derivation from
+/// evidence, not the writer's to grant (design D3).
+///
+/// # Errors
+///
+/// Returns an error message when the artifact fails to load or select, the
+/// placeholder drifted, the grammar no longer composes the reviewed
+/// encoding or leaves a different remainder, the remainder carries
+/// non-reminder text, validation fails, or a write fails.
+fn run_approve(
+    cards_dir: &Path,
+    artifact_path: &Path,
+    id: Option<&str>,
+    ability: Option<&str>,
+) -> Result<(), String> {
+    let text = std::fs::read_to_string(artifact_path)
+        .map_err(|error| format!("cannot read {}: {error}", artifact_path.display()))?;
+    let artifact: Artifact = ron::from_str(&text).map_err(|error| {
+        format!("cannot parse proposal artifact {}: {error}", artifact_path.display())
+    })?;
+    let proposal = select_proposal(&artifact.proposals, id, ability)?;
+    let card = proposal.card.clone();
+    let definition_id = card
+        .parse::<CardDefinitionId>()
+        .map_err(|_| format!("proposal names an invalid card id: {card}"))?;
+    let (registry, _) = crate::load_catalog(cards_dir)?;
+    let definition =
+        registry.definition(&definition_id).ok_or_else(|| format!("unknown card id: {card}"))?;
+    // The placeholder slot: the proposal names the ability (or the action
+    // effect); the drift check compares the stored text against the text
+    // the proposal was derived from.
+    let (kind, slot_text) = locate_slot(definition, proposal)?;
+    if slot_text != proposal.placeholder {
+        return Err(format!(
+            "{card}: the placeholder drifted since the proposal was derived\n  proposed from: {}\n  the card now carries: {}",
+            collapse_text(&proposal.placeholder),
+            collapse_text(&slot_text)
+        ));
+    }
+    check_rederivation(definition, proposal, kind, &slot_text)?;
+    // The partial-composition gate: the write is unreachable while the
+    // remainder carries non-reminder text — the proposal reviews, it does
+    // not write.
+    check_partial_composition(proposal)?;
+    let path = cards_dir.join(format!("{card}.ron"));
+    let rendered = build_candidate(&card, &path, proposal)?;
+    validate_candidate(&card, &path, &rendered)?;
+    // The canonical layout ends without a trailing newline; the formatter
+    // --check enforces exactly this text.
+    std::fs::write(&path, rendered)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    println!(
+        "{card}: approved proposal written ({} placeholder replaced)",
+        proposal.ability.as_deref().unwrap_or("(action effect)")
+    );
+    // One reload proves the written catalog still parses together.
+    crate::load_catalog(cards_dir)?;
+    if placeholders_left(cards_dir, &card)? == 0 {
+        flip_coverage(cards_dir, std::slice::from_ref(&card))?;
+    }
+    record_interpretation(cards_dir, &card, &proposal.family)?;
+    Ok(())
+}
+
+/// Locates the placeholder slot the proposal names: the ability by printed
+/// name, or the card's single action-effect placeholder.
+///
+/// # Errors
+///
+/// Returns an error message when the card no longer carries the slot, or
+/// carries more than one candidate for it.
+fn locate_slot(
+    definition: &CardDefinition,
+    proposal: &Proposal,
+) -> Result<(Option<UnencodedAbilityKind>, String), String> {
+    let card = &proposal.card;
+    if let Some(name) = proposal.ability.as_deref() {
+        let mut slots = definition.abilities.iter().filter_map(|ability| match ability {
+            AbilityExpr::Unencoded { name: slot, kind, text } if slot == name => {
+                Some((*kind, text.as_str()))
+            }
+            _ => None,
+        });
+        let Some((kind, slot_text)) = slots.next() else {
+            return Err(format!("{card}: the card no longer carries the placeholder {name:?}"));
+        };
+        if slots.next().is_some() {
+            return Err(format!(
+                "{card}: the placeholder {name:?} appears more than once; the approve path writes one"
+            ));
+        }
+        return Ok((Some(kind), slot_text.to_owned()));
+    }
+    let mut slots = definition.effects.iter().filter_map(|effect| match effect {
+        EffectExpr::Unencoded { text } => Some(text.as_str()),
+        _ => None,
+    });
+    let Some(slot_text) = slots.next() else {
+        return Err(format!("{card}: the card no longer carries an action-effect placeholder"));
+    };
+    if slots.next().is_some() {
+        return Err(format!(
+            "{card}: the card carries more than one action-effect placeholder; the approve path writes one"
+        ));
+    }
+    Ok((None, slot_text.to_owned()))
+}
+
+/// The re-derivation gate (design D1): the current grammar must still route
+/// the wording to an owning family, compose exactly the reviewed encoding,
+/// and leave exactly the remainder the artifact records — a grammar that
+/// moved, or an artifact that was edited, since the proposal was derived
+/// refuses rather than writing something the reviewer did not see.
+///
+/// # Errors
+///
+/// Returns an error message when the triage no longer routes the wording,
+/// the collection refuses, the composed encoding differs from the reviewed
+/// one, or the re-derived remainder differs from the artifact's.
+fn check_rederivation(
+    definition: &CardDefinition,
+    proposal: &Proposal,
+    kind: Option<UnencodedAbilityKind>,
+    slot_text: &str,
+) -> Result<(), String> {
+    let card = &proposal.card;
+    match (proposal.ability.as_deref(), &proposal.encoding) {
+        (Some(name), Encoding::Ability(proposed)) => {
+            let Some(kind) = kind else {
+                return Err(format!("{card}: the placeholder slot lost its kind"));
+            };
+            check_reroute(&classify(name, kind, slot_text, is_location(definition)), card)?;
+            let collected = crate::draft_templates::collect_ability(name, kind, slot_text)
+                .map_err(|refusal| {
+                    format!(
+                        "{card}: the grammar no longer composes this placeholder: {}",
+                        refusal.reason()
+                    )
+                })?;
+            if collected.encoding.as_ref() != Some(proposed) {
+                return Err(grammar_drifted(card));
+            }
+            check_remainder_rederivation(card, &proposal.remainder, &collected.remainder)?;
+            Ok(())
+        }
+        (None, Encoding::Effect(proposed)) => {
+            check_reroute(&classify_effect(slot_text), card)?;
+            let collected =
+                crate::draft_templates::collect_effect(slot_text).map_err(|refusal| {
+                    format!(
+                        "{card}: the grammar no longer composes this placeholder: {}",
+                        refusal.reason()
+                    )
+                })?;
+            if collected.encoding.as_ref() != Some(proposed) {
+                return Err(grammar_drifted(card));
+            }
+            check_remainder_rederivation(card, &proposal.remainder, &collected.remainder)?;
+            Ok(())
+        }
+        _ => {
+            Err(format!("{card}: the proposal's encoding kind does not match the placeholder kind"))
+        }
+    }
+}
+
+/// The re-derivation gate's remainder comparison: the artifact's recorded
+/// remainder is not trusted — re-derivation must still leave exactly what
+/// the artifact states. Both sides normalize the same way (every clause
+/// collapsed, so whitespace is not drift), and the propose tier's own
+/// reminder classification decides the one shape that passes without
+/// equality: an artifact remainder of solely parenthetical reminders is the
+/// complete-composition claim — everything left is engine-regenerable
+/// reminder text — that `check_partial_composition` already adjudicates. A
+/// blanked remainder beside a re-derived remainder is drift, never that
+/// claim: the artifact was hand-edited or derived under an older grammar,
+/// and the write refuses rather than composing past the reviewer's record.
+///
+/// # Errors
+///
+/// Returns a drift-style error naming the card, the artifact's remainder,
+/// and the re-derived remainder.
+fn check_remainder_rederivation(
+    card: &str,
+    artifact_remainder: &[String],
+    rederived_remainder: &[String],
+) -> Result<(), String> {
+    let artifact: Vec<String> =
+        artifact_remainder.iter().map(String::as_str).map(collapse_text).collect();
+    let rederived: Vec<String> =
+        rederived_remainder.iter().map(String::as_str).map(collapse_text).collect();
+    let carries_blocking_clause = artifact.iter().any(|clause| !is_reminder_clause(clause));
+    if (!artifact.is_empty() && !carries_blocking_clause) || artifact == rederived {
+        return Ok(());
+    }
+    Err(format!(
+        "{card}: the proposal's remainder has drifted since it was derived; re-run `draft --propose` and review the new proposal\n  the artifact carries: {}\n  the grammar now leaves: {}",
+        join_or_none(&artifact, " | "),
+        join_or_none(&rederived, " | ")
+    ))
+}
+
+/// The grammar-drift refusal shared by both re-derivation arms.
+fn grammar_drifted(card: &str) -> String {
+    format!(
+        "{card}: the grammar has drifted since the proposal was derived; re-run `draft --propose` and review the new proposal"
+    )
+}
+
+/// The partial-composition gate: the write path writes complete encodings
+/// only. A proposal whose remainder carries clause text that is not
+/// reminder text is reviewed material — the propose report lists the
+/// partial composition and its remainder — never a write: the unconsumed
+/// clauses name the behavior the encoding does not carry, and writing it
+/// would silently drop them. The card stays `Unencoded` for a hand round.
+/// The classification is the propose tier's own (design D2): a fully
+/// parenthetical clause is a reminder the engine generates from typed data,
+/// safe to ignore.
+///
+/// # Errors
+///
+/// Returns an error message naming the unconsumed clause text when the
+/// remainder carries non-reminder text.
+fn check_partial_composition(proposal: &Proposal) -> Result<(), String> {
+    let card = &proposal.card;
+    let unconsumed: Vec<&str> = proposal
+        .remainder
+        .iter()
+        .map(String::as_str)
+        .filter(|clause| !is_reminder_clause(clause))
+        .collect();
+    if unconsumed.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{card}: refusing to write a partial composition — the proposal's remainder \
+         carries unconsumed clause(s) the encoding does not compose: {}; the card \
+         stays Unencoded",
+        unconsumed
+            .iter()
+            .map(|clause| format!("{:?}", collapse_text(clause)))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    ))
+}
+
+/// The candidate file: the proposal's encoding replaces the placeholder
+/// slot, rendered in the oracle's canonical form. The canonical layout ends
+/// without a trailing newline; the formatter `--check` enforces exactly
+/// this text. Comments would be dropped by the rendering, so a card file
+/// carrying any is refused rather than silently rewritten.
+///
+/// # Errors
+///
+/// Returns an error message when the card file fails to load or render, or
+/// carries comments the canonical form would drop.
+fn build_candidate(card: &str, path: &Path, proposal: &Proposal) -> Result<String, String> {
+    let mut file =
+        lorcana_cards::loader::load_card_file(path).map_err(|diagnostic| diagnostic.to_string())?;
+    if let Some(name) = proposal.ability.as_deref() {
+        let Encoding::Ability(replacement) = &proposal.encoding else {
+            return Err(format!(
+                "{card}: the proposal's encoding kind does not match the placeholder kind"
+            ));
+        };
+        let mut replaced = false;
+        file.definition.abilities = std::mem::take(&mut file.definition.abilities)
+            .into_iter()
+            .map(|ability| {
+                if replaced {
+                    return ability;
+                }
+                match &ability {
+                    AbilityExpr::Unencoded { name: slot, .. } if slot == name => {
+                        replaced = true;
+                        replacement.clone()
+                    }
+                    _ => ability,
+                }
+            })
+            .collect();
+        if !replaced {
+            return Err(format!("{card}: the card no longer carries the placeholder {name:?}"));
+        }
+    } else {
+        let Encoding::Effect(replacement) = &proposal.encoding else {
+            return Err(format!(
+                "{card}: the proposal's encoding kind does not match the placeholder kind"
+            ));
+        };
+        let mut replaced = false;
+        file.definition.effects = std::mem::take(&mut file.definition.effects)
+            .into_iter()
+            .map(|effect| {
+                if replaced {
+                    return effect;
+                }
+                if matches!(effect, EffectExpr::Unencoded { .. }) {
+                    replaced = true;
+                    replacement.clone()
+                } else {
+                    effect
+                }
+            })
+            .collect();
+        if !replaced {
+            return Err(format!("{card}: the card no longer carries an action-effect placeholder"));
+        }
+    }
+    let rendered = lorcana_cards::format::to_canonical_ron(&file)
+        .map_err(|error| format!("cannot render {card}: {error}"))?;
+    if rendered.contains("//") {
+        return Err(format!("{card}: refusing to drop comments from a card file"));
+    }
+    Ok(rendered)
+}
+
+/// The registry's per-file validation runs on the rendered text before the
+/// write, so a failed gate leaves the placeholder untouched (the
+/// proposed-encoding contract's single gated path). Unencoded placeholders
+/// are tolerated exactly as the registry's lenient build tolerates them:
+/// they are the catalog's own input shape, not a failure of the encoding
+/// this write replaced the slot with.
+///
+/// # Errors
+///
+/// Returns an error message when the rendered text fails to re-parse or a
+/// non-placeholder validation diagnostic fires.
+fn validate_candidate(card: &str, path: &Path, rendered: &str) -> Result<(), String> {
+    let parsed: CardFile = ron::from_str(rendered)
+        .map_err(|error| format!("cannot re-parse the rendered {card}: {error}"))?;
+    let mut diagnostics =
+        lorcana_cards::semantic::validate_kind_semantics(path, &parsed.definition);
+    diagnostics.extend(lorcana_cards::semantic::validate_references(path, &parsed.definition));
+    diagnostics.extend(lorcana_cards::semantic::validate_authoring_shape(path, &parsed.definition));
+    // The registry's lenient rule (registry.rs `build_with`): an unencoded
+    // placeholder is data the loader carries, never a refusal of the write.
+    diagnostics.retain(|diagnostic| {
+        diagnostic.code != lorcana_cards::diagnostics::DiagnosticCode::UnencodedAbility
+    });
+    if diagnostics.is_empty() {
+        return Ok(());
+    }
+    let rendered_diagnostics: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+    Err(format!(
+        "{card}: registry validation refuses the approved encoding:\n{}",
+        rendered_diagnostics.join("\n")
+    ))
+}
+
+/// The re-derivation's triage gate: the placeholder must still route to an
+/// owning family, or the approval refuses naming the new route.
+fn check_reroute(class: &Classification, card: &str) -> Result<(), String> {
+    match class {
+        Classification::TemplateHit => Err(format!(
+            "{card}: the exact tier now matches this placeholder; `draft --apply` owns it"
+        )),
+        Classification::Grammar { owner: Some(_), .. } => Ok(()),
+        Classification::Grammar { .. } => {
+            Err(format!("{card}: triage owns no family for this wording anymore"))
+        }
+        Classification::Primitive { owner } => {
+            Err(format!("{card}: the wording needs an engine primitive ({owner})"))
+        }
+        Classification::Interpretation { reason } => {
+            Err(format!("{card}: the wording needs a recorded decision ({reason})"))
+        }
+    }
+}
+
+/// Selects the one proposal an `--approve` invocation names: the artifact's
+/// only proposal, or the one for a card — and, when the card carries
+/// several, the one whose printed ability name (or `"(action effect)"`)
+/// matches.
+fn select_proposal<'a>(
+    proposals: &'a [Proposal],
+    id: Option<&str>,
+    ability: Option<&str>,
+) -> Result<&'a Proposal, String> {
+    if ability.is_some() && id.is_none() {
+        return Err("an ability name requires a card id".to_owned());
+    }
+    let candidates: Vec<&Proposal> = match (id, ability) {
+        (None, None) => proposals.iter().collect(),
+        (Some(id), None) => proposals.iter().filter(|proposal| proposal.card == id).collect(),
+        (Some(id), Some(want)) => proposals
+            .iter()
+            .filter(|proposal| {
+                proposal.card == id
+                    && proposal.ability.as_deref().unwrap_or("(action effect)") == want
+            })
+            .collect(),
+        (None, Some(_)) => Vec::new(),
+    };
+    match candidates.len() {
+        0 => Err(match id {
+            Some(id) => format!("the proposal artifact carries no proposal for {id}"),
+            None => "the proposal artifact carries no proposals".to_owned(),
+        }),
+        1 => Ok(candidates[0]),
+        many => Err(match id {
+            Some(id) => format!(
+                "the proposal artifact carries {many} proposals for {id}; name the ability too (or \"(action effect)\")"
+            ),
+            None => format!("the proposal artifact carries {many} proposals; name the card"),
+        }),
+    }
+}
+
+/// Records the assisted tier in the coverage matrix's `interpretation`
+/// field — the provenance note the proposed-encoding contract names — for
+/// every entry of the card that carries none. The entry's status is the
+/// coverage tooling's to derive; this writes the note only, never a status.
+/// In-place line edit, under the same canonical-layout rule as
+/// [`flip_coverage`].
+///
+/// # Errors
+///
+/// Returns an error message when a matrix cannot be read, the card has no
+/// entry, or an entry carries no canonical `interpretation` line to record
+/// into.
+fn record_interpretation(cards_dir: &Path, id: &str, family: &str) -> Result<(), String> {
+    let note = format!(
+        "Assisted tier: `draft --approve` wrote this encoding from a reviewed proposal (family: {family})."
+    );
+    let quoted =
+        ron::to_string(&note).map_err(|error| format!("cannot encode the note: {error}"))?;
+    let sets_dir = cards_dir.join("sets");
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&sets_dir)
+        .map_err(|error| format!("cannot read {}: {error}", sets_dir.display()))?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("-coverage.ron"))
+        })
+        .collect();
+    paths.sort();
+    let mut entry_seen = false;
+    let mut interpretation_seen = false;
+    for path in &paths {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let mut current: Option<String> = None;
+        let mut lines = Vec::new();
+        let mut changed = false;
+        for line in text.lines() {
+            let mut line = line.to_owned();
+            if let Some(rest) = line.trim_start().strip_prefix("id: ") {
+                let name = rest.trim().trim_end_matches(',').trim_matches('"');
+                current = (name == id).then(|| id.to_owned());
+                if current.is_some() {
+                    entry_seen = true;
+                }
+            } else if current.is_some() {
+                if line.trim_start().starts_with("interpretation:") {
+                    interpretation_seen = true;
+                }
+                if line.trim_start().starts_with("interpretation: None") {
+                    line = line.replacen(
+                        "interpretation: None",
+                        &format!("interpretation: Some({quoted})"),
+                        1,
+                    );
+                    changed = true;
+                }
+            }
+            lines.push(line);
+        }
+        if changed {
+            let mut text = lines.join("\n");
+            text.push('\n');
+            std::fs::write(path, text)
+                .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+        }
+    }
+    if !entry_seen {
+        return Err(format!(
+            "coverage: no entry for {id} under {} — the assisted tier cannot be recorded",
+            sets_dir.display()
+        ));
+    }
+    if !interpretation_seen {
+        return Err(format!(
+            "coverage: entry {id} carries no canonical `interpretation` line — a matrix may not be in the canonical one-field-per-line layout"
+        ));
+    }
+    Ok(())
+}
+
+/// The proposal artifact must live outside `cards/`: `--propose` writes no
+/// file under the catalog (the read-only requirement), so an `--out` inside
+/// it is refused rather than becoming a third write path.
+fn refuse_catalog_artifact(cards_dir: &Path, out: &Path) -> Result<(), String> {
+    let Ok(cards_dir) = cards_dir.canonicalize() else {
+        return Ok(());
+    };
+    let parent =
+        out.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    if let Ok(parent) = parent.canonicalize() {
+        if parent.starts_with(cards_dir) {
+            return Err(format!(
+                "--out {} lives under cards/: the proposal artifact must live outside the catalog",
+                out.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The keys whose values are typed holes, mapped to the label the report
+/// prints: the numbers, classifications, names, and filters the family
+/// grammar reads from the printed text.
+const HOLE_KEYS: &[(&str, &str)] = &[
+    ("amount", "amount"),
+    ("at_location", "at-location"),
+    ("card_type", "kind"),
+    ("classification", "classification"),
+    ("classifications", "classification"),
+    ("count", "count"),
+    ("keyword", "keyword"),
+    ("keywords", "keyword"),
+    ("name", "name"),
+    ("not_card_type", "not-kind"),
+    ("owner", "owner"),
+    ("state", "state"),
+    ("zone", "zone"),
+];
+
+/// The typed holes the composed encoding carries, as `label: value` digest
+/// entries: a quick scan for the reviewer, since the full canonical encoding
+/// rides in the proposal. Derived from the rendered canonical text — the
+/// RON value parse drops enum variant names (`Character` parses as an
+/// unnamed unit), so the text is the only form carrying the classification
+/// and filter names. The ability's own name echo (recorded verbatim in the
+/// proposal) is skipped.
+///
+/// # Errors
+///
+/// Returns an error message when the encoding fails to render.
+fn holes_of(
+    encoding: &Encoding,
+    placeholder: &str,
+    ability: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let rendered = encoding_ron(encoding)?;
+    let mut holes = Vec::new();
+    collect_text_holes(&rendered, placeholder, ability, &mut holes);
+    holes.sort();
+    holes.dedup();
+    Ok(holes)
+}
+
+/// Scans the rendered encoding, recording every hole-like key's value.
+fn collect_text_holes(
+    rendered: &str,
+    placeholder: &str,
+    ability: Option<&str>,
+    holes: &mut Vec<String>,
+) {
+    let mut cursor = 0;
+    while let Some((label, value_start)) = next_hole_key(rendered, cursor) {
+        let span = value_span(rendered, value_start);
+        push_hole_values(span, label, placeholder, ability, holes);
+        cursor = value_start + span.len();
+    }
+}
+
+/// The next hole-like key occurrence at or after `from`: a key starting a
+/// value position (the input start, or after whitespace, `(`, `[`, or `,`)
+/// and followed by `": "`. Quoted spans are skipped — a name's text is
+/// never a key. The byte comparisons keep mid-character positions out of
+/// the `str` slicing.
+fn next_hole_key(rendered: &str, from: usize) -> Option<(&'static str, usize)> {
+    let bytes = rendered.as_bytes();
+    let mut index = from;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                index = skip_quoted(rendered, index);
+            }
+            b' ' | b'\t' | b'\r' | b'\n' | b'(' | b'[' | b',' => index += 1,
+            _ => {
+                for (hole_key, label) in HOLE_KEYS {
+                    let key_bytes = hole_key.as_bytes();
+                    let starts = index + key_bytes.len() <= bytes.len()
+                        && bytes[index..index + key_bytes.len()] == *key_bytes
+                        && bytes[index + key_bytes.len()..].starts_with(b": ");
+                    let boundary = index == 0
+                        || (!bytes[index - 1].is_ascii_alphanumeric() && bytes[index - 1] != b'_');
+                    if starts && boundary {
+                        return Some((label, index + key_bytes.len() + 2));
+                    }
+                }
+                index += 1;
+            }
+        }
+    }
+    None
+}
+
+/// Skips the quoted span starting at the opening quote, returning the index
+/// just after the closing quote (or the end of input).
+fn skip_quoted(rendered: &str, from: usize) -> usize {
+    let bytes = rendered.as_bytes();
+    let mut index = from + 1;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' => index += 2,
+            b'"' => return index + 1,
+            _ => index += 1,
+        }
+    }
+    bytes.len()
+}
+
+/// The value span starting at `start`: everything up to a depth-0 `,`,
+/// `)`, `]`, or newline (the input end closes it too). Quoted spans and
+/// nested brackets and parens are tracked, so `Resolved(Fixed(2))` stays
+/// one span. The delimiters are ASCII, so the slice never splits a
+/// character.
+fn value_span(rendered: &str, start: usize) -> &str {
+    let bytes = rendered.as_bytes();
+    let mut depth = 0usize;
+    let mut index = start;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                index = skip_quoted(rendered, index);
+                continue;
+            }
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+            b',' | b'\n' if depth == 0 => break,
+            _ => {}
+        }
+        index += 1;
+    }
+    &rendered[start..index.min(bytes.len())]
+}
+
+/// Normalizes one captured value span into digest entries: quoted strings
+/// and bare tokens pass through as-is; bracketed lists contribute one entry
+/// per element; compound values (`Resolved(Fixed(2))`, `Some(Source)`)
+/// contribute their first quoted string, number, or identifier — the value
+/// the grammar filled. The ability's own echo is skipped: the proposal
+/// records the printed name and text verbatim.
+fn push_hole_values(
+    span: &str,
+    label: &str,
+    placeholder: &str,
+    ability: Option<&str>,
+    holes: &mut Vec<String>,
+) {
+    let span = span.trim();
+    if let Some(list) = span.strip_prefix('[').and_then(|list| list.strip_suffix(']')) {
+        for element in list.split(',') {
+            push_hole_values(element, label, placeholder, ability, holes);
+        }
+        return;
+    }
+    let Some(value) = normalize_hole_value(span) else {
+        return;
+    };
+    // `None` carries no hole, and the ability's own echo records nothing
+    // the reviewer has not already read in the proposal.
+    if value == "None" || value == placeholder || ability.is_some_and(|name| value == name) {
+        return;
+    }
+    holes.push(format!("{label}: {value}"));
+}
+
+/// The display form of one captured value span: `None` when the span
+/// carries nothing to record.
+fn normalize_hole_value(span: &str) -> Option<String> {
+    let span = span.trim();
+    if span.starts_with('"') {
+        return unquote_hole_string(span);
+    }
+    if !span.is_empty()
+        && span.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '_' || character == '-'
+        })
+    {
+        return Some(span.to_owned());
+    }
+    // An Option wrapper carries its payload, not the wrapper: the hole is
+    // what the grammar filled, not how the field is typed.
+    if let Some(inner) = span.strip_prefix("Some(").and_then(|inner| inner.strip_suffix(')')) {
+        return normalize_hole_value(inner);
+    }
+    // A compound value: the first quoted string, else the first number
+    // (sign included), else the first identifier.
+    first_quoted(span).or_else(|| first_number(span)).or_else(|| first_identifier(span))
+}
+
+/// The unquoted, minimally unescaped text of a quoted span.
+fn unquote_hole_string(span: &str) -> Option<String> {
+    let inner = span.strip_prefix('"')?.strip_suffix('"')?;
+    let mut unescaped = String::with_capacity(inner.len());
+    let mut characters = inner.chars();
+    while let Some(character) = characters.next() {
+        if character == '\\' {
+            unescaped.push(characters.next().unwrap_or('\\'));
+        } else {
+            unescaped.push(character);
+        }
+    }
+    Some(unescaped)
+}
+
+/// The first quoted string inside a compound value.
+fn first_quoted(span: &str) -> Option<String> {
+    let opening = span.find('"')?;
+    let bytes = span.as_bytes();
+    let mut index = opening + 1;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' => index += 2,
+            b'"' => return unquote_hole_string(&span[opening..=index]),
+            _ => index += 1,
+        }
+    }
+    None
+}
+
+/// The first number inside a compound value, sign included.
+fn first_number(span: &str) -> Option<String> {
+    let bytes = span.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index].is_ascii_digit() {
+            let start = if index > 0 && bytes[index - 1] == b'-' { index - 1 } else { index };
+            let mut end = index;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            return Some(span[start..end].to_owned());
+        }
+        index += 1;
+    }
+    None
+}
+
+/// The first identifier inside a compound value.
+fn first_identifier(span: &str) -> Option<String> {
+    let bytes = span.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index].is_ascii_alphabetic() || bytes[index] == b'_' {
+            let start = index;
+            while index < bytes.len()
+                && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+            {
+                index += 1;
+            }
+            return Some(span[start..index].to_owned());
+        }
+        index += 1;
+    }
+    None
+}
+
+/// The proposal's encoding rendered in canonical RON — the form the report
+/// prints and the approval writes.
+fn encoding_ron(encoding: &Encoding) -> Result<String, String> {
+    match encoding {
+        Encoding::Ability(ability) => lorcana_cards::format::to_canonical_ron(ability),
+        Encoding::Effect(effect) => lorcana_cards::format::to_canonical_ron(effect),
+    }
+}
+
+/// The report's `(none)` placeholder for an empty list.
+fn join_or_none(items: &[String], separator: &str) -> String {
+    if items.is_empty() {
+        "(none)".to_owned()
+    } else {
+        items.join(separator)
+    }
 }
 
 /// The oracle equality: semantic equality after canonical form. The
@@ -1297,5 +2581,560 @@ mod tests {
         assert_eq!(percent(1, 4), 25);
         assert_eq!(percent(3, 4), 75);
         assert_eq!(percent(4, 4), 100);
+    }
+
+    // -------------------------------------------------------------------
+    // The assisted tier: --propose (task 1.4) and --approve (task 2.2).
+    // -------------------------------------------------------------------
+
+    /// Finds one proposal by card id, panicking with the card id when absent.
+    fn proposal_for<'a>(derivation: &'a Derivation, card: &str) -> &'a Proposal {
+        derivation
+            .proposals
+            .iter()
+            .find(|proposal| proposal.card == card)
+            .unwrap_or_else(|| panic!("{card} proposed"))
+    }
+
+    /// Renders a derivation to comparable lines, for the determinism check.
+    fn render_derivation(derivation: &Derivation) -> Vec<String> {
+        let mut lines = vec![format!("skipped={}", derivation.skipped)];
+        lines.extend(derivation.proposals.iter().map(|proposal| {
+            format!(
+                "{}|{}|{}|{:?}|{:?}|{:?}|{}",
+                proposal.card,
+                proposal.ability.as_deref().unwrap_or("(action effect)"),
+                proposal.family,
+                proposal.holes,
+                proposal.remainder,
+                proposal.reminders,
+                encoding_ron(&proposal.encoding).expect("render")
+            )
+        }));
+        lines.extend(derivation.refusals.iter().map(|refusal| {
+            format!("{}|{}|{}|{}", refusal.card, refusal.ability, refusal.reason, refusal.clause)
+        }));
+        lines.sort();
+        lines
+    }
+
+    /// The set-3 near-miss proposals (task 1.4): one per landed family the
+    /// committed catalog exercises — locations, songs-and-actions, activated
+    /// — each carrying its family, the filled holes, and the unconsumed
+    /// remainder (design D2).
+    #[test]
+    fn propose_derives_the_four_set_three_near_misses() {
+        let cards_dir = real_cards_dir();
+        let derivation = derive_proposals(&cards_dir, None, Some(3)).expect("derive");
+
+        // Locations: the keyword/classification/zone holes, the
+        // parenthetical fragments in the remainder.
+        let fang = proposal_for(&derivation, "fang-river-city");
+        assert_eq!(fang.family, "locations");
+        assert_eq!(fang.ability.as_deref(), Some("SURROUNDED BY WATER"));
+        assert!(fang.holes.contains(&"keyword: Ward".to_owned()), "{:?}", fang.holes);
+        assert!(fang.holes.contains(&"keyword: Evasive".to_owned()), "{:?}", fang.holes);
+        assert!(fang.holes.contains(&"kind: Character".to_owned()), "{:?}", fang.holes);
+        assert!(fang.holes.contains(&"zone: Play".to_owned()), "{:?}", fang.holes);
+        let fang_remainder = fang.remainder.join(" ");
+        assert!(
+            fang_remainder.contains("Opponents can't choose them except to challenge"),
+            "{fang_remainder}"
+        );
+        assert!(
+            fang_remainder.contains("Only characters with Evasive can challenge them"),
+            "{fang_remainder}"
+        );
+
+        // Songs-and-actions: the draw quantity, the free-move remainder.
+        let way = proposal_for(&derivation, "i-will-find-my-way");
+        assert_eq!(way.family, "songs-and-actions");
+        assert!(way.ability.is_none());
+        assert_eq!(way.holes, vec!["amount: 2".to_owned()]);
+        assert!(
+            way.remainder.contains(&"They may move to a location for free".to_owned()),
+            "{:?}",
+            way.remainder
+        );
+        let roll = proposal_for(&derivation, "the-boss-is-on-a-roll");
+        assert_eq!(roll.family, "songs-and-actions");
+        assert!(roll.holes.contains(&"count: 5".to_owned()), "{:?}", roll.holes);
+
+        // Activated: the reveal count, the named-card remainder.
+        let hat = proposal_for(&derivation, "the-sorcerers-hat");
+        assert_eq!(hat.family, "activated");
+        assert_eq!(hat.ability.as_deref(), Some("INCREDIBLE ENERGY"));
+        assert!(hat.holes.contains(&"count: 1".to_owned()), "{:?}", hat.holes);
+        assert!(hat.remainder.contains(&"Name a card".to_owned()), "{:?}", hat.remainder);
+    }
+
+    /// Determinism (design D1): the same catalog derives the same report.
+    #[test]
+    fn propose_is_deterministic() {
+        let cards_dir = real_cards_dir();
+        let first = derive_proposals(&cards_dir, None, Some(3)).expect("derive");
+        let second = derive_proposals(&cards_dir, None, Some(3)).expect("derive again");
+        assert_eq!(render_derivation(&first), render_derivation(&second));
+    }
+
+    /// Task 1.3: a placeholder no family owns refuses with its reason — never
+    /// a proposal (design D4: triage is the sole routing authority).
+    #[test]
+    fn propose_refuses_unowned_routing() {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("aurelian-gyrosensor"), None).expect("derive");
+        assert!(
+            derivation.refusals.iter().any(|refusal| {
+                refusal.ability == "SEEKING KNOWLEDGE" && refusal.reason.contains("owns no family")
+            }),
+            "the unowned placeholder refuses with its reason: {:?}",
+            derivation.refusals
+        );
+    }
+
+    /// Task 1.3 / design D2: a modal choice is a typed refusal, not a
+    /// proposal — composing the modes as a sequence would silently resolve
+    /// all of them.
+    #[test]
+    fn propose_refuses_modal_choice() {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("mauis-fish-hook"), None).expect("derive");
+        assert!(
+            derivation.refusals.iter().any(|refusal| refusal.reason.contains("modal choice")),
+            "the modal refusal names the choice: {:?}",
+            derivation.refusals
+        );
+    }
+
+    /// Task 1.3: a clause the vocabulary cannot compose refuses, naming the
+    /// clause it could not compose.
+    #[test]
+    fn propose_refuses_uncomposed_clause() {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("mr-smee-bumbling-mate"), None).expect("derive");
+        let refusal = derivation
+            .refusals
+            .iter()
+            .find(|refusal| refusal.reason.contains("composed no clause"))
+            .expect("the no-clause refusal");
+        assert!(
+            refusal.clause.contains("deal 1 damage to this character"),
+            "the refusal names the clause: {:?}",
+            refusal.clause
+        );
+    }
+
+    /// Task 1.2 / design D2: `--propose` writes nothing under `cards/`. The
+    /// whole tree is byte-identical before and after; an `--out` inside the
+    /// catalog is refused; an `--out` outside writes a parseable artifact.
+    #[test]
+    fn propose_writes_nothing_and_refuses_out_under_catalog() {
+        let cards_dir = real_cards_dir();
+        let before = hash_tree(&cards_dir);
+        // An artifact under cards/ is refused.
+        let inside = cards_dir.join("artifact.ron");
+        let error = run_propose(&cards_dir, Some("fang-river-city"), None, Some(&inside))
+            .expect_err("an artifact under cards/ is refused");
+        assert!(error.contains("outside the catalog"), "{error}");
+        // An artifact outside the catalog writes a parseable proposal.
+        let outside = std::env::temp_dir().join("lorcana-propose-artifact-test.ron");
+        assert_eq!(
+            run_propose(&cards_dir, Some("fang-river-city"), None, Some(&outside))
+                .expect("propose with --out"),
+            0
+        );
+        let text = std::fs::read_to_string(&outside).expect("read artifact");
+        let artifact: Artifact = ron::from_str(&text).expect("parse artifact");
+        assert_eq!(artifact.proposals.len(), 1);
+        assert_eq!(artifact.proposals[0].card, "fang-river-city");
+        let _ = std::fs::remove_file(&outside);
+        assert_eq!(hash_tree(&cards_dir), before, "the catalog is untouched");
+    }
+
+    /// The CLI argument surface (task 1.2): one write path at a time, `--out`
+    /// only with `--propose`, `--approve` rejects `--set`.
+    #[test]
+    fn draft_argument_surface() {
+        let request = parse_draft_args(&["--apply".to_owned()]).expect("apply");
+        assert!(request.apply);
+        let error = parse_draft_args(&["--apply".to_owned(), "--propose".to_owned()])
+            .expect_err("one write path at a time");
+        assert!(error.contains("one write path"), "{error}");
+        let error = parse_draft_args(&["--out".to_owned(), "x.ron".to_owned()])
+            .expect_err("--out requires --propose");
+        assert!(error.contains("--propose"), "{error}");
+        let request =
+            parse_draft_args(&["--propose".to_owned(), "--set".to_owned(), "3".to_owned()])
+                .expect("propose set");
+        assert!(request.propose);
+        assert_eq!(request.set, Some(3));
+        let error = parse_draft_args(&[
+            "--approve".to_owned(),
+            "a.ron".to_owned(),
+            "--set".to_owned(),
+            "3".to_owned(),
+        ])
+        .expect_err("approve rejects --set");
+        assert!(error.contains("--set"), "{error}");
+        let error = parse_draft_args(&["--propose".to_owned(), "--out".to_owned()])
+            .expect_err("--out needs a path");
+        assert!(error.contains("--out"), "{error}");
+    }
+
+    /// The holes digest (task 1.2): the label:value pairs the report prints,
+    /// derived from the rendered canonical encoding. The ability's own name
+    /// echo never rides the holes.
+    #[test]
+    fn holes_digest_reads_the_rendered_encoding() {
+        let cards_dir = real_cards_dir();
+        let derivation = derive_proposals(&cards_dir, None, Some(3)).expect("derive");
+        let fang = proposal_for(&derivation, "fang-river-city");
+        assert!(fang.holes.contains(&"keyword: Ward".to_owned()), "{:?}", fang.holes);
+        assert!(fang.holes.contains(&"kind: Character".to_owned()), "{:?}", fang.holes);
+        assert!(
+            !fang.holes.iter().any(|hole| hole.contains("SURROUNDED BY WATER")),
+            "the ability's own echo never rides the holes"
+        );
+        let way = proposal_for(&derivation, "i-will-find-my-way");
+        assert_eq!(way.holes, vec!["amount: 2".to_owned()]);
+    }
+
+    /// The assisted-approval scenario: a temp copy of the committed cards,
+    /// the hat's derived proposal — the real partial composition `--propose`
+    /// emits for it — written as a canonical artifact outside the catalog.
+    /// Returns the temp cards dir, the artifact path, and the reviewed
+    /// proposal. The write-path tests use [`approvable_setup`] instead: the
+    /// partial-composition gate refuses this artifact by design.
+    fn approve_setup(label: &str) -> (PathBuf, PathBuf, Proposal) {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("the-sorcerers-hat"), None).expect("derive");
+        let proposal = derivation
+            .proposals
+            .iter()
+            .find(|proposal| proposal.ability.as_deref() == Some("INCREDIBLE ENERGY"))
+            .expect("the hat's activated ability proposes")
+            .clone();
+        let temp = temp_cards_dir(label);
+        copy_cards(&cards_dir, &temp);
+        let artifact_path =
+            std::env::temp_dir().join(format!("lorcana-approve-artifact-{label}.ron"));
+        let artifact = Artifact { proposals: vec![proposal.clone()] };
+        let rendered = lorcana_cards::format::to_canonical_ron(&artifact).expect("render artifact");
+        std::fs::write(&artifact_path, rendered).expect("write artifact");
+        (temp, artifact_path, proposal)
+    }
+
+    /// The write-path scenario's setup: the hat's derived proposal carrying
+    /// a reminder-only remainder — the shape the amended spec makes
+    /// approvable. No committed proposal is a complete composition today
+    /// (every set-3 remainder carries non-reminder clauses), so the tests
+    /// hand-build the complete-composition artifact the same way
+    /// `approve_refuses_invalid_encoding` hand-builds its invalid one.
+    /// Returns the temp cards dir, the artifact path, and the proposal.
+    fn approvable_setup(label: &str) -> (PathBuf, PathBuf, Proposal) {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("the-sorcerers-hat"), None).expect("derive");
+        let mut proposal = derivation
+            .proposals
+            .iter()
+            .find(|proposal| proposal.ability.as_deref() == Some("INCREDIBLE ENERGY"))
+            .expect("the hat's activated ability proposes")
+            .clone();
+        proposal.remainder = vec!["(the engine generates this reminder)".to_owned()];
+        let temp = temp_cards_dir(label);
+        copy_cards(&cards_dir, &temp);
+        let artifact_path =
+            std::env::temp_dir().join(format!("lorcana-approve-artifact-{label}.ron"));
+        let artifact = Artifact { proposals: vec![proposal.clone()] };
+        let rendered = lorcana_cards::format::to_canonical_ron(&artifact).expect("render artifact");
+        std::fs::write(&artifact_path, rendered).expect("write artifact");
+        (temp, artifact_path, proposal)
+    }
+
+    /// Task 2.2: approve writes the reviewed encoding verbatim on unchanged
+    /// text. The written ability's canonical form equals the proposal's; the
+    /// coverage entry flips to Encoded (the last placeholder) and is never
+    /// Verified.
+    #[test]
+    fn approve_writes_verbatim_and_never_verifies() {
+        let (temp, artifact_path, _proposal) = approvable_setup("verbatim");
+        run_approve(&temp, &artifact_path, Some("the-sorcerers-hat"), Some("INCREDIBLE ENERGY"))
+            .expect("approve");
+        // The written ability carries the reviewed proposal's encoding.
+        let artifact_text = std::fs::read_to_string(&artifact_path).expect("read artifact");
+        let reviewed: Artifact = ron::from_str(&artifact_text).expect("parse artifact");
+        let Encoding::Ability(proposed) = &reviewed.proposals[0].encoding else {
+            panic!("ability proposal");
+        };
+        let (registry, _) = crate::load_catalog(&temp).expect("reload");
+        let id: CardDefinitionId = "the-sorcerers-hat".parse().expect("id");
+        let definition = registry.definition(&id).expect("definition");
+        let written = definition.abilities.first().expect("the encoded ability");
+        assert_eq!(
+            ability_name(written),
+            Some("INCREDIBLE ENERGY"),
+            "the encoded ability keeps its name"
+        );
+        assert_eq!(
+            lorcana_cards::format::to_canonical_ron(written).expect("render written"),
+            lorcana_cards::format::to_canonical_ron(proposed).expect("render proposal"),
+            "the approved write carries the reviewed proposal's encoding"
+        );
+        // Coverage: the last placeholder was written, so the entry flips to
+        // Encoded — never Verified (the write path grants no status).
+        let matrix = crate::load_matrix(&coverage_path(&temp, 3)).expect("matrix");
+        let entry = matrix
+            .entries
+            .iter()
+            .find(|entry| entry.id == "the-sorcerers-hat")
+            .expect("coverage entry");
+        assert_eq!(entry.status, Status::Encoded, "the entry flips to Encoded");
+        assert_ne!(entry.status, Status::Verified);
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// Task 2.2: a drifted placeholder refuses — the card text changed since
+    /// the proposal was derived, so the review no longer matches. Nothing is
+    /// written.
+    #[test]
+    fn approve_refuses_drifted_placeholder() {
+        let (temp, artifact_path, _proposal) = approve_setup("drift");
+        let card_path = temp.join("the-sorcerers-hat.ron");
+        // The placeholder text drifts: a word changed in the printed text.
+        let drifted = std::fs::read_to_string(&card_path)
+            .expect("read card")
+            .replace("Name a card, then", "Name another card, then");
+        std::fs::write(&card_path, drifted).expect("write drifted");
+        let before = std::fs::read(&card_path).expect("read bytes");
+        let error = run_approve(
+            &temp,
+            &artifact_path,
+            Some("the-sorcerers-hat"),
+            Some("INCREDIBLE ENERGY"),
+        )
+        .expect_err("drifted text refuses");
+        assert!(error.contains("drifted"), "{error}");
+        assert_eq!(std::fs::read(&card_path).expect("read bytes"), before, "nothing written");
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// Task 2.2: an invalid encoding refuses — the artifact's proposal carries
+    /// an encoding that does not match the placeholder's kind, so approval
+    /// refuses and the card stays Unencoded.
+    #[test]
+    fn approve_refuses_invalid_encoding() {
+        let cards_dir = real_cards_dir();
+        let derivation =
+            derive_proposals(&cards_dir, Some("the-sorcerers-hat"), None).expect("derive");
+        let proposal = derivation
+            .proposals
+            .iter()
+            .find(|proposal| proposal.ability.as_deref() == Some("INCREDIBLE ENERGY"))
+            .expect("the hat's activated ability proposes")
+            .clone();
+        let temp = temp_cards_dir("invalid");
+        copy_cards(&cards_dir, &temp);
+        let card_path = temp.join("the-sorcerers-hat.ron");
+        // Hand-built invalid encoding: an effect encoding for an ability slot.
+        let invalid = Artifact {
+            proposals: vec![Proposal {
+                encoding: Encoding::Effect(EffectExpr::Unencoded {
+                    text: proposal.placeholder.clone(),
+                }),
+                ..proposal.clone()
+            }],
+        };
+        let artifact_path = std::env::temp_dir().join("lorcana-approve-artifact-invalid.ron");
+        std::fs::write(
+            &artifact_path,
+            lorcana_cards::format::to_canonical_ron(&invalid).expect("render artifact"),
+        )
+        .expect("write artifact");
+        let before = std::fs::read(&card_path).expect("read bytes");
+        let error = run_approve(
+            &temp,
+            &artifact_path,
+            Some("the-sorcerers-hat"),
+            Some("INCREDIBLE ENERGY"),
+        )
+        .expect_err("invalid encoding refuses");
+        assert!(error.contains("does not match the placeholder kind"), "{error}");
+        assert_eq!(std::fs::read(&card_path).expect("read bytes"), before, "the card is untouched");
+        // The card still carries its placeholder.
+        let (registry, _) = crate::load_catalog(&temp).expect("reload");
+        let id: CardDefinitionId = "the-sorcerers-hat".parse().expect("id");
+        let definition = registry.definition(&id).expect("definition");
+        assert!(
+            definition
+                .abilities
+                .iter()
+                .any(|ability| matches!(ability, AbilityExpr::Unencoded { .. })),
+            "the placeholder remains Unencoded"
+        );
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// The partial-composition gate (amended spec): the hat's derived
+    /// proposal is a partial composition — its encoding composes only the
+    /// reveal, and the naming and put-into-hand clauses ride the remainder
+    /// as non-reminder text. Approving it refuses: the diagnostic names the
+    /// unconsumed clause, the placeholder stays untouched, and the card
+    /// stays Unencoded.
+    #[test]
+    fn approve_refuses_partial_composition() {
+        let (temp, artifact_path, _proposal) = approve_setup("partial");
+        let card_path = temp.join("the-sorcerers-hat.ron");
+        let before = std::fs::read(&card_path).expect("read bytes");
+        let error = run_approve(
+            &temp,
+            &artifact_path,
+            Some("the-sorcerers-hat"),
+            Some("INCREDIBLE ENERGY"),
+        )
+        .expect_err("a non-reminder remainder refuses");
+        assert!(
+            error.contains("Name a card"),
+            "the diagnostic names the unconsumed clause: {error}"
+        );
+        assert_eq!(std::fs::read(&card_path).expect("read bytes"), before, "nothing written");
+        let (registry, _) = crate::load_catalog(&temp).expect("reload");
+        let id: CardDefinitionId = "the-sorcerers-hat".parse().expect("id");
+        let definition = registry.definition(&id).expect("definition");
+        assert!(
+            definition
+                .abilities
+                .iter()
+                .any(|ability| matches!(ability, AbilityExpr::Unencoded { .. })),
+            "the placeholder remains Unencoded"
+        );
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// The partial-composition gate is not over-strict (amended spec): a
+    /// proposal whose remainder is reminder-only — parenthetical text the
+    /// engine generates from typed data — still writes.
+    #[test]
+    fn approve_writes_when_the_remainder_is_reminder_only() {
+        let (temp, artifact_path, _proposal) = approvable_setup("reminder-only");
+        run_approve(&temp, &artifact_path, Some("the-sorcerers-hat"), Some("INCREDIBLE ENERGY"))
+            .expect("a reminder-only remainder still writes");
+        let (registry, _) = crate::load_catalog(&temp).expect("reload");
+        let id: CardDefinitionId = "the-sorcerers-hat".parse().expect("id");
+        let definition = registry.definition(&id).expect("definition");
+        assert!(
+            !definition
+                .abilities
+                .iter()
+                .any(|ability| matches!(ability, AbilityExpr::Unencoded { .. })),
+            "the placeholder was written"
+        );
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// The re-derivation gate pins the remainder (the artifact's field is
+    /// not trusted): an otherwise approvable artifact whose `remainder` was
+    /// hand-blanked refuses with the remainder-drift diagnostic — the
+    /// re-derived remainder names the clauses the grammar still leaves
+    /// unconsumed — and the card bytes stay unchanged.
+    #[test]
+    fn approve_refuses_a_hand_blankened_remainder() {
+        let (temp, artifact_path, mut proposal) = approvable_setup("blanked");
+        // Hand-edit the artifact: blank the remainder list.
+        proposal.remainder = Vec::new();
+        let artifact = Artifact { proposals: vec![proposal] };
+        let rendered = lorcana_cards::format::to_canonical_ron(&artifact).expect("render");
+        std::fs::write(&artifact_path, rendered).expect("write artifact");
+        let card_path = temp.join("the-sorcerers-hat.ron");
+        let before = std::fs::read(&card_path).expect("read bytes");
+        let error = run_approve(
+            &temp,
+            &artifact_path,
+            Some("the-sorcerers-hat"),
+            Some("INCREDIBLE ENERGY"),
+        )
+        .expect_err("a blanked remainder refuses");
+        assert!(error.contains("remainder has drifted"), "{error}");
+        assert!(error.contains("the-sorcerers-hat"), "{error}");
+        assert!(
+            error.contains("Name a card"),
+            "the diagnostic names the re-derived remainder: {error}"
+        );
+        assert_eq!(std::fs::read(&card_path).expect("read bytes"), before, "nothing written");
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// The provenance note (contract D2): when the matrix entry carries no
+    /// judgment, the approved write records the assisted-tier note; the entry
+    /// is never granted Verified.
+    #[test]
+    fn approve_records_assisted_interpretation() {
+        let (temp, artifact_path, _proposal) = approvable_setup("interpret");
+        let matrix_path = coverage_path(&temp, 3);
+        let before = crate::load_matrix(&matrix_path).expect("matrix");
+        let entry = before
+            .entries
+            .iter()
+            .find(|entry| entry.id == "the-sorcerers-hat")
+            .expect("coverage entry");
+        assert_eq!(entry.interpretation, None, "the committed entry carries no judgment");
+        run_approve(&temp, &artifact_path, Some("the-sorcerers-hat"), Some("INCREDIBLE ENERGY"))
+            .expect("approve");
+        let after = crate::load_matrix(&matrix_path).expect("matrix");
+        let entry = after
+            .entries
+            .iter()
+            .find(|entry| entry.id == "the-sorcerers-hat")
+            .expect("coverage entry");
+        let interpretation = entry.interpretation.as_deref().expect("the note is recorded");
+        assert!(
+            interpretation.contains("draft --approve"),
+            "the note names the write path: {interpretation}"
+        );
+        assert!(
+            interpretation.contains("(family: activated)"),
+            "the note names the family: {interpretation}"
+        );
+        assert_ne!(entry.status, Status::Verified, "the write path grants no status");
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
+    }
+
+    /// The coverage entry stays Pending when placeholders remain: a card with
+    /// two placeholders, one approved, still carries an Unencoded ability, so
+    /// the entry is not flipped and is never Verified.
+    #[test]
+    fn approve_keeps_entry_pending_when_placeholders_remain() {
+        let (temp, artifact_path, _proposal) = approvable_setup("pending");
+        let card_path = temp.join("the-sorcerers-hat.ron");
+        // Add a second placeholder so the card still carries one after the
+        // approved write.
+        let mut file = lorcana_cards::loader::load_card_file(&card_path).expect("card file");
+        file.definition.abilities.push(AbilityExpr::Unencoded {
+            name: "SECOND ABILITY".to_owned(),
+            kind: UnencodedAbilityKind::Activated,
+            text: "a placeholder the proposal does not cover".to_owned(),
+        });
+        let rendered = lorcana_cards::format::to_canonical_ron(&file).expect("render");
+        std::fs::write(&card_path, rendered).expect("write");
+        run_approve(&temp, &artifact_path, Some("the-sorcerers-hat"), Some("INCREDIBLE ENERGY"))
+            .expect("approve");
+        let matrix = crate::load_matrix(&coverage_path(&temp, 3)).expect("matrix");
+        let entry =
+            matrix.entries.iter().find(|entry| entry.id == "the-sorcerers-hat").expect("entry");
+        assert_eq!(entry.status, Status::Pending, "the entry stays Pending");
+        assert_ne!(entry.status, Status::Verified);
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&artifact_path);
     }
 }

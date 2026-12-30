@@ -120,6 +120,259 @@ pub(crate) fn exact_effect(text: &str) -> Option<EffectExpr> {
     strict_effect(text)
 }
 
+/// The collected result for one placeholder: the typed encoding the consumed
+/// clauses composed into, the non-reminder clauses no pattern consumed, and
+/// the reminder clauses the collector ignored.
+///
+/// The propose tier emits a proposal when an encoding exists and states the
+/// remainder for review (design D2): a reminder-only remainder is safe to
+/// ignore — the apply tier's reminder rule — and a non-reminder remainder is
+/// the assisted tier's near-miss qualifier the reviewer weighs at approval.
+/// A placeholder no clause composed carries no encoding and refuses: there
+/// is nothing to review.
+pub(crate) struct Collected<T> {
+    /// The typed encoding the consumed clauses composed into; `None` when no
+    /// clause composed (every non-reminder clause is in `remainder`).
+    pub encoding: Option<T>,
+    /// The non-reminder clauses no pattern consumed, in printed order.
+    pub remainder: Vec<String>,
+    /// The reminder clauses ignored: generated from typed data, never
+    /// encoded (the apply tier's reminder rule).
+    pub reminders: Vec<String>,
+}
+
+/// Why the collecting mode refused a placeholder before any clauses were
+/// collected: the grammar itself, not a leftover clause, is outside the
+/// vocabulary. The payload is the printed text (or clause) the refusal names.
+pub(crate) enum CollectRefusal {
+    /// The text's head carries no trigger prefix the vocabulary knows, or
+    /// the opening trigger shape is outside the trigger parser's families.
+    Trigger(String),
+    /// A replacement scope: no vocabulary composes one (the exact tier
+    /// refuses replacements outright).
+    Replacement(String),
+    /// The activation-cost prefix is outside the cost vocabulary.
+    Cost(String),
+    /// The static grammar (condition, subject, or modifier) did not compose.
+    Static(String),
+    /// A modal choice ("Choose one:", "Choose up to 3:"): the vocabulary
+    /// synthesizes no choice, and composing the modes as a sequence would
+    /// silently resolve all of them (the strict mode's refusal, which the
+    /// collecting mode carries as a typed refusal rather than a remainder).
+    Modal(String),
+    /// Optional clauses sat beside mandatory ones: the outcome binding no
+    /// template synthesizes refuses the composition (the strict mode's
+    /// mixing rule, which the collecting mode refuses too rather than
+    /// silently dropping the optionality).
+    MixedOptional(String),
+    /// The printed name yields no ability id to derive.
+    NoAbilityId(String),
+    /// No non-reminder clause carries behavior to encode.
+    NoBehavior(String),
+}
+
+impl CollectRefusal {
+    /// The one-line reason the propose report prints.
+    pub(crate) fn reason(&self) -> &'static str {
+        match self {
+            Self::Trigger(_) => "the opening trigger is outside the trigger vocabulary",
+            Self::Replacement(_) => "replacement scopes have no vocabulary",
+            Self::Cost(_) => "the activation cost is outside the cost vocabulary",
+            Self::Static(_) => {
+                "the static grammar (condition, subject, or modifier) does not compose"
+            }
+            Self::Modal(_) => "a modal choice (\"Choose one:/up to:\") has no template shape",
+            Self::MixedOptional(_) => {
+                "optional clauses beside mandatory ones have no template shape"
+            }
+            Self::NoAbilityId(_) => "the printed name yields no ability id",
+            Self::NoBehavior(_) => "no non-reminder clause carries behavior",
+        }
+    }
+
+    /// The printed text (or clause) the refusal names.
+    pub(crate) fn clause(&self) -> &str {
+        match self {
+            Self::Trigger(text)
+            | Self::Replacement(text)
+            | Self::Cost(text)
+            | Self::Static(text)
+            | Self::Modal(text)
+            | Self::MixedOptional(text)
+            | Self::NoAbilityId(text)
+            | Self::NoBehavior(text) => text,
+        }
+    }
+}
+
+/// The near-miss collection of one ability placeholder: the typed ability
+/// the owning family's grammar composes from the consumed clauses, plus the
+/// unconsumed remainder. Mirrors [`exact_ability`]'s routing; where the
+/// exact tier answers `None` on any unconsumed text, this answers with the
+/// partial composition and the clauses it could not consume.
+///
+/// # Panics
+///
+/// Never; every grammar refusal is an `Err`.
+pub(crate) fn collect_ability(
+    name: &str,
+    kind: UnencodedAbilityKind,
+    text: &str,
+) -> Result<Collected<AbilityExpr>, CollectRefusal> {
+    // A placeholder without a printed name is a grant payload the corpus
+    // references by explicit id — never templated, never proposed.
+    if name.trim().is_empty() {
+        return Err(CollectRefusal::NoBehavior(collapse(text)));
+    }
+    match kind {
+        UnencodedAbilityKind::Triggered => collect_triggered(name, text),
+        UnencodedAbilityKind::Static => collect_static(name, text),
+        UnencodedAbilityKind::Activated => collect_activated(name, text),
+        UnencodedAbilityKind::Replacement => Err(CollectRefusal::Replacement(collapse(text))),
+    }
+}
+
+/// The near-miss collection of one action-effect placeholder: the typed
+/// effect the clause vocabulary composes, plus the unconsumed remainder.
+pub(crate) fn collect_effect(text: &str) -> Result<Collected<EffectExpr>, CollectRefusal> {
+    collect_clauses(text)
+}
+
+/// The triggered ability's collection: the parsed trigger prefix plus the
+/// clause-level collection of the text after it. The banishment retargeting
+/// the exact tier applies travels with the collected effect.
+fn collect_triggered(name: &str, text: &str) -> Result<Collected<AbilityExpr>, CollectRefusal> {
+    let collapsed = collapse(text);
+    let parsed =
+        parse_trigger(&collapsed).ok_or_else(|| CollectRefusal::Trigger(collapsed.clone()))?;
+    let collected = collect_clauses(&parsed.rest)?;
+    let Some(effect) = collected.encoding else {
+        // No clause composed: the remainder names them and the caller
+        // refuses the proposal.
+        return Ok(Collected {
+            encoding: None,
+            remainder: collected.remainder,
+            reminders: collected.reminders,
+        });
+    };
+    let effect = if matches!(
+        parsed.trigger,
+        TriggerExpr::CharacterBanished { .. } | TriggerExpr::CharacterBanishedInChallenge { .. }
+    ) {
+        retarget_this_card_to_triggering(effect)
+    } else {
+        effect
+    };
+    Ok(Collected {
+        encoding: Some(AbilityExpr::Triggered(Box::new(TriggeredAbility {
+            id: None,
+            name: Some(name.to_owned()),
+            text: Some(text.to_owned()),
+            trigger: parsed.trigger,
+            triggers: parsed.extra,
+            origin: None,
+            condition: parsed.condition,
+            condition_timing: parsed.condition_timing,
+            guard: None,
+            resolution_condition: None,
+            effect,
+            usage_policy: parsed.usage_policy,
+        }))),
+        remainder: collected.remainder,
+        reminders: collected.reminders,
+    })
+}
+
+/// The static ability's collection: the first non-reminder clause through
+/// the exact tier's static grammar; any further non-reminder clause is a
+/// second behavior the one static ability cannot carry, so it lands in the
+/// remainder.
+fn collect_static(name: &str, text: &str) -> Result<Collected<AbilityExpr>, CollectRefusal> {
+    let collapsed = collapse(text);
+    let mut body: Option<String> = None;
+    let mut remainder = Vec::new();
+    let mut reminders = Vec::new();
+    for clause in clauses(&collapsed) {
+        if is_reminder_clause(&clause) {
+            reminders.push(clause);
+            continue;
+        }
+        if body.is_none() {
+            body = Some(clause);
+        } else {
+            remainder.push(clause);
+        }
+    }
+    let Some(body) = body else {
+        return Err(CollectRefusal::NoBehavior(collapsed));
+    };
+    let Some(ability) = static_ability(name, text, &body) else {
+        return Err(CollectRefusal::Static(body));
+    };
+    Ok(Collected { encoding: Some(ability), remainder, reminders })
+}
+
+/// The activated ability's collection: the parsed activation cost plus the
+/// clause-level collection of the effect text after it.
+fn collect_activated(name: &str, text: &str) -> Result<Collected<AbilityExpr>, CollectRefusal> {
+    let collapsed = collapse(text);
+    let (cost, effect_text) =
+        parse_activation_cost(&collapsed).ok_or_else(|| CollectRefusal::Cost(collapsed.clone()))?;
+    let collected = collect_clauses(effect_text)?;
+    let Some(effect) = collected.encoding else {
+        return Ok(Collected {
+            encoding: None,
+            remainder: collected.remainder,
+            reminders: collected.reminders,
+        });
+    };
+    let id =
+        AbilityId::from_name(name).map_err(|_| CollectRefusal::NoAbilityId(collapsed.clone()))?;
+    Ok(Collected {
+        encoding: Some(AbilityExpr::Activated(Box::new(ActivatedAbility {
+            id,
+            name: Some(name.to_owned()),
+            text: Some(text.to_owned()),
+            cost,
+            usage_policy: UsagePolicy::default(),
+            effect,
+        }))),
+        remainder: collected.remainder,
+        reminders: collected.reminders,
+    })
+}
+
+/// The clause-level collection every effect-bearing placeholder shares: the
+/// composer's collecting mode plus the rules the strict mode's refusals
+/// encode. `Ok` carries the composed encoding (when any clause composed) and
+/// the remainder; the caller refuses a proposal with no encoding and states
+/// a non-empty remainder for review.
+fn collect_clauses(text: &str) -> Result<Collected<EffectExpr>, CollectRefusal> {
+    if let Some(header) = crate::draft::modal_header(text) {
+        return Err(CollectRefusal::Modal(header.to_owned()));
+    }
+    let Some(composed) = crate::draft::compose(text, false) else {
+        return Err(CollectRefusal::NoBehavior(collapse(text)));
+    };
+    if composed.steps.is_empty() && composed.unconsumed.is_empty() {
+        return Err(CollectRefusal::NoBehavior(collapse(text)));
+    }
+    if composed.unconsumed.is_empty()
+        && composed.optional_clauses > 0
+        && composed.optional_clauses != composed.total_clauses
+    {
+        // Every clause composed, yet optional ones sit beside mandatory
+        // ones: no template shape wraps the optionality, so composing
+        // would silently drop it.
+        return Err(CollectRefusal::MixedOptional(collapse(text)));
+    }
+    Ok(Collected {
+        encoding: encode_steps(composed.steps),
+        remainder: composed.unconsumed,
+        reminders: composed.reminders,
+    })
+}
+
 /// The triggered ability a placeholder drafts as: a recognized trigger
 /// prefix (or two, joined by "and") plus an effect whose every clause
 /// matches. Under a banishment trigger, "this card" references the
@@ -204,8 +457,15 @@ fn exact_static(name: &str, text: &str) -> Option<AbilityExpr> {
             return None;
         }
     }
-    let body = body?;
-    let (condition, body) = static_condition(&body)?;
+    static_ability(name, text, &body?)
+}
+
+/// The static ability one non-reminder clause composes into: its optional
+/// leading condition, then the subjectless or subject-targeted modifier.
+/// Shared by the exact tier and the collecting mode, so a collected static
+/// with an empty remainder is exactly the exact-tier static.
+fn static_ability(name: &str, text: &str, body: &str) -> Option<AbilityExpr> {
+    let (condition, body) = static_condition(body)?;
     // The subjectless families first: a printed "you pay N {I} less" states
     // no target because the reduction reads its own card's play cost.
     if let Some((duration, modifier)) = subjectless_modifier(&body) {
@@ -1827,7 +2087,12 @@ fn strict_effect(text: &str) -> Option<EffectExpr> {
     if text.is_empty() {
         return None;
     }
-    let steps = crate::draft::compose_effect(text, true)?;
+    encode_steps(crate::draft::compose_effect(text, true)?)
+}
+
+/// The typed effect a composed step list spells as: one step stands alone,
+/// several compose in written order.
+fn encode_steps(steps: Vec<EffectExpr>) -> Option<EffectExpr> {
     match steps.len() {
         0 => None,
         1 => steps.into_iter().next(),
