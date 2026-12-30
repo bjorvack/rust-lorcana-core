@@ -14,11 +14,68 @@ CardFile(
         kind: Item,
         classifications: [],
         abilities: [
-            Unencoded(
-                name: "WALK!",
-                kind: Activated,
-                text: "2 {I}, Banish this item — Choose one: • Banish chosen Hero character. • Ready chosen Villain character. They can\'t quest for the rest of this turn.",
-            ),
+            Activated(ActivatedAbility(
+                id: "walk",
+                name: Some("WALK!"),
+                text: Some("2 {I}, Banish this item — Choose one: • Banish chosen Hero character. • Ready chosen Villain character. They can\'t quest for the rest of this turn."),
+                cost: All([
+                    Ink(Fixed(2)),
+                    BanishSource,
+                ]),
+                usage_policy: Unlimited,
+                effect: ChooseOne(
+                    modes: [
+                        Banish(
+                            target: Select(CardSelection(
+                                query: CardQuery(
+                                    zone: Play,
+                                    owner: Any,
+                                    card_type: Character,
+                                    classifications: Some([
+                                        "Hero",
+                                    ]),
+                                ),
+                                quantity: Exactly(1),
+                                chooser: Controller,
+                                visibility: Public,
+                                distinct_by: CardInstance,
+                            )),
+                            bind: None,
+                        ),
+                        Sequence([
+                            Select(
+                                selection: CardSelection(
+                                    query: CardQuery(
+                                        zone: Play,
+                                        owner: Any,
+                                        card_type: Character,
+                                        classifications: Some([
+                                            "Villain",
+                                        ]),
+                                    ),
+                                    quantity: Exactly(1),
+                                    chooser: Controller,
+                                    visibility: Public,
+                                    distinct_by: CardInstance,
+                                ),
+                                bind: "chosen",
+                            ),
+                            Ready(
+                                target: Binding("chosen"),
+                            ),
+                            ApplyModifier(
+                                target: Binding("chosen"),
+                                characteristic: CanQuest,
+                                amount: Resolved(Fixed(0)),
+                                operation: Set,
+                                duration: ThisTurn,
+                            ),
+                        ]),
+                    ],
+                    bind_mode: None,
+                    chooser: Controller,
+                ),
+            )),
         ],
     ),
 )

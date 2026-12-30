@@ -23,11 +23,57 @@ CardFile(
             "Prince",
         ],
         abilities: [
-            Unencoded(
-                name: "STEP DOWN OR FIGHT",
-                kind: Triggered,
-                text: "When you play this character and whenever he banishes another character in a challenge during your turn, you may choose one: • Draw 2 cards, then choose and discard 2 cards. • Deal 2 damage to chosen character.",
-            ),
+            Triggered(TriggeredAbility(
+                name: Some("STEP DOWN OR FIGHT"),
+                text: Some("When you play this character and whenever he banishes another character in a challenge during your turn, you may choose one: • Draw 2 cards, then choose and discard 2 cards. • Deal 2 damage to chosen character."),
+                trigger: ThisCardPlayed,
+                triggers: [
+                    CharacterBanishedInChallenge(
+                        participation: Banisher,
+                    ),
+                ],
+                condition: Some(Predicate(ControllerIsActive)),
+                condition_timing: Intervening,
+                effect: Optional(
+                    effect: ChooseOne(
+                        modes: [
+                            Sequence([
+                                Draw(
+                                    player: You,
+                                    count: Fixed(2),
+                                    bind: None,
+                                ),
+                                Discard(
+                                    selection: CardSelection(
+                                        query: YourHand,
+                                        quantity: Exactly(2),
+                                        chooser: Controller,
+                                        visibility: Public,
+                                        distinct_by: CardInstance,
+                                    ),
+                                    bind: None,
+                                ),
+                            ]),
+                            DealDamage(
+                                target: Select(CardSelection(
+                                    query: AnyCharacter,
+                                    quantity: Exactly(1),
+                                    chooser: Controller,
+                                    visibility: Public,
+                                    distinct_by: CardInstance,
+                                )),
+                                amount: Exactly(Fixed(2)),
+                                source: None,
+                                bind: None,
+                            ),
+                        ],
+                        bind_mode: None,
+                        chooser: Controller,
+                    ),
+                    bind_outcome: None,
+                ),
+                usage_policy: Unlimited,
+            )),
         ],
     ),
 )

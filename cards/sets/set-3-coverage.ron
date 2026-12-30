@@ -1663,10 +1663,10 @@ CoverageMatrix(
             family: [
                 Unclassified,
             ],
-            status: Pending,
+            status: Verified,
             reference: "SET3 192",
-            interpretation: None,
-            tests: [],
+            interpretation: Some("\"you may choose one\" makes the whole ability Optional with the two bullets as ChooseOne modes; both trigger halves share the modal (ControllerIsActive, Intervening); mode 1's chosen character is any character in play, including Simba itself."),
+            tests: ["scenario::simba-fighting-prince"],
         ),
         CoverageEntry(
             id: "simba-rightful-king",

@@ -379,6 +379,13 @@ pub(crate) struct BehaviorScenario {
     object_labels: BTreeMap<String, ObjectInstanceId>,
     choice_scripts: VecDeque<ChoiceScript>,
     behavior_event_start: usize,
+    /// Set by [`run_act`]: the declarative runners script every choice up
+    /// front, including offers that only come in later acts, so the pump
+    /// tolerates an unconsumed script tail between acts. [`check_expect`]
+    /// still fails loudly on entries left at scenario end. Hand-written
+    /// tests never go through `run_act`, so they keep the strict per-pump
+    /// check.
+    defer_unused_scripts: bool,
 }
 
 impl BehaviorScenario {
@@ -416,6 +423,7 @@ impl BehaviorScenario {
             object_labels: BTreeMap::new(),
             choice_scripts: VecDeque::new(),
             behavior_event_start,
+            defer_unused_scripts: false,
         }
     }
 
@@ -611,7 +619,7 @@ impl BehaviorScenario {
     pub(crate) fn pump(&mut self) -> Result<(), String> {
         for _ in 0..100 {
             let Some(pending) = self.machine.pending_choice() else {
-                if self.choice_scripts.is_empty() {
+                if self.choice_scripts.is_empty() || self.defer_unused_scripts {
                     return Ok(());
                 }
                 return Err(format!("unused choice scripts: {:?}", self.choice_scripts));
@@ -1019,6 +1027,7 @@ pub(crate) fn choice_script(choice: &Choice) -> ChoiceScript {
             ChoiceScript::ordering(&labels.iter().map(String::as_str).collect::<Vec<_>>())
         }
         Choice::BagFromSource(label) => ChoiceScript::bag_from_source(label),
+        Choice::Mode(index) => ChoiceScript::Mode(*index),
     }
 }
 
@@ -1059,6 +1068,12 @@ pub(crate) fn apply_setup(scenario: &mut BehaviorScenario, setup: &Setup) {
 }
 
 pub(crate) fn run_act(scenario: &mut BehaviorScenario, act: &Act) {
+    // Declarative scenarios script every choice up front, including offers
+    // that only come in later acts, so the pump tolerates an unconsumed
+    // script tail between acts; [`check_expect`] fails loudly on entries
+    // left at scenario end. Handwritten tests never go through `run_act`,
+    // so they keep the strict per-pump check.
+    scenario.defer_unused_scripts = true;
     match act {
         Act::Play(label) => {
             scenario.play_card(label);
@@ -1079,6 +1094,14 @@ pub(crate) fn run_act(scenario: &mut BehaviorScenario, act: &Act) {
 }
 
 pub(crate) fn check_expect(scenario: &BehaviorScenario, expect: &Expect) {
+    // The declarative runners reach this after every act, so a choice script
+    // left unconsumed here was never offered by the engine: a real mismatch,
+    // reported as loudly as the per-pump check is for handwritten runs.
+    assert!(
+        scenario.choice_scripts.is_empty(),
+        "unused choice scripts: {:?}",
+        scenario.choice_scripts
+    );
     match expect {
         Expect::InZone { label, zone, owner } => {
             scenario.expect_in_zone(label, *zone, pid(*owner));

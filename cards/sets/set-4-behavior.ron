@@ -1552,5 +1552,220 @@ ScenarioFile(
                 ),
             ],
         ),
+        // Camilo Madrigal – Prankster: "At the start of your turn, you may
+        // choose one: ..." Both modes are exercised across two of the
+        // controller's turns: mode 0's +1 {L} is observable when Camilo
+        // quests that same turn, and mode 1's Challenger grant is read back
+        // as a keyword. The opponent's turn cycles contribute no trigger
+        // because ControllerIsActive fails at AtTrigger.
+        Scenario(
+            card: "camilo-madrigal-prankster",
+            setup: [
+                InPlay(
+                    label: "camilo",
+                    player: 1,
+                    card: "camilo-madrigal-prankster",
+                ),
+            ],
+            choices: [
+                // First controller turn: accept, +1 lore this turn.
+                BagFromSource("camilo"),
+                Accept,
+                Mode(0),
+                // Second controller turn: accept, Challenger +2 this turn.
+                BagFromSource("camilo"),
+                Accept,
+                Mode(1),
+            ],
+            act: [
+                EndTurn(1),
+                EndTurn(2),
+                Quest("camilo"),
+                EndTurn(1),
+                EndTurn(2),
+            ],
+            expect: [
+                // Camilo quested for his printed 1 lore plus the +1 {L}
+                // modifier from mode 0.
+                Lore(
+                    player: 1,
+                    amount: 2,
+                ),
+                // Mode 1 granted Challenger this turn.
+                Keyword(
+                    label: "camilo",
+                    kind: Challenger,
+                    present: true,
+                ),
+            ],
+        ),
+        // Make the Potion: "Choose one: • Banish chosen item. • Deal 2 damage
+        // to chosen damaged character." The mandatory modal (no "may") is
+        // exercised once per mode with two copies: the first play banishes an
+        // item, the second damages a damaged character.
+        Scenario(
+            card: "make-the-potion",
+            setup: [
+                InHand(
+                    label: "potion-a",
+                    player: 1,
+                    card: "make-the-potion",
+                ),
+                InHand(
+                    label: "potion-b",
+                    player: 1,
+                    card: "make-the-potion",
+                ),
+                // Two plays at 2 ink each.
+                Inkwell(
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                    count: 4,
+                ),
+                InPlay(
+                    label: "item",
+                    player: 1,
+                    card: "ice-block",
+                ),
+                InPlay(
+                    label: "hurt",
+                    player: 2,
+                    card: "hades-meticulous-plotter",
+                ),
+                Arrangement(
+                    label: "hurt",
+                    ready: Some(true),
+                    drying: Some(false),
+                    damage: 1,
+                ),
+            ],
+            choices: [
+                // First play: banish the item.
+                Mode(0),
+                Cards(["item"]),
+                // Second play: damage the damaged character.
+                Mode(1),
+                Cards(["hurt"]),
+            ],
+            act: [
+                Play("potion-a"),
+                Play("potion-b"),
+            ],
+            expect: [
+                // Mode 0 banished the item.
+                InZone(
+                    label: "item",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                // Mode 1 dealt 2 damage on top of the existing 1; Hades
+                // survives on 6 willpower.
+                ObjectState(
+                    label: "hurt",
+                    ready: true,
+                    drying: false,
+                    damage: 3,
+                ),
+                // Both action copies resolved to the discard.
+                InZone(
+                    label: "potion-a",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "potion-b",
+                    zone: Discard,
+                    owner: 1,
+                ),
+            ],
+        ),
+        // The Plank: "2 {I}, Banish this item — Choose one: • Banish chosen
+        // Hero character. • Ready chosen Villain character. They can't quest
+        // for the rest of this turn." The mandatory modal is exercised once
+        // per mode with two copies: the first activation banishes a Hero,
+        // the second readies an exerted Villain. The quest lock is not a
+        // readable characteristic, so it is recorded in the coverage
+        // interpretation instead.
+        Scenario(
+            card: "the-plank",
+            setup: [
+                InPlay(
+                    label: "plank-a",
+                    player: 1,
+                    card: "the-plank",
+                ),
+                InPlay(
+                    label: "plank-b",
+                    player: 1,
+                    card: "the-plank",
+                ),
+                // Two activations at 2 ink each.
+                Inkwell(
+                    player: 1,
+                    card: "agustin-madrigal-clumsy-dad",
+                    count: 4,
+                ),
+                InPlay(
+                    label: "hero",
+                    player: 2,
+                    card: "aladdin-resolute-swordsman",
+                ),
+                InPlay(
+                    label: "villain",
+                    player: 2,
+                    card: "hades-meticulous-plotter",
+                ),
+                Arrangement(
+                    label: "villain",
+                    ready: Some(false),
+                    drying: Some(false),
+                    damage: 0,
+                ),
+            ],
+            choices: [
+                // First activation: banish the Hero.
+                Mode(0),
+                Cards(["hero"]),
+                // Second activation: ready the Villain.
+                Mode(1),
+                Cards(["villain"]),
+            ],
+            act: [
+                Activate(
+                    label: "plank-a",
+                    ability: "walk",
+                ),
+                Activate(
+                    label: "plank-b",
+                    ability: "walk",
+                ),
+            ],
+            expect: [
+                // Both items banished themselves to pay the cost.
+                InZone(
+                    label: "plank-a",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                InZone(
+                    label: "plank-b",
+                    zone: Discard,
+                    owner: 1,
+                ),
+                // Mode 0 banished the Hero.
+                InZone(
+                    label: "hero",
+                    zone: Discard,
+                    owner: 2,
+                ),
+                // Mode 1 readied the exerted Villain.
+                ObjectState(
+                    label: "villain",
+                    ready: true,
+                    drying: false,
+                    damage: 0,
+                ),
+            ],
+        ),
     ],
 )

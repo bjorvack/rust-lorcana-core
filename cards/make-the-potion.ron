@@ -17,8 +17,42 @@ CardFile(
         classifications: [],
         text: "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character.",
         effects: [
-            Unencoded(
-                text: "Choose one:\n• Banish chosen item.\n• Deal 2 damage to chosen damaged character.",
+            ChooseOne(
+                modes: [
+                    Banish(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Item,
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        bind: None,
+                    ),
+                    DealDamage(
+                        target: Select(CardSelection(
+                            query: CardQuery(
+                                zone: Play,
+                                owner: Any,
+                                card_type: Character,
+                                state: Some(Damaged),
+                            ),
+                            quantity: Exactly(1),
+                            chooser: Controller,
+                            visibility: Public,
+                            distinct_by: CardInstance,
+                        )),
+                        amount: Exactly(Fixed(2)),
+                        source: None,
+                        bind: None,
+                    ),
+                ],
+                bind_mode: None,
+                chooser: Controller,
             ),
         ],
     ),
